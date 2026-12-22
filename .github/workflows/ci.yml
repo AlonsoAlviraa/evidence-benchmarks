@@ -1,0 +1,25 @@
+name: evidence-benchmarks-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Install dependencies
+        run: uv sync --extra dev
+      - name: Lint and format check
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Static repo integrity check (zero-float & decoupling)
+        run: uv run python tools/check_repo_integrity.py
+      - name: Run pytest (exact Decimal vectors + Hypothesis + red-team)
+        run: uv run pytest
+      - name: Run full anti-Goodhart benchmark & CEGIS suite
+        run: uv run ebench run-all

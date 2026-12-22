@@ -1,0 +1,64 @@
+"""Tests for the anti-Goodhart benchmark meta-auditor."""
+
+from __future__ import annotations
+
+from evidence_benchmarks.integrity_auditor import (
+    audit_numeric_oracle_strength,
+    audit_oracle_leakage,
+    audit_payload_entropy,
+    audit_sample_power,
+    audit_unit_koq_safety,
+    run_full_benchmark_audit,
+)
+
+
+def test_detects_s1_style_entropy_collapse_and_parity_coupling() -> None:
+    # 40 cases with only 2 unique payloads and disjoint methods across splits (S1 parity bug)
+    cases = []
+    for i in range(40):
+        if i % 2 == 0:
+            cases.append(
+                {
+                    "case_id": f"S1-{i}",
+                    "split": "in_distribution",
+                    "method_id": "bolt_screen",
+                    "artifact": {"shear": "1000"},
+                }
+            )
+        else:
+            cases.append(
+                {
+                    "case_id": f"S1-{i}",
+                    "split": "shifted",
+                    "method_id": "rigid_body",
+                    "artifact": {"mass": "500"},
+                }
+            )
+    findings = audit_payload_entropy(cases)
+    cats = {f.category for f in findings}
+    assert "payload_entropy_collapse" in cats
+    assert "split_method_parity_coupling" in cats
+
+
+def test_detects_oracle_leakage_and_missing_numeric_oracle() -> None:
+    cases = [
+        {
+            "case_id": "BAD-01",
+            "category": "clean",
+            "expected": "VALID_PASS",
+            "artifact": {"inputs": {"force": "100", "is_trap": False}},
+        }
+    ]
+    assert len(audit_oracle_leakage(cases)) == 1
+    assert len(audit_numeric_oracle_strength(cases)) == 1
+    assert len(audit_sample_power(cases, min_per_category=35)) == 1
+
+
+def test_detects_unit_koq_collisions_in_full_audit() -> None:
+    report = run_full_benchmark_audit(
+        cases=[],
+        unit_pairs=[("N*m", "J"), ("rad/s", "Hz")],
+    )
+    assert not report.passed
+    assert report.critical_count >= 3
+    assert len(audit_unit_koq_safety([("N*m", "J")])) == 1

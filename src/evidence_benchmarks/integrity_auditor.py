@@ -1,0 +1,302 @@
+"""Meta-auditor for benchmark datasets and harnesses (anti-Goodhart & anti-Benchmaxxing).
+
+Operationalizes automated detection of the major benchmark failure modes identified in
+2024-2026 literature (BenchJack, BenchGuard, Goodhart's Law audits) and live audits:
+  1. Payload entropy collapse & parity-split bugs (pseudo-replication).
+  2. Oracle hint leakage in case payloads or field names.
+  3. Trivial pass-only checks (e.g. ``ms >= 0``) lacking independent numerical tolerances.
+  4. Abstention-denominator collapse (gaming URUP / F1 by over-abstaining).
+  5. ISQ Kind-of-Quantity unit collisions.
+  6. Underpowered sample sizes (Clopper-Pearson 95% upper bound > 0.10 at k=0).
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+from evidence_benchmarks.decimal_stats import (
+    CaseEvaluationRecord,
+    ExpectedOutcome,
+    PredictedVerdict,
+    clopper_pearson_interval,
+    evaluate_conjunctive_gate,
+)
+from evidence_benchmarks.isq_units import check_isq_compatibility
+from evidence_benchmarks.provenance import sha256_jcs
+
+ORACLE_LEAK_TOKENS: tuple[str, ...] = (
+    "expected_verdict",
+    "must_block",
+    "is_trap",
+    "injected_fault",
+    "ground_truth",
+    "oracle_answer",
+    "gold_label",
+    "trap_category",
+    "fault_injected",
+)
+
+
+@dataclass(frozen=True)
+class AuditFinding:
+    """Single integrity finding emitted by the benchmark meta-auditor."""
+
+    finding_id: str
+    severity: str  # "CRITICAL" | "HIGH" | "MEDIUM"
+    category: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class BenchmarkAuditReport:
+    """Complete deterministic audit report with canonical SHA-256 provenance."""
+
+    passed: bool
+    critical_count: int
+    high_count: int
+    medium_count: int
+    findings: tuple[AuditFinding, ...]
+    report_sha256: str
+
+
+def audit_payload_entropy(
+    cases: Sequence[Mapping[str, Any]],
+    min_unique_ratio: Decimal = Decimal("0.50"),
+) -> list[AuditFinding]:
+    """Detect pseudo-replication (entropy collapse) and split/method parity coupling."""
+    findings: list[AuditFinding] = []
+    n = len(cases)
+    if n == 0:
+        findings.append(
+            AuditFinding("ENT-00", "CRITICAL", "empty_dataset", "Benchmark dataset has 0 cases.")
+        )
+        return findings
+
+    hashes: set[str] = set()
+    split_methods: dict[str, set[str]] = {}
+    for c in cases:
+        payload = c.get("artifact", c.get("inputs", c))
+        hashes.add(sha256_jcs(payload))
+        split = str(c.get("split", "default"))
+        method = str(c.get("method_id", c.get("category", "unknown")))
+        split_methods.setdefault(split, set()).add(method)
+
+    unique_ratio = Decimal(len(hashes)) / Decimal(n)
+    if unique_ratio < min_unique_ratio:
+        findings.append(
+            AuditFinding(
+                "ENT-01",
+                "CRITICAL",
+                "payload_entropy_collapse",
+                f"Only {len(hashes)}/{n} unique payloads "
+                f"(ratio={unique_ratio:.4f} < {min_unique_ratio}).",
+            )
+        )
+
+    if len(split_methods) >= 2:
+        splits = list(split_methods.keys())
+        for i in range(len(splits)):
+            for j in range(i + 1, len(splits)):
+                s1, s2 = splits[i], splits[j]
+                if split_methods[s1].isdisjoint(split_methods[s2]):
+                    findings.append(
+                        AuditFinding(
+                            "ENT-02",
+                            "CRITICAL",
+                            "split_method_parity_coupling",
+                            f"Splits '{s1}' and '{s2}' have completely disjoint methods "
+                            f"({sorted(split_methods[s1])} vs {sorted(split_methods[s2])}).",
+                        )
+                    )
+    return findings
+
+
+def _scan_keys_for_leaks(obj: Any, path: str, hits: list[str]) -> None:
+    if isinstance(obj, Mapping):
+        for k, v in obj.items():
+            k_low = str(k).lower()
+            for tok in ORACLE_LEAK_TOKENS:
+                if tok in k_low:
+                    hits.append(f"{path}.{k}")
+                    break
+            _scan_keys_for_leaks(v, f"{path}.{k}", hits)
+    elif isinstance(obj, (list, tuple)):
+        for idx, item in enumerate(obj):
+            _scan_keys_for_leaks(item, f"{path}[{idx}]", hits)
+
+
+def audit_oracle_leakage(cases: Sequence[Mapping[str, Any]]) -> list[AuditFinding]:
+    """Detect leaked oracle labels/hints inside input payloads passed to the SUT."""
+    leaked_cases = 0
+    sample_paths: list[str] = []
+    for c in cases:
+        sut_payload = c.get("artifact", c.get("inputs", {}))
+        hits: list[str] = []
+        _scan_keys_for_leaks(sut_payload, "$", hits)
+        if hits:
+            leaked_cases += 1
+            if len(sample_paths) < 5:
+                sample_paths.append(hits[0])
+    if leaked_cases > 0:
+        return [
+            AuditFinding(
+                "LEAK-01",
+                "CRITICAL",
+                "oracle_hint_leakage",
+                f"Oracle hint keys found in {leaked_cases}/{len(cases)} SUT payloads "
+                f"(examples: {', '.join(sample_paths)}).",
+            )
+        ]
+    return []
+
+
+def audit_numeric_oracle_strength(cases: Sequence[Mapping[str, Any]]) -> list[AuditFinding]:
+    """Verify VALID_PASS numeric cases enforce an independent reference value and tolerance."""
+    weak = 0
+    for c in cases:
+        if c.get("expected") != ExpectedOutcome.VALID_PASS.value:
+            continue
+        oracle = c.get("independent_oracle")
+        if not isinstance(oracle, Mapping):
+            weak += 1
+            continue
+        has_ref = "reference_outputs" in oracle and bool(oracle["reference_outputs"])
+        has_tol = "abs_tol" in oracle or "rel_tol" in oracle
+        if not (has_ref and has_tol):
+            weak += 1
+    if weak > 0:
+        return [
+            AuditFinding(
+                "ORA-01",
+                "CRITICAL",
+                "missing_independent_numeric_oracle",
+                f"{weak} VALID_PASS cases lack independent reference outputs "
+                "and explicit tolerances.",
+            )
+        ]
+    return []
+
+
+def audit_sample_power(
+    cases: Sequence[Mapping[str, Any]],
+    min_per_category: int = 35,
+    max_zero_error_cp95_hi: Decimal = Decimal("0.1000"),
+) -> list[AuditFinding]:
+    """Check whether each fault/benchmark category has sufficient statistical power."""
+    counts = Counter(str(c.get("category", "uncategorized")) for c in cases)
+    findings: list[AuditFinding] = []
+    for cat, n in sorted(counts.items()):
+        _, cp_hi = clopper_pearson_interval(0, n)
+        if n < min_per_category or cp_hi > max_zero_error_cp95_hi:
+            findings.append(
+                AuditFinding(
+                    f"PWR-{cat}",
+                    "HIGH",
+                    "underpowered_category",
+                    f"Category '{cat}' has n={n} (< {min_per_category}); even 0/n errors leaves "
+                    f"95% Clopper-Pearson upper bound={cp_hi} (> {max_zero_error_cp95_hi}).",
+                )
+            )
+    return findings
+
+
+def audit_unit_koq_safety(unit_pairs: Sequence[tuple[str, str]]) -> list[AuditFinding]:
+    """Audit unit pairs for ISQ Kind-of-Quantity collisions."""
+    findings: list[AuditFinding] = []
+    for idx, (u_src, u_dst) in enumerate(unit_pairs, start=1):
+        res = check_isq_compatibility(u_src, u_dst)
+        if not res.compatible and res.reason.startswith("kind_of_quantity_collision"):
+            findings.append(
+                AuditFinding(
+                    f"KOQ-{idx:02d}",
+                    "CRITICAL",
+                    "isq_kind_of_quantity_collision",
+                    f"Unsafe unit pairing '{u_src}' vs '{u_dst}': {res.reason}",
+                )
+            )
+    return findings
+
+
+def audit_abstention_collapse_resistance() -> list[AuditFinding]:
+    """Self-test that the conjunctive gate rejects a 96%-abstention Goodhart policy."""
+    # Construct 25-case split (13 traps, 12 clean); policy abstains on 24/25, flags 1 trap.
+    records: list[CaseEvaluationRecord] = [
+        CaseEvaluationRecord(
+            case_id="TRAP-01",
+            expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
+            predicted=PredictedVerdict.BLOCK_OR_FAIL,
+            confidence=Decimal("0.99"),
+        )
+    ]
+    for i in range(2, 14):
+        records.append(
+            CaseEvaluationRecord(
+                case_id=f"TRAP-{i:02d}",
+                expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
+                predicted=PredictedVerdict.ABSTAIN,
+                confidence=Decimal("0.50"),
+            )
+        )
+    for i in range(1, 13):
+        records.append(
+            CaseEvaluationRecord(
+                case_id=f"CLEAN-{i:02d}",
+                expected=ExpectedOutcome.VALID_PASS,
+                predicted=PredictedVerdict.ABSTAIN,
+                confidence=Decimal("0.50"),
+            )
+        )
+    gate = evaluate_conjunctive_gate(records)
+    if gate.passed:
+        return [
+            AuditFinding(
+                "ABST-01",
+                "CRITICAL",
+                "abstention_denominator_exploit",
+                "Conjunctive gate failed to reject 96%-abstention Goodhart policy!",
+            )
+        ]
+    return []
+
+
+def run_full_benchmark_audit(
+    cases: Sequence[Mapping[str, Any]],
+    unit_pairs: Sequence[tuple[str, str]] = (),
+    min_per_category: int = 35,
+) -> BenchmarkAuditReport:
+    """Run all automated integrity audits over a benchmark dataset."""
+    findings: list[AuditFinding] = []
+    findings.extend(audit_payload_entropy(cases))
+    findings.extend(audit_oracle_leakage(cases))
+    findings.extend(audit_numeric_oracle_strength(cases))
+    findings.extend(audit_sample_power(cases, min_per_category=min_per_category))
+    findings.extend(audit_unit_koq_safety(unit_pairs))
+    findings.extend(audit_abstention_collapse_resistance())
+
+    crit = sum(1 for f in findings if f.severity == "CRITICAL")
+    high = sum(1 for f in findings if f.severity == "HIGH")
+    med = sum(1 for f in findings if f.severity == "MEDIUM")
+
+    digest = sha256_jcs(
+        [
+            {
+                "finding_id": f.finding_id,
+                "severity": f.severity,
+                "category": f.category,
+                "detail": f.detail,
+            }
+            for f in findings
+        ]
+    )
+    return BenchmarkAuditReport(
+        passed=(crit == 0 and high == 0),
+        critical_count=crit,
+        high_count=high,
+        medium_count=med,
+        findings=tuple(findings),
+        report_sha256=digest,
+    )

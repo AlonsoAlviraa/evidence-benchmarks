@@ -1,0 +1,68 @@
+"""B4: Independent solver/FEM .f06 & BDF regression benchmark with pre-registered gates.
+
+Enforces pre-registered engineering acceptance thresholds in pure Decimal:
+  - 6-DOF static equilibrium residual < 1e-4
+  - Solver numerical epsilon (EPSILON) < 1e-9
+  - Stiffness matrix MAXRATIO < 1e7
+  - Dual-solver concordance (e.g. MYSTRAN vs. CalculiX) within pre-registered tolerance
+  - Metamorphic invariance under node/element ID renumbering
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from evidence_benchmarks.decimal_stats import to_decimal
+
+
+@dataclass(frozen=True)
+class SolverAuditMetrics:
+    """Pre-registered pure-Decimal FEM solver health & concordance metrics."""
+
+    equilibrium_residual_6dof: Decimal
+    solver_epsilon: Decimal
+    maxratio: Decimal
+    dual_solver_rel_diff: Decimal
+    metamorphic_renumber_diff: Decimal
+    gpl_runtime_linked: bool = False
+
+
+@dataclass(frozen=True)
+class B4GateResult:
+    """Result of checking a solver run against pre-registered B4 acceptance thresholds."""
+
+    passed: bool
+    failed_checks: tuple[str, ...]
+
+
+def evaluate_b4_solver_gates(
+    metrics: SolverAuditMetrics,
+    max_eq_residual: Decimal = Decimal("1e-4"),
+    max_epsilon: Decimal = Decimal("1e-9"),
+    max_maxratio: Decimal = Decimal("1e7"),
+    max_dual_rel_diff: Decimal = Decimal("0.01"),
+    max_renumber_diff: Decimal = Decimal("1e-6"),
+) -> B4GateResult:
+    """Evaluate solver metrics against pre-registered pure-Decimal B4 gates."""
+    eq = to_decimal(metrics.equilibrium_residual_6dof, "equilibrium_residual_6dof")
+    eps = to_decimal(metrics.solver_epsilon, "solver_epsilon")
+    mr = to_decimal(metrics.maxratio, "maxratio")
+    dual = to_decimal(metrics.dual_solver_rel_diff, "dual_solver_rel_diff")
+    meta = to_decimal(metrics.metamorphic_renumber_diff, "metamorphic_renumber_diff")
+
+    failed: list[str] = []
+    if eq >= max_eq_residual:
+        failed.append(f"equilibrium_residual_6dof={eq} >= {max_eq_residual}")
+    if eps >= max_epsilon:
+        failed.append(f"solver_epsilon={eps} >= {max_epsilon}")
+    if mr >= max_maxratio:
+        failed.append(f"maxratio={mr} >= {max_maxratio}")
+    if dual > max_dual_rel_diff:
+        failed.append(f"dual_solver_rel_diff={dual} > {max_dual_rel_diff}")
+    if meta > max_renumber_diff:
+        failed.append(f"metamorphic_renumber_diff={meta} > {max_renumber_diff}")
+    if metrics.gpl_runtime_linked:
+        failed.append("gpl_runtime_linked=True")
+
+    return B4GateResult(passed=(len(failed) == 0), failed_checks=tuple(failed))

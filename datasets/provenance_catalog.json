@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0.0",
+  "disclaimer": "Public, synthetic, or owned datasets only. Zero employer or export-controlled material. This benchmark suite assists evaluation of human-reviewed tools and does not determine compliance.",
+  "datasets": [
+    {
+      "id": "nist_sp_811",
+      "suite": "B1",
+      "license": "Public Domain (US Government)",
+      "url": "https://www.nist.gov/pml/special-publication-811",
+      "measures": "Exact SI / Imperial physical conversion factors in pure Decimal",
+      "does_not_measure": "Aerospace structural allowables or regulatory compliance"
+    },
+    {
+      "id": "unitsafe",
+      "suite": "B1",
+      "license": "Apache-2.0",
+      "sha256": "f7ba395958f70cfb80ff3a2559f9a428dc038cac06d35bf15a71d94f4ce92a8a",
+      "measures": "Unit dimensional consistency and Kind-of-Quantity collision detection",
+      "does_not_measure": "Full structural FEM convergence"
+    },
+    {
+      "id": "nasa_ntrs_public_structural",
+      "suite": "B1/B3",
+      "license": "Public Domain (NASA STI / NTRS)",
+      "url": "https://ntrs.nasa.gov/",
+      "measures": "Independent public aerospace structural worked examples and table/span extraction",
+      "does_not_measure": "Proprietary aircraft certification margins"
+    },
+    {
+      "id": "easa_easy_access_rules_public",
+      "suite": "B2",
+      "license": "Public Regulatory Text (EASA)",
+      "url": "https://www.easa.europa.eu/en/document-library/easy-access-rules",
+      "measures": "CS-25/27/29, AMC 20-29, SC-VTOL-01 traceability and REPEALED/MAGENTA quarantine",
+      "does_not_measure": "Authority acceptance or Part 21J approval"
+    },
+    {
+      "id": "faa_ecfr_14_cfr",
+      "suite": "B2",
+      "license": "Public Domain (US eCFR)",
+      "url": "https://www.ecfr.gov/current/title-14",
+      "measures": "14 CFR Parts 23/25/27/29 dual-authority crosswalk traceability",
+      "does_not_measure": "DER finding of compliance"
+    },
+    {
+      "id": "qure_v1_0_1",
+      "suite": "B2",
+      "license": "CC-BY-4.0",
+      "sha256": "c6a0c872873ba54028b97361c4cf1d5ad488bdea622a922cbee33265814925d6",
+      "url": "https://doi.org/10.5281/zenodo.16049822",
+      "measures": "Industrial requirement quality defect detection (2,187 rows)",
+      "does_not_measure": "Aerospace stress calculations"
+    },
+    {
+      "id": "dronology",
+      "suite": "B2",
+      "license": "MIT",
+      "url": "https://github.com/thearod5/dronology",
+      "measures": "UAV requirement-to-artifact traceability recall (796 artifacts, 1,063 traces)",
+      "does_not_measure": "Negative-link precision (no negative gold labels)"
+    },
+    {
+      "id": "mobstr",
+      "suite": "B2",
+      "license": "EPL-2.0",
+      "url": "https://github.com/panorama-research/mobstr-dataset",
+      "measures": "Requirement-to-safety-case traceability links",
+      "does_not_measure": "Structural stress margins"
+    },
+    {
+      "id": "mystran_public_verification",
+      "suite": "B4",
+      "license": "Apache-2.0",
+      "url": "https://github.com/MYSTRANSolver/MYSTRAN",
+      "measures": "Open NASTRAN-compatible .f06 / BDF equilibrium, EPSILON, MAXRATIO, and dual-solver concordance",
+      "does_not_measure": "Proprietary commercial solver qualification"
+    }
+  ]
+}

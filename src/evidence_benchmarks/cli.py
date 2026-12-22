@@ -1,0 +1,99 @@
+"""CLI entrypoint for `evidence-benchmarks` (`ebench`)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from evidence_benchmarks.cegis_redteam import run_cegis_hardening_loop
+from evidence_benchmarks.integrity_auditor import run_full_benchmark_audit
+from evidence_benchmarks.provenance import hash_directory_tree
+from evidence_benchmarks.suites.b1_structural import (
+    generate_b1_dataset,
+    verify_b1_dataset_internal_consistency,
+)
+from evidence_benchmarks.suites.b2_traceability import generate_b2_dataset
+
+
+def _cmd_run_all() -> int:
+    b1 = generate_b1_dataset(per_category=35)
+    b1_sum = verify_b1_dataset_internal_consistency(b1)
+    b1_audit = run_full_benchmark_audit(b1, min_per_category=35)
+
+    b2 = generate_b2_dataset(per_category=35)
+    b2_audit = run_full_benchmark_audit(b2, min_per_category=35)
+
+    cegis = run_cegis_hardening_loop()
+
+    summary = {
+        "disclaimer": (
+            "This tool assists evaluation of human-reviewed tools. "
+            "It does not determine compliance."
+        ),
+        "b1": {
+            "total_cases": b1_sum.total_cases,
+            "valid_verified": b1_sum.valid_verified,
+            "traps_verified": b1_sum.traps_verified,
+            "audit_passed": b1_audit.passed,
+            "dataset_sha256": b1_sum.dataset_sha256,
+        },
+        "b2": {
+            "total_cases": len(b2),
+            "audit_passed": b2_audit.passed,
+            "audit_sha256": b2_audit.report_sha256,
+        },
+        "cegis": {
+            "converged": cegis.converged,
+            "iterations": len(cegis.iterations),
+            "final_urup_total": str(cegis.final_metrics.urup_total),
+            "final_clean_coverage": str(cegis.final_metrics.clean_coverage),
+            "final_f1_adj": str(cegis.final_metrics.f1_adj),
+            "final_aurc": str(cegis.final_metrics.aurc),
+            "network_calls_made": cegis.network_calls_made,
+            "report_sha256": cegis.report_sha256,
+        },
+    }
+    print(json.dumps(summary, indent=2))
+    ok = b1_audit.passed and b2_audit.passed and cegis.converged
+    return 0 if ok else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="ebench",
+        description="Independent anti-Goodhart aerospace & multi-agent benchmark CLI.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("run-all", help="Run B1/B2 integrity audits and offline CEGIS hardening loop.")
+    sub.add_parser("cegis", help="Run the offline CEGIS adversarial hardening loop.")
+    p_hash = sub.add_parser("hash-tree", help="Compute deterministic SHA-256 freeze digest.")
+    p_hash.add_argument("path", type=Path)
+
+    args = parser.parse_args(argv)
+    if args.command == "run-all":
+        return _cmd_run_all()
+    if args.command == "cegis":
+        rep = run_cegis_hardening_loop()
+        print(
+            json.dumps(
+                {
+                    "converged": rep.converged,
+                    "iterations": len(rep.iterations),
+                    "urup_total": str(rep.final_metrics.urup_total),
+                    "f1_adj": str(rep.final_metrics.f1_adj),
+                    "report_sha256": rep.report_sha256,
+                },
+                indent=2,
+            )
+        )
+        return 0 if rep.converged else 1
+    if args.command == "hash-tree":
+        print(json.dumps(hash_directory_tree(args.path), indent=2))
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
