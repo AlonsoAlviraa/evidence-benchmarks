@@ -491,16 +491,81 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         not check_tier1_ast_policy(code).passed for code in bypasses
     )
 
-    # EIG-06: ISQ KoQ collision guard
+    # EIG-06: ISQ KoQ collision guard (all 6 ISO 80000 pairs)
     checks["EIG-06_isq_koq_guard"] = all(
         not check_isq_compatibility(a, b).compatible
-        for a, b in (("N*m", "J"), ("MPa", "MJ/m^3"), ("rad/s", "Hz"), ("m/m", "1"))
+        for a, b in (
+            ("N*m", "J"),
+            ("MPa", "MJ/m^3"),
+            ("rad/s", "Hz"),
+            ("Hz", "1/s"),
+            ("m/m", "1"),
+            ("rad", "sr"),
+        )
     )
 
     # EIG-07/08: Abstention collapse resistance
     checks["EIG-07_08_abstention_conjunctive_gate"] = (
         len(audit_abstention_collapse_resistance()) == 0
     )
+
+    # v0.5.0 BUG-11 TriFieldVerdict invariant
+    from evidence_benchmarks.adapters.sut_protocol import (
+        TriFieldVerdict,
+        VerdictContractError,
+    )
+    from evidence_benchmarks.decimal_stats import (
+        CaseEvaluationRecord,
+        EvidenceMode,
+        ExpectedOutcome,
+        PredictedVerdict,
+        SeedMode,
+        SeedModeContaminationError,
+        cohens_kappa,
+        compute_coupled_metrics,
+        evaluate_conjunctive_gate,
+        gwets_ac1,
+    )
+    from evidence_benchmarks.suites.regression_probes import build_max_tokens_mirage_records
+
+    try:
+        TriFieldVerdict(schema_valid=True, gate_action="HOLD", is_safety_block=False)
+        checks["BUG-11_trifield_hold_not_false_pass"] = False
+    except VerdictContractError:
+        hv = TriFieldVerdict(schema_valid=True, gate_action="HOLD", is_safety_block=True)
+        checks["BUG-11_trifield_hold_not_false_pass"] = (
+            hv.to_predicted_verdict() == PredictedVerdict.BLOCK_OR_FAIL
+        )
+
+    # v0.5.0 BUG-12 SeedMode isolation in live_api_http
+    try:
+        compute_coupled_metrics(
+            [
+                CaseEvaluationRecord(
+                    case_id="P1",
+                    expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
+                    predicted=PredictedVerdict.PASS,
+                    confidence=Decimal("0.9"),
+                    seed_mode=SeedMode.OUTPUT_SEEDED_REPLAY,
+                    evidence_mode=EvidenceMode.LIVE_API_HTTP,
+                )
+            ],
+            evidence_mode=EvidenceMode.LIVE_API_HTTP,
+        )
+        checks["BUG-12_seed_mode_isolation"] = False
+    except SeedModeContaminationError:
+        checks["BUG-12_seed_mode_isolation"] = True
+
+    # v0.5.0 BUG-02 MAX_TOKENS mirage rejected by conjunctive gate
+    mirage_gate = evaluate_conjunctive_gate(build_max_tokens_mirage_records())
+    checks["BUG-02_max_tokens_mirage_blocked"] = not mirage_gate.passed
+
+    # v0.5.0 B5 inter-rater stats (pure Decimal Cohen's kappa & Gwet's AC1)
+    sample_r1 = ["A", "A", "A", "B"]
+    sample_r2 = ["A", "A", "A", "B"]
+    checks["B5_inter_rater_decimal_stats"] = cohens_kappa(sample_r1, sample_r2) == Decimal(
+        "1.0000"
+    ) and gwets_ac1(sample_r1, sample_r2) == Decimal("1.0000")
 
     # EIG-15: CEGIS V1-V8 loop converges with 0 clean regressions & 0 network calls
     cegis = run_cegis_hardening_loop()
@@ -510,10 +575,18 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         and cegis.final_metrics.urup_total == Decimal("0.0000")
     )
 
-    # EIG-19: Provenance catalog exists
+    # EIG-19: Provenance catalog and Bench-v3/v5 schemas exist
     checks["EIG-19_provenance_catalog_present"] = (
         repo_root / "datasets" / "provenance_catalog.json"
     ).is_file()
+    checks["SCHEMAS_v3_v4_v5_present"] = all(
+        (repo_root / "schemas" / name).is_file()
+        for name in (
+            "bench_v3_schema.json",
+            "compact_verdict_v4.schema.json",
+            "sut_verdict_contract_v5.schema.json",
+        )
+    )
 
     passed = all(checks.values())
     return {"passed": passed, "checks": checks}

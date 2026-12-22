@@ -25,11 +25,19 @@ uv run ebench run-all
 
 ## Structure
 
-- `src/evidence_benchmarks/decimal_stats.py` — Pure-`Decimal` coupled anti-Goodhart metrics & exact binomial CIs.
-- `src/evidence_benchmarks/isq_units.py` — Strict ISQ Kind-of-Quantity dimensional & semantic unit validator.
+- `src/evidence_benchmarks/decimal_stats.py` — Pure-`Decimal` coupled anti-Goodhart metrics, exact binomial CIs, `SeedMode`/`EvidenceMode`/`FailureCause` isolation (`BUG-02`/`BUG-12`), `compare_paired_arms()` (`CrossModeComparisonError`), `cohens_kappa()`, and `gwets_ac1()`.
+- `src/evidence_benchmarks/adapters/sut_protocol.py` — Black-box SUT protocol and `TriFieldVerdict` (`BUG-11`: separates schema validity from safety blocks).
+- `src/evidence_benchmarks/live_external_audit.py` — Budget-capped (`BudgetLedger`) live external auditor with `MODEL_CATALOG`, `preflight_check_model()`, `build_generation_request()`, `thoughts_tokens` tracking, bounded retry (`max_retries=1`), and offline `replay_historical_audit_summary()`.
+- `src/evidence_benchmarks/isq_units.py` — Strict ISQ Kind-of-Quantity dimensional & semantic unit validator (all 6 ISO 80000 collisions).
 - `src/evidence_benchmarks/provenance.py` — RFC-8785 JCS canonicalization (rejects floats) & SHA-256 dataset/holdout freeze verification.
-- `src/evidence_benchmarks/integrity_auditor.py` — Meta-auditor for benchmark datasets & harnesses.
-- `src/evidence_benchmarks/cegis_redteam.py` — Adversarial CEGIS specification-refinement loop (`V1`–`V5`).
-- `src/evidence_benchmarks/oracle_contract.py` — Subprocess-isolated `EvalOracleContract` with metamorphic & differential gates.
-- `src/evidence_benchmarks/suites/` — Independent `B1` (structural stress), `B2` (EASA/FAA traceability), `B3` (document extraction), and `B4` (solver/FEM delta) benchmark suites.
-- `docs/` — Comparative survey of 2024–2026 benchmarks, Goodhart exploit taxonomy, and `UNHACKABLE_EVAL_SPEC`.
+- `src/evidence_benchmarks/integrity_auditor.py` — Meta-auditor for benchmark datasets & harnesses (`GAP-02` AST static analyzer fix, `ORACLE-002`, `NUMORACLE-002`).
+- `src/evidence_benchmarks/cegis_redteam.py` — Adversarial CEGIS specification-refinement loop (`V1`–`V8`).
+- `src/evidence_benchmarks/oracle_contract.py` — Subprocess-isolated `EvalOracleContract` with metamorphic & differential gates + `run_eig_20_checklist()`.
+- `src/evidence_benchmarks/suites/` — `B1`–`B4`, `e2e_full_flow.py`, and `regression_probes.py` (Run 1 & Run 2 live failure probes).
+- `schemas/` — `bench_v2_schema.json`, `bench_v3_schema.json`, `compact_verdict_v4.schema.json`, and `sut_verdict_contract_v5.schema.json`.
+- `docs/` — Comparative survey, Goodhart exploit taxonomy, `UNHACKABLE_EVAL_SPEC`, and `B5_INDUSTRIAL_AEROSPACE_SPEC_v0_6_0.md`.
+
+## Status (`v0.5.0`)
+
+- Offline CI suite (`ruff`, `check_repo_integrity.py`, `pytest`, `ebench verify-eig`, `ebench audit-repo tools`, `ebench replay-audit`).
+- `This tool assists a human reviewer. It does not determine compliance.`

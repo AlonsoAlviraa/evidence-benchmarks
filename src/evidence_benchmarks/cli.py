@@ -13,6 +13,7 @@ from evidence_benchmarks.integrity_auditor import (
     audit_runner_source_code,
     run_full_benchmark_audit,
 )
+from evidence_benchmarks.live_external_audit import replay_historical_audit_summary
 from evidence_benchmarks.oracle_contract import run_eig_20_checklist
 from evidence_benchmarks.provenance import hash_directory_tree, sha256_file, sha256_jcs
 from evidence_benchmarks.suites.b1_structural import (
@@ -21,6 +22,10 @@ from evidence_benchmarks.suites.b1_structural import (
 )
 from evidence_benchmarks.suites.b2_traceability import generate_b2_dataset
 from evidence_benchmarks.suites.e2e_full_flow import run_e2e_full_flow_benchmark
+from evidence_benchmarks.suites.regression_probes import (
+    generate_regression_probes,
+    regression_probes_digest,
+)
 
 
 def _cmd_audit_repo(target_dir: Path) -> int:
@@ -74,6 +79,7 @@ def _cmd_run_all() -> int:
     b2_audit = run_full_benchmark_audit(b2, min_per_category=35)
 
     cegis = run_cegis_hardening_loop()
+    probes = generate_regression_probes()
 
     summary = {
         "disclaimer": (
@@ -91,6 +97,10 @@ def _cmd_run_all() -> int:
             "total_cases": len(b2),
             "audit_passed": b2_audit.passed,
             "audit_sha256": b2_audit.report_sha256,
+        },
+        "regression_probes": {
+            "total_probes": len(probes),
+            "digest_sha256": regression_probes_digest(),
         },
         "cegis": {
             "converged": cegis.converged,
@@ -117,6 +127,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("run-all", help="Run B1/B2 integrity audits and offline CEGIS hardening loop.")
     sub.add_parser("cegis", help="Run the offline CEGIS adversarial hardening loop.")
     sub.add_parser("verify-eig", help="Run automatable EIG-01..EIG-20 Eval Integrity Gates.")
+    sub.add_parser(
+        "replay-audit",
+        help="Offline deterministic replay/reconciliation of verified Run 1 & Run 2 audit traces.",
+    )
     p_audit = sub.add_parser("audit-repo", help="Read-only static audit of a benchmark directory.")
     p_audit.add_argument("target", type=Path)
     p_exp = sub.add_parser("export-manifests", help="Export Bench-v2 manifests + SHA256SUMS.txt.")
@@ -134,6 +148,9 @@ def main(argv: list[str] | None = None) -> int:
         res = run_eig_20_checklist(Path(__file__).resolve().parent.parent.parent)
         print(json.dumps(res, indent=2))
         return 0 if res["passed"] else 1
+    if args.command == "replay-audit":
+        print(json.dumps(replay_historical_audit_summary(), indent=2))
+        return 0
     if args.command == "audit-repo":
         return _cmd_audit_repo(args.target)
     if args.command == "export-manifests":

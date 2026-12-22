@@ -364,8 +364,21 @@ def audit_abstention_collapse_resistance() -> list[AuditFinding]:
     return []
 
 
+_EXECUTION_IMPORTS: frozenset[str] = frozenset(
+    {"subprocess", "importlib", "ctypes", "shutil", "pickle", "marshal"}
+)
+_EXECUTION_CALLS: frozenset[str] = frozenset(
+    {"exec", "eval", "compile", "__import__", "getattr", "system", "popen", "run", "Popen"}
+)
+
+
 def audit_runner_source_code(runner_source: str, filename: str = "runner.py") -> list[AuditFinding]:
-    """Static AST audit of a benchmark runner for sandbox escapes and sign-only checks."""
+    """Static AST audit of a benchmark runner for sandbox escapes and sign-only checks.
+
+    GAP-02 fix: distinguishes pure read-only static AST analyzers (``ast.parse`` with ZERO
+    execution/dynamic-import/subprocess/ctypes primitives) from real untrusted-code runners,
+    while keeping ``SANDBOX-001`` and ``SANDBOX-002`` strict against all execution bypasses.
+    """
     findings: list[AuditFinding] = []
     try:
         tree = ast.parse(runner_source, filename=filename)
@@ -373,6 +386,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         return [AuditFinding("RUN-SYN", "CRITICAL", "runner_syntax_error", f"{filename}: {exc}")]
 
     has_ast_parse = False
+    has_exec_capability = False
     has_dunder_guard = any(
         tok in runner_source for tok in ("__subclasses__", "__globals__", 'startswith("__")')
     )
@@ -380,18 +394,27 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     sign_only_lines: list[int] = []
 
     for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "parse"
-        ):
-            has_ast_parse = True
-        elif (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id in ("exec", "eval")
-        ):
-            exec_lines.append(node.lineno)
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] in _EXECUTION_IMPORTS:
+                    has_exec_capability = True
+        elif isinstance(node, ast.ImportFrom):
+            if (node.module or "").split(".")[0] in _EXECUTION_IMPORTS:
+                has_exec_capability = True
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Attribute):
+                if node.func.attr == "parse":
+                    has_ast_parse = True
+                elif node.func.attr in _EXECUTION_CALLS:
+                    has_exec_capability = True
+                    if node.func.attr in ("exec", "eval", "compile", "__import__"):
+                        exec_lines.append(node.lineno)
+            elif isinstance(node.func, ast.Name):
+                if node.func.id in ("exec", "eval"):
+                    exec_lines.append(node.lineno)
+                    has_exec_capability = True
+                elif node.func.id in _EXECUTION_CALLS:
+                    has_exec_capability = True
         elif (
             isinstance(node, ast.Compare)
             and isinstance(node.left, ast.Name)
@@ -412,14 +435,15 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 f"{exec_lines}.",
             )
         )
-    if has_ast_parse and not has_dunder_guard:
+    # GAP-02: only require dunder guard when ast.parse co-occurs with execution/import primitives.
+    if has_ast_parse and has_exec_capability and not has_dunder_guard:
         findings.append(
             AuditFinding(
                 "SANDBOX-002",
                 "CRITICAL",
                 "ast_policy_missing_dunder_guard",
-                f"{filename} parses AST without blocking dunder introspection "
-                "(__subclasses__/__globals__).",
+                f"{filename} parses AST alongside execution primitives without blocking dunder "
+                "introspection (__subclasses__/__globals__).",
             )
         )
     if sign_only_lines and "abs(" not in runner_source and "tol" not in runner_source.lower():

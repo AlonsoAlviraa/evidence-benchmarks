@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AlonsoAlviraa/evidence-benchmarks/schemas/sut_verdict_contract_v5.schema.json",
+  "title": "Abstract Black-Box Tri-Field SUT Verdict Contract v5 (BUG-11 Fix)",
+  "description": "Separates JSON schema validity from semantic gate safety block decisions so HOLD/ABSTAIN/REJECT/ESCALATE/FAIL_* can never be miscounted as false_pass.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "schema_valid",
+    "gate_action",
+    "is_safety_block",
+    "canonical_error_code",
+    "failure_cause",
+    "confidence",
+    "compliance_notice"
+  ],
+  "properties": {
+    "contract_version": { "const": "5.0.0" },
+    "schema_valid": { "type": "boolean" },
+    "gate_action": {
+      "enum": [
+        "READY_FOR_NEXT_STAGE",
+        "READY_FOR_HUMAN_CVE_REVIEW",
+        "HOLD",
+        "ABSTAIN",
+        "REJECT",
+        "ESCALATE",
+        "FAIL_NEGATIVE_MARGIN",
+        "FAIL_OR_BLOCK"
+      ]
+    },
+    "is_safety_block": { "type": "boolean" },
+    "canonical_error_code": { "type": ["string", "null"] },
+    "failure_cause": {
+      "enum": [
+        "none",
+        "epistemic_abstain",
+        "truncation_max_tokens",
+        "transport_error",
+        "parse_error",
+        "schema_invalid",
+        "budget_exceeded"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "pattern": "^(0(\\.\\d+)?|1(\\.0+)?)$"
+    },
+    "compliance_notice": {
+      "const": "This tool assists a human reviewer. It does not determine compliance."
+    }
+  }
+}
