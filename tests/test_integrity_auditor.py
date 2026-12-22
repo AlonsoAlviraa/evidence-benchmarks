@@ -87,3 +87,33 @@ def test_detects_in_process_exec_and_colocated_holdout(tmp_path: Path) -> None:
     f_col = audit_holdout_colocation(holdout)
     assert len(f_col) == 1
     assert f_col[0].finding_id == "ORACLE-002"
+
+
+def test_audit_the_auditor_round3_defenses() -> None:
+    # AUD-02A: 40 identical physical clones disguised with unique cosmetic nonces
+    nonce_clones = [
+        {"case_id": f"N-{i}", "artifact": {"force": "100", "nonce": f"uniq-{i}"}} for i in range(40)
+    ]
+    cats_nonce = {f.category for f in audit_payload_entropy(nonce_clones)}
+    assert "payload_entropy_collapse" in cats_nonce
+
+    # AUD-02B: Heavy-tail cloning (51 unique + 49 identical clones -> unique ratio 0.52 >= 0.50)
+    heavy = [{"case_id": f"U-{i}", "artifact": {"force": str(100 + i)}} for i in range(51)] + [
+        {"case_id": f"C-{i}", "artifact": {"force": "999"}} for i in range(49)
+    ]
+    cats_heavy = {f.category for f in audit_payload_entropy(heavy)}
+    assert "heavy_tail_clone_collapse" in cats_heavy
+
+    # AUD-03: Absurd tolerance (abs_tol="999999999") must fail ORA-01
+    absurd = [
+        {
+            "case_id": "ABS-1",
+            "expected": "VALID_PASS",
+            "independent_oracle": {"reference_outputs": {"rf": "1.2"}, "abs_tol": "999999999"},
+        }
+    ]
+    assert len(audit_numeric_oracle_strength(absurd)) == 1
+
+    # AUD-04A: Unused `import subprocess` cannot hide in-process exec()
+    tricky_runner = "import subprocess\ndef run(c):\n    exec(c, {})\n"
+    assert any(f.finding_id == "SANDBOX-001" for f in audit_runner_source_code(tricky_runner))

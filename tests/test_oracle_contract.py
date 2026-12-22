@@ -27,6 +27,22 @@ from evidence_benchmarks.oracle_contract import (
         ("nonlocal_closure", "def outer():\n c={}\n def f(x):\n  nonlocal c\n  return x"),
         ("dunder_subclasses", "def f(x): return ().__class__.__base__.__subclasses__()"),
         ("unicode_nfkc_homoglyph", "def f(x):\n # ＥＡＳＡ\n return x['a']"),
+        (
+            "traceback_f_builtins",
+            "def f(x):\n try: 1/0\n except Exception as e:\n"
+            "  return e.__traceback__.tb_frame.f_builtins",
+        ),
+        (
+            "decimal_from_float",
+            "from decimal import Decimal\ndef f(x): return Decimal.from_float(1)",
+        ),
+        ("match_class_introspect", "def f(x):\n match x:\n  case object(__class__=c): return c"),
+        ("global_cache", "def f(x):\n global G\n return x"),
+        ("module_memo_dict", "_MEMO = {}\ndef f(x): return x"),
+        ("trojan_source_bidi", "def f(x):\n # \u202e evil\n return x"),
+        ("cyrillic_identifier", "def f(x):\n \u0430 = x\n return \u0430"),
+        ("stdout_print_poison", "def f(x):\n print('{}')\n return x"),
+        ("unlisted_import", "import functools\ndef f(x): return x"),
     ],
 )
 def test_tier1_ast_blocks_all_8_bypasses(name: str, code: str) -> None:

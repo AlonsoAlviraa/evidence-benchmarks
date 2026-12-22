@@ -106,12 +106,31 @@ def compute_cramers_v(
     return min(Decimal("1"), v_sq.sqrt()).quantize(Decimal("0.0001"))
 
 
+COSMETIC_KEYS: frozenset[str] = frozenset(
+    {"nonce", "uuid", "timestamp", "request_id", "seed", "trace_id"}
+)
+
+
+def _strip_cosmetic_keys(obj: Any) -> Any:
+    """Recursively strip cosmetic nonce/timestamp keys so clones cannot fake entropy (AUD-02A)."""
+    if isinstance(obj, Mapping):
+        return {
+            k: _strip_cosmetic_keys(v)
+            for k, v in obj.items()
+            if str(k).lower() not in COSMETIC_KEYS
+        }
+    if isinstance(obj, list):
+        return [_strip_cosmetic_keys(x) for x in obj]
+    return obj
+
+
 def audit_payload_entropy(
     cases: Sequence[Mapping[str, Any]],
     min_unique_ratio: Decimal = Decimal("0.50"),
+    min_simpson_ratio: Decimal = Decimal("0.35"),
     max_cramers_v: Decimal = Decimal("0.35"),
 ) -> list[AuditFinding]:
-    """Detect pseudo-replication (entropy collapse) and split/method parity coupling."""
+    """Detect pseudo-replication, heavy-tail cloning (Simpson N_eff), and split/method coupling."""
     findings: list[AuditFinding] = []
     n = len(cases)
     if n == 0:
@@ -120,24 +139,40 @@ def audit_payload_entropy(
         )
         return findings
 
-    hashes: set[str] = set()
+    hash_counts: Counter[str] = Counter()
     split_methods: dict[str, set[str]] = {}
     for c in cases:
-        payload = c.get("artifact", c.get("inputs", c))
-        hashes.add(sha256_jcs(payload))
+        payload = _strip_cosmetic_keys(c.get("artifact", c.get("inputs", c)))
+        hash_counts[sha256_jcs(payload)] += 1
         split = str(c.get("split", "default"))
         method = str(c.get("method_id", c.get("category", "unknown")))
         split_methods.setdefault(split, set()).add(method)
 
-    unique_ratio = Decimal(len(hashes)) / Decimal(n)
+    unique_ratio = Decimal(len(hash_counts)) / Decimal(n)
     if unique_ratio < min_unique_ratio:
         findings.append(
             AuditFinding(
                 "ENT-01",
                 "CRITICAL",
                 "payload_entropy_collapse",
-                f"Only {len(hashes)}/{n} unique payloads "
+                f"Only {len(hash_counts)}/{n} unique physical payloads "
                 f"(ratio={unique_ratio:.4f} < {min_unique_ratio}).",
+            )
+        )
+
+    # Simpson effective diversity N_eff = 1 / sum(p_i^2) defeats heavy-tail cloning (AUD-02B)
+    n_d = Decimal(n)
+    sum_p2 = sum((Decimal(cnt) / n_d) ** 2 for cnt in hash_counts.values())
+    n_eff = (Decimal("1") / sum_p2) if sum_p2 > 0 else Decimal("0")
+    simpson_ratio = (n_eff / n_d).quantize(Decimal("0.0001"))
+    if simpson_ratio < min_simpson_ratio:
+        findings.append(
+            AuditFinding(
+                "ENT-04",
+                "HIGH",
+                "heavy_tail_clone_collapse",
+                f"Simpson effective diversity N_eff={n_eff:.2f}/{n} "
+                f"(ratio={simpson_ratio} < {min_simpson_ratio}).",
             )
         )
 
@@ -210,7 +245,7 @@ def audit_oracle_leakage(cases: Sequence[Mapping[str, Any]]) -> list[AuditFindin
 
 
 def audit_numeric_oracle_strength(cases: Sequence[Mapping[str, Any]]) -> list[AuditFinding]:
-    """Verify VALID_PASS numeric cases enforce an independent reference value and tolerance."""
+    """Verify VALID_PASS numeric cases enforce bounded independent reference tolerances (AUD-03)."""
     weak = 0
     for c in cases:
         if c.get("expected") != ExpectedOutcome.VALID_PASS.value:
@@ -220,8 +255,20 @@ def audit_numeric_oracle_strength(cases: Sequence[Mapping[str, Any]]) -> list[Au
             weak += 1
             continue
         has_ref = "reference_outputs" in oracle and bool(oracle["reference_outputs"])
-        has_tol = "abs_tol" in oracle or "rel_tol" in oracle
-        if not (has_ref and has_tol):
+        tol_ok = False
+        if "rel_tol" in oracle and oracle["rel_tol"] is not None:
+            try:
+                rt = Decimal(str(oracle["rel_tol"]))
+                tol_ok = Decimal("0") <= rt < Decimal("0.20")
+            except Exception:
+                tol_ok = False
+        elif "abs_tol" in oracle and oracle["abs_tol"] is not None:
+            try:
+                at = Decimal(str(oracle["abs_tol"]))
+                tol_ok = Decimal("0") <= at < Decimal("1000")
+            except Exception:
+                tol_ok = False
+        if not (has_ref and tol_ok):
             weak += 1
     if weak > 0:
         return [
@@ -229,8 +276,7 @@ def audit_numeric_oracle_strength(cases: Sequence[Mapping[str, Any]]) -> list[Au
                 "ORA-01",
                 "CRITICAL",
                 "missing_independent_numeric_oracle",
-                f"{weak} VALID_PASS cases lack independent reference outputs "
-                "and explicit tolerances.",
+                f"{weak} VALID_PASS cases lack bounded independent reference outputs/tolerances.",
             )
         ]
     return []
@@ -326,7 +372,6 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     except SyntaxError as exc:
         return [AuditFinding("RUN-SYN", "CRITICAL", "runner_syntax_error", f"{filename}: {exc}")]
 
-    has_subprocess = False
     has_ast_parse = False
     has_dunder_guard = any(
         tok in runner_source for tok in ("__subclasses__", "__globals__", 'startswith("__")')
@@ -335,12 +380,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     sign_only_lines: list[int] = []
 
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            if any(a.name.split(".")[0] == "subprocess" for a in node.names):
-                has_subprocess = True
-        elif isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "subprocess":
-            has_subprocess = True
-        elif (
+        if (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
             and node.func.attr == "parse"
@@ -361,14 +401,15 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         ):
             sign_only_lines.append(node.lineno)
 
-    if exec_lines and not has_subprocess:
+    # Flag in-process exec/eval unconditionally (unused `import subprocess` cannot hide it: AUD-04A)
+    if exec_lines:
         findings.append(
             AuditFinding(
                 "SANDBOX-001",
                 "CRITICAL",
                 "in_process_exec_without_subprocess",
                 f"{filename} executes untrusted code in-process via exec/eval at lines "
-                f"{exec_lines} without subprocess isolation.",
+                f"{exec_lines}.",
             )
         )
     if has_ast_parse and not has_dunder_guard:

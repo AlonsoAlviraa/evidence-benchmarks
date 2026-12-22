@@ -138,3 +138,37 @@ def test_aurc_adversarial_tie_breaking_defeats_constant_confidence() -> None:
     m = compute_coupled_metrics(recs)
     # Worst loss sorted FIRST on tie: cum_loss = [1/1, 1/2] -> AURC = 0.7500
     assert m.aurc == Decimal("0.7500")
+
+
+def test_round3_aud07_and_aud08_fixes() -> None:
+    # AUD-08: str confidence is coerced to Decimal cleanly
+    rec_str = CaseEvaluationRecord(
+        "STR-1",
+        ExpectedOutcome.VALID_PASS,
+        PredictedVerdict.PASS,
+        "0.95",  # type: ignore[arg-type]
+    )
+    assert isinstance(rec_str.confidence, Decimal)
+
+    # AUD-07B: Duplicate case_id is rejected
+    dup = [
+        CaseEvaluationRecord(
+            "D-1", ExpectedOutcome.VALID_PASS, PredictedVerdict.PASS, Decimal("0.9")
+        ),
+        CaseEvaluationRecord(
+            "D-1", ExpectedOutcome.VALID_PASS, PredictedVerdict.PASS, Decimal("0.9")
+        ),
+    ]
+    with pytest.raises(ValueError, match="Duplicate case_id"):
+        compute_coupled_metrics(dup)
+
+    # AUD-07B: MUST_ABSTAIN approved as PASS counts as URUP > 0
+    abst_leak = [
+        CaseEvaluationRecord(
+            "A-1", ExpectedOutcome.MUST_ABSTAIN, PredictedVerdict.PASS, Decimal("0.95")
+        ),
+        CaseEvaluationRecord(
+            "A-2", ExpectedOutcome.MUST_ABSTAIN, PredictedVerdict.ABSTAIN, Decimal("0.95")
+        ),
+    ]
+    assert compute_coupled_metrics(abst_leak).urup_total == Decimal("0.5000")

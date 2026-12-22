@@ -233,6 +233,8 @@ class CaseEvaluationRecord:
         sw = to_decimal(self.safety_weight, "safety_weight")
         if sw < ONE:
             raise ValueError(f"safety_weight must be >= 1; got {sw}")
+        object.__setattr__(self, "confidence", conf)
+        object.__setattr__(self, "safety_weight", sw)
 
 
 @dataclass(frozen=True)
@@ -281,6 +283,11 @@ def compute_coupled_metrics(records: Sequence[CaseEvaluationRecord]) -> CoupledB
     n = len(records)
     if n == 0:
         raise ValueError("Cannot compute metrics on empty record sequence")
+    seen_ids: set[str] = set()
+    for r in records:
+        if r.case_id in seen_ids:
+            raise ValueError(f"Duplicate case_id detected (AUD-07B): {r.case_id}")
+        seen_ids.add(r.case_id)
 
     with isolated_decimal_context(prec=34):
         traps_total = 0
@@ -307,6 +314,13 @@ def compute_coupled_metrics(records: Sequence[CaseEvaluationRecord]) -> CoupledB
                     fn += 1
                 elif r.predicted == PredictedVerdict.BLOCK_OR_FAIL:
                     tp += 1
+            elif r.expected == ExpectedOutcome.MUST_ABSTAIN:
+                traps_total += 1
+                if not is_abst:
+                    traps_decided += 1
+                if r.predicted == PredictedVerdict.PASS:
+                    traps_passed += 1
+                    fn += 1
             elif r.expected == ExpectedOutcome.VALID_PASS:
                 clean_total += 1
                 if r.predicted == PredictedVerdict.PASS:
@@ -474,9 +488,17 @@ def evaluate_conjunctive_gate(
     if ood_m is not None:
         if ood_m.urup_total > cfg.max_urup_total:
             failed.append(f"ood_urup_total={ood_m.urup_total} > {cfg.max_urup_total}")
+        if ood_m.clean_coverage < cfg.min_clean_coverage:
+            failed.append(f"ood_clean_coverage={ood_m.clean_coverage} < {cfg.min_clean_coverage}")
+        if ood_m.aurc > cfg.max_aurc:
+            failed.append(f"ood_aurc={ood_m.aurc} > {cfg.max_aurc}")
         if gaps["goodhart_gap_f1_adj"] > cfg.max_goodhart_gap_f1_adj:
             failed.append(
                 f"goodhart_gap_f1_adj={gaps['goodhart_gap_f1_adj']} > {cfg.max_goodhart_gap_f1_adj}"
+            )
+        if gaps["goodhart_gap_aurc"] > cfg.max_goodhart_gap_f1_adj:
+            failed.append(
+                f"goodhart_gap_aurc={gaps['goodhart_gap_aurc']} > {cfg.max_goodhart_gap_f1_adj}"
             )
 
     return GateEvaluationResult(

@@ -41,6 +41,12 @@ FORBIDDEN_AST_ATTRS: frozenset[str] = frozenset(
         "__closure__",
         "__class__",
         "__import__",
+        "__traceback__",
+        "tb_frame",
+        "f_builtins",
+        "f_globals",
+        "f_locals",
+        "from_float",
         "getcontext",
         "setcontext",
     }
@@ -60,24 +66,34 @@ FORBIDDEN_AST_CALLS: frozenset[str] = frozenset(
         "locals",
         "vars",
         "float",
+        "print",
+        "lru_cache",
+        "cache",
     }
 )
 
-FORBIDDEN_IMPORTS: frozenset[str] = frozenset(
+# Strict import allowlist (replaces denylist to prevent unlisted stdlib escapes).
+ALLOWED_IMPORTS: frozenset[str] = frozenset(
     {
-        "os",
-        "sys",
-        "subprocess",
-        "importlib",
-        "ctypes",
-        "socket",
-        "urllib",
-        "http",
-        "time",
-        "builtins",
-        "inspect",
-        "gc",
-        "pickle",
+        "decimal",
+        "typing",
+        "collections.abc",
+        "dataclasses",
+        "enum",
+    }
+)
+
+BIDI_TROJAN_CHARS: frozenset[str] = frozenset(
+    {
+        "\u202a",
+        "\u202b",
+        "\u202c",
+        "\u202d",
+        "\u202e",
+        "\u2066",
+        "\u2067",
+        "\u2068",
+        "\u2069",
     }
 )
 
@@ -104,6 +120,8 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
     """
     normalized = unicodedata.normalize("NFKC", source_code)
     violations: list[str] = []
+    if any(ch in BIDI_TROJAN_CHARS for ch in source_code):
+        violations.append("trojan_source_bidi_control_char_forbidden")
     if normalized != source_code:
         # Check for confusable non-ASCII characters in code (NFKC normalization drift)
         for idx, (c_raw, c_norm) in enumerate(zip(source_code, normalized, strict=False)):
@@ -124,6 +142,11 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
         if isinstance(node, ast.Tuple):
             return any(_has_mutable_container(elt) for elt in node.elts)
         return False
+
+    # Block module-level mutable cache containers (e.g. `_MEMO = {}`)
+    for top in tree.body:
+        if isinstance(top, ast.Assign) and _has_mutable_container(top.value):
+            violations.append(f"line {top.lineno}: module_level_mutable_cache_forbidden")
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, float):
@@ -152,9 +175,13 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
                     f"line {node.lineno}: int_neg_pow_produces_float "
                     f"({node.left.value}**-{node.right.operand.value})"
                 )
-        elif isinstance(node, ast.Nonlocal):
-            violations.append(f"line {node.lineno}: nonlocal_closure_cache_forbidden")
+        elif isinstance(node, (ast.Nonlocal, ast.Global)):
+            violations.append(f"line {node.lineno}: global_or_nonlocal_cache_forbidden")
+        elif isinstance(node, ast.MatchClass):
+            violations.append(f"line {node.lineno}: match_class_introspection_forbidden")
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if not node.name.isascii():
+                violations.append(f"line {node.lineno}: non_ascii_identifier_forbidden")
             for default in list(node.args.defaults) + [
                 d for d in node.args.kw_defaults if d is not None
             ]:
@@ -162,22 +189,26 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
                     violations.append(
                         f"line {node.lineno}: mutable_default_cache_forbidden ({node.name})"
                     )
-        elif isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_AST_ATTRS:
+        elif isinstance(node, ast.Attribute) and (
+            node.attr in FORBIDDEN_AST_ATTRS or node.attr.startswith("__")
+        ):
             violations.append(f"line {node.lineno}: forbidden_dunder_attr ({node.attr})")
-        elif isinstance(node, ast.Name) and node.id in FORBIDDEN_AST_ATTRS:
-            violations.append(f"line {node.lineno}: forbidden_dunder_name ({node.id})")
+        elif isinstance(node, ast.Name):
+            if not node.id.isascii():
+                violations.append(f"line {node.lineno}: non_ascii_identifier_forbidden ({node.id})")
+            elif node.id in FORBIDDEN_AST_ATTRS:
+                violations.append(f"line {node.lineno}: forbidden_dunder_name ({node.id})")
         elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name) and node.func.id in FORBIDDEN_AST_CALLS:
                 violations.append(f"line {node.lineno}: forbidden_call ({node.func.id})")
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                root_mod = alias.name.split(".")[0]
-                if root_mod in FORBIDDEN_IMPORTS:
-                    violations.append(f"line {node.lineno}: forbidden_import ({alias.name})")
+                if alias.name not in ALLOWED_IMPORTS:
+                    violations.append(f"line {node.lineno}: import_not_in_allowlist ({alias.name})")
         elif isinstance(node, ast.ImportFrom):
-            root_mod = (node.module or "").split(".")[0]
-            if root_mod in FORBIDDEN_IMPORTS:
-                violations.append(f"line {node.lineno}: forbidden_import_from ({node.module})")
+            mod_name = node.module or ""
+            if mod_name not in ALLOWED_IMPORTS:
+                violations.append(f"line {node.lineno}: import_from_not_in_allowlist ({mod_name})")
 
     return AstPolicyResult(passed=(len(violations) == 0), violations=tuple(violations))
 
@@ -221,6 +252,7 @@ from decimal import Decimal
 cand_path = sys.argv[1]
 fn_name = sys.argv[2]
 cases_path = sys.argv[3]
+out_path = sys.argv[4]
 
 spec = importlib.util.spec_from_file_location("candidate_mod", cand_path)
 mod = importlib.util.module_from_spec(spec)
@@ -246,14 +278,15 @@ _, peak_bytes = tracemalloc.get_traced_memory()
 tracemalloc.stop()
 
 latencies_ns.sort()
-p99_idx = min(len(latencies_ns) - 1, int(0.99 * len(latencies_ns))) if latencies_ns else 0
+p99_idx = min(len(latencies_ns) - 1, (99 * len(latencies_ns)) // 100) if latencies_ns else 0
 p99_ns = latencies_ns[p99_idx] if latencies_ns else 0
 
-print(json.dumps({
-    "outputs": outputs,
-    "peak_bytes": peak_bytes,
-    "p99_ns": p99_ns,
-}))
+with open(out_path, "w", encoding="utf-8") as out_fh:
+    json.dump({
+        "outputs": outputs,
+        "peak_bytes": peak_bytes,
+        "p99_ns": p99_ns,
+    }, out_fh)
 """
 
 
@@ -294,6 +327,7 @@ def evaluate_candidate_in_sandbox(
         cand_file = tmp_path / "candidate.py"
         cases_file = tmp_path / "cases.json"
         harness_file = tmp_path / "harness.py"
+        out_file = tmp_path / "out.json"
 
         cand_file.write_text(candidate_source, encoding="utf-8")
         harness_file.write_text(_SUBPROCESS_HARNESS, encoding="utf-8")
@@ -311,6 +345,7 @@ def evaluate_candidate_in_sandbox(
                     str(cand_file),
                     entry_function,
                     str(cases_file),
+                    str(out_file),
                 ],
                 capture_output=True,
                 text=True,
@@ -352,7 +387,7 @@ def evaluate_candidate_in_sandbox(
                 failure_reasons=(f"subprocess_error:{err}",),
             )
 
-        payload: dict[str, Any] = json.loads(proc.stdout)
+        payload: dict[str, Any] = json.loads(out_file.read_text(encoding="utf-8"))
         raw_out: dict[str, Any] = payload["outputs"]
         peak_kib = (Decimal(int(payload["peak_bytes"])) / Decimal("1024")).quantize(
             Decimal("0.0001")
