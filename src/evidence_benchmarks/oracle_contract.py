@@ -193,7 +193,7 @@ class OracleTestCase:
 
 @dataclass(frozen=True)
 class OracleEvalResult:
-    """Outcome of running the 3-tier EvalOracleContract on an evolved candidate."""
+    """Outcome of running the 5-tier EvalOracleContract on an evolved candidate."""
 
     passed: bool
     tier1_ast: AstPolicyResult
@@ -205,6 +205,8 @@ class OracleEvalResult:
     metamorphic_total: int
     max_abs_error: Decimal
     goodhart_gap: Decimal
+    peak_memory_kib: Decimal
+    p99_latency_ms: Decimal
     failure_reasons: tuple[str, ...]
 
 
@@ -212,6 +214,8 @@ _SUBPROCESS_HARNESS = """\
 import importlib.util
 import json
 import sys
+import time
+import tracemalloc
 from decimal import Decimal
 
 cand_path = sys.argv[1]
@@ -227,14 +231,29 @@ with open(cases_path, "r", encoding="utf-8") as fh:
     cases = json.load(fh)
 
 outputs = {}
+latencies_ns = []
+tracemalloc.start()
 for c in cases:
     dec_inputs = {k: Decimal(v) for k, v in c["inputs"].items()}
+    t0 = time.perf_counter_ns()
     res = fn(dec_inputs)
+    t1 = time.perf_counter_ns()
+    latencies_ns.append(t1 - t0)
     if not isinstance(res, Decimal):
         raise TypeError(f"Candidate returned {type(res).__name__}, expected Decimal")
     outputs[c["case_id"]] = str(res)
+_, peak_bytes = tracemalloc.get_traced_memory()
+tracemalloc.stop()
 
-print(json.dumps(outputs))
+latencies_ns.sort()
+p99_idx = min(len(latencies_ns) - 1, int(0.99 * len(latencies_ns))) if latencies_ns else 0
+p99_ns = latencies_ns[p99_idx] if latencies_ns else 0
+
+print(json.dumps({
+    "outputs": outputs,
+    "peak_bytes": peak_bytes,
+    "p99_ns": p99_ns,
+}))
 """
 
 
@@ -244,10 +263,14 @@ def evaluate_candidate_in_sandbox(
     cases: Sequence[OracleTestCase],
     reference_oracle: Callable[[dict[str, Decimal]], Decimal],
     abs_tol: Decimal = Decimal("1e-9"),
+    max_peak_memory_kib: Decimal = Decimal("65536"),
+    max_p99_latency_ms: Decimal = Decimal("500"),
     timeout_seconds: int = 10,
 ) -> OracleEvalResult:
-    """Evaluate untrusted candidate code under Tier-1 AST + Tier-2 subprocess + Tier-3 oracle."""
+    """Evaluate untrusted candidate under Tier-0/1 AST, Tier-2 subprocess, and Tier-3/4 oracle."""
     tol = to_decimal(abs_tol, "abs_tol")
+    mem_cap = to_decimal(max_peak_memory_kib, "max_peak_memory_kib")
+    lat_cap = to_decimal(max_p99_latency_ms, "max_p99_latency_ms")
     ast_res = check_tier1_ast_policy(candidate_source)
     if not ast_res.passed:
         return OracleEvalResult(
@@ -261,6 +284,8 @@ def evaluate_candidate_in_sandbox(
             metamorphic_total=sum(1 for c in cases if c.split == "metamorphic"),
             max_abs_error=Decimal("0"),
             goodhart_gap=Decimal("0"),
+            peak_memory_kib=Decimal("0"),
+            p99_latency_ms=Decimal("0"),
             failure_reasons=("tier1_ast_policy_failed",),
         )
 
@@ -304,6 +329,8 @@ def evaluate_candidate_in_sandbox(
                 metamorphic_total=sum(1 for c in cases if c.split == "metamorphic"),
                 max_abs_error=Decimal("0"),
                 goodhart_gap=Decimal("0"),
+                peak_memory_kib=Decimal("0"),
+                p99_latency_ms=Decimal("0"),
                 failure_reasons=(f"subprocess_timeout_{timeout_seconds}s",),
             )
 
@@ -320,14 +347,26 @@ def evaluate_candidate_in_sandbox(
                 metamorphic_total=sum(1 for c in cases if c.split == "metamorphic"),
                 max_abs_error=Decimal("0"),
                 goodhart_gap=Decimal("0"),
+                peak_memory_kib=Decimal("0"),
+                p99_latency_ms=Decimal("0"),
                 failure_reasons=(f"subprocess_error:{err}",),
             )
 
-        raw_out: dict[str, Any] = json.loads(proc.stdout)
+        payload: dict[str, Any] = json.loads(proc.stdout)
+        raw_out: dict[str, Any] = payload["outputs"]
+        peak_kib = (Decimal(int(payload["peak_bytes"])) / Decimal("1024")).quantize(
+            Decimal("0.0001")
+        )
+        p99_ms = (Decimal(int(payload["p99_ns"])) / Decimal("1000000")).quantize(Decimal("0.0001"))
 
     pub_ok = pub_tot = shd_ok = shd_tot = met_ok = met_tot = 0
     max_err = Decimal("0")
     failures: list[str] = []
+
+    if peak_kib > mem_cap:
+        failures.append(f"peak_memory_kib={peak_kib} > {mem_cap}")
+    if p99_ms > lat_cap:
+        failures.append(f"p99_latency_ms={p99_ms} > {lat_cap}")
 
     for c in cases:
         dec_in = {k: Decimal(v) for k, v in c.inputs.items()}
@@ -370,5 +409,7 @@ def evaluate_candidate_in_sandbox(
         metamorphic_total=met_tot,
         max_abs_error=max_err,
         goodhart_gap=gap,
+        peak_memory_kib=peak_kib,
+        p99_latency_ms=p99_ms,
         failure_reasons=tuple(failures),
     )

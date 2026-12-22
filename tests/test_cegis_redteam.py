@@ -10,22 +10,23 @@ from evidence_benchmarks.cegis_redteam import run_cegis_hardening_loop
 def test_cegis_loop_converges_monotonically_with_zero_clean_regressions() -> None:
     report = run_cegis_hardening_loop()
     assert report.converged
-    assert len(report.iterations) == 6
-    assert report.iterations[0].exploits_bypassed == 25
+    assert len(report.iterations) == 7
+    assert report.iterations[0].exploits_bypassed == 30
     assert report.iterations[0].exploitability_rate == Decimal("1.0000")
     assert report.iterations[-1].exploits_bypassed == 0
     assert report.iterations[-1].exploitability_rate == Decimal("0.0000")
     assert report.final_metrics.urup_total == Decimal("0.0000")
+    assert report.final_metrics.urup_total_cp95 == (Decimal("0.0000"), Decimal("0.1157"))
     assert report.final_metrics.clean_coverage == Decimal("1.0000")
     assert report.final_metrics.f1_adj == Decimal("1.0000")
     assert report.final_metrics.aurc == Decimal("0.0000")
     assert report.gold_labels_mutated is False
     assert report.sealed_holdout_touched is False
     assert report.network_calls_made == 0
-    assert len(report.quarantined_counterexamples) == 25
+    assert len(report.quarantined_counterexamples) == 30
 
     # Verify strict monotonic decrease in bypassed exploits and 0 clean regressions every step
-    prev = 26
+    prev = 31
     for snap in report.iterations:
         assert snap.exploits_bypassed < prev
         assert snap.clean_regressions == 0

@@ -67,3 +67,5 @@ def compute_rf(inp):
     assert res_ok.public_exact_matches == 2
     assert res_ok.shadow_exact_matches == 2
     assert res_ok.goodhart_gap == Decimal("0.0000")
+    assert res_ok.peak_memory_kib >= Decimal("0")
+    assert res_ok.p99_latency_ms >= Decimal("0")
