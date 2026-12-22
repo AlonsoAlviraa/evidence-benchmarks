@@ -16,6 +16,8 @@ from evidence_benchmarks.isq_units import check_isq_compatibility, convert_quant
         ("MPa", "MJ/m^3"),
         ("rad/s", "Hz"),
         ("Hz", "1/s"),
+        ("m/m", "1"),
+        ("rad", "sr"),
         ("g_limit", "g_ultimate"),
     ],
 )

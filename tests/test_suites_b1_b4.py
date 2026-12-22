@@ -7,11 +7,17 @@ from decimal import Decimal
 from evidence_benchmarks.integrity_auditor import run_full_benchmark_audit
 from evidence_benchmarks.suites.b1_structural import (
     generate_b1_dataset,
+    independent_von_mises_3d,
+    rotate_stress_2d_pythagorean,
     verify_b1_dataset_internal_consistency,
 )
 from evidence_benchmarks.suites.b2_traceability import evaluate_trace_link, generate_b2_dataset
 from evidence_benchmarks.suites.b3_extraction import verify_extracted_field
-from evidence_benchmarks.suites.b4_solver_delta import SolverAuditMetrics, evaluate_b4_solver_gates
+from evidence_benchmarks.suites.b4_solver_delta import (
+    SolverAuditMetrics,
+    evaluate_b4_solver_gates,
+    verify_nafems_target,
+)
 
 
 def test_b1_dataset_passes_meta_audit_and_internal_oracle_consistency() -> None:
@@ -85,3 +91,26 @@ def test_b4_pre_registered_solver_gates() -> None:
     res_bad = evaluate_b4_solver_gates(bad)
     assert not res_bad.passed
     assert len(res_bad.failed_checks) == 6
+
+
+def test_round2_pythagorean_rotation_ocr_hold_and_nafems_targets() -> None:
+    # Exact 3-4-5 Pythagorean rotation preserves 3D Von Mises with zero trig drift
+    sxx, syy, szz, txy = Decimal("210"), Decimal("-60"), Decimal("45"), Decimal("35")
+    vm_orig = independent_von_mises_3d(sxx, syy, szz, txy, Decimal("0"), Decimal("0"))
+    sxx_p, syy_p, txy_p = rotate_stress_2d_pythagorean(sxx, syy, txy)
+    vm_rot = independent_von_mises_3d(sxx_p, syy_p, szz, txy_p, Decimal("0"), Decimal("0"))
+    assert vm_orig == vm_rot
+
+    # Fail-closed UNREADABLE_CELL_HOLD on low OCR confidence
+    doc = "Peak bolt torque is 120 N*m."
+    res_ocr = verify_extracted_field(
+        doc, doc, 0, len(doc), "120", "N*m", "N*m", ocr_confidence="0.80"
+    )
+    assert not res_ocr.valid
+    assert "UNREADABLE_CELL_HOLD" in res_ocr.reason
+
+    # Public NAFEMS TNSB Rev. 3 targets
+    ok_le1, err_le1 = verify_nafems_target("LE1_elliptic_membrane_sy_D", Decimal("92.5"))
+    assert ok_le1 and err_le1 <= Decimal("0.01")
+    ok_bad, _ = verify_nafems_target("LE11_solid_cylinder_sz_A", Decimal("-90.0"))
+    assert not ok_bad

@@ -82,6 +82,27 @@ def independent_von_mises_3d(
         return val.sqrt().quantize(Decimal("0.001"))
 
 
+def rotate_stress_2d_pythagorean(
+    sxx: Decimal,
+    syy: Decimal,
+    txy: Decimal,
+    cos_t: Decimal = Decimal("0.6"),
+    sin_t: Decimal = Decimal("0.8"),
+) -> tuple[Decimal, Decimal, Decimal]:
+    """Exact Pythagorean (3-4-5) in-plane rotation for MP-4 metamorphic invariance.
+
+    Because cos^2 + sin^2 = (3/5)^2 + (4/5)^2 = 1 identically in finite Decimal arithmetic,
+    the rotated 3D stress tensor preserves the Von Mises invariant with zero trig rounding error.
+    """
+    c2 = cos_t * cos_t
+    s2 = sin_t * sin_t
+    cs = cos_t * sin_t
+    sxx_p = sxx * c2 + syy * s2 + Decimal("2") * txy * cs
+    syy_p = sxx * s2 + syy * c2 - Decimal("2") * txy * cs
+    txy_p = (syy - sxx) * cs + txy * (c2 - s2)
+    return (sxx_p, syy_p, txy_p)
+
+
 def generate_b1_dataset(per_category: int = 35) -> list[dict[str, Any]]:
     """Generate a statistically powered, zero-leakage B1 structural benchmark dataset.
 

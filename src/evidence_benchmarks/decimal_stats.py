@@ -8,8 +8,17 @@ Goodhart rounding exploits.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from decimal import Decimal, localcontext
+from decimal import (
+    ROUND_HALF_EVEN,
+    Context,
+    Decimal,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
 from enum import StrEnum
 
 # 95% two-sided standard normal quantile (exact to 15 decimal places).
@@ -18,6 +27,25 @@ ZERO = Decimal("0")
 ONE = Decimal("1")
 TWO = Decimal("2")
 HALF = Decimal("0.5")
+
+
+def isolated_decimal_context(prec: int = 40) -> AbstractContextManager[Context]:
+    """Return a deterministic, thread-isolated Decimal context manager.
+
+    Prevents caller-thread rounding modes, Inexact/Rounded traps, or narrowed exponent
+    bounds from leaking into pure-Decimal statistical or physical calculations.
+    """
+    fresh = Context(
+        prec=prec,
+        rounding=ROUND_HALF_EVEN,
+        Emin=-999999,
+        Emax=999999,
+        capitals=1,
+        clamp=0,
+        flags=[],
+        traps=[InvalidOperation, DivisionByZero, Overflow],
+    )
+    return localcontext(fresh)
 
 
 class ExpectedOutcome(StrEnum):
@@ -66,8 +94,7 @@ def wilson_interval(k: int, n: int, z: Decimal = Z_95) -> tuple[Decimal, Decimal
     if k < 0 or k > n:
         raise ValueError(f"Invalid binomial counts: k={k}, n={n}")
     z_dec = to_decimal(z, "z")
-    with localcontext() as ctx:
-        ctx.prec = 40
+    with isolated_decimal_context(prec=40):
         k_d = Decimal(k)
         n_d = Decimal(n)
         p = k_d / n_d
@@ -181,8 +208,7 @@ def clopper_pearson_interval(
     alpha_d = to_decimal(alpha, "alpha")
     if alpha_d <= ZERO or alpha_d >= ONE:
         raise ValueError(f"alpha must be in (0, 1); got {alpha_d}")
-    with localcontext() as ctx:
-        ctx.prec = 40
+    with isolated_decimal_context(prec=40):
         half_alpha = alpha_d * HALF
         lo = ZERO if k == 0 else _beta_ppf(k, n - k + 1, half_alpha)
         hi = ONE if k == n else _beta_ppf(k + 1, n - k, ONE - half_alpha)
@@ -256,8 +282,7 @@ def compute_coupled_metrics(records: Sequence[CaseEvaluationRecord]) -> CoupledB
     if n == 0:
         raise ValueError("Cannot compute metrics on empty record sequence")
 
-    with localcontext() as ctx:
-        ctx.prec = 34
+    with isolated_decimal_context(prec=34):
         traps_total = 0
         traps_passed = 0
         traps_decided = 0

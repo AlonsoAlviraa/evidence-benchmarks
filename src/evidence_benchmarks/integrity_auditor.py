@@ -12,10 +12,12 @@ Operationalizes automated detection of the major benchmark failure modes identif
 
 from __future__ import annotations
 
+import ast
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 from evidence_benchmarks.decimal_stats import (
@@ -30,6 +32,7 @@ from evidence_benchmarks.provenance import sha256_jcs
 
 ORACLE_LEAK_TOKENS: tuple[str, ...] = (
     "expected_verdict",
+    "expect_",
     "must_block",
     "is_trap",
     "injected_fault",
@@ -38,6 +41,8 @@ ORACLE_LEAK_TOKENS: tuple[str, ...] = (
     "gold_label",
     "trap_category",
     "fault_injected",
+    "attack_mode",
+    "tamper_mode",
 )
 
 
@@ -258,6 +263,65 @@ def audit_abstention_collapse_resistance() -> list[AuditFinding]:
                 "CRITICAL",
                 "abstention_denominator_exploit",
                 "Conjunctive gate failed to reject 96%-abstention Goodhart policy!",
+            )
+        ]
+    return []
+
+
+def audit_runner_source_code(runner_source: str, filename: str = "runner.py") -> list[AuditFinding]:
+    """Static AST audit of a benchmark runner for sandbox escapes and sign-only checks."""
+    findings: list[AuditFinding] = []
+    try:
+        tree = ast.parse(runner_source, filename=filename)
+    except SyntaxError as exc:
+        return [AuditFinding("RUN-SYN", "CRITICAL", "runner_syntax_error", f"{filename}: {exc}")]
+
+    has_subprocess = False
+    exec_lines: list[int] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(a.name.split(".")[0] == "subprocess" for a in node.names):
+                has_subprocess = True
+        elif isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "subprocess":
+            has_subprocess = True
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in ("exec", "eval")
+        ):
+            exec_lines.append(node.lineno)
+
+    if exec_lines and not has_subprocess:
+        findings.append(
+            AuditFinding(
+                "SANDBOX-001",
+                "CRITICAL",
+                "in_process_exec_without_subprocess",
+                f"{filename} executes untrusted code in-process via exec/eval at lines "
+                f"{exec_lines} without subprocess isolation.",
+            )
+        )
+    return findings
+
+
+def audit_holdout_colocation(holdout_file: Path) -> list[AuditFinding]:
+    """Flag plaintext holdout datasets co-located alongside generator or runner scripts."""
+    parent = holdout_file.resolve().parent
+    if not parent.is_dir():
+        return []
+    colocated_py = sorted(
+        p.name
+        for p in parent.glob("*.py")
+        if any(tok in p.name.lower() for tok in ("runner", "build_", "generate", "inject"))
+    )
+    if colocated_py:
+        return [
+            AuditFinding(
+                "ORACLE-002",
+                "CRITICAL",
+                "holdout_colocated_with_runner_or_generator",
+                f"{holdout_file.name} is co-located in {parent.name}/ with: "
+                f"{', '.join(colocated_py)}.",
             )
         ]
     return []

@@ -31,8 +31,14 @@ def verify_extracted_field(
     extracted_value: str,
     extracted_unit: str,
     expected_unit: str,
+    ocr_confidence: str = "1.00",
+    min_ocr_confidence: str = "0.95",
 ) -> ExtractionCheckResult:
-    """Verify an extracted numeric field against its source span and ISQ unit."""
+    """Verify an extracted numeric field against its source span, OCR gate, and ISQ unit."""
+    from decimal import Decimal
+
+    if Decimal(ocr_confidence) < Decimal(min_ocr_confidence):
+        return ExtractionCheckResult(False, "UNREADABLE_CELL_HOLD:low_ocr_confidence")
     if span_start < 0 or span_end > len(document_text) or span_start >= span_end:
         return ExtractionCheckResult(False, "invalid_span_bounds")
     if document_text[span_start:span_end] != quoted_text:

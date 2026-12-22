@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from evidence_benchmarks.integrity_auditor import (
+    audit_holdout_colocation,
     audit_numeric_oracle_strength,
     audit_oracle_leakage,
     audit_payload_entropy,
+    audit_runner_source_code,
     audit_sample_power,
     audit_unit_koq_safety,
     run_full_benchmark_audit,
@@ -62,3 +66,17 @@ def test_detects_unit_koq_collisions_in_full_audit() -> None:
     assert not report.passed
     assert report.critical_count >= 3
     assert len(audit_unit_koq_safety([("N*m", "J")])) == 1
+
+
+def test_detects_in_process_exec_and_colocated_holdout(tmp_path: Path) -> None:
+    bad_runner = "def run(code):\n    ns = {}\n    exec(code, ns)\n    return ns\n"
+    f_run = audit_runner_source_code(bad_runner, "evaluator.py")
+    assert len(f_run) == 1
+    assert f_run[0].finding_id == "SANDBOX-001"
+
+    holdout = tmp_path / "holdout_100_cases.json"
+    holdout.write_text("[]", encoding="utf-8")
+    (tmp_path / "runner.py").write_text("# runner", encoding="utf-8")
+    f_col = audit_holdout_colocation(holdout)
+    assert len(f_col) == 1
+    assert f_col[0].finding_id == "ORACLE-002"

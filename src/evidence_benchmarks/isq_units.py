@@ -78,11 +78,14 @@ UNIT_REGISTRY: dict[str, UnitSpec] = {
     ),
     # Acceleration
     "m/s^2": UnitSpec("m/s^2", (1, 0, -2, 0, 0, 0, 0), "acceleration", Decimal("1")),
-    # Dimensionless & Aerospace Load Factors (explicit semantic separation!)
+    # Dimensionless, Strain, Angles & Aerospace Load Factors (explicit ISQ separation!)
     "1": UnitSpec("1", (0, 0, 0, 0, 0, 0, 0), "dimensionless", Decimal("1")),
     "dimensionless": UnitSpec(
         "dimensionless", (0, 0, 0, 0, 0, 0, 0), "dimensionless", Decimal("1")
     ),
+    "m/m": UnitSpec("m/m", (0, 0, 0, 0, 0, 0, 0), "strain", Decimal("1")),
+    "rad": UnitSpec("rad", (0, 0, 0, 0, 0, 0, 0), "plane_angle", Decimal("1")),
+    "sr": UnitSpec("sr", (0, 0, 0, 0, 0, 0, 0), "solid_angle", Decimal("1")),
     "g_limit": UnitSpec("g_limit", (0, 0, 0, 0, 0, 0, 0), "load_factor_limit", Decimal("1")),
     "g_ultimate": UnitSpec(
         "g_ultimate", (0, 0, 0, 0, 0, 0, 0), "load_factor_ultimate", Decimal("1")

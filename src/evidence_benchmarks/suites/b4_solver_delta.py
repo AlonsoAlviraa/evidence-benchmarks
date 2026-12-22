@@ -15,6 +15,28 @@ from decimal import Decimal
 
 from evidence_benchmarks.decimal_stats import to_decimal
 
+# Public NAFEMS TNSB Rev. 3 structural benchmark reference targets (pure Decimal, MPa).
+NAFEMS_PUBLIC_TARGETS_MPA: dict[str, Decimal] = {
+    "LE1_elliptic_membrane_sy_D": Decimal("92.7"),
+    "LE10_thick_plate_sy_D": Decimal("-5.38"),
+    "LE11_solid_cylinder_sz_A": Decimal("-105.0"),
+}
+
+
+def verify_nafems_target(
+    benchmark_id: str,
+    computed_stress_mpa: Decimal,
+    rel_tol: Decimal = Decimal("0.02"),
+) -> tuple[bool, Decimal]:
+    """Check a solver's computed stress against a public NAFEMS reference target."""
+    if benchmark_id not in NAFEMS_PUBLIC_TARGETS_MPA:
+        raise KeyError(f"Unknown NAFEMS public target: {benchmark_id}")
+    ref = NAFEMS_PUBLIC_TARGETS_MPA[benchmark_id]
+    got = to_decimal(computed_stress_mpa, "computed_stress_mpa")
+    tol = to_decimal(rel_tol, "rel_tol")
+    rel_err = (abs(got - ref) / abs(ref)).quantize(Decimal("0.0001"))
+    return (rel_err <= tol, rel_err)
+
 
 @dataclass(frozen=True)
 class SolverAuditMetrics:
