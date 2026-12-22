@@ -695,6 +695,9 @@ def compare_paired_arms(
 
     map_a = {r.case_id: r for r in arm_a_records}
     map_b = {r.case_id: r for r in arm_b_records}
+    # v0.5.1 red-team fix: propagate evidence_mode so mixed output_seeded_replay cannot sneak in.
+    compute_coupled_metrics(arm_a_records, evidence_mode=mode_a)
+    compute_coupled_metrics(arm_b_records, evidence_mode=mode_b)
     common = sorted(set(map_a) & set(map_b))
     if not common:
         raise ValueError("Arms share zero case_id values")

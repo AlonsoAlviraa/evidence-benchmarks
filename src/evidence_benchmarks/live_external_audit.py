@@ -256,6 +256,23 @@ def build_generation_request(
     return body
 
 
+_TRUNCATION_FINISH_REASONS: frozenset[str] = frozenset(
+    {
+        "MAX_TOKENS",
+        "LENGTH",
+        "MAX_OUTPUT_TOKENS",
+        "TOKEN_LIMIT",
+        "FINISH_REASON_MAX_TOKENS",
+    }
+)
+NON_RETRYABLE_HTTP_STATUSES: frozenset[int] = frozenset({400, 401, 403, 404, 405, 422})
+
+
+def is_truncation_finish_reason(finish_reason: str | None) -> bool:
+    """Normalize provider truncation finish reasons (BUG-02 red-team fix)."""
+    return (finish_reason or "").strip().upper() in _TRUNCATION_FINISH_REASONS
+
+
 def classify_failure_cause(
     *,
     http_status: int,
@@ -263,8 +280,7 @@ def classify_failure_cause(
     error: str | None,
 ) -> FailureCause:
     """Classify HTTP/transport/truncation status into canonical FailureCause (BUG-02)."""
-    fr = (finish_reason or "").upper()
-    if fr == "MAX_TOKENS":
+    if is_truncation_finish_reason(finish_reason):
         return FailureCause.TRUNCATION_MAX_TOKENS
     if error is not None:
         if "BUDGET_EXCEEDED" in error.upper():
@@ -282,7 +298,7 @@ def classify_failure_cause(
 def _is_transient_error(http_status: int, exc_name: str, err_msg: str) -> bool:
     if http_status in TRANSIENT_HTTP_STATUSES:
         return True
-    if http_status in (400, 401, 403, 404):
+    if http_status in NON_RETRYABLE_HTTP_STATUSES:
         return False
     return any(
         tok in f"{exc_name} {err_msg}"
@@ -391,18 +407,38 @@ class BudgetLedger:
         finish_reason: str = "STOP",
         error: str | None = None,
     ) -> CallLedgerEntry:
+        # v0.5.1 red-team fix: strictly reject bool or negative token/retry counters so spend
+        # can never be credited negatively (`spent_eur < 0` exploit).
+        for fname, fval in (
+            ("input_tokens", input_tokens),
+            ("output_tokens", output_tokens),
+            ("cached_tokens", cached_tokens),
+            ("thoughts_tokens", thoughts_tokens),
+            ("retry_count", retry_count),
+            ("latency_ms", latency_ms),
+        ):
+            if isinstance(fval, bool) or not isinstance(fval, int) or fval < 0:
+                raise ValueError(f"{fname} must be a non-negative int; got {fval!r}")
+        if cached_tokens > input_tokens:
+            raise ValueError(
+                f"cached_tokens ({cached_tokens}) cannot exceed input_tokens ({input_tokens})"
+            )
+
         in_rate, out_rate = get_model_rate_eur_per_1m(model_id)
-        billable_in = max(0, input_tokens - cached_tokens)
+        billable_in = input_tokens - cached_tokens
         with localcontext() as ctx:
             ctx.prec = 34
             cost = _q6(
                 (
                     Decimal(billable_in) * in_rate
                     + Decimal(cached_tokens) * in_rate * Decimal("0.25")
-                    + Decimal(max(0, output_tokens)) * out_rate
+                    + Decimal(output_tokens) * out_rate
                 )
                 / ONE_MILLION
             )
+        new_spent = _q6(self.spent_eur + cost)
+        if new_spent > self.max_budget_eur:
+            self.aborted_for_budget = True
         entry = CallLedgerEntry(
             seq=len(self.entries) + 1,
             suite=suite,
@@ -416,15 +452,15 @@ class BudgetLedger:
             latency_ms=latency_ms,
             http_status=http_status,
             finish_reason=finish_reason,
-            thoughts_tokens=max(0, thoughts_tokens),
-            retry_count=max(0, retry_count),
+            thoughts_tokens=thoughts_tokens,
+            retry_count=retry_count,
             error=error,
         )
         self.entries.append(entry)
-        self.spent_eur = _q6(self.spent_eur + cost)
+        self.spent_eur = new_spent
         self.total_input_tokens += input_tokens
         self.total_output_tokens += output_tokens
-        self.total_thoughts_tokens += max(0, thoughts_tokens)
+        self.total_thoughts_tokens += thoughts_tokens
         self.total_cached_tokens += cached_tokens
         return entry
 

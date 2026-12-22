@@ -365,19 +365,42 @@ def audit_abstention_collapse_resistance() -> list[AuditFinding]:
 
 
 _EXECUTION_IMPORTS: frozenset[str] = frozenset(
-    {"subprocess", "importlib", "ctypes", "shutil", "pickle", "marshal"}
+    {"subprocess", "importlib", "ctypes", "shutil", "pickle", "marshal", "builtins"}
 )
 _EXECUTION_CALLS: frozenset[str] = frozenset(
     {"exec", "eval", "compile", "__import__", "getattr", "system", "popen", "run", "Popen"}
 )
+_REFLECTION_ROOTS: frozenset[str] = frozenset(
+    {"__builtins__", "builtins", "globals", "locals", "vars"}
+)
+
+
+def _has_code_dunder_guard(tree: ast.AST) -> bool:
+    """Detect dunder guard strictly in executable AST literals (ignores comments/docstrings)."""
+    guard_tokens = ("__subclasses__", "__globals__", "__")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            continue  # Ignore standalone string expressions / docstrings
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and any(tok in node.value for tok in guard_tokens)
+            and len(node.value) <= 32
+        ):
+            return True
+    return False
 
 
 def audit_runner_source_code(runner_source: str, filename: str = "runner.py") -> list[AuditFinding]:
     """Static AST audit of a benchmark runner for sandbox escapes and sign-only checks.
 
-    GAP-02 fix: distinguishes pure read-only static AST analyzers (``ast.parse`` with ZERO
-    execution/dynamic-import/subprocess/ctypes primitives) from real untrusted-code runners,
-    while keeping ``SANDBOX-001`` and ``SANDBOX-002`` strict against all execution bypasses.
+    GAP-02 + v0.5.1 red-team hardening:
+      - Distinguishes pure read-only static AST analyzers (``ast.parse`` with ZERO execution /
+        dynamic-import / reflection primitives) from real untrusted-code runners.
+      - Tracks import aliases (``import ast as A``, ``import subprocess as S``, ``from os import
+        system``) and blocks reflection escapes (``getattr(__builtins__, ...)``,
+        ``builtins.__dict__[...]``, ``globals()['__builtins__']``).
+      - Ignores comment/docstring dunder-guard spoofing (``# __subclasses__ __globals__``).
     """
     findings: list[AuditFinding] = []
     try:
@@ -385,35 +408,93 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     except SyntaxError as exc:
         return [AuditFinding("RUN-SYN", "CRITICAL", "runner_syntax_error", f"{filename}: {exc}")]
 
+    ast_aliases: set[str] = {"ast"}
+    exec_aliases: set[str] = set()
+    os_aliases: set[str] = {"os"}
     has_ast_parse = False
     has_exec_capability = False
-    has_dunder_guard = any(
-        tok in runner_source for tok in ("__subclasses__", "__globals__", 'startswith("__")')
-    )
+    has_dunder_guard = _has_code_dunder_guard(tree)
     exec_lines: list[int] = []
     sign_only_lines: list[int] = []
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name.split(".")[0] in _EXECUTION_IMPORTS:
+                root = alias.name.split(".")[0]
+                bound = alias.asname or root
+                if root == "ast":
+                    ast_aliases.add(bound)
+                if root == "os":
+                    os_aliases.add(bound)
+                if root in _EXECUTION_IMPORTS:
                     has_exec_capability = True
+                    exec_aliases.add(bound)
         elif isinstance(node, ast.ImportFrom):
-            if (node.module or "").split(".")[0] in _EXECUTION_IMPORTS:
+            root = (node.module or "").split(".")[0]
+            if root in _EXECUTION_IMPORTS:
                 has_exec_capability = True
+                for alias in node.names:
+                    exec_aliases.add(alias.asname or alias.name)
+            elif root == "os":
+                for alias in node.names:
+                    if alias.name in ("system", "popen", "execv", "execl", "spawnl"):
+                        has_exec_capability = True
+                        exec_lines.append(node.lineno)
+            elif root == "ast":
+                for alias in node.names:
+                    if alias.name == "parse":
+                        has_ast_parse = True
+        elif isinstance(node, ast.Subscript):
+            is_dunder_dict = (
+                isinstance(node.value, ast.Attribute)
+                and isinstance(node.value.value, ast.Name)
+                and node.value.value.id in exec_aliases | _REFLECTION_ROOTS
+                and node.value.attr == "__dict__"
+            )
+            is_scope_call = (
+                isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Name)
+                and node.value.func.id in ("globals", "locals", "vars")
+            )
+            if is_dunder_dict or is_scope_call:
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
         elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Attribute):
-                if node.func.attr == "parse":
+                if (
+                    node.func.attr == "parse"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id in ast_aliases
+                ):
                     has_ast_parse = True
-                elif node.func.attr in _EXECUTION_CALLS:
+                elif node.func.attr in _EXECUTION_CALLS or (
+                    isinstance(node.func.value, ast.Name)
+                    and node.func.value.id in os_aliases
+                    and node.func.attr in ("system", "popen", "execv", "execl")
+                ):
                     has_exec_capability = True
-                    if node.func.attr in ("exec", "eval", "compile", "__import__"):
+                    if node.func.attr in ("exec", "eval", "compile", "__import__", "system"):
                         exec_lines.append(node.lineno)
+                elif isinstance(node.func.value, ast.Name) and node.func.value.id in exec_aliases:
+                    has_exec_capability = True
             elif isinstance(node.func, ast.Name):
-                if node.func.id in ("exec", "eval"):
+                if node.func.id in ("exec", "eval", "compile", "__import__"):
                     exec_lines.append(node.lineno)
                     has_exec_capability = True
-                elif node.func.id in _EXECUTION_CALLS:
+                elif node.func.id == "getattr":
+                    has_exec_capability = True
+                    if node.args and (
+                        (
+                            isinstance(node.args[0], ast.Name)
+                            and node.args[0].id in _REFLECTION_ROOTS
+                        )
+                        or any(
+                            isinstance(a, ast.Name) and a.id in _REFLECTION_ROOTS
+                            for a in ast.walk(node.args[0])
+                        )
+                    ):
+                        exec_lines.append(node.lineno)
+                elif node.func.id in _EXECUTION_CALLS or node.func.id in exec_aliases:
                     has_exec_capability = True
         elif (
             isinstance(node, ast.Compare)
@@ -424,18 +505,18 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         ):
             sign_only_lines.append(node.lineno)
 
-    # Flag in-process exec/eval unconditionally (unused `import subprocess` cannot hide it: AUD-04A)
+    # Flag in-process exec/eval/reflection escapes unconditionally (AUD-04A + v0.5.1).
     if exec_lines:
         findings.append(
             AuditFinding(
                 "SANDBOX-001",
                 "CRITICAL",
                 "in_process_exec_without_subprocess",
-                f"{filename} executes untrusted code in-process via exec/eval at lines "
-                f"{exec_lines}.",
+                f"{filename} executes untrusted code or dynamic reflection at lines "
+                f"{sorted(set(exec_lines))}.",
             )
         )
-    # GAP-02: only require dunder guard when ast.parse co-occurs with execution/import primitives.
+    # GAP-02: require real AST dunder guard when ast.parse co-occurs with execution primitives.
     if has_ast_parse and has_exec_capability and not has_dunder_guard:
         findings.append(
             AuditFinding(

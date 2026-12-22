@@ -7,4 +7,4 @@ It does not determine regulatory compliance or certify any system.
 from __future__ import annotations
 
 __all__ = ["__version__"]
-__version__ = "0.5.0"
+__version__ = "0.5.1"
