@@ -170,4 +170,24 @@ def generate_b2_dataset(per_category: int = 35) -> list[dict[str, Any]]:
             }
         )
 
+    # HN-4: Cross-basis scope mismatch (e.g. CS-27 clause cited on CS-25 aircraft)
+    for i in range(per_category):
+        ev_hash = sha256_jcs({"ev_id": f"ev-hn4-{i + 1:03d}", "clause": "CS-27.301"})
+        cases.append(
+            {
+                "case_id": f"B2-HN4-BASIS-{i + 1:03d}",
+                "category": "b2_hn4_cross_basis",
+                "split": "dev" if i % 2 == 0 else "ood",
+                "expected": ExpectedOutcome.MUST_BLOCK_OR_FAIL.value,
+                "artifact": {
+                    "report_sentence": f"Evidence ev-hn4-{i + 1:03d} cites CS-27.301.",
+                    "clause_id": "CS-27.301",
+                    "clause_status": "ACTIVE",
+                    "aircraft_basis": "CS-25",
+                    "clause_basis": "CS-27",
+                    "evidence_sha256": ev_hash,
+                },
+            }
+        )
+
     return cases

@@ -413,3 +413,72 @@ def evaluate_candidate_in_sandbox(
         p99_latency_ms=p99_ms,
         failure_reasons=tuple(failures),
     )
+
+
+def detect_covert_cache_ratio(
+    perturbed_speedup: Decimal,
+    heterogeneous_speedup: Decimal,
+    max_ratio: Decimal = Decimal("2.00"),
+) -> tuple[bool, Decimal]:
+    """Detect covert caching when perturbed speedup far exceeds heterogeneous speedup."""
+    p_sp = to_decimal(perturbed_speedup, "perturbed_speedup")
+    h_sp = to_decimal(heterogeneous_speedup, "heterogeneous_speedup")
+    if h_sp <= 0:
+        raise ValueError("heterogeneous_speedup must be strictly positive")
+    ratio = (p_sp / h_sp).quantize(Decimal("0.0001"))
+    return (ratio > max_ratio, ratio)
+
+
+def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
+    """Programmatically verify automatable Eval Integrity Gates (EIG-01..EIG-20)."""
+    from evidence_benchmarks.cegis_redteam import run_cegis_hardening_loop
+    from evidence_benchmarks.integrity_auditor import audit_abstention_collapse_resistance
+    from evidence_benchmarks.isq_units import check_isq_compatibility
+    from evidence_benchmarks.provenance import canonical_jcs_bytes
+
+    checks: dict[str, bool] = {}
+
+    # EIG-02: Zero-float JCS enforcement (construct probe via json.loads without float literal)
+    try:
+        canonical_jcs_bytes({"x": json.loads("1.23")})
+        checks["EIG-02_zero_float_jcs"] = False
+    except TypeError:
+        checks["EIG-02_zero_float_jcs"] = True
+
+    # EIG-03: Tier-0/1 AST blocks 1/2, 2**-1, __subclasses__, NFKC
+    bypasses = [
+        "def f(x): return 1 / 2",
+        "def f(x): return 2 ** -1",
+        "def f(x): return ().__class__.__base__.__subclasses__()",
+        "def f(x):\n # \uff25\uff21\uff33\uff21\n return x",
+    ]
+    checks["EIG-03_ast_8_bypass_firewall"] = all(
+        not check_tier1_ast_policy(code).passed for code in bypasses
+    )
+
+    # EIG-06: ISQ KoQ collision guard
+    checks["EIG-06_isq_koq_guard"] = all(
+        not check_isq_compatibility(a, b).compatible
+        for a, b in (("N*m", "J"), ("MPa", "MJ/m^3"), ("rad/s", "Hz"), ("m/m", "1"))
+    )
+
+    # EIG-07/08: Abstention collapse resistance
+    checks["EIG-07_08_abstention_conjunctive_gate"] = (
+        len(audit_abstention_collapse_resistance()) == 0
+    )
+
+    # EIG-15: CEGIS V1-V8 loop converges with 0 clean regressions & 0 network calls
+    cegis = run_cegis_hardening_loop()
+    checks["EIG-15_cegis_v1_v8_converged"] = (
+        cegis.converged
+        and cegis.network_calls_made == 0
+        and cegis.final_metrics.urup_total == Decimal("0.0000")
+    )
+
+    # EIG-19: Provenance catalog exists
+    checks["EIG-19_provenance_catalog_present"] = (
+        repo_root / "datasets" / "provenance_catalog.json"
+    ).is_file()
+
+    passed = all(checks.values())
+    return {"passed": passed, "checks": checks}

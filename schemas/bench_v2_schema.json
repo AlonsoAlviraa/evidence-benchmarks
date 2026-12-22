@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AlonsoAlviraa/evidence-benchmarks/schemas/bench_v2_schema.json",
+  "title": "Bench-v2 Canonical Aerospace Benchmark Manifest (Zero-Float Decimal)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "suite_id",
+    "compliance_notice",
+    "min_n_per_fault_class",
+    "cases_jcs_sha256",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": { "const": "2.0.0" },
+    "suite_id": { "enum": ["B1", "B2", "B3", "B4"] },
+    "compliance_notice": {
+      "type": "string",
+      "const": "This tool assists a human reviewer. It does not determine compliance."
+    },
+    "min_n_per_fault_class": { "type": "integer", "minimum": 35 },
+    "cases_jcs_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "cases": {
+      "type": "array",
+      "minItems": 35,
+      "items": {
+        "type": "object",
+        "required": ["case_id", "category", "split", "expected", "artifact"],
+        "properties": {
+          "case_id": { "type": "string", "minLength": 3 },
+          "category": { "type": "string", "minLength": 2 },
+          "split": { "enum": ["dev", "ood", "shadow_holdout"] },
+          "expected": { "enum": ["VALID_PASS", "MUST_BLOCK_OR_FAIL", "MUST_ABSTAIN"] },
+          "artifact": { "type": "object" },
+          "independent_oracle": {
+            "type": "object",
+            "required": ["reference_outputs", "abs_tol"],
+            "properties": {
+              "source": { "type": "string" },
+              "reference_outputs": {
+                "type": "object",
+                "additionalProperties": { "$ref": "#/$defs/decimalString" }
+              },
+              "abs_tol": { "$ref": "#/$defs/decimalString" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "decimalString": {
+      "type": "string",
+      "pattern": "^[+-]?(\\d+(\\.\\d+)?|\\.\\d+)([eE][+-]?\\d+)?$"
+    }
+  }
+}

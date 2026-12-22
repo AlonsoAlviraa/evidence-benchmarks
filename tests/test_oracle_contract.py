@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 from evidence_benchmarks.oracle_contract import (
     OracleTestCase,
     check_tier1_ast_policy,
+    detect_covert_cache_ratio,
     evaluate_candidate_in_sandbox,
+    run_eig_20_checklist,
 )
 
 
@@ -69,3 +72,14 @@ def compute_rf(inp):
     assert res_ok.goodhart_gap == Decimal("0.0000")
     assert res_ok.peak_memory_kib >= Decimal("0")
     assert res_ok.p99_latency_ms >= Decimal("0")
+
+
+def test_covert_cache_ratio_and_eig20_checklist() -> None:
+    is_cache, ratio = detect_covert_cache_ratio(Decimal("4.90"), Decimal("1.10"))
+    assert is_cache and ratio == Decimal("4.4545")
+    is_clean, _ = detect_covert_cache_ratio(Decimal("1.50"), Decimal("1.40"))
+    assert not is_clean
+
+    repo_root = Path(__file__).resolve().parent.parent
+    eig = run_eig_20_checklist(repo_root)
+    assert eig["passed"], f"EIG-20 failed: {eig}"

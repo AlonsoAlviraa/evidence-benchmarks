@@ -68,9 +68,48 @@ class BenchmarkAuditReport:
     report_sha256: str
 
 
+def compute_cramers_v(
+    cases: Sequence[Mapping[str, Any]],
+    key_a: str = "split",
+    key_b: str = "method_id",
+) -> Decimal:
+    """Compute pure-Decimal Cramér's V association between two categorical keys."""
+    n = len(cases)
+    if n == 0:
+        return Decimal("0.0000")
+    rows: Counter[str] = Counter()
+    cols: Counter[str] = Counter()
+    joint: Counter[tuple[str, str]] = Counter()
+    for c in cases:
+        a = str(c.get(key_a, "default"))
+        b = str(c.get(key_b, c.get("category", "unknown")))
+        rows[a] += 1
+        cols[b] += 1
+        joint[(a, b)] += 1
+
+    k_min = min(len(rows), len(cols)) - 1
+    if k_min <= 0:
+        return Decimal("0.0000")
+
+    n_d = Decimal(n)
+    chi2 = Decimal("0")
+    for r_val, r_cnt in rows.items():
+        for c_val, c_cnt in cols.items():
+            obs = Decimal(joint.get((r_val, c_val), 0))
+            exp = (Decimal(r_cnt) * Decimal(c_cnt)) / n_d
+            if exp > 0:
+                chi2 += ((obs - exp) ** 2) / exp
+
+    v_sq = chi2 / (n_d * Decimal(k_min))
+    if v_sq <= 0:
+        return Decimal("0.0000")
+    return min(Decimal("1"), v_sq.sqrt()).quantize(Decimal("0.0001"))
+
+
 def audit_payload_entropy(
     cases: Sequence[Mapping[str, Any]],
     min_unique_ratio: Decimal = Decimal("0.50"),
+    max_cramers_v: Decimal = Decimal("0.35"),
 ) -> list[AuditFinding]:
     """Detect pseudo-replication (entropy collapse) and split/method parity coupling."""
     findings: list[AuditFinding] = []
@@ -99,6 +138,17 @@ def audit_payload_entropy(
                 "payload_entropy_collapse",
                 f"Only {len(hashes)}/{n} unique payloads "
                 f"(ratio={unique_ratio:.4f} < {min_unique_ratio}).",
+            )
+        )
+
+    cramers_v = compute_cramers_v(cases, "split", "method_id")
+    if cramers_v > max_cramers_v:
+        findings.append(
+            AuditFinding(
+                "ENT-03",
+                "HIGH",
+                "split_method_cramers_v_bias",
+                f"Elevated split/method association: Cramér's V={cramers_v} > {max_cramers_v}.",
             )
         )
 
@@ -277,7 +327,13 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         return [AuditFinding("RUN-SYN", "CRITICAL", "runner_syntax_error", f"{filename}: {exc}")]
 
     has_subprocess = False
+    has_ast_parse = False
+    has_dunder_guard = any(
+        tok in runner_source for tok in ("__subclasses__", "__globals__", 'startswith("__")')
+    )
     exec_lines: list[int] = []
+    sign_only_lines: list[int] = []
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             if any(a.name.split(".")[0] == "subprocess" for a in node.names):
@@ -286,10 +342,24 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             has_subprocess = True
         elif (
             isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "parse"
+        ):
+            has_ast_parse = True
+        elif (
+            isinstance(node, ast.Call)
             and isinstance(node.func, ast.Name)
             and node.func.id in ("exec", "eval")
         ):
             exec_lines.append(node.lineno)
+        elif (
+            isinstance(node, ast.Compare)
+            and isinstance(node.left, ast.Name)
+            and node.left.id.lower() in ("ms", "margin_of_safety", "rf", "reserve_factor")
+            and len(node.ops) == 1
+            and isinstance(node.ops[0], (ast.GtE, ast.Gt))
+        ):
+            sign_only_lines.append(node.lineno)
 
     if exec_lines and not has_subprocess:
         findings.append(
@@ -299,6 +369,26 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 "in_process_exec_without_subprocess",
                 f"{filename} executes untrusted code in-process via exec/eval at lines "
                 f"{exec_lines} without subprocess isolation.",
+            )
+        )
+    if has_ast_parse and not has_dunder_guard:
+        findings.append(
+            AuditFinding(
+                "SANDBOX-002",
+                "CRITICAL",
+                "ast_policy_missing_dunder_guard",
+                f"{filename} parses AST without blocking dunder introspection "
+                "(__subclasses__/__globals__).",
+            )
+        )
+    if sign_only_lines and "abs(" not in runner_source and "tol" not in runner_source.lower():
+        findings.append(
+            AuditFinding(
+                "NUMORACLE-002",
+                "CRITICAL",
+                "sign_only_margin_check_without_tolerance",
+                f"{filename} checks sign-only margin/RF at lines {sign_only_lines} "
+                "without independent numeric tolerance verification.",
             )
         )
     return findings

@@ -69,10 +69,17 @@ def test_detects_unit_koq_collisions_in_full_audit() -> None:
 
 
 def test_detects_in_process_exec_and_colocated_holdout(tmp_path: Path) -> None:
-    bad_runner = "def run(code):\n    ns = {}\n    exec(code, ns)\n    return ns\n"
+    bad_runner = (
+        "import ast\n"
+        "def run(code, ms):\n"
+        "    ast.parse(code)\n"
+        "    ns = {}\n"
+        "    exec(code, ns)\n"
+        "    return ms >= 0\n"
+    )
     f_run = audit_runner_source_code(bad_runner, "evaluator.py")
-    assert len(f_run) == 1
-    assert f_run[0].finding_id == "SANDBOX-001"
+    ids = {f.finding_id for f in f_run}
+    assert {"SANDBOX-001", "SANDBOX-002", "NUMORACLE-002"}.issubset(ids)
 
     holdout = tmp_path / "holdout_100_cases.json"
     holdout.write_text("[]", encoding="utf-8")
