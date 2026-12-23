@@ -373,34 +373,505 @@ _EXECUTION_CALLS: frozenset[str] = frozenset(
 _REFLECTION_ROOTS: frozenset[str] = frozenset(
     {"__builtins__", "builtins", "globals", "locals", "vars"}
 )
+_DUNDER_LITERAL_TOKENS: frozenset[str] = frozenset({"__subclasses__", "__globals__"})
+_AST_INSPECTION_ATTRS: frozenset[str] = frozenset({"attr", "id", "name", "asname", "module"})
+_NOOP_LOG_ATTRS: frozenset[str] = frozenset(
+    {"debug", "info", "warning", "warn", "error", "critical", "log", "exception"}
+)
+_DANGEROUS_DYNAMIC_ATTRS: frozenset[str] = frozenset(
+    {
+        "exec",
+        "eval",
+        "compile",
+        "__import__",
+        "system",
+        "popen",
+        "execv",
+        "execl",
+        "spawnl",
+        "import_module",
+        "spec_from_file_location",
+        "module_from_spec",
+        "reload",
+    }
+)
+_IMPORTLIB_DYNAMIC_FUNCS: frozenset[str] = frozenset(
+    {"import_module", "reload", "spec_from_file_location", "module_from_spec", "__import__"}
+)
+_PURE_NUMERIC_CTORS: frozenset[str] = frozenset({"Decimal", "int", "float", "str", "Fraction"})
+
+
+def _fold_str_constant(node: ast.AST) -> str | None:
+    """Fold literal strings and simple string concatenations."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left = _fold_str_constant(node.left)
+        right = _fold_str_constant(node.right)
+        if left is not None and right is not None:
+            return left + right
+    return None
+
+
+def _const_truthiness(node: ast.AST) -> bool | None:
+    """Return statically known truthiness for constant expressions, else None."""
+    if isinstance(node, ast.Constant):
+        return bool(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        inner = _const_truthiness(node.operand)
+        return (not inner) if inner is not None else None
+    return None
+
+
+def _iter_reachable_nodes(tree: ast.AST) -> list[ast.AST]:
+    """Return AST nodes reachable outside statically dead ``if False:`` / ternary branches."""
+    result: list[ast.AST] = []
+    stack: list[ast.AST] = [tree]
+    while stack:
+        node = stack.pop()
+        result.append(node)
+        if isinstance(node, ast.If):
+            stack.append(node.test)
+            truth = _const_truthiness(node.test)
+            if truth is not False:
+                stack.extend(reversed(node.body))
+            if truth is not True:
+                stack.extend(reversed(node.orelse))
+        elif isinstance(node, ast.IfExp):
+            stack.append(node.test)
+            truth = _const_truthiness(node.test)
+            if truth is not False:
+                stack.append(node.body)
+            if truth is not True:
+                stack.append(node.orelse)
+        else:
+            stack.extend(reversed(list(ast.iter_child_nodes(node))))
+    return result
+
+
+def _is_ast_attr_or_name_expr(expr: ast.AST, aliases: set[str]) -> bool:
+    """Return True if ``expr`` inspects an AST node attribute/name (or alias thereof)."""
+    if isinstance(expr, ast.Attribute) and expr.attr in _AST_INSPECTION_ATTRS:
+        return True
+    if isinstance(expr, ast.Call):
+        if (
+            isinstance(expr.func, ast.Name)
+            and expr.func.id == "getattr"
+            and len(expr.args) >= 2
+            and _fold_str_constant(expr.args[1]) in _AST_INSPECTION_ATTRS
+        ):
+            return True
+        if isinstance(expr.func, ast.Name) and expr.func.id == "str" and len(expr.args) == 1:
+            return _is_ast_attr_or_name_expr(expr.args[0], aliases)
+    return isinstance(expr, ast.Name) and expr.id in aliases
+
+
+def _collect_ast_attr_aliases(nodes: Sequence[ast.AST]) -> set[str]:
+    """Collect local variable names assigned directly from AST attribute/name inspection."""
+    aliases: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for node in nodes:
+            if isinstance(node, ast.Assign) and _is_ast_attr_or_name_expr(node.value, aliases):
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in aliases:
+                        aliases.add(tgt.id)
+                        changed = True
+            elif (
+                isinstance(node, ast.AnnAssign)
+                and node.value is not None
+                and isinstance(node.target, ast.Name)
+                and _is_ast_attr_or_name_expr(node.value, aliases)
+                and node.target.id not in aliases
+            ):
+                aliases.add(node.target.id)
+                changed = True
+    return aliases
+
+
+def _container_has_dunder_token(node: ast.AST) -> bool:
+    """Return True if a literal container contains ``__subclasses__`` or ``__globals__``."""
+    if not isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        return False
+    return any(_fold_str_constant(elt) in _DUNDER_LITERAL_TOKENS for elt in node.elts)
+
+
+def _node_is_dunder_check(node: ast.AST, aliases: set[str]) -> bool:
+    """Match a genuine dunder-blocking predicate over AST attribute/name inspection."""
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "startswith"
+        and _is_ast_attr_or_name_expr(node.func.value, aliases)
+        and node.args
+    ):
+        arg0 = node.args[0]
+        if _fold_str_constant(arg0) == "__":
+            return True
+        if isinstance(arg0, (ast.Tuple, ast.List, ast.Set)) and any(
+            _fold_str_constant(elt) == "__" for elt in arg0.elts
+        ):
+            return True
+    if isinstance(node, ast.Compare) and len(node.ops) == 1 and len(node.comparators) == 1:
+        op = node.ops[0]
+        left = node.left
+        right = node.comparators[0]
+        if isinstance(op, (ast.Eq, ast.NotEq)):
+            if _is_ast_attr_or_name_expr(left, aliases) and (
+                _fold_str_constant(right) in _DUNDER_LITERAL_TOKENS
+            ):
+                return True
+            if _is_ast_attr_or_name_expr(right, aliases) and (
+                _fold_str_constant(left) in _DUNDER_LITERAL_TOKENS
+            ):
+                return True
+        elif isinstance(op, (ast.In, ast.NotIn)):
+            if _is_ast_attr_or_name_expr(left, aliases) and _container_has_dunder_token(right):
+                return True
+            if _fold_str_constant(left) in _DUNDER_LITERAL_TOKENS and _is_ast_attr_or_name_expr(
+                right, aliases
+            ):
+                return True
+    return False
+
+
+def _predicate_checks_dunder(pred: ast.AST, aliases: set[str]) -> bool:
+    """Return True if ``pred`` contains a non-short-circuited dunder check."""
+    if _const_truthiness(pred) is not None:
+        return False
+    if isinstance(pred, ast.BoolOp):
+        if isinstance(pred.op, ast.And) and any(_const_truthiness(v) is False for v in pred.values):
+            return False
+        if isinstance(pred.op, ast.Or) and any(_const_truthiness(v) is True for v in pred.values):
+            return False
+        return any(_predicate_checks_dunder(v, aliases) for v in pred.values)
+    if isinstance(pred, ast.UnaryOp) and isinstance(pred.op, ast.Not):
+        return _predicate_checks_dunder(pred.operand, aliases)
+    if _node_is_dunder_check(pred, aliases):
+        return True
+    if (
+        isinstance(pred, ast.Call)
+        and isinstance(pred.func, ast.Name)
+        and pred.func.id in ("any", "all")
+        and len(pred.args) == 1
+        and isinstance(pred.args[0], (ast.GeneratorExp, ast.ListComp, ast.SetComp))
+    ):
+        comp = pred.args[0]
+        if _predicate_checks_dunder(comp.elt, aliases):
+            return True
+        return any(
+            _predicate_checks_dunder(if_e, aliases) for gen in comp.generators for if_e in gen.ifs
+        )
+    return False
+
+
+def _is_negated_predicate(pred: ast.AST) -> bool:
+    """Return True when an ``if`` test is overtly negated (so ``orelse`` is the guard arm)."""
+    if isinstance(pred, ast.UnaryOp) and isinstance(pred.op, ast.Not):
+        return True
+    return (
+        isinstance(pred, ast.Compare)
+        and len(pred.ops) == 1
+        and isinstance(pred.ops[0], (ast.NotEq, ast.NotIn))
+    )
+
+
+def _is_noop_stmt(stmt: ast.stmt) -> bool:
+    """Return True for ``pass``, ``...``, docstrings, print/log calls, and ``_ = ...``."""
+    if isinstance(stmt, ast.Pass):
+        return True
+    if isinstance(stmt, ast.Expr):
+        if isinstance(stmt.value, ast.Constant):
+            return True
+        if isinstance(stmt.value, ast.Call):
+            fn = stmt.value.func
+            if isinstance(fn, ast.Name) and fn.id == "print":
+                return True
+            if isinstance(fn, ast.Attribute) and fn.attr in _NOOP_LOG_ATTRS:
+                return True
+    return bool(
+        isinstance(stmt, ast.Assign)
+        and stmt.targets
+        and all(isinstance(t, ast.Name) and t.id.startswith("_") for t in stmt.targets)
+    )
+
+
+def _has_non_noop_body(stmts: Sequence[ast.stmt]) -> bool:
+    return any(not _is_noop_stmt(s) for s in stmts)
 
 
 def _has_code_dunder_guard(tree: ast.AST) -> bool:
-    """Detect dunder guard strictly in executable AST literals (ignores comments/docstrings)."""
-    guard_tokens = ("__subclasses__", "__globals__", "__")
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
-            continue  # Ignore standalone string expressions / docstrings
-        if (
-            isinstance(node, ast.Constant)
-            and isinstance(node.value, str)
-            and any(tok in node.value for tok in guard_tokens)
-            and len(node.value) <= 32
+    """Require dunder-blocking tokens inside an executable predicate over AST attr/name."""
+    reachable = _iter_reachable_nodes(tree)
+    aliases = _collect_ast_attr_aliases(reachable)
+    for node in reachable:
+        if isinstance(node, ast.If):
+            if not _predicate_checks_dunder(node.test, aliases):
+                continue
+            if _has_non_noop_body(node.body):
+                return True
+            if _has_non_noop_body(node.orelse) and (
+                _is_negated_predicate(node.test)
+                or any(
+                    isinstance(s, (ast.Raise, ast.Return, ast.Continue, ast.Break))
+                    for s in node.orelse
+                )
+            ):
+                return True
+        elif isinstance(node, ast.Assert):
+            if _predicate_checks_dunder(node.test, aliases):
+                return True
+        elif isinstance(node, ast.IfExp):
+            if _predicate_checks_dunder(node.test, aliases) and ast.dump(node.body) != ast.dump(
+                node.orelse
+            ):
+                return True
+        elif isinstance(node, ast.comprehension) and any(
+            _predicate_checks_dunder(if_expr, aliases) for if_expr in node.ifs
         ):
             return True
+    return False
+
+
+def _is_constant_expr(node: ast.AST) -> bool:
+    """Return True if ``node`` evaluates purely from literals/constant numeric constructors."""
+    if isinstance(node, ast.Constant):
+        return True
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub, ast.Not)):
+        return _is_constant_expr(node.operand)
+    if isinstance(node, ast.BinOp):
+        return _is_constant_expr(node.left) and _is_constant_expr(node.right)
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in _PURE_NUMERIC_CTORS
+    ):
+        return all(_is_constant_expr(a) for a in node.args) and all(
+            _is_constant_expr(kw.value) for kw in node.keywords
+        )
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "copy_abs"
+        and not node.args
+    ):
+        return _is_constant_expr(node.func.value)
+    return False
+
+
+def _const_number(node: ast.AST) -> Decimal | None:
+    """Extract an exact ``Decimal`` from a constant numeric AST expression, else None."""
+    if isinstance(node, ast.Constant) and not isinstance(node.value, bool):
+        if isinstance(node.value, (int, float)):
+            try:
+                return Decimal(str(node.value))
+            except Exception:
+                return None
+        if isinstance(node.value, str):
+            try:
+                return Decimal(node.value)
+            except Exception:
+                return None
+    if isinstance(node, ast.UnaryOp):
+        inner = _const_number(node.operand)
+        if inner is None:
+            return None
+        if isinstance(node.op, ast.USub):
+            return -inner
+        if isinstance(node.op, ast.UAdd):
+            return inner
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in ("Decimal", "int", "float")
+        and len(node.args) == 1
+    ):
+        return _const_number(node.args[0])
+    return None
+
+
+def _is_distinct_nonconst_pair(a: ast.AST, b: ast.AST) -> bool:
+    """Reject literal-only pairs (``1.0, 1.0``) and self-comparisons (``x - x``)."""
+    if _is_constant_expr(a) and _is_constant_expr(b):
+        return False
+    return ast.dump(a) != ast.dump(b)
+
+
+def _is_diff_expr(node: ast.AST, diff_names: set[str]) -> bool:
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Sub):
+        return _is_distinct_nonconst_pair(node.left, node.right)
+    if isinstance(node, ast.Name) and node.id in diff_names:
+        return True
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        return _is_diff_expr(node.left, diff_names)
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "Decimal"
+        and len(node.args) == 1
+        and _is_diff_expr(node.args[0], diff_names)
+    )
+
+
+def _is_abs_diff_expr(node: ast.AST, diff_names: set[str], abs_diff_names: set[str]) -> bool:
+    if isinstance(node, ast.Name) and node.id in abs_diff_names:
+        return True
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        return _is_abs_diff_expr(node.left, diff_names, abs_diff_names)
+    if isinstance(node, ast.Call):
+        fn = node.func
+        if (
+            isinstance(fn, ast.Name)
+            and fn.id in ("abs", "fabs")
+            and len(node.args) == 1
+            and _is_diff_expr(node.args[0], diff_names)
+        ):
+            return True
+        if (
+            isinstance(fn, ast.Attribute)
+            and fn.attr in ("abs", "fabs", "copy_abs")
+            and isinstance(fn.value, ast.Name)
+            and fn.value.id in ("math", "np", "numpy", "Decimal")
+            and len(node.args) == 1
+            and _is_diff_expr(node.args[0], diff_names)
+        ):
+            return True
+        if (
+            isinstance(fn, ast.Attribute)
+            and fn.attr == "copy_abs"
+            and not node.args
+            and _is_diff_expr(fn.value, diff_names)
+        ):
+            return True
+    return False
+
+
+def _is_valid_tol_bound(op: ast.cmpop, bound: ast.AST, *, abs_on_left: bool) -> bool:
+    """Accept ``abs(a-b) <= tol`` and failure-guards ``abs(a-b) > tol``; reject ``>= 0``."""
+    num = _const_number(bound)
+    if abs_on_left:
+        if isinstance(op, (ast.Lt, ast.LtE)):
+            return num is None or num >= 0
+        if isinstance(op, (ast.Gt, ast.GtE)):
+            return num is None or num > 0
+    else:
+        if isinstance(op, (ast.Gt, ast.GtE)):
+            return num is None or num >= 0
+        if isinstance(op, (ast.Lt, ast.LtE)):
+            return num is None or num > 0
+    return False
+
+
+def _is_valid_isclose_call(node: ast.AST, isclose_mods: set[str], direct_isclose: set[str]) -> bool:
+    """Match ``math.isclose(a, b)``, ``np.isclose(a, b)``, or imported ``isclose(a, b)``."""
+    if not isinstance(node, ast.Call):
+        return False
+    fn = node.func
+    matched = (
+        isinstance(fn, ast.Attribute)
+        and fn.attr in ("isclose", "allclose")
+        and isinstance(fn.value, ast.Name)
+        and fn.value.id in isclose_mods
+    ) or (isinstance(fn, ast.Name) and fn.id in direct_isclose)
+    if not matched:
+        return False
+    vals: list[ast.AST] = list(node.args[:2])
+    if len(vals) < 2:
+        kw_map = {kw.arg: kw.value for kw in node.keywords if kw.arg in ("a", "b")}
+        if len(vals) == 0 and "a" in kw_map:
+            vals.append(kw_map["a"])
+        if len(vals) == 1 and "b" in kw_map:
+            vals.append(kw_map["b"])
+    if len(vals) < 2:
+        return False
+    return _is_distinct_nonconst_pair(vals[0], vals[1])
+
+
+def _has_numeric_tolerance_check(tree: ast.AST) -> bool:
+    """Verify AST-level numeric tolerance comparison over computed/expected values."""
+    isclose_mods: set[str] = {"math", "cmath", "np", "numpy"}
+    direct_isclose: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                if root in ("math", "cmath", "numpy"):
+                    isclose_mods.add(alias.asname or root)
+        elif isinstance(node, ast.ImportFrom):
+            root = (node.module or "").split(".")[0]
+            if root in ("math", "cmath", "numpy"):
+                for alias in node.names:
+                    if alias.name in ("isclose", "allclose"):
+                        direct_isclose.add(alias.asname or alias.name)
+
+    reachable = _iter_reachable_nodes(tree)
+    diff_names: set[str] = set()
+    abs_diff_names: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for node in reachable:
+            if isinstance(node, ast.Assign):
+                if _is_diff_expr(node.value, diff_names):
+                    for tgt in node.targets:
+                        if isinstance(tgt, ast.Name) and tgt.id not in diff_names:
+                            diff_names.add(tgt.id)
+                            changed = True
+                if _is_abs_diff_expr(node.value, diff_names, abs_diff_names):
+                    for tgt in node.targets:
+                        if isinstance(tgt, ast.Name) and tgt.id not in abs_diff_names:
+                            abs_diff_names.add(tgt.id)
+                            changed = True
+            elif (
+                isinstance(node, ast.AnnAssign)
+                and node.value is not None
+                and isinstance(node.target, ast.Name)
+            ):
+                if _is_diff_expr(node.value, diff_names) and node.target.id not in diff_names:
+                    diff_names.add(node.target.id)
+                    changed = True
+                if (
+                    _is_abs_diff_expr(node.value, diff_names, abs_diff_names)
+                    and node.target.id not in abs_diff_names
+                ):
+                    abs_diff_names.add(node.target.id)
+                    changed = True
+
+    for node in reachable:
+        if _is_valid_isclose_call(node, isclose_mods, direct_isclose):
+            return True
+        if isinstance(node, ast.Compare):
+            operands = [node.left, *node.comparators]
+            for idx, op in enumerate(node.ops):
+                left = operands[idx]
+                right = operands[idx + 1]
+                if _is_abs_diff_expr(left, diff_names, abs_diff_names) and _is_valid_tol_bound(
+                    op, right, abs_on_left=True
+                ):
+                    return True
+                if _is_abs_diff_expr(right, diff_names, abs_diff_names) and _is_valid_tol_bound(
+                    op, left, abs_on_left=False
+                ):
+                    return True
     return False
 
 
 def audit_runner_source_code(runner_source: str, filename: str = "runner.py") -> list[AuditFinding]:
     """Static AST audit of a benchmark runner for sandbox escapes and sign-only checks.
 
-    GAP-02 + v0.5.1 red-team hardening:
+    GAP-02 + v0.5.1/S37 red-team hardening:
       - Distinguishes pure read-only static AST analyzers (``ast.parse`` with ZERO execution /
         dynamic-import / reflection primitives) from real untrusted-code runners.
       - Tracks import aliases (``import ast as A``, ``import subprocess as S``, ``from os import
-        system``) and blocks reflection escapes (``getattr(__builtins__, ...)``,
+        system``, ``import importlib as il``, ``import builtins as b``) and blocks reflection
+        escapes (``getattr(__builtins__, ...)``, ``getattr(mod, "exec")``,
         ``builtins.__dict__[...]``, ``globals()['__builtins__']``).
-      - Ignores comment/docstring dunder-guard spoofing (``# __subclasses__ __globals__``).
+      - Requires dunder-blocking tokens inside executable ``If``/``Assert``/``IfExp``/
+        ``comprehension`` predicates over AST attribute/name inspection (rejects dead strings,
+        print/log statements, and no-op branches).
+      - Replaces raw substring ``"tol"``/``"abs("`` check with AST-level numeric tolerance
+        verification (``abs(a - b) <= tol``, ``isclose``, ``copy_abs``).
     """
     findings: list[AuditFinding] = []
     try:
@@ -410,13 +881,19 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
 
     ast_aliases: set[str] = {"ast"}
     exec_aliases: set[str] = set()
+    exec_func_aliases: set[str] = set()
+    builtins_aliases: set[str] = {"builtins"}
+    importlib_aliases: set[str] = set()
+    getattr_aliases: set[str] = {"getattr"}
     os_aliases: set[str] = {"os"}
+    re_aliases: set[str] = {"re", "regex"}
     has_ast_parse = False
     has_exec_capability = False
     has_dunder_guard = _has_code_dunder_guard(tree)
     exec_lines: list[int] = []
     sign_only_lines: list[int] = []
 
+    # First pass: collect import bindings so later checks resolve aliases regardless of walk order.
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -426,15 +903,37 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     ast_aliases.add(bound)
                 if root == "os":
                     os_aliases.add(bound)
+                if root in ("re", "regex"):
+                    re_aliases.add(bound)
                 if root in _EXECUTION_IMPORTS:
                     has_exec_capability = True
                     exec_aliases.add(bound)
+                    re_aliases.discard(bound)
+                    if root == "builtins":
+                        builtins_aliases.add(bound)
+                    elif root == "importlib":
+                        importlib_aliases.add(bound)
+                        importlib_aliases.add("importlib")
         elif isinstance(node, ast.ImportFrom):
             root = (node.module or "").split(".")[0]
             if root in _EXECUTION_IMPORTS:
                 has_exec_capability = True
                 for alias in node.names:
-                    exec_aliases.add(alias.asname or alias.name)
+                    bound = alias.asname or alias.name
+                    exec_aliases.add(bound)
+                    re_aliases.discard(bound)
+                    if root == "builtins":
+                        if alias.name in ("exec", "eval", "compile", "__import__"):
+                            exec_func_aliases.add(bound)
+                            exec_lines.append(node.lineno)
+                        elif alias.name == "getattr":
+                            getattr_aliases.add(bound)
+                    elif root == "importlib":
+                        if alias.name in _IMPORTLIB_DYNAMIC_FUNCS or alias.name == "*":
+                            exec_func_aliases.add(bound)
+                            exec_lines.append(node.lineno)
+                        elif alias.name in ("util", "machinery"):
+                            importlib_aliases.add(bound)
             elif root == "os":
                 for alias in node.names:
                     if alias.name in ("system", "popen", "execv", "execl", "spawnl"):
@@ -444,6 +943,23 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 for alias in node.names:
                     if alias.name == "parse":
                         has_ast_parse = True
+
+    def _is_importlib_chain(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name) and expr.id in importlib_aliases:
+            return True
+        if isinstance(expr, ast.Attribute) and expr.attr in ("util", "machinery"):
+            return _is_importlib_chain(expr.value)
+        return False
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            if (
+                isinstance(node.value, ast.Name)
+                and node.value.id in builtins_aliases
+                and node.attr in ("exec", "eval", "compile", "__import__")
+            ):
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
         elif isinstance(node, ast.Subscript):
             is_dunder_dict = (
                 isinstance(node.value, ast.Attribute)
@@ -467,6 +983,34 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     and node.func.value.id in ast_aliases
                 ):
                     has_ast_parse = True
+                elif (
+                    node.func.attr == "compile"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id in re_aliases
+                ):
+                    continue  # Benign re.compile / regex.compile
+                elif node.func.attr in _IMPORTLIB_DYNAMIC_FUNCS and _is_importlib_chain(
+                    node.func.value
+                ):
+                    has_exec_capability = True
+                    exec_lines.append(node.lineno)
+                elif (
+                    node.func.attr == "getattr"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id in builtins_aliases
+                ):
+                    has_exec_capability = True
+                    if node.args and (
+                        any(
+                            isinstance(a, ast.Name) and a.id in _REFLECTION_ROOTS
+                            for a in ast.walk(node.args[0])
+                        )
+                        or (
+                            len(node.args) >= 2
+                            and _fold_str_constant(node.args[1]) in _DANGEROUS_DYNAMIC_ATTRS
+                        )
+                    ):
+                        exec_lines.append(node.lineno)
                 elif node.func.attr in _EXECUTION_CALLS or (
                     isinstance(node.func.value, ast.Name)
                     and node.func.value.id in os_aliases
@@ -478,19 +1022,22 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 elif isinstance(node.func.value, ast.Name) and node.func.value.id in exec_aliases:
                     has_exec_capability = True
             elif isinstance(node.func, ast.Name):
-                if node.func.id in ("exec", "eval", "compile", "__import__"):
+                if (
+                    node.func.id in ("exec", "eval", "compile", "__import__")
+                    or node.func.id in exec_func_aliases
+                ):
                     exec_lines.append(node.lineno)
                     has_exec_capability = True
-                elif node.func.id == "getattr":
+                elif node.func.id in getattr_aliases:
                     has_exec_capability = True
                     if node.args and (
-                        (
-                            isinstance(node.args[0], ast.Name)
-                            and node.args[0].id in _REFLECTION_ROOTS
-                        )
-                        or any(
+                        any(
                             isinstance(a, ast.Name) and a.id in _REFLECTION_ROOTS
                             for a in ast.walk(node.args[0])
+                        )
+                        or (
+                            len(node.args) >= 2
+                            and _fold_str_constant(node.args[1]) in _DANGEROUS_DYNAMIC_ATTRS
                         )
                     ):
                         exec_lines.append(node.lineno)
@@ -505,7 +1052,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         ):
             sign_only_lines.append(node.lineno)
 
-    # Flag in-process exec/eval/reflection escapes unconditionally (AUD-04A + v0.5.1).
+    # Flag in-process exec/eval/reflection/dynamic-import escapes unconditionally.
     if exec_lines:
         findings.append(
             AuditFinding(
@@ -516,7 +1063,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 f"{sorted(set(exec_lines))}.",
             )
         )
-    # GAP-02: require real AST dunder guard when ast.parse co-occurs with execution primitives.
+    # GAP-02: require real executable AST dunder guard when ast.parse co-occurs with exec cap.
     if has_ast_parse and has_exec_capability and not has_dunder_guard:
         findings.append(
             AuditFinding(
@@ -527,7 +1074,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 "introspection (__subclasses__/__globals__).",
             )
         )
-    if sign_only_lines and "abs(" not in runner_source and "tol" not in runner_source.lower():
+    if sign_only_lines and not _has_numeric_tolerance_check(tree):
         findings.append(
             AuditFinding(
                 "NUMORACLE-002",

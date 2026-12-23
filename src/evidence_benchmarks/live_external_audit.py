@@ -65,7 +65,7 @@ MODEL_CATALOG: dict[str, ModelSpec] = {
         "gemini-2.5-flash", "active", Decimal("0.276"), Decimal("2.30"), True, 1024, 2048
     ),
     "gemini-2.5-pro": ModelSpec(
-        "gemini-2.5-pro", "active", Decimal("1.15"), Decimal("9.20"), True, 1024, 4096
+        "gemini-2.5-pro", "active", Decimal("1.15"), Decimal("9.20"), True, 1024, 8192
     ),
     "gemini-3.1-flash-lite": ModelSpec(
         "gemini-3.1-flash-lite", "active", Decimal("0.23"), Decimal("1.38"), False, 0, 2048
@@ -77,13 +77,13 @@ MODEL_CATALOG: dict[str, ModelSpec] = {
         "gemini-3.8-flash", "active", Decimal("0.69"), Decimal("3.45"), True, 1024, 2048
     ),
     "gemini-3.1-pro-preview": ModelSpec(
-        "gemini-3.1-pro-preview", "active", Decimal("1.84"), Decimal("11.04"), True, 1024, 4096
+        "gemini-3.1-pro-preview", "active", Decimal("1.84"), Decimal("11.04"), True, 1024, 8192
     ),
     "gemini-4-hydrogen": ModelSpec(
-        "gemini-4-hydrogen", "active", Decimal("1.38"), Decimal("6.90"), True, 1024, 4096
+        "gemini-4-hydrogen", "active", Decimal("1.38"), Decimal("6.90"), True, 1024, 8192
     ),
     "gemini-4-helium": ModelSpec(
-        "gemini-4-helium", "active", Decimal("1.38"), Decimal("6.90"), True, 1024, 4096
+        "gemini-4-helium", "active", Decimal("1.38"), Decimal("6.90"), True, 1024, 8192
     ),
     "gemini-4-neon": ModelSpec(
         "gemini-4-neon",
@@ -92,11 +92,11 @@ MODEL_CATALOG: dict[str, ModelSpec] = {
         Decimal("13.80"),
         True,
         1024,
-        4096,
+        8192,
         note="Excluded by user policy in Run 2 Batch B.",
     ),
     "gemini-4-carbon": ModelSpec(
-        "gemini-4-carbon", "active", Decimal("3.68"), Decimal("18.40"), True, 1024, 4096
+        "gemini-4-carbon", "active", Decimal("3.68"), Decimal("18.40"), True, 1024, 8192
     ),
     "gemini-4-argon": ModelSpec(
         "gemini-4-argon",
@@ -105,7 +105,7 @@ MODEL_CATALOG: dict[str, ModelSpec] = {
         Decimal("18.40"),
         True,
         1024,
-        4096,
+        8192,
         note="Deprecated.",
     ),
 }
@@ -170,13 +170,30 @@ def load_dotenv_in_memory(env_path: Path) -> dict[str, str]:
     return result
 
 
+_REASONING_MIN_MAX_OUTPUT_TOKENS = 8192
+_DEFAULT_REASONING_THINKING_BUDGET = 1024
+_NUMERIC_SNAPSHOT_SUFFIX_RE = re.compile(r"^-(?:\d{3}|\d{8}|\d{2}-\d{2})$")
+
+
+def is_reasoning_model(model_id: str) -> bool:
+    """Return True for reasoning-tier models requiring explicit thinkingBudget & >=8192 out."""
+    norm = model_id.strip().lower().removeprefix("models/")
+    return (
+        norm.startswith("gemini-4-")
+        or norm == "gemini-2.5-pro"
+        or norm.startswith("gemini-2.5-pro-")
+        or norm.startswith("gemini-3.1-pro-")
+    )
+
+
 def get_model_spec(model_id: str) -> ModelSpec | None:
+    """Exact catalog lookup, allowing only pure numeric snapshot suffixes (never ``-ultra``)."""
     norm = model_id.strip().lower().removeprefix("models/")
     if norm in MODEL_CATALOG:
         return MODEL_CATALOG[norm]
-    for prefix, spec in MODEL_CATALOG.items():
-        if norm.startswith(prefix):
-            return spec
+    for prefix in sorted(MODEL_CATALOG, key=len, reverse=True):
+        if norm.startswith(prefix) and _NUMERIC_SNAPSHOT_SUFFIX_RE.fullmatch(norm[len(prefix) :]):
+            return MODEL_CATALOG[prefix]
     return None
 
 
@@ -219,24 +236,36 @@ def build_generation_request(
 ) -> dict[str, Any]:
     """Build a Google AI Studio generateContent request body with BUG-02/BUG-03 safeguards."""
     spec = get_model_spec(model_id)
+    reasoning = is_reasoning_model(model_id)
     eff_max_out = (
         int(max_output_tokens)
         if max_output_tokens is not None
         else (spec.default_max_output_tokens if spec else 2048)
     )
+    if reasoning:
+        eff_max_out = max(eff_max_out, _REASONING_MIN_MAX_OUTPUT_TOKENS)
     gen_cfg: dict[str, Any] = {
         "temperature": 0,
         "maxOutputTokens": max(1, eff_max_out),
     }
     if response_mime_type:
         gen_cfg["responseMimeType"] = response_mime_type
-    eff_think = (
-        thinking_budget
-        if thinking_budget is not None
-        else (spec.default_thinking_budget if spec and spec.thinking_capable else None)
-    )
-    if eff_think is not None and spec is not None and spec.thinking_capable:
-        gen_cfg["thinkingConfig"] = {"thinkingBudget": max(0, int(eff_think))}
+    if reasoning:
+        if thinking_budget is not None:
+            eff_think: int | None = max(0, int(thinking_budget))
+        elif spec is not None and spec.default_thinking_budget > 0:
+            eff_think = spec.default_thinking_budget
+        else:
+            eff_think = _DEFAULT_REASONING_THINKING_BUDGET
+        gen_cfg["thinkingConfig"] = {"thinkingBudget": eff_think}
+    else:
+        eff_think = (
+            thinking_budget
+            if thinking_budget is not None
+            else (spec.default_thinking_budget if spec and spec.thinking_capable else None)
+        )
+        if eff_think is not None and spec is not None and spec.thinking_capable:
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": max(0, int(eff_think))}
 
     eff_sys = system_prompt
     if inject_schema and schema_dict is not None:
@@ -324,6 +353,7 @@ class CallLedgerEntry:
     finish_reason: str
     thoughts_tokens: int = 0
     retry_count: int = 0
+    billing_uncertain: bool = False
     error: str | None = None
 
 
@@ -405,6 +435,7 @@ class BudgetLedger:
         latency_ms: int = 0,
         http_status: int = 200,
         finish_reason: str = "STOP",
+        billing_uncertain: bool = False,
         error: str | None = None,
     ) -> CallLedgerEntry:
         # v0.5.1 red-team fix: strictly reject bool or negative token/retry counters so spend
@@ -454,6 +485,7 @@ class BudgetLedger:
             finish_reason=finish_reason,
             thoughts_tokens=thoughts_tokens,
             retry_count=retry_count,
+            billing_uncertain=bool(billing_uncertain),
             error=error,
         )
         self.entries.append(entry)
@@ -474,6 +506,7 @@ class BudgetLedger:
                         "calls": 0,
                         "errors": 0,
                         "retries": 0,
+                        "billing_uncertain_calls": 0,
                         "input_tokens": 0,
                         "output_tokens": 0,
                         "thoughts_tokens": 0,
@@ -483,6 +516,8 @@ class BudgetLedger:
                 if e.error:
                     bucket[key]["errors"] += 1
                 bucket[key]["retries"] += e.retry_count
+                if e.billing_uncertain:
+                    bucket[key]["billing_uncertain_calls"] += 1
                 bucket[key]["input_tokens"] += e.input_tokens
                 bucket[key]["output_tokens"] += e.output_tokens
                 bucket[key]["thoughts_tokens"] += e.thoughts_tokens
@@ -494,6 +529,7 @@ class BudgetLedger:
                     "calls": v["calls"],
                     "errors": v["errors"],
                     "retries": v["retries"],
+                    "billing_uncertain_calls": v["billing_uncertain_calls"],
                     "input_tokens": v["input_tokens"],
                     "output_tokens": v["output_tokens"],
                     "thoughts_tokens": v["thoughts_tokens"],
@@ -502,6 +538,7 @@ class BudgetLedger:
                 for k, v in sorted(b.items())
             }
 
+        uncertain_calls = sum(1 for e in self.entries if e.billing_uncertain)
         payload = {
             "pricing_basis": "ASSUMPTION",
             "fx_rate_usd_to_eur": str(FX_RATE_USD_TO_EUR),
@@ -511,6 +548,8 @@ class BudgetLedger:
             "remaining_eur": str(_q6(self.max_budget_eur - self.spent_eur)),
             "total_calls": len(self.entries),
             "error_calls": sum(1 for e in self.entries if e.error),
+            "billing_uncertain_calls": uncertain_calls,
+            "billing_uncertain": uncertain_calls > 0,
             "aborted_for_budget": self.aborted_for_budget,
             "total_input_tokens": self.total_input_tokens,
             "total_output_tokens": self.total_output_tokens,
@@ -538,6 +577,7 @@ class LiveLLMResponse:
     thoughts_tokens: int = 0
     retry_count: int = 0
     failure_cause: FailureCause = FailureCause.NONE
+    billing_uncertain: bool = False
     error: str | None = None
 
 
@@ -580,12 +620,6 @@ def call_gemini_budgeted(
     timeout_s: int = 45,
 ) -> LiveLLMResponse:
     """Execute one Google AI Studio generateContent call guarded by BudgetLedger & retry."""
-    spec = get_model_spec(model_id)
-    eff_think = (
-        thinking_budget
-        if thinking_budget is not None
-        else (spec.default_thinking_budget if spec and spec.thinking_capable else 0)
-    )
     body = build_generation_request(
         model_id=model_id,
         system_prompt=system_prompt,
@@ -596,6 +630,8 @@ def call_gemini_budgeted(
         response_mime_type=response_mime_type,
         thinking_budget=thinking_budget,
     )
+    eff_max_out = int(body["generationConfig"]["maxOutputTokens"])
+    eff_think = int((body["generationConfig"].get("thinkingConfig") or {}).get("thinkingBudget", 0))
     full_prompt = f"{system_prompt}\n{user_prompt}"
     bounded_retries = max(0, min(1, max_retries))
     ledger.check_preflight_or_raise(
@@ -603,7 +639,7 @@ def call_gemini_budgeted(
         case_id=case_id,
         model_id=model_id,
         prompt_text=full_prompt,
-        max_output_tokens=max_output_tokens,
+        max_output_tokens=eff_max_out,
         thinking_budget=eff_think,
         max_retries=bounded_retries,
     )
@@ -630,6 +666,7 @@ def call_gemini_budgeted(
     think_tok = 0
     cached_tok = 0
     retries_used = 0
+    billing_uncertain = False
 
     for attempt in range(bounded_retries + 1):
         http_status = 0
@@ -646,15 +683,21 @@ def call_gemini_budgeted(
                 parts = (c0.get("content") or {}).get("parts") or []
                 raw_text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict))
             usage = resp_json.get("usageMetadata") or {}
-            in_tok = int(usage.get("promptTokenCount") or in_tok)
-            cand_tok = int(
-                usage.get("candidatesTokenCount")
-                or (int(usage.get("totalTokenCount") or 0) - in_tok)
-                or 0
-            )
-            think_tok = max(0, int(usage.get("thoughtsTokenCount") or 0))
-            out_tok = max(0, cand_tok) + think_tok
-            cached_tok = int(usage.get("cachedContentTokenCount") or 0)
+            prompt_raw = usage.get("promptTokenCount")
+            if prompt_raw is not None:
+                in_tok = max(0, int(prompt_raw))
+            think_raw = usage.get("thoughtsTokenCount")
+            think_tok = max(0, int(think_raw)) if think_raw is not None else 0
+            cand_raw = usage.get("candidatesTokenCount")
+            if cand_raw is not None:
+                cand_tok = max(0, int(cand_raw))
+            elif usage.get("totalTokenCount") is not None:
+                cand_tok = max(0, int(usage["totalTokenCount"]) - in_tok - think_tok)
+            else:
+                cand_tok = 0
+            out_tok = cand_tok + think_tok
+            cached_raw = usage.get("cachedContentTokenCount")
+            cached_tok = min(in_tok, max(0, int(cached_raw))) if cached_raw is not None else 0
             break
         except urllib.error.HTTPError as exc:
             http_status = int(exc.code)
@@ -666,10 +709,15 @@ def call_gemini_budgeted(
                 detail = ""
             err_msg = sanitize_secret(f"HTTP {exc.code}: {detail or exc.reason}", api_key)
             finish_reason = f"HTTP_{exc.code}"
+            if 500 <= http_status < 600:
+                billing_uncertain = True
         except Exception as exc:
             exc_name = type(exc).__name__
             err_msg = sanitize_secret(f"{exc_name}: {exc}", api_key)
             finish_reason = exc_name
+            low_err = f"{exc_name} {err_msg}".lower()
+            if http_status == 0 or "timeout" in low_err or "timed out" in low_err:
+                billing_uncertain = True
 
         if attempt < bounded_retries and _is_transient_error(http_status, exc_name, err_msg or ""):
             retries_used += 1
@@ -681,6 +729,8 @@ def call_gemini_budgeted(
     cause = classify_failure_cause(
         http_status=http_status, finish_reason=finish_reason, error=err_msg
     )
+    if http_status != 200 and (http_status == 0 or http_status >= 500):
+        billing_uncertain = True
     entry = ledger.record_call(
         suite=suite,
         case_id=case_id,
@@ -694,6 +744,7 @@ def call_gemini_budgeted(
         latency_ms=latency_ms,
         http_status=http_status,
         finish_reason=finish_reason,
+        billing_uncertain=billing_uncertain,
         error=err_msg,
     )
     return LiveLLMResponse(
@@ -708,6 +759,7 @@ def call_gemini_budgeted(
         thoughts_tokens=entry.thoughts_tokens,
         retry_count=retries_used,
         failure_cause=cause,
+        billing_uncertain=entry.billing_uncertain,
         error=err_msg,
     )
 
