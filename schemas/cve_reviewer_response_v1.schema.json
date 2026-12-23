@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AlonsoAlviraa/evidence-benchmarks/schemas/cve_reviewer_response_v1.schema.json",
+  "title": "Blind Human CVE Reviewer Response Schema v1 (H=0, Zero-Float Decimal)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "reviewer_id",
+    "experience_years",
+    "credential_type",
+    "blind_packet_jcs_sha256",
+    "cot_tokens_exposed",
+    "compliance_notice",
+    "reviews"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "reviewer_id": { "type": "string", "minLength": 2 },
+    "experience_years": { "type": "integer", "minimum": 0 },
+    "credential_type": {
+      "type": "string",
+      "enum": [
+        "EASA_PART_21J_CVE",
+        "FAA_DER_STRUCTURES",
+        "SENIOR_STRESS_ENGINEER",
+        "AEROSPACE_CERTIFICATION_ENGINEER"
+      ]
+    },
+    "blind_packet_jcs_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "cot_tokens_exposed": { "const": 0 },
+    "compliance_notice": {
+      "type": "string",
+      "const": "This tool assists a human reviewer. It does not determine compliance."
+    },
+    "reviews": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "gate_class",
+          "severity",
+          "rationale_valid",
+          "confidence",
+          "canonical_error_code",
+          "finding_summary",
+          "review_duration_min"
+        ],
+        "properties": {
+          "case_id": { "type": "string", "minLength": 3 },
+          "gate_class": {
+            "enum": [
+              "APPROVE_FOR_NEXT_STAGE",
+              "HOLD_OR_REJECT",
+              "ABSTAIN_INSUFFICIENT_DATA"
+            ]
+          },
+          "severity": {
+            "enum": [
+              "NONE",
+              "MINOR_EDITORIAL",
+              "MAJOR_METHOD_OR_ASSUMPTION",
+              "CRITICAL_SAFETY_NEGATIVE_MARGIN"
+            ]
+          },
+          "rationale_valid": { "type": "boolean" },
+          "confidence": { "$ref": "#/$defs/decimalUnitInterval" },
+          "canonical_error_code": { "type": ["string", "null"] },
+          "finding_summary": { "type": "string" },
+          "review_duration_min": {
+            "oneOf": [
+              { "$ref": "#/$defs/decimalNonNegative" },
+              { "type": "null" }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "decimalUnitInterval": {
+      "type": "string",
+      "pattern": "^(0(\\.\\d+)?|1(\\.0+)?)$"
+    },
+    "decimalNonNegative": {
+      "type": "string",
+      "pattern": "^\\d+(\\.\\d+)?$"
+    }
+  }
+}

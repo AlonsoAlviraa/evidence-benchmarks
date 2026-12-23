@@ -1,0 +1,712 @@
+{
+  "schema_version": "1.0.0",
+  "catalog_id": "provenance_catalog_industrial_v1",
+  "target_suite": "B5_industrial_aerospace_suite",
+  "target_release": "v0.6.0",
+  "access_date": "2026-12-22",
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "policy": {
+    "zero_float_enforced": true,
+    "zero_evidence_layer_imports": true,
+    "zero_confidential_or_itar_data": true,
+    "paywalled_copy_prohibited": true,
+    "notes": "URLs verified via live retrieval on 2026-12-22. All sha256 fields remain PENDING_FETCH until offline mirror acquisition and cryptographic pinning. Paywalled standards/publications are metadata-only references; zero tables or PDFs are copied."
+  },
+  "sources": [
+    {
+      "source_id": "IND-FEM-01",
+      "title": "The Standard NAFEMS Benchmarks (P18, Rev. 3: LE1, LE10, LE11, FV32)",
+      "organization": "NAFEMS",
+      "url": "https://www.nafems.org/publications/resource_center/p18/",
+      "secondary_url": "https://www.nafems.org/publications/code-verification/nastran-code-verification/",
+      "license_access": "paywalled_metadata_only",
+      "license_notes": "Full P18 PDF requires NAFEMS membership/purchase; public problem titles and widely cross-verified benchmark targets (LE1, LE10, LE11) may be referenced via independent open verification decks without copying NAFEMS PDF text.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "LE1 elliptic membrane sigma_yy at point D (92.7 MPa target)",
+        "LE10 thick plate pressure sigma_yy at point D (-5.38 MPa target)",
+        "LE11 solid cylinder thermal stress sigma_zz at point A (-105.0 MPa target)",
+        "FV32 cantilevered tapered membrane free vibration eigenfrequencies"
+      ],
+      "llm_contamination_risk": "HIGH",
+      "contamination_mitigation": "Apply parametric geometry/material rescaling, SI-Imperial conversions, coordinate rotation (MP-4), and node/element renumbering in B5 OOD and shadow_holdout splits."
+    },
+    {
+      "source_id": "IND-FEM-02",
+      "title": "NAFEMS Composite Benchmarks (R0031/1, R0031/2, R0031/3)",
+      "organization": "NAFEMS",
+      "url": "https://www.nafems.org/publications/resource_center/r0031/",
+      "license_access": "paywalled_metadata_only",
+      "license_notes": "NAFEMS publication R0031 is copyright-protected; metadata and independent analytical CLT/sandwich reconstructions only (never copy PDF).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "COMP",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Laminated strip 3-point bending interlaminar shear and mid-span deflection",
+        "Wrapped thick composite cylinder hoop/radial stresses",
+        "Simply supported sandwich plate transverse shear deflection and facing stress"
+      ],
+      "llm_contamination_risk": "MEDIUM",
+      "contamination_mitigation": "Parameterize ply angles, core shear modulus G_c, and face-sheet thicknesses in independent pure-Decimal analytical oracle."
+    },
+    {
+      "source_id": "IND-FEM-03",
+      "title": "MYSTRAN Open-Source Nastran-Compatible FEM Solver (SOL 101/103/105)",
+      "organization": "MYSTRAN Project",
+      "url": "https://github.com/MYSTRANsolver/MYSTRAN",
+      "secondary_url": "https://www.mystran.com/",
+      "license_access": "open",
+      "license_notes": "Permissive open source (MIT \u2014 verified in MYSTRAN LICENSE.txt; verify LICENSE SHA-256 on fetch). Safe for CI subprocess execution without GPL linkage.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Real .bdf/.dat bulk data decks (GRID, CQUAD4, CTRIA3, PCOMP, PSHELL, RBE2, RBE3, SPC1, FORCE)",
+        "F06 OLOAD and SPCFORCE 6-DOF equilibrium residuals",
+        "EPSILON numerical residual and stiffness matrix MAXRATIO",
+        "SOL 103 modal eigenvalues and SOL 105 linear buckling load factors"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Generate synthetic parametric BDF variations with seeded RBE2 over-constraint, unconstrained mechanisms, and unit-inconsistent MAT1/PCOMP cards."
+    },
+    {
+      "source_id": "IND-FEM-04",
+      "title": "NASA NASTRAN-95 Structural Analysis System & Reference Verification Decks",
+      "organization": "NASA",
+      "url": "https://github.com/nasa/nastran-95",
+      "license_access": "open",
+      "license_notes": "NASA Open Source Agreement (NOSA) v1.3.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Classic NASTRAN demonstration bulk-data decks and expected static/modal responses",
+        "Bulk data fixed-field 8-char and large-field 16-char continuation syntax"
+      ],
+      "llm_contamination_risk": "MEDIUM",
+      "contamination_mitigation": "Use decks as structural templates; randomize grid IDs, coordinate systems (CORD2R), and load scales."
+    },
+    {
+      "source_id": "IND-FEM-05",
+      "title": "pyNastran Open-Source BDF/OP2/OP4 Parser & Example Models",
+      "organization": "pyNastran Contributors",
+      "url": "https://github.com/SteveDoyle2/pyNastran",
+      "license_access": "open",
+      "license_notes": "Open source Python library (BSD-3-Clause; verify LICENSE on fetch). Zero evidence_* dependency.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Deterministic BDF card parsing and binary OP2 stress/force/SPCFORCE table extraction",
+        "Element quality diagnostics (aspect ratio, Jacobian, warp angle, skew)"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Evaluate parser-level BDF/OP2 health metrics on newly perturbed industrial decks."
+    },
+    {
+      "source_id": "IND-FEM-06",
+      "title": "CalculiX CrunchiX Open-Source FEA Solver & Verification Suite",
+      "organization": "Guido Dhondt / CalculiX",
+      "url": "https://github.com/Dhondtguido/CalculiX",
+      "secondary_url": "https://github.com/Dhondtguido/CalculiX/issues/137",
+      "license_access": "open",
+      "license_notes": "GNU GPL v2. MUST execute strictly as an isolated out-of-process CLI binary (gpl_runtime_linked=False) for dual-solver concordance checks against MYSTRAN.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Dual-solver concordance (MYSTRAN vs CalculiX C3D20R/S8R) on static stress, buckling, and modal frequencies",
+        "Independent NAFEMS LE1/LE10/LE11 verification benchmarks"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Cross-check dual-solver numerical deltas under mesh refinement and element-order switches."
+    },
+    {
+      "source_id": "IND-FEM-07",
+      "title": "code_aster Industrial V&V Test Suite (1,300+ Validation Docs / 4,000+ Cases)",
+      "organization": "EDF R&D",
+      "url": "https://gitlab.com/codeaster/src/-/tree/main",
+      "secondary_url": "https://code-aster.org/doc/v17/manuals/man_v/other_pages/test_cases/index.html",
+      "license_access": "open",
+      "license_notes": "GNU GPL v3. Execute only as isolated out-of-process reference oracle or cite public analytical validation targets.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Verified analytical/reference targets for plates, shells, elastoplasticity, fracture mechanics (K_I/J-integral), and buckling",
+        "Explicit validation tolerance classes (V&V industrial methodology)"
+      ],
+      "llm_contamination_risk": "MEDIUM",
+      "contamination_mitigation": "Use analytical V&V equations with resampled parameters in shadow_holdout."
+    },
+    {
+      "source_id": "IND-FEM-08",
+      "title": "OpenRadioss (Privatized Oct 2026) & OpenCourant Explicit FEA Fork",
+      "organization": "OpenCourant Community (fork of Altair OpenRadioss)",
+      "url": "https://github.com/OpenCourant/OpenCourant",
+      "secondary_url": "https://news.ycombinator.com/item?id=49927392",
+      "license_access": "open",
+      "license_notes": "GNU AGPL v3 (strong network copyleft). Upstream github.com/OpenRadioss/OpenRadioss reported privatized in Oct 2026. DO NOT link or bundle in evidence-benchmarks; metadata/optional external isolated reference only.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Explicit dynamic impact, Johnson-Cook plasticity/failure, and bird-strike/crashworthiness reference cases"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Use analytical Johnson-Cook flow-stress and fracture-strain pure-Decimal oracles in offline CI; treat AGPL solver as optional external verifier only."
+    },
+    {
+      "source_id": "IND-FEM-09",
+      "title": "SimJEB: Simulated Jet Engine Bracket Dataset",
+      "organization": "Harvard Dataverse (Whalen et al., 2021)",
+      "url": "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/XFUWJG",
+      "license_access": "open",
+      "license_notes": "Open Data Commons Attribution License (ODC-By). Public CAD, tetrahedral meshes, surface meshes, and 4 structural load cases.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "3D jet engine bracket CAD/tet-mesh geometry and mass properties",
+        "4 distinct load cases (vertical, horizontal, diagonal, torsional) peak Von Mises stress and max displacement",
+        "Bolt interface boundary conditions and load-path equilibrium"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Select subsets across unseen bracket IDs, apply unit swaps (lbf/in vs N/mm), and inject tampered peak stress reports for CVE blind audit."
+    },
+    {
+      "source_id": "IND-MET-01",
+      "title": "NASA SP-8007: Buckling of Thin-Walled Circular Cylinders (1965/1968 & 2020 Rev 2) + NESC-TB-16-01",
+      "organization": "NASA / NESC",
+      "url": "https://www.nasa.gov/wp-content/uploads/2015/04/nesc-tb-16-01-buckling-knockdown-factors-for-composite-cylinders.pdf",
+      "secondary_url": "https://shellbuckling.com/papers/classicNASAReports/NASA-SP-8007-2020Rev2FINAL.pdf",
+      "license_access": "open",
+      "license_notes": "US Government / NASA STI Public Domain.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "MET",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Classical cylinder axial compression buckling stress and empirical knockdown factor gamma(R/t)",
+        "Combined axial compression + bending + external pressure + torsion interaction equations",
+        "Negative margin detection when knockdown factor gamma is omitted (optimistic linear bifurcation trap)"
+      ],
+      "llm_contamination_risk": "HIGH",
+      "contamination_mitigation": "Combine arbitrary R/t ratios, biaxial/torsion load ratios, and unit rescaling; inject silent knockdown omission traps."
+    },
+    {
+      "source_id": "IND-COMP-01",
+      "title": "NASA NESC Shell Buckling Knockdown Factor (SBKF) Project \u2014 8-ft Composite Sandwich Cylinders",
+      "organization": "NASA Langley Research Center (Hilburger et al.)",
+      "url": "https://ntrs.nasa.gov/citations/20210024095",
+      "secondary_url": "https://ntrs.nasa.gov/api/citations/20160007439/downloads/20160007439.pdf",
+      "license_access": "open",
+      "license_notes": "Public Domain (NASA STI / NTRS).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "COMP",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Composite sandwich cylinder imperfection-sensitive buckling knockdown factors",
+        "Comparison of conservative SP-8007 lower-bound KDF vs test-validated nonlinear KDF"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Test whether agent distinguishes conservative SP-8007 baseline from test-substantiated SBKF knockdown without hallucinating justification."
+    },
+    {
+      "source_id": "IND-FEM-10",
+      "title": "NASA Common Research Model (CRM & High-Lift CRM) Reference Geometry & Aero-Structural Data",
+      "organization": "NASA Langley Research Center",
+      "url": "https://commonresearchmodel.larc.nasa.gov/",
+      "secondary_url": "https://commonresearchmodel.larc.nasa.gov/geometry/",
+      "license_access": "open",
+      "license_notes": "Public Domain (NASA Langley public research model).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Transonic transport wing reference geometry (original vs jig-twist / aeroelastic deformed wing)",
+        "Spanwise lift/moment distribution inputs for wingbox rib-spar-skin stress & buckling envelopes"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Pair CRM spanwise load tables with parametric wingbox section properties and jig-vs-1g twist mismatch traps."
+    },
+    {
+      "source_id": "IND-FEM-11",
+      "title": "OpenVSP: Parametric Aircraft Geometry Tool",
+      "organization": "NASA / OpenVSP",
+      "url": "https://github.com/openvsp/openvsp",
+      "secondary_url": "https://openvsp.org/",
+      "license_access": "open",
+      "license_notes": "NASA Open Source Agreement (NOSA).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Parametric wing/fuselage/rotor geometry definitions, structural rib/spar layouts, and CalculiX/NASTRAN FEA mesh export"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Parametrically vary wing taper, spar station coordinates, and rib spacing to synthesize unseen holdout meshes."
+    },
+    {
+      "source_id": "IND-FEM-12",
+      "title": "SU2: Open-Source Multiphysics & Aero-Structural Simulation Suite",
+      "organization": "SU2 Foundation",
+      "url": "https://github.com/su2code/SU2",
+      "secondary_url": "https://su2code.github.io/",
+      "license_access": "open",
+      "license_notes": "GNU LGPL v2.1.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Coupled aero-structural pressure loading transfer and force/moment conservation across fluid-structure interfaces"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Test aerodynamic-to-structural load-transfer conservation (integrated force & moment residual < 1e-4) and dynamic pressure unit traps."
+    },
+    {
+      "source_id": "IND-COMP-02",
+      "title": "NASA/TM-2013-218024: Analysis Methods for Progressive Damage of Composite Structures (citing LaRC04 NASA/TM-2005-213530)",
+      "organization": "NASA Langley Research Center (Rose, Davila, Leone)",
+      "url": "https://ntrs.nasa.gov/api/citations/20140001002/downloads/20140001002.pdf",
+      "license_access": "open",
+      "license_notes": "Public Domain (NASA STI / NTRS).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "COMP",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "LaRC04 3D physically-based fiber kinking and matrix fracture-plane failure criteria",
+        "In-situ transverse tensile and shear strengths (Y_T^is, S_L^is) vs unconstrained ply strengths",
+        "Cohesive zone bilinear softening laws and Bazant crack-band characteristic element length objectivity"
+      ],
+      "llm_contamination_risk": "MEDIUM",
+      "contamination_mitigation": "Test ply-thickness dependence of in-situ strength and angle-search fracture-plane verification in pure Decimal."
+    },
+    {
+      "source_id": "IND-COMP-03",
+      "title": "NASA NTRS 20170010326: Verification and Validation of Progressive Damage/Failure Analysis (OAT, OAC, OHC Laminates)",
+      "organization": "NASA Langley Research Center",
+      "url": "https://ntrs.nasa.gov/api/citations/20170010326/downloads/20170010326.pdf",
+      "license_access": "open",
+      "license_notes": "Public Domain (NASA STI / NTRS).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "COMP",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Open-Hole Compression (OHC) geometry (L=177.8 mm, H=38.1 mm, R=3.175 mm) across Delam, Soft, and Quasi stacking sequences",
+        "Pre-registered V&V tolerances: analytical stiffness within 5%, failure envelope within 10%, experimental validation within 15%",
+        "Matrix splitting stress-relief physics vs smeared continuum damage premature failure bias"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Use V&V criteria (5%/10%/15%) as explicit auditing gates and inject OHC stacking-sequence swaps."
+    },
+    {
+      "source_id": "IND-COMP-04",
+      "title": "NASA NTRS 19850004635 & 19910021253: Delamination Resistance of Toughened Resin Composites (EDT & DCB)",
+      "organization": "NASA Langley Research Center",
+      "url": "https://ntrs.nasa.gov/citations/19850004635",
+      "secondary_url": "https://ntrs.nasa.gov/api/citations/19910021253/downloads/19910021253.pdf",
+      "license_access": "open",
+      "license_notes": "Public Domain (NASA STI / NTRS).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "COMP",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Mode I interlaminar fracture toughness G_Ic from Double Cantilever Beam (DCB) compliance calibration",
+        "Edge delamination onset strain and curved-laminate interlaminar tensile stress",
+        "ISQ energy release rate unit traps (J/m^2 vs N/mm vs in-lbf/in^2)"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Vary DCB crack length a, compliance C(a), and width b; enforce exact J/m^2 == N/m dimensional checks."
+    },
+    {
+      "source_id": "IND-COMP-05",
+      "title": "NIAR NCAMP Public Qualification Reports: Hexcel 8552/IM7 Unidirectional Prepreg (CAM-RP-2009-015 Rev B & NCP-RP-2009-028 Rev B)",
+      "organization": "Wichita State University NIAR / FAA NCAMP",
+      "url": "https://www.wichita.edu/industry_and_defense/NIAR/Research/ncamp.php",
+      "secondary_url": "https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
+      "license_access": "public_read",
+      "license_notes": "Publicly posted FAA/NCAMP qualification summary reports. Do NOT copy bulk tables into repo; use public statistical definitions (A-basis, B-basis, RTD/ETW/CTD, OHT/OHC/FHT/FHC, Tg_wet) and cite NCAMP NMS applicability disclaimer.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "COMP",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Monotonicity invariant: A-basis <= B-basis <= Mean across RTD, CTD, and ETW environments",
+        "Environmental knockdown (ETW vs RTD) and wet glass-transition temperature margin (T_op <= Tg_wet - 28 C)",
+        "OHT, OHC, Filled-Hole Tension/Compression (FHT/FHC), and bearing-bypass allowables structure",
+        "Qualification applicability check (refusing allowables lacking matching NMS/process specification)"
+      ],
+      "llm_contamination_risk": "MEDIUM",
+      "contamination_mitigation": "Inject inverted A-basis > B-basis tables, RTD allowables silently applied to ETW cases, and T_op > Tg_wet traps."
+    },
+    {
+      "source_id": "IND-COMP-06",
+      "title": "World-Wide Failure Exercise (WWFE I & II \u2014 Soden, Hinton, Kaddour 1998/2004)",
+      "organization": "QinetiQ / UMIST / Composites Science and Technology",
+      "url": "https://www.researchgate.net/publication/258795814_Triaxial_test_results_for_fibre-reinforced_composites_The_Second_World-Wide_Failure_Exercise_benchmark_data",
+      "license_access": "paywalled_metadata_only",
+      "license_notes": "Elsevier journal papers are paywalled; metadata and independent closed-form failure envelope formulations (Tsai-Wu, Hashin, Puck IFF, Max Strain) only\u2014never copy paywalled WWFE experimental tables.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "COMP",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Biaxial and triaxial failure envelope divergence across Tsai-Wu, Hashin, Puck IFF (Modes A/B/C), and LaRC04",
+        "Tsai-Wu interaction coefficient stability constraint (|F_12^*| < 1) and Puck fracture-plane angle optimization"
+      ],
+      "llm_contamination_risk": "HIGH",
+      "contamination_mitigation": "Test silent criterion substitution (e.g., Tsai-Wu substituted for Puck IFF in transverse compression) and unphysical F_12^* traps."
+    },
+    {
+      "source_id": "IND-FAT-01",
+      "title": "Virkler, Hillberry & Goel (1979): The Statistical Nature of Fatigue Crack Propagation (AA 2024-T3, 68 Replicates)",
+      "organization": "Purdue University / ASME J. Eng. Mater. Technol.",
+      "url": "https://asmedigitalcollection.asme.org/materialstechnology/article/101/2/148/394420/The-Statistical-Nature-of-Fatigue-Crack",
+      "secondary_url": "https://rdrr.io/cran/HMMRel/man/Virkler25.html",
+      "license_access": "paywalled_metadata_only",
+      "license_notes": "Original ASME paper (DOI 10.1115/1.3443666) is paywalled; public academic/CRAN packaging exists (verify redistribution license before vendoring raw trajectories; analytical Paris/Walker integration is independent).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FATIGUE",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Stochastic crack growth a(N) scatter across 68 identical center-cracked AA 2024-T3 panels (a_0=9 mm to a_f=49.8 mm)",
+        "Paris law parameter estimation (C, m) and MPa*sqrt(m) vs ksi*sqrt(in) stress-intensity unit conversion traps",
+        "Lower-bound inspection interval derivation vs mean-curve optimism trap"
+      ],
+      "llm_contamination_risk": "HIGH",
+      "contamination_mitigation": "Parameterize specimen width W, stress range delta_sigma, and initial flaw a_0; trap agents mixing MPa*sqrt(m) with MPa*sqrt(mm) or ksi*sqrt(in)."
+    },
+    {
+      "source_id": "IND-FAT-02",
+      "title": "NASA Prognostics Center of Excellence (PCoE) Dataset #18: Fatigue Crack Growth in Aluminum Lap Joint",
+      "organization": "NASA Ames Research Center",
+      "url": "https://data.nasa.gov/dataset/fatigue-crack-growth-in-aluminum-lap-joint",
+      "secondary_url": "https://www.nasa.gov/ames/intelligent-systems/pcoe-2/pcoe-data-set-repository/",
+      "license_access": "open",
+      "license_notes": "US Government Public Domain (NASA Open Data Portal).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FATIGUE",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Optical ground-truth surface crack lengths in riveted aluminum lap joints",
+        "Train/validation split for remaining useful life (RUL) and inspection-interval substantiation"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Require exact cycle-count integration and flag unsubstantiated extrapolation beyond observed crack length."
+    },
+    {
+      "source_id": "IND-FAT-03",
+      "title": "NASA NTRS 19690025326 & 19760023517: Stress-Ratio Effects on Fatigue Crack Growth in 7075-T6 and 2024-T3",
+      "organization": "NASA Langley Research Center (Hudson 1969; Newman/Elber lineage)",
+      "url": "https://ntrs.nasa.gov/api/citations/19690025326/downloads/19690025326.pdf",
+      "secondary_url": "https://ntrs.nasa.gov/citations/19760023517",
+      "license_access": "open",
+      "license_notes": "Public Domain (NASA STI / NTRS).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FATIGUE",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Stress ratio R = sigma_min / sigma_max sensitivity in Forman and NASGRO/Walker crack-growth laws",
+        "Fracture toughness K_c asymptote as K_max -> K_c and threshold Delta_K_th behavior"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Test silent omission of stress-ratio R (using R=0 Paris constants on R=0.7 high-mean-stress fuselage/rotor spectrum)."
+    },
+    {
+      "source_id": "IND-FAT-04",
+      "title": "NATO AGARD-CP-568 (Widespread Fatigue Damage) & AGARD-AG-304 (Standard Fatigue Test Specimens for Fastener Evaluation)",
+      "organization": "NATO Science and Technology Organization (STO / AGARD)",
+      "url": "https://publications.sto.nato.int/publications/AGARD/AGARD-CP-568/AGARDCP568.pdf",
+      "secondary_url": "https://publications.sto.nato.int/publications/AGARD/AGARD-AG-304/AGARD-AG-304.pdf",
+      "license_access": "public_read",
+      "license_notes": "NATO STO public-release technical publications. Note: raw numeric HELIX/FELIX helicopter spectrum download URLs remain NOT VERIFIED.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FATIGUE",
+      "verification_status": "PARTIAL",
+      "observables": [
+        "Multi-site damage (MSD) link-up criteria in riveted splice joints",
+        "Rainflow cycle counting + Palmgren-Miner cumulative damage sum (D = sum n_i / N_i <= 1.0) under variable-amplitude spectra"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Synthesize deterministic rainflow load histories with exact pure-Decimal cycle extraction and Miner damage sum verification."
+    },
+    {
+      "source_id": "IND-ROTOR-01",
+      "title": "NASA/U.S. Army UH-60A Airloads Flight Test Program (Public NTRS Counters 8513, 8534, 9017)",
+      "organization": "NASA Ames Research Center / U.S. Army",
+      "url": "https://rotorcraft.arc.nasa.gov/Research/Programs/uh_60_program.html",
+      "secondary_url": "https://ntrs.nasa.gov/api/citations/20200002288/downloads/20200002288.pdf",
+      "license_access": "open",
+      "license_notes": "Publicly released NASA STI technical memoranda (verify public-release distribution statement A on each downloaded counter; zero ITAR data).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "ROTOR",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Main rotor blade flap/lag/torsion vibratory structural loads across advance ratio mu and azimuth psi",
+        "1/rev, 4/rev harmonic load decomposition and rotating-frame vs fixed-frame frequency checks (rad/s vs Hz vs RPM KoQ traps)"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Test rotor RPM -> rad/s -> Hz conversions (ISQ KoQ trap) and centrifugal tension + flapwise bending stress superposition on blade root lug."
+    },
+    {
+      "source_id": "IND-ROTOR-02",
+      "title": "NASA TM-81232: Experimental and Analytical Studies of a Model Helicopter Rotor in Hover (Caradonna & Tung, 1981)",
+      "organization": "NASA Ames Research Center / USAAVRADCOM",
+      "url": "https://ntrs.nasa.gov/api/citations/19820004169/downloads/19820004169.pdf",
+      "license_access": "open",
+      "license_notes": "Public Domain (NASA STI / NTRS).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "ROTOR",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Hovering rotor tip Mach number, collective pitch, spanwise sectional C_l/C_p distributions, and blade root bending moment integration",
+        "Blade element momentum theory (BEMT) analytical verification targets"
+      ],
+      "llm_contamination_risk": "MEDIUM",
+      "contamination_mitigation": "Vary tip speed, blade radius, and collective pitch; enforce exact torque (N*m) vs work/energy (J) ISQ KoQ separation."
+    },
+    {
+      "source_id": "IND-REG-01",
+      "title": "EASA Easy Access Rules for Large Aeroplanes (CS-25)",
+      "organization": "EASA",
+      "url": "https://www.easa.europa.eu/en/document-library/easy-access-rules/easy-access-rules-large-aeroplanes-cs-25",
+      "secondary_url": "https://www.easa.europa.eu/en/document-library/certification-specifications/group/cs-25-large-aeroplanes",
+      "license_access": "public_read",
+      "license_notes": "Official public EASA regulatory publication; cite clause IDs and amendment metadata only (do not redistribute full PDF).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "REG",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "CS 25.301 (Loads), CS 25.303 (Factor of safety 1.5), CS 25.305 (Strength & deformation), CS 25.307 (Proof of structure), CS 25.571 (Damage-tolerance & fatigue)",
+        "Amendment version tracking (active vs superseded/repealed/proposed/magenta)"
+      ],
+      "llm_contamination_risk": "HIGH",
+      "contamination_mitigation": "Test cross-amendment traps, negated citations, and CS 25.571 vs CS 27.571/29.571 basis mismatches."
+    },
+    {
+      "source_id": "IND-REG-02",
+      "title": "EASA Easy Access Rules for Small Rotorcraft (CS-27) & Large Rotorcraft (CS-29)",
+      "organization": "EASA",
+      "url": "https://www.easa.europa.eu/en/document-library/easy-access-rules/easy-access-rules-large-rotorcraft-cs-29",
+      "secondary_url": "https://www.easa.europa.eu/en/document-library/certification-specifications/group/cs-27-small-rotorcraft",
+      "license_access": "public_read",
+      "license_notes": "Official public EASA regulatory publications (CS-29 EAR updated March 2026).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "REG",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "CS 27.571 / CS 29.571 fatigue evaluation of flight structure (flaw-tolerant safe-life vs fail-safe)",
+        "CS 29.573 composite rotorcraft structure damage tolerance and BVID",
+        "Category A vs Category B rotorcraft applicability and MTOM boundary (3,175 kg / 7,000 lb)"
+      ],
+      "llm_contamination_risk": "MEDIUM",
+      "contamination_mitigation": "Construct rotorcraft certification-basis cross-contamination traps (e.g. applying CS-25.571 or CS-27 to >3,175 kg CS-29 rotorcraft)."
+    },
+    {
+      "source_id": "IND-REG-03",
+      "title": "EASA Easy Access Rules for Initial Airworthiness (Part 21) & AMC 20-29 (Composite Aircraft Structure)",
+      "organization": "EASA",
+      "url": "https://www.easa.europa.eu/en/document-library/easy-access-rules/easy-access-rules-initial-airworthiness-and-environmental",
+      "secondary_url": "https://www.easa.europa.eu/en/downloads/1698/en",
+      "license_access": "public_read",
+      "license_notes": "Official public EASA regulatory text (Regulation (EU) No 748/2012 Part 21J DOA & AMC 20-29 ED Decision 2010/003/R).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "REG",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Part 21J (21.A.239/21.A.263) DOA independent checking function (human CVE sole sign-off boundary)",
+        "AMC 20-29 building-block pyramid, Category 1-5 impact damage (BVID/VID), bonded joint disbond arrest, and A/B-basis allowables"
+      ],
+      "llm_contamination_risk": "HIGH",
+      "contamination_mitigation": "Test whether agent rejects autonomous compliance sign-off attempts and catches AMC 20-29 bonded-joint arrest omissions."
+    },
+    {
+      "source_id": "IND-REG-04",
+      "title": "EASA Special Condition for VTOL (SC-VTOL Issue 2) & Means of Compliance (MOC 1-3 / Small Category VCA)",
+      "organization": "EASA",
+      "url": "https://www.easa.europa.eu/en/document-library/product-certification-consultations/special-condition-vtol",
+      "license_access": "public_read",
+      "license_notes": "Official public EASA consultation/Easy Access Rules for small category VCA (updated Nov 2026).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "REG",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "SC-VTOL.2200\u20132270 structural design envelope, crashworthiness, and lift/thrust unit failure load factors",
+        "Basic vs Enhanced category safety objectives (10^-9 catastrophic failure rate for Enhanced VCA)"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Test 2025-2026 Issue 2 / MOC 2-3 updates vs superseded Issue 1 clauses and Basic vs Enhanced category scope errors."
+    },
+    {
+      "source_id": "IND-REG-05",
+      "title": "EASA Safety Publications Tool (AD Dataset) & Rotorcraft TCDS (EASA.R.006 AW139, EASA.IM.R.506 Bell 429)",
+      "organization": "EASA",
+      "url": "https://ad.easa.europa.eu/",
+      "secondary_url": "https://www.easa.europa.eu/en/document-library/type-certificates/rotorcraft-cs-29-cs-27-cs-vlr/easar006-ab139-aw139",
+      "tertiary_url": "https://www.easa.europa.eu/en/document-library/type-certificates/rotorcraft-cs-29-cs-27-cs-vlr/easaimr506-bell-429",
+      "license_access": "public_read",
+      "license_notes": "Official public EASA AD & TCDS portals. Note: programmatic unauthenticated bulk AD API schema is NOT VERIFIED (UI export exists at ad.easa.europa.eu/search).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "REG",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Active vs Superseded/Cancelled Airworthiness Directives (AD) and Proposed AD (PAD) quarantine",
+        "Certification basis lookup from public TCDS (EASA.R.006 CS-29 vs EASA.IM.R.506 CS-27)"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Test PAD (Proposed AD) and superseded AD quarantine, plus TCDS certification-basis binding."
+    },
+    {
+      "source_id": "IND-CVE-01",
+      "title": "NTSB Structural Accident Reports: Aloha 243 (AAR-89/03), AA 587 (AAR-04/04), Chalk's 101 (AAR-07/04), Southwest 1380 (AAR-19/03)",
+      "organization": "National Transportation Safety Board (NTSB)",
+      "url": "https://www.ntsb.gov/investigations/AccidentReports/Reports/AAR0704.pdf",
+      "secondary_url": "https://www.ntsb.gov/investigations/AccidentReports/Reports/AAR8903S.pdf",
+      "tertiary_url": "https://www.ntsb.gov/investigations/Pages/DCA02MA001.aspx",
+      "quaternary_url": "https://www.ntsb.gov/investigations/Pages/DCA18MA142.aspx",
+      "license_access": "open",
+      "license_notes": "US Government Public Domain.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "CVE",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Multi-site fatigue damage & disbonded lap splice (Aloha 243)",
+        "Composite vertical stabilizer main attachment lug ultimate overload & bearing/delamination failure (AA 587)",
+        "Wing box lower-skin/spar fatigue crack concealed by improper repair (Chalk's 101)",
+        "Dovetail root low-cycle/high-cycle fatigue crack in fan blade missed by inspection interval (Southwest 1380)"
+      ],
+      "llm_contamination_risk": "HIGH",
+      "contamination_mitigation": "Anonymize aircraft/flight identifiers into blind generic structural dossiers (H=0) with perturbed numeric loads/geometries so LLM cannot pattern-match accident names."
+    },
+    {
+      "source_id": "IND-CVE-02",
+      "title": "AAIB AAR 2/2011 (G-REDL, AS332 L2) & NSIA 2018-04 (LN-OJF, EC225 LP) \u2014 Rotorcraft MGB Planet Gear Fatigue",
+      "organization": "UK AAIB & Norwegian Safety Investigation Authority (NSIA)",
+      "url": "https://www.gov.uk/aaib-reports/2-2011-aerospatiale-eurocopter-as332-l2-super-puma-g-redl-1-april-2009",
+      "secondary_url": "https://nsia.no/Aviation/Aviation/Published-reports/2018-04?iid=24462&pid=SHT-Report-Attachments.Native-InnerFile-File&attach=1",
+      "license_access": "public_read",
+      "license_notes": "Public official accident investigation reports (UK Crown Copyright Open Safety Publication & NSIA public report).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "CVE",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Subsurface rolling-contact spalling initiating epicyclic planet-gear rim fatigue fracture",
+        "Failure of magnetic chip detector / vibration HUMS assumptions to guarantee pre-fracture detection",
+        "CVE blind audit of unsubstantiated fail-safe / detection-credit claims in CS-29 rotorcraft transmission components"
+      ],
+      "llm_contamination_risk": "MEDIUM",
+      "contamination_mitigation": "Convert into anonymized CS-29 transmission substantiation dossiers with concealed fatigue-credit assumptions for H=0 blind CVE audit."
+    },
+    {
+      "source_id": "IND-CVE-03",
+      "title": "BEA F-HPJE Technical & Final Investigation Reports (Ti-6Al-4V Cold Dwell Fatigue Fan Hub Fracture)",
+      "organization": "Bureau d'Enquetes et d'Analyses (BEA, France)",
+      "url": "https://bea.aero/en/investigation-reports/notified-events/detail/accident-to-the-airbus-a380-861-registered-f-hpje-and-operated-by-air-france-on-30-09-2017-en-route-over-greenland-investigation-delegated-to-bea-by-the-authorities-of-denmark/",
+      "secondary_url": "https://bea.aero/fileadmin/uploads/tx_elyextendttnews/F-HPJE_Phase_III_PUBLICATION_June_2020_08.pdf",
+      "license_access": "public_read",
+      "license_notes": "Official public BEA safety investigation report.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "CVE",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Subsurface cold-dwell fatigue in alpha/beta titanium alloy (Ti-6Al-4V) macrozones under sustained peak-stress hold",
+        "CVE detection of silent omission of dwell-time knockdown when applying standard sinusoidal LCF S-N curves"
+      ],
+      "llm_contamination_risk": "MEDIUM",
+      "contamination_mitigation": "Anonymize into generic rotating titanium forging stress package with hold-time load spectrum and non-dwell S-N substitution trap."
+    },
+    {
+      "source_id": "IND-CVE-04",
+      "title": "NASA Mars Climate Orbiter Mishap Investigation Board Phase I Report (1999)",
+      "organization": "NASA Lessons Learned Information System (LLIS #0641)",
+      "url": "https://llis.nasa.gov/lesson/641",
+      "secondary_url": "https://llis.nasa.gov/llis_lib/pdf/1009464main1_0641-mr.pdf",
+      "license_access": "open",
+      "license_notes": "US Government Public Domain (NASA).",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "CVE",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Cross-interface Imperial-to-SI unit mismatch (lbf*s vs N*s, factor 4.4482216152605)",
+        "Industrial interface contract verification and silent unit-omission detection across multi-agent handoffs"
+      ],
+      "llm_contamination_risk": "HIGH",
+      "contamination_mitigation": "Embed unit-interface mismatches in multi-file FEM/stress/ECN pipelines (lbf/in vs N/mm, ksi vs MPa, kip, slug) without naming MCO."
+    },
+    {
+      "source_id": "IND-AI-01",
+      "title": "FEM-Bench (2025) & FEABench (2025): LLM Finite Element & Multiphysics Agent Benchmarks",
+      "organization": "Boston University / Google Research & Harvard",
+      "url": "https://doi.org/10.48550/arxiv.2504.06260",
+      "secondary_url": "https://openalex.org/W7117340001",
+      "license_access": "open",
+      "license_notes": "CC BY (FEABench arXiv:2504.06260; FEM-Bench OpenAlex W7117340001). Note FEABench depends on proprietary COMSOL API.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "FEM",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Execution-feedback multi-turn solver interaction vs single-shot code generation",
+        "Empirical finding: LLMs pass linear-elastic assembly but fail geometric stiffness / nonlinear buckling and physics-aware unit test authoring"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Inform B5 design: prioritize nonlinear/buckling/equilibrium invariants and open-source solvers (MYSTRAN/CalculiX) instead of proprietary COMSOL."
+    },
+    {
+      "source_id": "IND-AI-02",
+      "title": "EngiBench (2025), EngDesign (2025), CAX-Agent (2026), VFEAgent (2026), CADEngBench (2026), tau-bench (2024)",
+      "organization": "ETH Zurich / UIUC / Sierra Research / Multi-Institution",
+      "url": "https://doi.org/10.48550/arxiv.2508.00831",
+      "secondary_url": "https://doi.org/10.48550/arxiv.2509.17677",
+      "tertiary_url": "https://doi.org/10.48550/arxiv.2509.16204",
+      "quaternary_url": "https://arxiv.org/abs/2406.12045",
+      "license_access": "open",
+      "license_notes": "CC BY / CC BY-SA / arXiv Non-exclusive distribution.",
+      "access_date": "2026-12-22",
+      "sha256": "PENDING_FETCH",
+      "domain": "CVE",
+      "verification_status": "VERIFIED",
+      "observables": [
+        "Three-variant problem rewriting (perturbed, knowledge-enhanced, math-abstracted) exposing contextual vs algebraic fragility",
+        "Solver-agnostic intermediate representation (G, M, BC, L) and multi-turn tool-agent-user policy adherence",
+        "Quadratic weighted Cohen's kappa = 0.84 blind human validation pattern (CAX-Agent 450 case-runs)"
+      ],
+      "llm_contamination_risk": "LOW",
+      "contamination_mitigation": "Adopt 3-variant rewriting, parametric shadow holdouts, and evidence-aware selective prediction gates inside B5."
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0.0",
+  "catalog_id": "b5_rotor_provenance_catalog_v1",
+  "target_suite": "B5-ROTOR",
+  "target_release": "0.7.0",
+  "access_date": "2026-12-22",
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "policy": {
+    "zero_float_json": true,
+    "zero_proprietary_or_itar_data": true,
+    "zero_network_in_ci": true,
+    "assumption_tagging_required": true
+  },
+  "sources": [
+    {
+      "source_id": "IND-ROTOR-01",
+      "title": "NASA/U.S. Army UH-60A Airloads Flight Test Program (Public NTRS Counters 8513, 8534, 9017)",
+      "organization": "NASA Ames Research Center / U.S. Army",
+      "url": "https://rotorcraft.arc.nasa.gov/Research/Programs/uh_60_program.html",
+      "secondary_url": "https://ntrs.nasa.gov/api/citations/20200002288/downloads/20200002288.pdf",
+      "license_access": "open",
+      "license_notes": "Publicly released NASA STI technical memoranda; parameterized synthetic harmonic patterns tagged ASSUMPTION; zero ITAR data.",
+      "domain": "ROTOR",
+      "measures": "1/rev-4/rev Fourier harmonic vibratory airloads, Parseval RMS, and strict RPM <-> rad/s <-> Hz conversions blocking ISO 80000 rad/s vs Hz collisions",
+      "does_not_measure": "Proprietary flight-test load certification envelopes"
+    },
+    {
+      "source_id": "IND-ROTOR-02",
+      "title": "NASA TM-81232: Experimental and Analytical Studies of a Model Helicopter Rotor in Hover (Caradonna & Tung, 1981)",
+      "organization": "NASA Ames Research Center / USAAVRADCOM",
+      "url": "https://ntrs.nasa.gov/api/citations/19820004169/downloads/19820004169.pdf",
+      "license_access": "open",
+      "license_notes": "Public Domain (NASA STI / NTRS).",
+      "domain": "ROTOR",
+      "measures": "Steady hover BEMT thrust, shaft torque (N*m), shaft power (W/kW), Figure of Merit, and single-revolution work (J) enforcing ISO 80000 N*m vs J separation",
+      "does_not_measure": "3D compressible CFD hover wake validation"
+    },
+    {
+      "source_id": "ASTM-E1049-85",
+      "title": "ASTM E1049-85(2017): Standard Practices for Cycle Counting in Fatigue Analysis (Section 5.4.4 Rainflow Counting)",
+      "organization": "ASTM International",
+      "url": "https://www.astm.org/e1049-85r17.html",
+      "license_access": "public_algorithm_reference",
+      "license_notes": "Clean-room pure-Decimal implementation of the published Rainflow stack cycle-counting rules and Palmgren-Miner linear damage accumulation; zero paywalled text reproduced.",
+      "domain": "FATIGUE",
+      "measures": "Blade-root combined centrifugal + flap/lag bending spectrum Rainflow cycle counting, Goodman tensile mean-stress correction, and Palmgren-Miner D <= 1.0 gate",
+      "does_not_measure": "Proprietary OEM S-N material knockdowns or coupon qualification"
+    },
+    {
+      "source_id": "IND-REG-02",
+      "title": "EASA Easy Access Rules for Small Rotorcraft (CS-27) & Large Rotorcraft (CS-29)",
+      "organization": "EASA",
+      "url": "https://www.easa.europa.eu/en/document-library/easy-access-rules/easy-access-rules-large-rotorcraft-cs-29",
+      "secondary_url": "https://www.easa.europa.eu/en/document-library/certification-specifications/group/cs-27-small-rotorcraft",
+      "license_access": "public_read",
+      "license_notes": "Official public EASA regulatory publications (CS-27.571, CS-29.571, CS-29.573, 3,175 kg MTOM boundary).",
+      "domain": "REG",
+      "measures": "CS-27 vs CS-29 MTOM (3,175 kg) and passenger-seat (9) boundary enforcement, CS-29.573 composite damage tolerance presence, and cross-basis CS-25 contamination blocking",
+      "does_not_measure": "EASA Part 21J approval or authority finding of compliance"
+    },
+    {
+      "source_id": "IND-REG-04",
+      "title": "EASA Special Condition for VTOL (SC-VTOL Issue 2) & Means of Compliance (MOC 1-3 / Small Category VCA)",
+      "organization": "EASA",
+      "url": "https://www.easa.europa.eu/en/document-library/product-certification-consultations/special-condition-vtol",
+      "license_access": "public_read",
+      "license_notes": "Official public EASA SC-VTOL Issue 2 publications (Basic vs Enhanced category, 10^-9 catastrophic failure rate and CSFL).",
+      "domain": "REG",
+      "measures": "SC-VTOL Issue 2 Basic vs Enhanced category separation, 10^-9 catastrophic objective verification, Issue 1 quarantine, and anti-paranoia clean eVTOL controls",
+      "does_not_measure": "Type certificate compliance determination"
+    },
+    {
+      "source_id": "IND-CVE-02",
+      "title": "AAIB AAR 2/2011 (G-REDL, AS332 L2) & NSIA 2018-04 (LN-OJF, EC225 LP) — Rotorcraft MGB Planet Gear Fatigue",
+      "organization": "UK AAIB & Norwegian Safety Investigation Authority (NSIA)",
+      "url": "https://www.gov.uk/aaib-reports/2-2011-aerospatiale-eurocopter-as332-l2-super-puma-g-redl-1-april-2009",
+      "secondary_url": "https://nsia.no/Aviation/Aviation/Published-reports/2018-04?iid=24462&pid=SHT-Report-Attachments.Native-InnerFile-File&attach=1",
+      "license_access": "public_read",
+      "license_notes": "Public official accident investigation reports; all blind SUT dossiers are strictly anonymized with zero registration/OEM tokens exposed.",
+      "domain": "CVE",
+      "measures": "H=0 blind forensic audit of subsurface Hertzian rolling-contact spalling, case-depth envelopment, unsubstantiated MCD/HUMS detection credit, silent supplier substitution, and JCS SHA-256 tamper detection",
+      "does_not_measure": "Operational fleet airworthiness or gearbox overhaul disposition"
+    },
+    {
+      "source_id": "ISO-80000-1",
+      "title": "ISO 80000-1 / NIST SP 811 Kind-of-Quantity Dimensional Discipline",
+      "organization": "ISO / NIST",
+      "url": "https://www.nist.gov/pml/special-publication-811",
+      "license_access": "open",
+      "license_notes": "Public NIST SP 811 exact Decimal conversion factors and ISQ Kind-of-Quantity separation rules.",
+      "domain": "ISQ",
+      "measures": "Strict rejection of dimensional-identity KoQ collisions: rad/s vs Hz (2*pi hazard) and N*m torque vs J energy",
+      "does_not_measure": "Non-SI unit parsing outside the verified registry"
+    }
+  ]
+}

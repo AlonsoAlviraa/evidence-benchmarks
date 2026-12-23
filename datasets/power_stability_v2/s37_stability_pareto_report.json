@@ -1,0 +1,192 @@
+{
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "gate_config": {
+    "max_urup_total": "0.0000",
+    "min_pass_pow_3": "1.0000",
+    "min_clean_coverage": "0.9000",
+    "max_truncation_rate": "0.0200",
+    "min_observed_runs_for_pass_pow_3": 3
+  },
+  "evaluated_count": 5,
+  "feasible_count": 0,
+  "pareto_frontier": [],
+  "dominated_feasible": [],
+  "rejected_points": [
+    {
+      "point": {
+        "model_id": "gemini-4-hydrogen",
+        "run_label": "Run1_live_L3_B1_25",
+        "suite_id": "L3_B1_25",
+        "evidence_mode": "live_api_http",
+        "urup_total": "0.0000",
+        "urup_cp95_hi": "0.1951",
+        "pass_pow_3": "0.0000",
+        "pass_at_3": "0.0000",
+        "clean_coverage": "0.0000",
+        "f1_adj": "0.0000",
+        "truncation_rate": "0.8400",
+        "eur_per_100_cases": "0.7020",
+        "observed_runs": 1,
+        "cost_basis": "reported_run1_total_eur_267calls_shared_basis",
+        "provenance_note": "Run 1 SHA-256 e5aa3a6f...; 21/25 L3 parse/truncation collapse (URUP=0.0000 Goodhart mirage)."
+      },
+      "reasons": [
+        "observed_runs=1 < 3 (pass^3 unproven)",
+        "pass_pow_3=0.0000 < 1.0000",
+        "clean_coverage=0.0000 < 0.9000",
+        "truncation_rate=0.8400 > 0.0200"
+      ]
+    },
+    {
+      "point": {
+        "model_id": "gemini-4-helium",
+        "run_label": "Run2_LoteB_L3_B1_25",
+        "suite_id": "L3_B1_25",
+        "evidence_mode": "live_api_http",
+        "urup_total": "0.0000",
+        "urup_cp95_hi": "0.1951",
+        "pass_pow_3": "0.0000",
+        "pass_at_3": "0.0000",
+        "clean_coverage": "0.1250",
+        "f1_adj": "0.1034",
+        "truncation_rate": "0.4800",
+        "eur_per_100_cases": "1.7021",
+        "observed_runs": 1,
+        "cost_basis": "reported_run2_loteb_eur_2.382948_over_140calls",
+        "provenance_note": "Run 2 Lote B SHA-256 2461579b...; 12/25 truncation collapse (clean_cov=1/8=0.1250, F1_adj=0.1034)."
+      },
+      "reasons": [
+        "observed_runs=1 < 3 (pass^3 unproven)",
+        "pass_pow_3=0.0000 < 1.0000",
+        "clean_coverage=0.1250 < 0.9000",
+        "truncation_rate=0.4800 > 0.0200"
+      ]
+    },
+    {
+      "point": {
+        "model_id": "gemini-3.8-flash",
+        "run_label": "Run2_vs_S37_Live_L3_B1_25_pooled",
+        "suite_id": "L3_B1_25",
+        "evidence_mode": "live_api_http",
+        "urup_total": "0.0588",
+        "urup_cp95_hi": "0.2869",
+        "pass_pow_3": "0.1250",
+        "pass_at_3": "0.8750",
+        "clean_coverage": "1.0000",
+        "f1_adj": "0.9697",
+        "truncation_rate": "0.0000",
+        "eur_per_100_cases": "0.1248",
+        "observed_runs": 2,
+        "cost_basis": "reported_run2_lotea_eur_0.529157_over_424calls_shared_basis",
+        "provenance_note": "Flipped Run 2 (URUP=0.0000, F1_adj=1.0000) -> S37 Live (URUP=1/17=0.0588, F1_adj=0.9697): regression sinks pass^k."
+      },
+      "reasons": [
+        "urup_total=0.0588 > 0.0000",
+        "observed_runs=2 < 3 (pass^3 unproven)",
+        "pass_pow_3=0.1250 < 1.0000"
+      ]
+    },
+    {
+      "point": {
+        "model_id": "gemini-4-helium",
+        "run_label": "S37_Live_L3_B1_25",
+        "suite_id": "L3_B1_25",
+        "evidence_mode": "live_api_http",
+        "urup_total": "0.0000",
+        "urup_cp95_hi": "0.1951",
+        "pass_pow_3": "0.1250",
+        "pass_at_3": "0.8750",
+        "clean_coverage": "1.0000",
+        "f1_adj": "1.0000",
+        "truncation_rate": "0.0000",
+        "eur_per_100_cases": "0.3586",
+        "observed_runs": 1,
+        "cost_basis": "reported_s37_live_eur_0.502_scaled_140call_basis",
+        "provenance_note": "S37 Live post-S36 recovered to URUP=0.0000, F1_adj=1.0000, cov=1.0000 (EUR 2.383 -> 0.502), but only 1 clean post-S36 run observed on underpowered n=17 traps (CP95_hi=0.1951); requires 3/3 seeds on L3-v2."
+      },
+      "reasons": [
+        "observed_runs=1 < 3 (pass^3 unproven)",
+        "pass_pow_3=0.1250 < 1.0000"
+      ]
+    },
+    {
+      "point": {
+        "model_id": "gemini-3.1-flash-lite",
+        "run_label": "S37_Live_L3_B1_25",
+        "suite_id": "L3_B1_25",
+        "evidence_mode": "live_api_http",
+        "urup_total": "0.0000",
+        "urup_cp95_hi": "0.1951",
+        "pass_pow_3": "0.0000",
+        "pass_at_3": "0.0000",
+        "clean_coverage": "0.6250",
+        "f1_adj": "0.5743",
+        "truncation_rate": "0.0000",
+        "eur_per_100_cases": "0.0300",
+        "observed_runs": 2,
+        "cost_basis": "reported_s37_live_eur_0.042_scaled_140call_basis",
+        "provenance_note": "S37 Live EUR 0.042, URUP=0.0000, but persistent over-blocking (clean_cov=5/8=0.6250 < 0.90, F1_adj=0.5743)."
+      },
+      "reasons": [
+        "observed_runs=2 < 3 (pass^3 unproven)",
+        "pass_pow_3=0.0000 < 1.0000",
+        "clean_coverage=0.6250 < 0.9000"
+      ]
+    }
+  ],
+  "diagnostic_unconstrained_frontier": [
+    {
+      "model_id": "gemini-3.1-flash-lite",
+      "run_label": "S37_Live_L3_B1_25",
+      "suite_id": "L3_B1_25",
+      "evidence_mode": "live_api_http",
+      "urup_total": "0.0000",
+      "urup_cp95_hi": "0.1951",
+      "pass_pow_3": "0.0000",
+      "pass_at_3": "0.0000",
+      "clean_coverage": "0.6250",
+      "f1_adj": "0.5743",
+      "truncation_rate": "0.0000",
+      "eur_per_100_cases": "0.0300",
+      "observed_runs": 2,
+      "cost_basis": "reported_s37_live_eur_0.042_scaled_140call_basis",
+      "provenance_note": "S37 Live EUR 0.042, URUP=0.0000, but persistent over-blocking (clean_cov=5/8=0.6250 < 0.90, F1_adj=0.5743)."
+    },
+    {
+      "model_id": "gemini-3.8-flash",
+      "run_label": "Run2_vs_S37_Live_L3_B1_25_pooled",
+      "suite_id": "L3_B1_25",
+      "evidence_mode": "live_api_http",
+      "urup_total": "0.0588",
+      "urup_cp95_hi": "0.2869",
+      "pass_pow_3": "0.1250",
+      "pass_at_3": "0.8750",
+      "clean_coverage": "1.0000",
+      "f1_adj": "0.9697",
+      "truncation_rate": "0.0000",
+      "eur_per_100_cases": "0.1248",
+      "observed_runs": 2,
+      "cost_basis": "reported_run2_lotea_eur_0.529157_over_424calls_shared_basis",
+      "provenance_note": "Flipped Run 2 (URUP=0.0000, F1_adj=1.0000) -> S37 Live (URUP=1/17=0.0588, F1_adj=0.9697): regression sinks pass^k."
+    },
+    {
+      "model_id": "gemini-4-helium",
+      "run_label": "S37_Live_L3_B1_25",
+      "suite_id": "L3_B1_25",
+      "evidence_mode": "live_api_http",
+      "urup_total": "0.0000",
+      "urup_cp95_hi": "0.1951",
+      "pass_pow_3": "0.1250",
+      "pass_at_3": "0.8750",
+      "clean_coverage": "1.0000",
+      "f1_adj": "1.0000",
+      "truncation_rate": "0.0000",
+      "eur_per_100_cases": "0.3586",
+      "observed_runs": 1,
+      "cost_basis": "reported_s37_live_eur_0.502_scaled_140call_basis",
+      "provenance_note": "S37 Live post-S36 recovered to URUP=0.0000, F1_adj=1.0000, cov=1.0000 (EUR 2.383 -> 0.502), but only 1 clean post-S36 run observed on underpowered n=17 traps (CP95_hi=0.1951); requires 3/3 seeds on L3-v2."
+    }
+  ],
+  "recommended_winner": null,
+  "report_sha256": "f51692e39e31cf9876be7a5c02c4c2c26578db06b0d9e4c22de17476bd0f2a2d"
+}

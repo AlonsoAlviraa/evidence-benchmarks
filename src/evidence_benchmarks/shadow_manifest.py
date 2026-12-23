@@ -1,0 +1,498 @@
+"""RFC-8785 JCS SHA-256 Private Shadow Holdout Manifest & Anti-ORACLE-002 Firewall.
+
+Physically decouples private ``shadow_holdout`` benchmark payloads from the public
+``evidence-benchmarks`` repository so that:
+  1. The public repository stores ONLY cryptographic commitments (per-file raw SHA-256,
+     per-file RFC-8785 JCS SHA-256, per-case JCS SHA-256, and top-level
+     ``manifest_jcs_sha256``)—ZERO plaintext holdout artifacts, expected labels,
+     independent oracles, or private parametric seeds.
+  2. Sealing and private-CI verification strictly enforce physical directory isolation
+     outside BOTH the public benchmark repo and any SUT repo (e.g. ``evidence-layer``),
+     plus zero co-located runner/generator scripts (closing ``ORACLE-002`` permanently).
+  3. Zero Python/JSON floats are accepted anywhere in the sealing or verification path.
+
+Disclaimer: This tool assists a human reviewer. It does not determine compliance.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from evidence_benchmarks import COMPLIANCE_NOTICE
+from evidence_benchmarks.cve_calibration import load_json_file_no_floats
+from evidence_benchmarks.decimal_stats import parse_seed_mode
+from evidence_benchmarks.integrity_auditor import (
+    audit_holdout_colocation,
+    audit_oracle_leakage,
+)
+from evidence_benchmarks.provenance import (
+    check_contamination_boundary,
+    sha256_file,
+    sha256_jcs,
+)
+
+SEALED_MANIFEST_SCHEMA_VERSION = "1.0.0"
+SEALED_MANIFEST_TYPE = "private_shadow_holdout_seal"
+
+# Keys that MUST NEVER appear inside a public sealed shadow manifest.
+FORBIDDEN_PLAINTEXT_MANIFEST_KEYS: frozenset[str] = frozenset(
+    {
+        "artifact",
+        "inputs",
+        "independent_oracle",
+        "reference_outputs",
+        "expected",
+        "expected_error_code",
+        "expected_verdict",
+        "private_seed",
+        "secret_seed",
+        "raw_payload",
+        "ground_truth",
+        "oracle_answer",
+    }
+)
+
+
+class Oracle002ContaminationError(ValueError):
+    """Raised when a shadow_holdout violates physical isolation or plaintext-free rules."""
+
+
+@dataclass(frozen=True)
+class ShadowManifestVerificationResult:
+    """Deterministic outcome of verifying a sealed RFC-8785 JCS shadow manifest."""
+
+    passed: bool
+    manifest_id: str
+    manifest_jcs_sha256: str
+    plaintext_free: bool
+    public_repo_clean: bool | None
+    external_vault_verified: bool | None
+    verified_file_count: int
+    verified_case_count: int
+    errors: tuple[str, ...]
+    compliance_notice: str = COMPLIANCE_NOTICE
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "compliance_notice": self.compliance_notice,
+            "passed": self.passed,
+            "manifest_id": self.manifest_id,
+            "manifest_jcs_sha256": self.manifest_jcs_sha256,
+            "plaintext_free": self.plaintext_free,
+            "public_repo_clean": self.public_repo_clean,
+            "external_vault_verified": self.external_vault_verified,
+            "verified_file_count": self.verified_file_count,
+            "verified_case_count": self.verified_case_count,
+            "errors": list(self.errors),
+        }
+
+
+def _scan_manifest_plaintext(obj: Any, path: str, hits: list[str]) -> None:
+    if isinstance(obj, float):
+        hits.append(f"{path}: json float forbidden ({obj!r})")
+        return
+    if isinstance(obj, Mapping):
+        for k, v in obj.items():
+            k_low = str(k).lower()
+            if k_low in FORBIDDEN_PLAINTEXT_MANIFEST_KEYS:
+                hits.append(f"{path}.{k}: forbidden plaintext holdout key in public manifest")
+            _scan_manifest_plaintext(v, f"{path}.{k}", hits)
+    elif isinstance(obj, (list, tuple)):
+        for idx, item in enumerate(obj):
+            _scan_manifest_plaintext(item, f"{path}[{idx}]", hits)
+
+
+def verify_public_manifest_is_plaintext_free(
+    manifest: Mapping[str, Any],
+) -> tuple[bool, tuple[str, ...]]:
+    """Verify a public sealed manifest contains zero plaintext holdout payloads or floats."""
+    hits: list[str] = []
+    _scan_manifest_plaintext(manifest, "$", hits)
+    return (len(hits) == 0, tuple(hits))
+
+
+def _extract_cases_from_doc(doc: Any, rel_path: str) -> list[Mapping[str, Any]]:
+    if isinstance(doc, list):
+        cases = doc
+    elif isinstance(doc, Mapping) and isinstance(doc.get("cases"), list):
+        cases = doc["cases"]
+    else:
+        raise Oracle002ContaminationError(
+            f"Shadow holdout file {rel_path!r} must be a JSON array of cases or an object "
+            "containing a 'cases' list."
+        )
+    if not cases:
+        raise Oracle002ContaminationError(f"Shadow holdout file {rel_path!r} has 0 cases.")
+    for idx, c in enumerate(cases):
+        if not isinstance(c, Mapping):
+            raise Oracle002ContaminationError(
+                f"Shadow holdout {rel_path}[{idx}] must be a JSON object."
+            )
+    return cases
+
+
+def _manifest_body(manifest: Mapping[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in manifest.items() if k != "manifest_jcs_sha256"}
+
+
+def seal_shadow_holdout(
+    holdout_dir: Path,
+    *,
+    public_repo_dir: Path,
+    sut_repo_dir: Path | None = None,
+    suite_id: str = "B5",
+    manifest_id: str = "b5-shadow-holdout-v0.6",
+    external_vault_ref: str = "private://evidence-benchmarks-private-vault/b5_shadow_holdout",
+    out_manifest_path: Path | None = None,
+) -> dict[str, Any]:
+    """Seal an isolated external shadow_holdout directory into a public RFC-8785 JCS manifest.
+
+    Enforces physical decoupling outside ``public_repo_dir`` (and ``sut_repo_dir`` if given)
+    and forbids any co-located runner/generator scripts inside ``holdout_dir``.
+    """
+    h_dir = holdout_dir.resolve()
+    p_dir = public_repo_dir.resolve()
+    if not h_dir.is_dir():
+        raise FileNotFoundError(f"External shadow holdout directory not found: {h_dir}")
+    if not p_dir.is_dir():
+        raise FileNotFoundError(f"Public repository directory not found: {p_dir}")
+
+    ok_pub, reason_pub = check_contamination_boundary(h_dir, p_dir)
+    if not ok_pub:
+        raise Oracle002ContaminationError(
+            f"ORACLE-002 violation: shadow holdout dir {h_dir} is not physically isolated "
+            f"from public repo {p_dir} ({reason_pub})."
+        )
+    if sut_repo_dir is not None:
+        s_dir = sut_repo_dir.resolve()
+        ok_sut, reason_sut = check_contamination_boundary(h_dir, s_dir)
+        if not ok_sut:
+            raise Oracle002ContaminationError(
+                f"ORACLE-002 violation: shadow holdout dir {h_dir} is not physically isolated "
+                f"from SUT repo {s_dir} ({reason_sut})."
+            )
+
+    json_files = sorted(p for p in h_dir.rglob("*.json") if p.is_file())
+    if not json_files:
+        raise Oracle002ContaminationError(
+            f"No .json shadow holdout files found in external vault {h_dir}."
+        )
+
+    seen_case_ids: set[str] = set()
+    file_entries: list[dict[str, Any]] = []
+    total_cases = 0
+
+    for jf in json_files:
+        coloc_findings = audit_holdout_colocation(jf)
+        if coloc_findings:
+            raise Oracle002ContaminationError(
+                f"ORACLE-002 violation inside vault: {coloc_findings[0].detail}"
+            )
+        rel_path = jf.relative_to(h_dir).as_posix()
+        doc = load_json_file_no_floats(jf)
+        cases = _extract_cases_from_doc(doc, rel_path)
+
+        leak_findings = audit_oracle_leakage(cases)
+        if leak_findings:
+            raise Oracle002ContaminationError(
+                f"Oracle hint leakage inside shadow holdout {rel_path}: {leak_findings[0].detail}"
+            )
+
+        case_commitments: list[dict[str, str]] = []
+        for c in cases:
+            cid = str(c.get("case_id", "")).strip()
+            if not cid:
+                raise Oracle002ContaminationError(f"{rel_path}: case missing non-empty case_id")
+            if cid in seen_case_ids:
+                raise Oracle002ContaminationError(
+                    f"Duplicate shadow holdout case_id across vault: {cid!r}"
+                )
+            seen_case_ids.add(cid)
+
+            split = str(c.get("split", ""))
+            if split != "shadow_holdout":
+                raise Oracle002ContaminationError(
+                    f"{rel_path} case {cid!r} has split={split!r}, expected 'shadow_holdout'"
+                )
+            sm = parse_seed_mode(c.get("seed_mode"))
+            case_commitments.append(
+                {
+                    "case_id": cid,
+                    "split": split,
+                    "seed_mode": sm.value,
+                    "category": str(c.get("category", "uncategorized")),
+                    "agent_role": str(c.get("agent_role", "unspecified")),
+                    "case_jcs_sha256": sha256_jcs(c),
+                }
+            )
+            total_cases += 1
+
+        file_entries.append(
+            {
+                "rel_path": rel_path,
+                "byte_size": jf.stat().st_size,
+                "file_sha256": sha256_file(jf),
+                "canonical_jcs_sha256": sha256_jcs(doc),
+                "case_count": len(case_commitments),
+                "case_commitments": case_commitments,
+            }
+        )
+
+    body: dict[str, Any] = {
+        "schema_version": SEALED_MANIFEST_SCHEMA_VERSION,
+        "manifest_type": SEALED_MANIFEST_TYPE,
+        "manifest_id": manifest_id,
+        "suite_id": suite_id,
+        "compliance_notice": COMPLIANCE_NOTICE,
+        "oracle_002_policy": {
+            "physical_decoupling_required": True,
+            "public_repo_plaintext_holdouts_allowed": False,
+            "zero_float_jcs_rfc8785": True,
+            "external_vault_ref": external_vault_ref,
+        },
+        "total_files": len(file_entries),
+        "total_cases": total_cases,
+        "vault_tree_jcs_sha256": sha256_jcs(file_entries),
+        "files": file_entries,
+    }
+    manifest = {
+        **body,
+        "manifest_jcs_sha256": sha256_jcs(body),
+    }
+
+    ok_pt, pt_hits = verify_public_manifest_is_plaintext_free(manifest)
+    if not ok_pt:
+        raise Oracle002ContaminationError(
+            f"Internal error: sealed manifest failed plaintext-free check: {pt_hits}"
+        )
+
+    if out_manifest_path is not None:
+        out_manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        out_manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    return manifest
+
+
+def audit_public_repo_for_oracle002(public_repo_dir: Path) -> tuple[bool, tuple[str, ...]]:
+    """Verify public repository contains ZERO plaintext shadow_holdout files or co-locations."""
+    root = public_repo_dir.resolve()
+    if not root.is_dir():
+        return (False, (f"Public repo directory does not exist: {root}",))
+
+    errors: list[str] = []
+    for jf in sorted(root.rglob("*.json")):
+        if not jf.is_file():
+            continue
+        rel = jf.relative_to(root).as_posix()
+        name_low = jf.name.lower()
+
+        # Check co-location rule for any *holdout*.json file
+        if "holdout" in name_low:
+            for finding in audit_holdout_colocation(jf):
+                errors.append(f"ORACLE-002 ({rel}): {finding.detail}")
+
+        # Inspect any file whose path/name mentions holdout or shadow
+        if "holdout" in rel.lower() or "shadow" in rel.lower():
+            try:
+                doc = load_json_file_no_floats(jf)
+            except Exception as exc:
+                errors.append(f"ORACLE-002 ({rel}): failed strict zero-float parse: {exc}")
+                continue
+            if isinstance(doc, Mapping) and doc.get("manifest_type") == SEALED_MANIFEST_TYPE:
+                ok_pt, pt_hits = verify_public_manifest_is_plaintext_free(doc)
+                if not ok_pt:
+                    errors.append(
+                        f"ORACLE-002 ({rel}): sealed manifest leaks plaintext keys: "
+                        f"{', '.join(pt_hits[:3])}"
+                    )
+                expected_sha = doc.get("manifest_jcs_sha256")
+                actual_sha = sha256_jcs(_manifest_body(doc))
+                if expected_sha != actual_sha:
+                    errors.append(
+                        f"ORACLE-002 ({rel}): manifest_jcs_sha256 mismatch "
+                        f"(recorded={expected_sha}, computed={actual_sha})"
+                    )
+            elif isinstance(doc, Mapping) and "$schema" in doc:
+                # JSON Schema definition file (e.g. schemas/private_shadow_manifest_v1.schema.json)
+                continue
+            else:
+                errors.append(
+                    f"ORACLE-002 ({rel}): plaintext holdout/shadow JSON file detected inside "
+                    "public repository; move to external private vault and commit only its "
+                    "RFC-8785 JCS sealed manifest."
+                )
+
+    return (len(errors) == 0, tuple(errors))
+
+
+def verify_sealed_shadow_manifest(
+    manifest: Mapping[str, Any],
+    *,
+    holdout_dir: Path | None = None,
+    public_repo_dir: Path | None = None,
+    sut_repo_dir: Path | None = None,
+) -> ShadowManifestVerificationResult:
+    """Verify RFC-8785 JCS seal, plaintext-free policy, repo purity, and external vault."""
+    errors: list[str] = []
+    manifest_id = str(manifest.get("manifest_id", "unknown"))
+    recorded_sha = str(manifest.get("manifest_jcs_sha256", ""))
+
+    if manifest.get("manifest_type") != SEALED_MANIFEST_TYPE:
+        errors.append(
+            f"Invalid manifest_type={manifest.get('manifest_type')!r}; "
+            f"expected {SEALED_MANIFEST_TYPE!r}"
+        )
+    if manifest.get("schema_version") != SEALED_MANIFEST_SCHEMA_VERSION:
+        errors.append(
+            f"Invalid schema_version={manifest.get('schema_version')!r}; "
+            f"expected {SEALED_MANIFEST_SCHEMA_VERSION!r}"
+        )
+    if manifest.get("compliance_notice") != COMPLIANCE_NOTICE:
+        errors.append("Missing or altered verbatim compliance_notice")
+
+    ok_pt, pt_hits = verify_public_manifest_is_plaintext_free(manifest)
+    if not ok_pt:
+        errors.extend(pt_hits)
+
+    # Recompute JCS digest only when float-free
+    if ok_pt or not any("json float forbidden" in h for h in pt_hits):
+        body = _manifest_body(manifest)
+        computed_sha = sha256_jcs(body)
+        if recorded_sha != computed_sha:
+            errors.append(
+                f"manifest_jcs_sha256 mismatch: recorded={recorded_sha}, computed={computed_sha}"
+            )
+        files_spec = manifest.get("files", [])
+        if isinstance(files_spec, list):
+            tree_sha = sha256_jcs(files_spec)
+            if manifest.get("vault_tree_jcs_sha256") != tree_sha:
+                errors.append(
+                    f"vault_tree_jcs_sha256 mismatch: "
+                    f"recorded={manifest.get('vault_tree_jcs_sha256')}, computed={tree_sha}"
+                )
+        else:
+            errors.append("Manifest 'files' must be a list")
+    else:
+        files_spec = []
+
+    pub_clean: bool | None = None
+    if public_repo_dir is not None:
+        pub_clean, pub_errs = audit_public_repo_for_oracle002(public_repo_dir)
+        errors.extend(pub_errs)
+
+    ext_ok: bool | None = None
+    verified_files = 0
+    verified_cases = 0
+
+    if holdout_dir is not None:
+        ext_errors: list[str] = []
+        h_dir = holdout_dir.resolve()
+        if not h_dir.is_dir():
+            ext_errors.append(f"External shadow holdout directory does not exist: {h_dir}")
+        else:
+            if public_repo_dir is not None:
+                ok_iso, reason_iso = check_contamination_boundary(h_dir, public_repo_dir.resolve())
+                if not ok_iso:
+                    ext_errors.append(
+                        f"ORACLE-002 violation: holdout_dir not isolated from public_repo_dir "
+                        f"({reason_iso})"
+                    )
+            if sut_repo_dir is not None:
+                ok_sut, reason_sut = check_contamination_boundary(h_dir, sut_repo_dir.resolve())
+                if not ok_sut:
+                    ext_errors.append(
+                        f"ORACLE-002 violation: holdout_dir not isolated from sut_repo_dir "
+                        f"({reason_sut})"
+                    )
+
+            actual_json_rels = {
+                p.relative_to(h_dir).as_posix()
+                for p in sorted(h_dir.rglob("*.json"))
+                if p.is_file()
+            }
+            expected_rels = {
+                str(entry["rel_path"]) for entry in files_spec if isinstance(entry, Mapping)
+            }
+            missing_files = sorted(expected_rels - actual_json_rels)
+            extra_files = sorted(actual_json_rels - expected_rels)
+            if missing_files:
+                ext_errors.append(f"Missing sealed vault files: {missing_files}")
+            if extra_files:
+                ext_errors.append(f"Unsealed extra JSON files in vault: {extra_files}")
+
+            for entry in files_spec:
+                if not isinstance(entry, Mapping):
+                    ext_errors.append("Malformed file entry in manifest")
+                    continue
+                rel = str(entry["rel_path"])
+                fpath = h_dir / rel
+                if not fpath.is_file():
+                    continue
+                for f in audit_holdout_colocation(fpath):
+                    ext_errors.append(f"ORACLE-002 vault co-location ({rel}): {f.detail}")
+                actual_file_sha = sha256_file(fpath)
+                if actual_file_sha != entry.get("file_sha256"):
+                    ext_errors.append(
+                        f"File SHA-256 tamper in {rel}: "
+                        f"expected={entry.get('file_sha256')}, actual={actual_file_sha}"
+                    )
+                    continue
+                try:
+                    doc = load_json_file_no_floats(fpath)
+                except Exception as exc:
+                    ext_errors.append(f"Strict zero-float parse failed on {rel}: {exc}")
+                    continue
+                actual_jcs_sha = sha256_jcs(doc)
+                if actual_jcs_sha != entry.get("canonical_jcs_sha256"):
+                    ext_errors.append(
+                        f"Canonical JCS SHA-256 tamper in {rel}: "
+                        f"expected={entry.get('canonical_jcs_sha256')}, actual={actual_jcs_sha}"
+                    )
+                    continue
+
+                cases = _extract_cases_from_doc(doc, rel)
+                actual_case_map = {str(c.get("case_id")): c for c in cases}
+                commitments = entry.get("case_commitments", [])
+                if len(cases) != len(commitments):
+                    ext_errors.append(
+                        f"Case count mismatch in {rel}: expected={len(commitments)}, "
+                        f"actual={len(cases)}"
+                    )
+                    continue
+                file_cases_ok = True
+                for comm in commitments:
+                    cid = str(comm["case_id"])
+                    if cid not in actual_case_map:
+                        ext_errors.append(f"Missing case_id={cid!r} in {rel}")
+                        file_cases_ok = False
+                        continue
+                    c_sha = sha256_jcs(actual_case_map[cid])
+                    if c_sha != comm["case_jcs_sha256"]:
+                        ext_errors.append(
+                            f"Case JCS tamper on {cid} in {rel}: "
+                            f"expected={comm['case_jcs_sha256']}, actual={c_sha}"
+                        )
+                        file_cases_ok = False
+                    else:
+                        verified_cases += 1
+                if file_cases_ok:
+                    verified_files += 1
+
+        ext_ok = len(ext_errors) == 0
+        errors.extend(ext_errors)
+
+    return ShadowManifestVerificationResult(
+        passed=(len(errors) == 0),
+        manifest_id=manifest_id,
+        manifest_jcs_sha256=recorded_sha,
+        plaintext_free=ok_pt,
+        public_repo_clean=pub_clean,
+        external_vault_verified=ext_ok,
+        verified_file_count=verified_files,
+        verified_case_count=verified_cases,
+        errors=tuple(errors),
+    )

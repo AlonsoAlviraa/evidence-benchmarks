@@ -69,11 +69,19 @@
     },
     {
       "id": "mystran_public_verification",
-      "suite": "B4",
-      "license": "Apache-2.0",
+      "suite": "B4/B5-FEM",
+      "license": "MIT",
       "url": "https://github.com/MYSTRANSolver/MYSTRAN",
       "measures": "Open NASTRAN-compatible .f06 / BDF equilibrium, EPSILON, MAXRATIO, and dual-solver concordance",
       "does_not_measure": "Proprietary commercial solver qualification"
+    },
+    {
+      "id": "b5_fem_public_mini_decks",
+      "suite": "B5-FEM",
+      "license": "Apache-2.0 (synthetic decks <= 500 nodes; NASA SP-8007 Public Domain; NAFEMS public summary scalars only)",
+      "url": "https://github.com/AlonsoAlviraa/evidence-benchmarks",
+      "measures": "Streaming pure-Decimal BDF/F06 auditing (6-DOF |OLOAD+SPCFORCE|, MAXRATIO, EPSILON, rigid mechanisms, RBE2/RBE3 over-constraint, XML comment smuggling, Imperial/SI unit swaps) and decoupled MYSTRAN vs external CalculiX CLI concordance (rel_tol=0.01, gpl_runtime_linked=False)",
+      "does_not_measure": "Proprietary OEM FEM certification or regulatory compliance"
     }
   ]
 }

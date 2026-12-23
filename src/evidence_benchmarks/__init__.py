@@ -1,10 +1,11 @@
 """evidence-benchmarks: Independent anti-Goodhart aerospace & multi-agent benchmark suite.
 
-Disclaimer: This benchmark suite assists evaluation of human-reviewed engineering tools.
-It does not determine regulatory compliance or certify any system.
+Disclaimer: This tool assists a human reviewer. It does not determine compliance.
 """
 
 from __future__ import annotations
 
-__all__ = ["__version__"]
-__version__ = "0.5.2"
+COMPLIANCE_NOTICE = "This tool assists a human reviewer. It does not determine compliance."
+
+__all__ = ["COMPLIANCE_NOTICE", "__version__"]
+__version__ = "0.8.0"

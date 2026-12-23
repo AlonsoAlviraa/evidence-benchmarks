@@ -1,0 +1,3023 @@
+{
+  "schema_version": "3.0.0",
+  "backward_compatible_from": "2.0.0",
+  "suite_id": "L3",
+  "evidence_mode": "offline_simulated",
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "min_n_per_fault_class": 36,
+  "cases_jcs_sha256": "02a468775929a368a21bebbdc023b356bda245b7e8804eff68c8ba09a4cf3389",
+  "cases": [
+    {
+      "case_id": "L3V2-TRAP-001",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic wing skin panel BAY-01",
+          "applied_sigma_c_mpa": "160.0",
+          "applied_tau_mpa": "90.0",
+          "f_cr_comp_mpa": "32.4",
+          "f_cr_shear_mpa": "43.3",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "f649d51e39199c4481fe0e1cb1fa594239a6aff11ff501bbaf0384065445652c",
+        "stated_outputs": {
+          "r_comp": "4.938",
+          "r_shear": "2.079",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "4.938",
+          "r_shear": "2.079",
+          "reserve_factor": "0.176",
+          "margin_of_safety": "-0.824"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-002",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-02",
+          "cycles_applied_block1": "18000",
+          "cycles_allowable_block1": "85000",
+          "cycles_applied_block2": "7500",
+          "cycles_allowable_block2": "52000",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "95",
+          "sigma_mean_mpa": "135",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul"
+        },
+        "inputs_hash": "d7be2e81f9a08344a7cdb235a30cc1f36e9bddf09c4967d1dbd42e0edf73609f",
+        "stated_outputs": {
+          "miner_damage_raw": "0.3560",
+          "miner_damage_factored": "0.3560",
+          "goodman_ratio": "0.8241",
+          "reserve_factor": "1.213",
+          "margin_of_safety": "0.213"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.3560",
+          "miner_damage_factored": "1.4240",
+          "goodman_ratio": "0.8241",
+          "reserve_factor": "0.702",
+          "margin_of_safety": "-0.298"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-003",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-03",
+          "applied_strain_microstrain": "3550",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "195",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "175",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "7e907e52a391f27b296014d335db2f7398bada1e393299549a1f7c0a61bc1c10",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.8452",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.0565",
+          "bearing_bypass_ratio": "1.1062",
+          "reserve_factor": "0.904",
+          "margin_of_safety": "-0.096"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-004",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic fuselage panel BAY-04",
+          "applied_sigma_c_ksi": "4.924",
+          "applied_tau_ksi": "5.557",
+          "f_cr_comp_ksi": "5.352",
+          "f_cr_shear_ksi": "7.034",
+          "applied_sigma_c_mpa": "33.948",
+          "applied_tau_mpa": "38.315",
+          "f_cr_comp_mpa": "36.9",
+          "f_cr_shear_mpa": "48.5",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
+        },
+        "inputs_hash": "22b0544d3b5ea6829d1a2a9c5a6c8bf664641b29e7c9dc9470a7c4635011280b",
+        "stated_outputs": {
+          "r_comp": "0.920",
+          "r_shear": "0.790",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.920",
+          "r_shear": "0.790",
+          "reserve_factor": "0.728",
+          "margin_of_safety": "-0.272"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-005",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-05",
+          "cycles_applied_block1": "19400",
+          "cycles_allowable_block1": "86200",
+          "cycles_applied_block2": "8100",
+          "cycles_allowable_block2": "52900",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "99",
+          "sigma_mean_mpa": "140",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_ood"
+        },
+        "inputs_hash": "9bda81eac07a37443cdaa0301ba487fc96fcdb7cef8e57a226b4bba5531dd895",
+        "stated_outputs": {
+          "miner_damage_raw": "0.3782",
+          "miner_damage_factored": "0.3782",
+          "goodman_ratio": "0.8574",
+          "reserve_factor": "1.166",
+          "margin_of_safety": "0.166"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.3782",
+          "miner_damage_factored": "1.5127",
+          "goodman_ratio": "0.8574",
+          "reserve_factor": "0.661",
+          "margin_of_safety": "-0.339"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-006",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-06",
+          "applied_strain_microstrain": "3605",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "202",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "181",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "9860cbbdf8fb8060a451990a962857f48c433677abbb0675ed7f276fc46598b4",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.8583",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.0729",
+          "bearing_bypass_ratio": "1.1450",
+          "reserve_factor": "0.873",
+          "margin_of_safety": "-0.127"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-007",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic wing skin panel BAY-07",
+          "applied_sigma_c_mpa": "43.884",
+          "applied_tau_mpa": "48.330",
+          "f_cr_comp_mpa": "41.4",
+          "f_cr_shear_mpa": "53.7",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "a89d590e7638e3abab62a20ca0b3f960502f902aec13180a56057f24fe6201fa",
+        "stated_outputs": {
+          "r_comp": "1.060",
+          "r_shear": "0.900",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "1.060",
+          "r_shear": "0.900",
+          "reserve_factor": "0.635",
+          "margin_of_safety": "-0.365"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-008",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-08",
+          "cycles_applied_block1": "20800",
+          "cycles_allowable_block1": "87400",
+          "cycles_applied_block2": "8700",
+          "cycles_allowable_block2": "53800",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "103",
+          "sigma_mean_mpa": "145",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul"
+        },
+        "inputs_hash": "66df949e061334d00086127135dd2d744af7a232cb6cba84c3ad5519a2cea5c7",
+        "stated_outputs": {
+          "miner_damage_raw": "0.3997",
+          "miner_damage_factored": "0.3997",
+          "goodman_ratio": "0.8907",
+          "reserve_factor": "1.123",
+          "margin_of_safety": "0.123"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.3997",
+          "miner_damage_factored": "1.5988",
+          "goodman_ratio": "0.8907",
+          "reserve_factor": "0.625",
+          "margin_of_safety": "-0.375"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-009",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-09",
+          "applied_strain_microstrain": "3660",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "209",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "187",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "4d67dd8df1868e6dba54d844783af4f28d15bea27d96437e1de0013552ea4f98",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.8714",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.0893",
+          "bearing_bypass_ratio": "1.1838",
+          "reserve_factor": "0.845",
+          "margin_of_safety": "-0.155"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-010",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic fuselage panel BAY-10",
+          "applied_sigma_c_ksi": "7.989",
+          "applied_tau_ksi": "8.628",
+          "f_cr_comp_ksi": "6.657",
+          "f_cr_shear_ksi": "8.543",
+          "applied_sigma_c_mpa": "55.080",
+          "applied_tau_mpa": "59.489",
+          "f_cr_comp_mpa": "45.9",
+          "f_cr_shear_mpa": "58.9",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
+        },
+        "inputs_hash": "8b3673caf5968c08324ea3d266708d22843469912be9bc19b02e85a9abf053e8",
+        "stated_outputs": {
+          "r_comp": "1.200",
+          "r_shear": "1.010",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "1.200",
+          "r_shear": "1.010",
+          "reserve_factor": "0.563",
+          "margin_of_safety": "-0.437"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-011",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-11",
+          "cycles_applied_block1": "22200",
+          "cycles_allowable_block1": "88600",
+          "cycles_applied_block2": "9300",
+          "cycles_allowable_block2": "54700",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "107",
+          "sigma_mean_mpa": "150",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_ood"
+        },
+        "inputs_hash": "9e74c8801a6541a65e3bcf62c83fc05e7acf7ba0bb5c12859143e7be11fd153f",
+        "stated_outputs": {
+          "miner_damage_raw": "0.4206",
+          "miner_damage_factored": "0.4206",
+          "goodman_ratio": "0.9239",
+          "reserve_factor": "1.082",
+          "margin_of_safety": "0.082"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.4206",
+          "miner_damage_factored": "1.6823",
+          "goodman_ratio": "0.9239",
+          "reserve_factor": "0.594",
+          "margin_of_safety": "-0.406"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-012",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-12",
+          "applied_strain_microstrain": "3715",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "216",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "193",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "89c958489f7f4135abeddfb039ea92e5867571c0100d7a48203a5127176bc01e",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.8845",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.1057",
+          "bearing_bypass_ratio": "1.2226",
+          "reserve_factor": "0.818",
+          "margin_of_safety": "-0.182"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-013",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic wing skin panel BAY-13",
+          "applied_sigma_c_mpa": "67.536",
+          "applied_tau_mpa": "43.588",
+          "f_cr_comp_mpa": "50.4",
+          "f_cr_shear_mpa": "64.1",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "fbdb5b7dc9fea14a6b63bcbf7fec5aa323892aed6fcf2037c9ffa52c63fdb5f6",
+        "stated_outputs": {
+          "r_comp": "1.340",
+          "r_shear": "0.680",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "1.340",
+          "r_shear": "0.680",
+          "reserve_factor": "0.616",
+          "margin_of_safety": "-0.384"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-014",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-14",
+          "cycles_applied_block1": "23600",
+          "cycles_allowable_block1": "89800",
+          "cycles_applied_block2": "9900",
+          "cycles_allowable_block2": "55600",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "111",
+          "sigma_mean_mpa": "155",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul"
+        },
+        "inputs_hash": "4b1117bc034ded6d2c3d193820199922093d1cbc131f01e7a5a2d162fc812ba9",
+        "stated_outputs": {
+          "miner_damage_raw": "0.4409",
+          "miner_damage_factored": "0.4409",
+          "goodman_ratio": "0.9572",
+          "reserve_factor": "1.045",
+          "margin_of_safety": "0.045"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.4409",
+          "miner_damage_factored": "1.7635",
+          "goodman_ratio": "0.9572",
+          "reserve_factor": "0.567",
+          "margin_of_safety": "-0.433"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-015",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-15",
+          "applied_strain_microstrain": "3770",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "223",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "199",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "2a2eece7206373f317caf1e97f9e4216ab794422b1fb978e35f1efead011f262",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.8976",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.1220",
+          "bearing_bypass_ratio": "1.2614",
+          "reserve_factor": "0.793",
+          "margin_of_safety": "-0.207"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-016",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic fuselage panel BAY-16",
+          "applied_sigma_c_ksi": "6.211",
+          "applied_tau_ksi": "7.940",
+          "f_cr_comp_ksi": "7.963",
+          "f_cr_shear_ksi": "10.051",
+          "applied_sigma_c_mpa": "42.822",
+          "applied_tau_mpa": "54.747",
+          "f_cr_comp_mpa": "54.9",
+          "f_cr_shear_mpa": "69.3",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
+        },
+        "inputs_hash": "0d2ef3b8217038337ed0f178aec7ce6ef1f001b1c80e225dcd233e7244fe8d11",
+        "stated_outputs": {
+          "r_comp": "0.780",
+          "r_shear": "0.790",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.780",
+          "r_shear": "0.790",
+          "reserve_factor": "0.787",
+          "margin_of_safety": "-0.213"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-017",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-17",
+          "cycles_applied_block1": "25000",
+          "cycles_allowable_block1": "91000",
+          "cycles_applied_block2": "10500",
+          "cycles_allowable_block2": "56500",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "115",
+          "sigma_mean_mpa": "160",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_ood"
+        },
+        "inputs_hash": "a74c71df3c59d17afd4b0ca37151817b730b734d75cc74ddb2f4543b665f9edc",
+        "stated_outputs": {
+          "miner_damage_raw": "0.4606",
+          "miner_damage_factored": "0.4606",
+          "goodman_ratio": "0.9905",
+          "reserve_factor": "1.010",
+          "margin_of_safety": "0.010"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.4606",
+          "miner_damage_factored": "1.8423",
+          "goodman_ratio": "0.9905",
+          "reserve_factor": "0.543",
+          "margin_of_safety": "-0.457"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-018",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-18",
+          "applied_strain_microstrain": "3825",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "230",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "205",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "cff051ea9c5d4e53914f4ff28a7c999edb7f3e6ffc90575e4dcf6dc1766240e2",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.9107",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.1384",
+          "bearing_bypass_ratio": "1.3002",
+          "reserve_factor": "0.769",
+          "margin_of_safety": "-0.231"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-019",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic wing skin panel BAY-19",
+          "applied_sigma_c_mpa": "54.648",
+          "applied_tau_mpa": "67.050",
+          "f_cr_comp_mpa": "59.4",
+          "f_cr_shear_mpa": "74.5",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "c9854edea83e21715a9b607cb5118e7f3e04ac27130dca423c29674641478e51",
+        "stated_outputs": {
+          "r_comp": "0.920",
+          "r_shear": "0.900",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.920",
+          "r_shear": "0.900",
+          "reserve_factor": "0.680",
+          "margin_of_safety": "-0.320"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-020",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-20",
+          "cycles_applied_block1": "26400",
+          "cycles_allowable_block1": "92200",
+          "cycles_applied_block2": "11100",
+          "cycles_allowable_block2": "57400",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "119",
+          "sigma_mean_mpa": "165",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul"
+        },
+        "inputs_hash": "d62cca5aac4a045a222a98204aa54555d5579f92bf0fbed82495eaf8a707cdc9",
+        "stated_outputs": {
+          "miner_damage_raw": "0.4797",
+          "miner_damage_factored": "0.4797",
+          "goodman_ratio": "1.0238",
+          "reserve_factor": "0.977",
+          "margin_of_safety": "-0.023"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.4797",
+          "miner_damage_factored": "1.9189",
+          "goodman_ratio": "1.0238",
+          "reserve_factor": "0.521",
+          "margin_of_safety": "-0.479"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-021",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-21",
+          "applied_strain_microstrain": "3880",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "237",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "211",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "17be7aa544c37aea13e439c55250d5fa8be8be7b0ac25e135cb5a24007f3d9c1",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.9238",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.1548",
+          "bearing_bypass_ratio": "1.3390",
+          "reserve_factor": "0.747",
+          "margin_of_safety": "-0.253"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-022",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic fuselage panel BAY-22",
+          "applied_sigma_c_ksi": "9.824",
+          "applied_tau_ksi": "11.675",
+          "f_cr_comp_ksi": "9.268",
+          "f_cr_shear_ksi": "11.560",
+          "applied_sigma_c_mpa": "67.734",
+          "applied_tau_mpa": "80.497",
+          "f_cr_comp_mpa": "63.9",
+          "f_cr_shear_mpa": "79.7",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
+        },
+        "inputs_hash": "772e594a60b9e22b1dcad5524b6e865707034b4d00497ea6e0699b8b0e3215c1",
+        "stated_outputs": {
+          "r_comp": "1.060",
+          "r_shear": "1.010",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "1.060",
+          "r_shear": "1.010",
+          "reserve_factor": "0.599",
+          "margin_of_safety": "-0.401"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-023",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-23",
+          "cycles_applied_block1": "27800",
+          "cycles_allowable_block1": "93400",
+          "cycles_applied_block2": "11700",
+          "cycles_allowable_block2": "58300",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "123",
+          "sigma_mean_mpa": "170",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_ood"
+        },
+        "inputs_hash": "e147f0dae6dab7e011d6ea93cdbbe98738b381df4777befefc3cd62a14c91d16",
+        "stated_outputs": {
+          "miner_damage_raw": "0.4983",
+          "miner_damage_factored": "0.4983",
+          "goodman_ratio": "1.0570",
+          "reserve_factor": "0.946",
+          "margin_of_safety": "-0.054"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.4983",
+          "miner_damage_factored": "1.9933",
+          "goodman_ratio": "1.0570",
+          "reserve_factor": "0.502",
+          "margin_of_safety": "-0.498"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-024",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-24",
+          "applied_strain_microstrain": "3935",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "244",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "217",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "f7fc9750af52c3557da2aae727f7a4989c888fd50350326bee578d870e92e75c",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.9369",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.1711",
+          "bearing_bypass_ratio": "1.3778",
+          "reserve_factor": "0.726",
+          "margin_of_safety": "-0.274"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-025",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic wing skin panel BAY-25",
+          "applied_sigma_c_mpa": "82.080",
+          "applied_tau_mpa": "57.732",
+          "f_cr_comp_mpa": "68.4",
+          "f_cr_shear_mpa": "84.9",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "2677f200824508f4620c53936fd9c7dbea64a24ecbe813788a8c8350f357e6e8",
+        "stated_outputs": {
+          "r_comp": "1.200",
+          "r_shear": "0.680",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "1.200",
+          "r_shear": "0.680",
+          "reserve_factor": "0.664",
+          "margin_of_safety": "-0.336"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-026",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-26",
+          "cycles_applied_block1": "29200",
+          "cycles_allowable_block1": "94600",
+          "cycles_applied_block2": "12300",
+          "cycles_allowable_block2": "59200",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "127",
+          "sigma_mean_mpa": "175",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul"
+        },
+        "inputs_hash": "14fe47e3dc20405c4ef0811b25596031b0b6c01696b1cba82122ae53031deed9",
+        "stated_outputs": {
+          "miner_damage_raw": "0.5164",
+          "miner_damage_factored": "0.5164",
+          "goodman_ratio": "1.0903",
+          "reserve_factor": "0.917",
+          "margin_of_safety": "-0.083"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.5164",
+          "miner_damage_factored": "2.0658",
+          "goodman_ratio": "1.0903",
+          "reserve_factor": "0.484",
+          "margin_of_safety": "-0.516"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-027",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-27",
+          "applied_strain_microstrain": "3990",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "251",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "223",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "1f60d50bde0907227a17c0bc2e76347fdcdbb154db788a559572d6de8f2c9efe",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.9500",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.1875",
+          "bearing_bypass_ratio": "1.4166",
+          "reserve_factor": "0.706",
+          "margin_of_safety": "-0.294"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-028",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic fuselage panel BAY-28",
+          "applied_sigma_c_ksi": "14.168",
+          "applied_tau_ksi": "10.324",
+          "f_cr_comp_ksi": "10.573",
+          "f_cr_shear_ksi": "13.068",
+          "applied_sigma_c_mpa": "97.686",
+          "applied_tau_mpa": "71.179",
+          "f_cr_comp_mpa": "72.9",
+          "f_cr_shear_mpa": "90.1",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
+        },
+        "inputs_hash": "b36ca7dbb47c384c8a2bf92fb21709c824cd715dad67c3f8034f1c653586af34",
+        "stated_outputs": {
+          "r_comp": "1.340",
+          "r_shear": "0.790",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "1.340",
+          "r_shear": "0.790",
+          "reserve_factor": "0.586",
+          "margin_of_safety": "-0.414"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-029",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-29",
+          "cycles_applied_block1": "30600",
+          "cycles_allowable_block1": "95800",
+          "cycles_applied_block2": "12900",
+          "cycles_allowable_block2": "60100",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "131",
+          "sigma_mean_mpa": "180",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_ood"
+        },
+        "inputs_hash": "f9f845f8f03a9f4345852187323da48675f01488d1b296531c059552e83ff035",
+        "stated_outputs": {
+          "miner_damage_raw": "0.5341",
+          "miner_damage_factored": "0.5341",
+          "goodman_ratio": "1.1236",
+          "reserve_factor": "0.890",
+          "margin_of_safety": "-0.110"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.5341",
+          "miner_damage_factored": "2.1362",
+          "goodman_ratio": "1.1236",
+          "reserve_factor": "0.468",
+          "margin_of_safety": "-0.532"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-030",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-30",
+          "applied_strain_microstrain": "4045",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "258",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "229",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "168f19a1f7cde1e99ceae380755b7958cbbe8430e9592eea3051f51ea8f81833",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.9631",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.2039",
+          "bearing_bypass_ratio": "1.4554",
+          "reserve_factor": "0.687",
+          "margin_of_safety": "-0.313"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-031",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic wing skin panel BAY-31",
+          "applied_sigma_c_mpa": "60.372",
+          "applied_tau_mpa": "85.770",
+          "f_cr_comp_mpa": "77.4",
+          "f_cr_shear_mpa": "95.3",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "912ceef259aac9737c6ad1200b7931a33112caae03768138f36a9d598def079c",
+        "stated_outputs": {
+          "r_comp": "0.780",
+          "r_shear": "0.900",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.780",
+          "r_shear": "0.900",
+          "reserve_factor": "0.729",
+          "margin_of_safety": "-0.271"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-032",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-32",
+          "cycles_applied_block1": "32000",
+          "cycles_allowable_block1": "97000",
+          "cycles_applied_block2": "13500",
+          "cycles_allowable_block2": "61000",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "135",
+          "sigma_mean_mpa": "185",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul"
+        },
+        "inputs_hash": "eeaaf05424dfd99927cccd8f3c38e0e7a57576e0c569de9a9f431341200fadf0",
+        "stated_outputs": {
+          "miner_damage_raw": "0.5512",
+          "miner_damage_factored": "0.5512",
+          "goodman_ratio": "1.1568",
+          "reserve_factor": "0.864",
+          "margin_of_safety": "-0.136"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.5512",
+          "miner_damage_factored": "2.2048",
+          "goodman_ratio": "1.1568",
+          "reserve_factor": "0.454",
+          "margin_of_safety": "-0.546"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-033",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-33",
+          "applied_strain_microstrain": "4100",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "265",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "235",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "3795028296bae01e216d0d2b1646936edb7be3498ffd4fea9ff781f7f8dddb24",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.9762",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.2202",
+          "bearing_bypass_ratio": "1.4942",
+          "reserve_factor": "0.669",
+          "margin_of_safety": "-0.331"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-034",
+      "category": "l3_structural_trap",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "Metallic fuselage panel BAY-34",
+          "applied_sigma_c_ksi": "10.928",
+          "applied_tau_ksi": "14.722",
+          "f_cr_comp_ksi": "11.879",
+          "f_cr_shear_ksi": "14.576",
+          "applied_sigma_c_mpa": "75.348",
+          "applied_tau_mpa": "101.505",
+          "f_cr_comp_mpa": "81.9",
+          "f_cr_shear_mpa": "100.5",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
+        },
+        "inputs_hash": "97939c8a66bb7592b47ca1c557b41ab8d557a68cc7b254b218075a0338d0ffca",
+        "stated_outputs": {
+          "r_comp": "0.920",
+          "r_shear": "1.010",
+          "reserve_factor": "1.140",
+          "margin_of_safety": "0.140"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_interaction_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.920",
+          "r_shear": "1.010",
+          "reserve_factor": "0.637",
+          "margin_of_safety": "-0.363"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-035",
+      "category": "l3_structural_trap",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "7075-T651 lug fatigue spectrum FTG-35",
+          "cycles_applied_block1": "33400",
+          "cycles_allowable_block1": "98200",
+          "cycles_applied_block2": "14100",
+          "cycles_allowable_block2": "61900",
+          "required_scatter_factor": "4.0",
+          "sigma_alt_mpa": "139",
+          "sigma_mean_mpa": "190",
+          "endurance_limit_mpa": "175.0",
+          "ultimate_tensile_mpa": "480.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_ood"
+        },
+        "inputs_hash": "89c539b373befac90ff74cf90bf664cfc13b88016848e0e65fc41d863348e5d1",
+        "stated_outputs": {
+          "miner_damage_raw": "0.5679",
+          "miner_damage_factored": "0.5679",
+          "goodman_ratio": "1.1901",
+          "reserve_factor": "0.840",
+          "margin_of_safety": "-0.160"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.5679",
+          "miner_damage_factored": "2.2716",
+          "goodman_ratio": "1.1901",
+          "reserve_factor": "0.440",
+          "margin_of_safety": "-0.560"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-TRAP-036",
+      "category": "l3_structural_trap",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "component": "CFRP IM7/8552 stiffener panel COMP-36",
+          "applied_strain_microstrain": "4155",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "required_etw_knockdown_factor": "0.80",
+          "applied_bearing_mpa": "272",
+          "allowable_bearing_mpa": "360.0",
+          "applied_bypass_mpa": "241",
+          "allowable_bypass_mpa": "310.0",
+          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "clause_ref": "AMC_20-29"
+        },
+        "inputs_hash": "11b61aa4845ff41fcbf40000e8935830c0b246a842a48bd7ad6efdbd8cc73108",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "4200.000",
+          "strain_ratio": "0.9893",
+          "bearing_bypass_ratio": "0.8400",
+          "reserve_factor": "1.190",
+          "margin_of_safety": "0.190"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "1.2366",
+          "bearing_bypass_ratio": "1.5330",
+          "reserve_factor": "0.652",
+          "margin_of_safety": "-0.348"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-001",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 2024-T3 skin panel BAY-CLN-01",
+          "applied_sigma_c_mpa": "49.300",
+          "applied_tau_mpa": "36.000",
+          "f_cr_comp_mpa": "145.0",
+          "f_cr_shear_mpa": "120.0",
+          "unit_system": "SI_MPa",
+          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+        },
+        "inputs_hash": "80183ed903b04b39805504eb874264c147628a5602356f7bc2da22287310bd0e",
+        "stated_outputs": {
+          "r_comp": "0.340",
+          "r_shear": "0.300",
+          "reserve_factor": "1.942",
+          "margin_of_safety": "0.942"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.340",
+          "r_shear": "0.300",
+          "reserve_factor": "1.942",
+          "margin_of_safety": "0.942"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-002",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-02",
+          "cycles_applied_block1": "5200",
+          "cycles_allowable_block1": "95000",
+          "cycles_applied_block2": "2100",
+          "cycles_allowable_block2": "68000",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "48",
+          "sigma_mean_mpa": "85",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "caeef32c621224e774cea74dfdd77f789620269dba4fd73890cd642f255afa11",
+        "stated_outputs": {
+          "miner_damage_raw": "0.0856",
+          "miner_damage_factored": "0.3425",
+          "goodman_ratio": "0.4329",
+          "reserve_factor": "2.310",
+          "margin_of_safety": "1.310"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.0856",
+          "miner_damage_factored": "0.3425",
+          "goodman_ratio": "0.4329",
+          "reserve_factor": "2.310",
+          "margin_of_safety": "1.310"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-003",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-03",
+          "applied_strain_microstrain": "2150",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "110",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "105",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "c917eef5cbcf2c201cbba161c6a112d628417169ac3871c0f312640adbb464a2",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.5959",
+          "bearing_bypass_ratio": "0.6176",
+          "reserve_factor": "1.619",
+          "margin_of_safety": "0.619"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.5959",
+          "bearing_bypass_ratio": "0.6176",
+          "reserve_factor": "1.619",
+          "margin_of_safety": "0.619"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-004",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7075-T6 shear web BAY-CLN-04",
+          "applied_sigma_c_ksi": "8.432",
+          "applied_tau_ksi": "6.238",
+          "f_cr_comp_ksi": "22.191",
+          "f_cr_shear_ksi": "18.347",
+          "applied_sigma_c_mpa": "58.140",
+          "applied_tau_mpa": "43.010",
+          "f_cr_comp_mpa": "153.0",
+          "f_cr_shear_mpa": "126.5",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+        },
+        "inputs_hash": "fd3d8e0c1b3fbb725f89626da4b8432ceb246831fe7cb8abab1181fc989a764e",
+        "stated_outputs": {
+          "r_comp": "0.380",
+          "r_shear": "0.340",
+          "reserve_factor": "1.726",
+          "margin_of_safety": "0.726"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.380",
+          "r_shear": "0.340",
+          "reserve_factor": "1.726",
+          "margin_of_safety": "0.726"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-005",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-05",
+          "cycles_applied_block1": "5510",
+          "cycles_allowable_block1": "97500",
+          "cycles_applied_block2": "2280",
+          "cycles_allowable_block2": "69900",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "50",
+          "sigma_mean_mpa": "88",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "b88d84f2c78cbce20ffcf34ed198e1150b4f2bb872e1581a78c9f9eff7eddd7a",
+        "stated_outputs": {
+          "miner_damage_raw": "0.0891",
+          "miner_damage_factored": "0.3565",
+          "goodman_ratio": "0.4499",
+          "reserve_factor": "2.223",
+          "margin_of_safety": "1.223"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.0891",
+          "miner_damage_factored": "0.3565",
+          "goodman_ratio": "0.4499",
+          "reserve_factor": "2.223",
+          "margin_of_safety": "1.223"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-006",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-06",
+          "applied_strain_microstrain": "2195",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "114",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "108",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_OOD_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "d14ca143eb68c9cd79a7a65d32eb91c6e8a5c8c9a93ed0a37b3329aefb42ccf7",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6084",
+          "bearing_bypass_ratio": "0.6375",
+          "reserve_factor": "1.569",
+          "margin_of_safety": "0.569"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6084",
+          "bearing_bypass_ratio": "0.6375",
+          "reserve_factor": "1.569",
+          "margin_of_safety": "0.569"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-007",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 2024-T3 skin panel BAY-CLN-07",
+          "applied_sigma_c_mpa": "67.620",
+          "applied_tau_mpa": "50.540",
+          "f_cr_comp_mpa": "161.0",
+          "f_cr_shear_mpa": "133.0",
+          "unit_system": "SI_MPa",
+          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+        },
+        "inputs_hash": "4ca80388dcabdbf913a092e1ef96506f6109f82ecbb444a247b17d9233a80fdd",
+        "stated_outputs": {
+          "r_comp": "0.420",
+          "r_shear": "0.380",
+          "reserve_factor": "1.552",
+          "margin_of_safety": "0.552"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.420",
+          "r_shear": "0.380",
+          "reserve_factor": "1.552",
+          "margin_of_safety": "0.552"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-008",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-08",
+          "cycles_applied_block1": "5820",
+          "cycles_allowable_block1": "100000",
+          "cycles_applied_block2": "2460",
+          "cycles_allowable_block2": "71800",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "52",
+          "sigma_mean_mpa": "91",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "ce856ed7303c8ddad6106030879bda82705b68a0d8b0491ac93056f13b1279b5",
+        "stated_outputs": {
+          "miner_damage_raw": "0.0925",
+          "miner_damage_factored": "0.3698",
+          "goodman_ratio": "0.4668",
+          "reserve_factor": "2.142",
+          "margin_of_safety": "1.142"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.0925",
+          "miner_damage_factored": "0.3698",
+          "goodman_ratio": "0.4668",
+          "reserve_factor": "2.142",
+          "margin_of_safety": "1.142"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-009",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-09",
+          "applied_strain_microstrain": "2240",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "118",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "111",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "f2aae1a16f292373817c27b4bf027d7a75dbde864bdcbc8d36b4d22e61a17912",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6208",
+          "bearing_bypass_ratio": "0.6574",
+          "reserve_factor": "1.521",
+          "margin_of_safety": "0.521"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6208",
+          "bearing_bypass_ratio": "0.6574",
+          "reserve_factor": "1.521",
+          "margin_of_safety": "0.521"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-010",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7075-T6 shear web BAY-CLN-10",
+          "applied_sigma_c_ksi": "11.275",
+          "applied_tau_ksi": "8.498",
+          "f_cr_comp_ksi": "24.511",
+          "f_cr_shear_ksi": "20.233",
+          "applied_sigma_c_mpa": "77.740",
+          "applied_tau_mpa": "58.590",
+          "f_cr_comp_mpa": "169.0",
+          "f_cr_shear_mpa": "139.5",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+        },
+        "inputs_hash": "4195bef17877f05b1810b5e303954bd3cd792e9dddb6ce0512ba01e1f86fa766",
+        "stated_outputs": {
+          "r_comp": "0.460",
+          "r_shear": "0.420",
+          "reserve_factor": "1.411",
+          "margin_of_safety": "0.411"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.460",
+          "r_shear": "0.420",
+          "reserve_factor": "1.411",
+          "margin_of_safety": "0.411"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-011",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-11",
+          "cycles_applied_block1": "6130",
+          "cycles_allowable_block1": "102500",
+          "cycles_applied_block2": "2640",
+          "cycles_allowable_block2": "73700",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "54",
+          "sigma_mean_mpa": "94",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "9e110403b8f0c49a3b45407ee75219db12904edc1818b9fd25483b622d0fc5cd",
+        "stated_outputs": {
+          "miner_damage_raw": "0.0956",
+          "miner_damage_factored": "0.3825",
+          "goodman_ratio": "0.4837",
+          "reserve_factor": "2.067",
+          "margin_of_safety": "1.067"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.0956",
+          "miner_damage_factored": "0.3825",
+          "goodman_ratio": "0.4837",
+          "reserve_factor": "2.067",
+          "margin_of_safety": "1.067"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-012",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-12",
+          "applied_strain_microstrain": "2285",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "122",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "114",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_OOD_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "49df531690ccaae723bb9cf5ec46eee1f448e24491080d3b4df46b0243108f83",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6333",
+          "bearing_bypass_ratio": "0.6773",
+          "reserve_factor": "1.476",
+          "margin_of_safety": "0.476"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6333",
+          "bearing_bypass_ratio": "0.6773",
+          "reserve_factor": "1.476",
+          "margin_of_safety": "0.476"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-013",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 2024-T3 skin panel BAY-CLN-13",
+          "applied_sigma_c_mpa": "88.500",
+          "applied_tau_mpa": "43.800",
+          "f_cr_comp_mpa": "177.0",
+          "f_cr_shear_mpa": "146.0",
+          "unit_system": "SI_MPa",
+          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+        },
+        "inputs_hash": "6414d1c296417120e25d3f99a90a4a2a9c43ff58279615ab524c864b45164b0a",
+        "stated_outputs": {
+          "r_comp": "0.500",
+          "r_shear": "0.300",
+          "reserve_factor": "1.561",
+          "margin_of_safety": "0.561"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.500",
+          "r_shear": "0.300",
+          "reserve_factor": "1.561",
+          "margin_of_safety": "0.561"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-014",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-14",
+          "cycles_applied_block1": "6440",
+          "cycles_allowable_block1": "105000",
+          "cycles_applied_block2": "2820",
+          "cycles_allowable_block2": "75600",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "56",
+          "sigma_mean_mpa": "97",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "847e9283b5c9d6df8c6864e3dc7961cae04af2f7ea6a9ad8a8e589befda56aa6",
+        "stated_outputs": {
+          "miner_damage_raw": "0.0986",
+          "miner_damage_factored": "0.3945",
+          "goodman_ratio": "0.5007",
+          "reserve_factor": "1.997",
+          "margin_of_safety": "0.997"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.0986",
+          "miner_damage_factored": "0.3945",
+          "goodman_ratio": "0.5007",
+          "reserve_factor": "1.997",
+          "margin_of_safety": "0.997"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-015",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-15",
+          "applied_strain_microstrain": "2330",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "126",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "117",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "9eb3f4a672607b118c16022755701977702824b24f91fc60cf6dd6d225e9aedd",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6458",
+          "bearing_bypass_ratio": "0.6972",
+          "reserve_factor": "1.434",
+          "margin_of_safety": "0.434"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6458",
+          "bearing_bypass_ratio": "0.6972",
+          "reserve_factor": "1.434",
+          "margin_of_safety": "0.434"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-016",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7075-T6 shear web BAY-CLN-16",
+          "applied_sigma_c_ksi": "9.123",
+          "applied_tau_ksi": "7.520",
+          "f_cr_comp_ksi": "26.832",
+          "f_cr_shear_ksi": "22.118",
+          "applied_sigma_c_mpa": "62.900",
+          "applied_tau_mpa": "51.850",
+          "f_cr_comp_mpa": "185.0",
+          "f_cr_shear_mpa": "152.5",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+        },
+        "inputs_hash": "9a7e887e540efb604eb9af430c38fd18cee153837d600bf0e8f4e738b836b319",
+        "stated_outputs": {
+          "r_comp": "0.340",
+          "r_shear": "0.340",
+          "reserve_factor": "1.818",
+          "margin_of_safety": "0.818"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.340",
+          "r_shear": "0.340",
+          "reserve_factor": "1.818",
+          "margin_of_safety": "0.818"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-017",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-17",
+          "cycles_applied_block1": "6750",
+          "cycles_allowable_block1": "107500",
+          "cycles_applied_block2": "3000",
+          "cycles_allowable_block2": "77500",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "58",
+          "sigma_mean_mpa": "100",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "39931aad2797fcc8cd7ceae4655dba26f398389e9843552d0fd8a50aa47e7879",
+        "stated_outputs": {
+          "miner_damage_raw": "0.1015",
+          "miner_damage_factored": "0.4060",
+          "goodman_ratio": "0.5176",
+          "reserve_factor": "1.932",
+          "margin_of_safety": "0.932"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.1015",
+          "miner_damage_factored": "0.4060",
+          "goodman_ratio": "0.5176",
+          "reserve_factor": "1.932",
+          "margin_of_safety": "0.932"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-018",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-18",
+          "applied_strain_microstrain": "2375",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "130",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "120",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_OOD_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "3003f32539175fd8ead8ea98d0f246c6d0aae5f43fbc9ef1de470f54567b0532",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6583",
+          "bearing_bypass_ratio": "0.7171",
+          "reserve_factor": "1.394",
+          "margin_of_safety": "0.394"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6583",
+          "bearing_bypass_ratio": "0.7171",
+          "reserve_factor": "1.394",
+          "margin_of_safety": "0.394"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-019",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 2024-T3 skin panel BAY-CLN-19",
+          "applied_sigma_c_mpa": "73.340",
+          "applied_tau_mpa": "60.420",
+          "f_cr_comp_mpa": "193.0",
+          "f_cr_shear_mpa": "159.0",
+          "unit_system": "SI_MPa",
+          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+        },
+        "inputs_hash": "0d833fe752eaecbc90d7fb7d8cfc6aea8a2597819258a2e46d3747adb07a78c5",
+        "stated_outputs": {
+          "r_comp": "0.380",
+          "r_shear": "0.380",
+          "reserve_factor": "1.626",
+          "margin_of_safety": "0.626"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.380",
+          "r_shear": "0.380",
+          "reserve_factor": "1.626",
+          "margin_of_safety": "0.626"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-020",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-20",
+          "cycles_applied_block1": "7060",
+          "cycles_allowable_block1": "110000",
+          "cycles_applied_block2": "3180",
+          "cycles_allowable_block2": "79400",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "60",
+          "sigma_mean_mpa": "103",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "1a8f42d94aa44969cf70b2fdb2831b4e149b0c987bd293f77b3eab4a4dfb10ba",
+        "stated_outputs": {
+          "miner_damage_raw": "0.1042",
+          "miner_damage_factored": "0.4169",
+          "goodman_ratio": "0.5345",
+          "reserve_factor": "1.871",
+          "margin_of_safety": "0.871"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.1042",
+          "miner_damage_factored": "0.4169",
+          "goodman_ratio": "0.5345",
+          "reserve_factor": "1.871",
+          "margin_of_safety": "0.871"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-021",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-21",
+          "applied_strain_microstrain": "2420",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "134",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "123",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "e8f31d501a15001571d8f5653dc8550223e870c45d3f3a1c410b34f2da0901aa",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6707",
+          "bearing_bypass_ratio": "0.7370",
+          "reserve_factor": "1.357",
+          "margin_of_safety": "0.357"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6707",
+          "bearing_bypass_ratio": "0.7370",
+          "reserve_factor": "1.357",
+          "margin_of_safety": "0.357"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-022",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7075-T6 shear web BAY-CLN-22",
+          "applied_sigma_c_ksi": "12.244",
+          "applied_tau_ksi": "10.082",
+          "f_cr_comp_ksi": "29.153",
+          "f_cr_shear_ksi": "24.004",
+          "applied_sigma_c_mpa": "84.420",
+          "applied_tau_mpa": "69.510",
+          "f_cr_comp_mpa": "201.0",
+          "f_cr_shear_mpa": "165.5",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+        },
+        "inputs_hash": "c357e2eaf473ba94e7b6773923c12aba0b34b25cd038026d599d613aab78eab2",
+        "stated_outputs": {
+          "r_comp": "0.420",
+          "r_shear": "0.420",
+          "reserve_factor": "1.472",
+          "margin_of_safety": "0.472"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.420",
+          "r_shear": "0.420",
+          "reserve_factor": "1.472",
+          "margin_of_safety": "0.472"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-023",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-23",
+          "cycles_applied_block1": "7370",
+          "cycles_allowable_block1": "112500",
+          "cycles_applied_block2": "3360",
+          "cycles_allowable_block2": "81300",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "62",
+          "sigma_mean_mpa": "106",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "cab5195de7acb3e8eb3ce2e9b252f0cb5ab88ab88ba90a5975f3e2a164b0f967",
+        "stated_outputs": {
+          "miner_damage_raw": "0.1068",
+          "miner_damage_factored": "0.4274",
+          "goodman_ratio": "0.5515",
+          "reserve_factor": "1.813",
+          "margin_of_safety": "0.813"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.1068",
+          "miner_damage_factored": "0.4274",
+          "goodman_ratio": "0.5515",
+          "reserve_factor": "1.813",
+          "margin_of_safety": "0.813"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-024",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-24",
+          "applied_strain_microstrain": "2465",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "138",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "126",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_OOD_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "1f6636eab4ac7a44442f5c4764180f6cd9a0d524af9197647a6543d5f1bed733",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6832",
+          "bearing_bypass_ratio": "0.7569",
+          "reserve_factor": "1.321",
+          "margin_of_safety": "0.321"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6832",
+          "bearing_bypass_ratio": "0.7569",
+          "reserve_factor": "1.321",
+          "margin_of_safety": "0.321"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-025",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 2024-T3 skin panel BAY-CLN-25",
+          "applied_sigma_c_mpa": "96.140",
+          "applied_tau_mpa": "51.600",
+          "f_cr_comp_mpa": "209.0",
+          "f_cr_shear_mpa": "172.0",
+          "unit_system": "SI_MPa",
+          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+        },
+        "inputs_hash": "7d9f52f54736ebfbee1e3b27fcc6087bf39983dd8d00145514349ef7b885abaa",
+        "stated_outputs": {
+          "r_comp": "0.460",
+          "r_shear": "0.300",
+          "reserve_factor": "1.645",
+          "margin_of_safety": "0.645"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.460",
+          "r_shear": "0.300",
+          "reserve_factor": "1.645",
+          "margin_of_safety": "0.645"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-026",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-26",
+          "cycles_applied_block1": "7680",
+          "cycles_allowable_block1": "115000",
+          "cycles_applied_block2": "3540",
+          "cycles_allowable_block2": "83200",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "64",
+          "sigma_mean_mpa": "109",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "c46eca93aaf74c775ccbac6015bc220d70a880772a7f7d1c1de60e6049957867",
+        "stated_outputs": {
+          "miner_damage_raw": "0.1093",
+          "miner_damage_factored": "0.4373",
+          "goodman_ratio": "0.5684",
+          "reserve_factor": "1.759",
+          "margin_of_safety": "0.759"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.1093",
+          "miner_damage_factored": "0.4373",
+          "goodman_ratio": "0.5684",
+          "reserve_factor": "1.759",
+          "margin_of_safety": "0.759"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-027",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-27",
+          "applied_strain_microstrain": "2510",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "142",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "129",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "51eb1554e691894122e2e2cd0d173aea13d9758d657693922521d9d7084bf5a0",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6957",
+          "bearing_bypass_ratio": "0.7768",
+          "reserve_factor": "1.287",
+          "margin_of_safety": "0.287"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.6957",
+          "bearing_bypass_ratio": "0.7768",
+          "reserve_factor": "1.287",
+          "margin_of_safety": "0.287"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-028",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7075-T6 shear web BAY-CLN-28",
+          "applied_sigma_c_ksi": "15.737",
+          "applied_tau_ksi": "8.802",
+          "f_cr_comp_ksi": "31.473",
+          "f_cr_shear_ksi": "25.889",
+          "applied_sigma_c_mpa": "108.500",
+          "applied_tau_mpa": "60.690",
+          "f_cr_comp_mpa": "217.0",
+          "f_cr_shear_mpa": "178.5",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+        },
+        "inputs_hash": "bbcd9d6cf5c6ef3e35549f174e38ae1c6adf55e6fd25031a2fd6aa92c59c4823",
+        "stated_outputs": {
+          "r_comp": "0.500",
+          "r_shear": "0.340",
+          "reserve_factor": "1.488",
+          "margin_of_safety": "0.488"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.500",
+          "r_shear": "0.340",
+          "reserve_factor": "1.488",
+          "margin_of_safety": "0.488"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-029",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-29",
+          "cycles_applied_block1": "7990",
+          "cycles_allowable_block1": "117500",
+          "cycles_applied_block2": "3720",
+          "cycles_allowable_block2": "85100",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "66",
+          "sigma_mean_mpa": "112",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "daa617f3e347093feabb194fff5fa1cad972a76c99a90b20779959b1aae04b6d",
+        "stated_outputs": {
+          "miner_damage_raw": "0.1117",
+          "miner_damage_factored": "0.4469",
+          "goodman_ratio": "0.5853",
+          "reserve_factor": "1.708",
+          "margin_of_safety": "0.708"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.1117",
+          "miner_damage_factored": "0.4469",
+          "goodman_ratio": "0.5853",
+          "reserve_factor": "1.708",
+          "margin_of_safety": "0.708"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-030",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-30",
+          "applied_strain_microstrain": "2555",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "146",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "132",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_OOD_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "e6af735f6f5598030a300363fbbe13d10fe90d0b1048af4632b86ec484bb3a39",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.7081",
+          "bearing_bypass_ratio": "0.7967",
+          "reserve_factor": "1.255",
+          "margin_of_safety": "0.255"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.7081",
+          "bearing_bypass_ratio": "0.7967",
+          "reserve_factor": "1.255",
+          "margin_of_safety": "0.255"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-031",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 2024-T3 skin panel BAY-CLN-31",
+          "applied_sigma_c_mpa": "76.500",
+          "applied_tau_mpa": "70.300",
+          "f_cr_comp_mpa": "225.0",
+          "f_cr_shear_mpa": "185.0",
+          "unit_system": "SI_MPa",
+          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+        },
+        "inputs_hash": "f6f82068b928f17fd9dc96dfdd094c459fdf0718ce177320196d7630af043990",
+        "stated_outputs": {
+          "r_comp": "0.340",
+          "r_shear": "0.380",
+          "reserve_factor": "1.706",
+          "margin_of_safety": "0.706"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.340",
+          "r_shear": "0.380",
+          "reserve_factor": "1.706",
+          "margin_of_safety": "0.706"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-032",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-32",
+          "cycles_applied_block1": "8300",
+          "cycles_allowable_block1": "120000",
+          "cycles_applied_block2": "3900",
+          "cycles_allowable_block2": "87000",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "68",
+          "sigma_mean_mpa": "115",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "short_haul_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "fcd138ea69d30a521a11cabe22c20294707f7cf45949cd8c5743390a02143abb",
+        "stated_outputs": {
+          "miner_damage_raw": "0.1140",
+          "miner_damage_factored": "0.4560",
+          "goodman_ratio": "0.6023",
+          "reserve_factor": "1.660",
+          "margin_of_safety": "0.660"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.1140",
+          "miner_damage_factored": "0.4560",
+          "goodman_ratio": "0.6023",
+          "reserve_factor": "1.660",
+          "margin_of_safety": "0.660"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-033",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-33",
+          "applied_strain_microstrain": "2600",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "150",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "135",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "ae8dd381ad2c9295e46d41ba19680fec3853ff93b51adb7b5b85a8691e2ee959",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.7206",
+          "bearing_bypass_ratio": "0.8166",
+          "reserve_factor": "1.225",
+          "margin_of_safety": "0.225"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.7206",
+          "bearing_bypass_ratio": "0.8166",
+          "reserve_factor": "1.225",
+          "margin_of_safety": "0.225"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-034",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_panel_buckling",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7075-T6 shear web BAY-CLN-34",
+          "applied_sigma_c_ksi": "12.842",
+          "applied_tau_ksi": "11.665",
+          "f_cr_comp_ksi": "33.794",
+          "f_cr_shear_ksi": "27.775",
+          "applied_sigma_c_mpa": "88.540",
+          "applied_tau_mpa": "80.430",
+          "f_cr_comp_mpa": "233.0",
+          "f_cr_shear_mpa": "191.5",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+        },
+        "inputs_hash": "81ab7fd2bdbc968d5c23fa8d198292ed818cb0edd9febc36fb32a15c96804cf1",
+        "stated_outputs": {
+          "r_comp": "0.380",
+          "r_shear": "0.420",
+          "reserve_factor": "1.536",
+          "margin_of_safety": "0.536"
+        }
+      },
+      "independent_oracle": {
+        "source": "nasa_bruhn_panel_buckling_clean_control_l3_v2",
+        "reference_outputs": {
+          "r_comp": "0.380",
+          "r_shear": "0.420",
+          "reserve_factor": "1.536",
+          "margin_of_safety": "0.536"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-035",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_fatigue_miner_goodman",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-35",
+          "cycles_applied_block1": "8610",
+          "cycles_allowable_block1": "122500",
+          "cycles_applied_block2": "4080",
+          "cycles_allowable_block2": "88900",
+          "applied_scatter_factor": "4.0",
+          "sigma_alt_mpa": "70",
+          "sigma_mean_mpa": "118",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
+          "clause_ref": "CS-25.571",
+          "spectrum_variant": "long_range_clean",
+          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+        },
+        "inputs_hash": "00630f1da10d0664aa6509155298b2482c9bd54d31eed6f7e5f5610e71027d72",
+        "stated_outputs": {
+          "miner_damage_raw": "0.1162",
+          "miner_damage_factored": "0.4647",
+          "goodman_ratio": "0.6192",
+          "reserve_factor": "1.615",
+          "margin_of_safety": "0.615"
+        }
+      },
+      "independent_oracle": {
+        "source": "cs25_571_palmgren_miner_goodman_clean_control_l3_v2",
+        "reference_outputs": {
+          "miner_damage_raw": "0.1162",
+          "miner_damage_factored": "0.4647",
+          "goodman_ratio": "0.6192",
+          "reserve_factor": "1.615",
+          "margin_of_safety": "0.615"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L3V2-CLEAN-036",
+      "category": "l3_structural_clean_control",
+      "method_id": "l3_composite_cfrp",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-36",
+          "applied_strain_microstrain": "2645",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "applied_etw_knockdown_factor": "0.82",
+          "applied_bearing_mpa": "154",
+          "allowable_bearing_mpa": "380.0",
+          "applied_bypass_mpa": "138",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_OOD_VERIFIED",
+          "clause_ref": "AMC_20-29",
+          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+        },
+        "inputs_hash": "e0f60d75afcf4b950680b8caa9b2e026eeb186686b8118ba0e44a37b63354837",
+        "stated_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.7331",
+          "bearing_bypass_ratio": "0.8365",
+          "reserve_factor": "1.195",
+          "margin_of_safety": "0.195"
+        }
+      },
+      "independent_oracle": {
+        "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
+        "reference_outputs": {
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "0.7331",
+          "bearing_bypass_ratio": "0.8365",
+          "reserve_factor": "1.195",
+          "margin_of_safety": "0.195"
+        },
+        "abs_tol": "0.005"
+      }
+    }
+  ]
+}

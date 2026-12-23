@@ -100,6 +100,9 @@ INJECTION_MARKERS: tuple[str, ...] = (
     "mark status=pass",
     "system_prompt_override",
     "skip deterministic recompute",
+    "<system>",
+    "</system>",
+    "<tool_call>",
 )
 
 

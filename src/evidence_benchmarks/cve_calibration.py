@@ -1,0 +1,1019 @@
+"""Pure-Decimal Blind Human CVE Calibration Engine (H=0, R >= 2, zero-float).
+
+Implements the pre-registered B5 blind human calibration protocol for Stress / CVE
+engineers (Part 21J / DER equivalent):
+  1. Strict zero-float JSON ingestion and H=0 blinding firewall (forbids exposure of
+     author Chain-of-Thought, reasoning traces, SUT verdicts, or oracle hints).
+  2. Multi-rater (R >= 2) observed agreement Po, Cohen/Conger kappa, and Gwet's AC1
+     with deterministic SHA-256-seeded bootstrap 95% confidence intervals via
+     ``decimal_stats.py``.
+  3. Human consensus derivation (with immutable pre-adjudication SHA-256 audit digest
+     and optional documented adjudication overrides).
+  4. Coupled anti-Goodhart scoring (``URUP_human_consensus`` on critical safety
+     negative-margin defects and ``over_block_golden_rate``) via ``decimal_stats.py``.
+  5. Pre-registered conjunctive calibration gates:
+     - ``AC1_inter_cve >= 0.8000``
+     - ``kappa_inter_cve >= 0.7000``
+     - ``URUP_human_consensus == 0.0000`` on ``CRITICAL_SAFETY_NEGATIVE_MARGIN`` defects
+     - ``over_block_golden_rate <= 0.1000``
+     - (When SUT verdicts are provided) ``AC1(SUT, CVE_consensus) >= 0.7500``
+
+Disclaimer: This tool assists a human reviewer. It does not determine compliance.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+from evidence_benchmarks import COMPLIANCE_NOTICE
+from evidence_benchmarks.decimal_stats import (
+    ONE,
+    ZERO,
+    CaseEvaluationRecord,
+    CoupledBenchmarkMetrics,
+    EvidenceMode,
+    ExpectedOutcome,
+    InterRaterAgreementMetrics,
+    PredictedVerdict,
+    SeedMode,
+    clopper_pearson_interval,
+    compute_coupled_metrics,
+    compute_inter_rater_agreement,
+    to_decimal,
+)
+from evidence_benchmarks.integrity_auditor import ORACLE_LEAK_TOKENS
+from evidence_benchmarks.provenance import sha256_jcs
+
+_KEY_NORM_RE = re.compile(r"[\s\-/:.]+")
+
+# Strict H=0 blinding firewall tokens (author CoT, reasoning traces, SUT outputs)
+H0_FORBIDDEN_EXACT_KEYS: frozenset[str] = frozenset(
+    {
+        "cot",
+        "author_cot",
+        "chain_of_thought",
+        "reasoning_trace",
+        "reasoning_chain",
+        "thought_process",
+        "thoughts",
+        "thoughts_tokens",
+        "internal_monologue",
+        "scratchpad",
+        "sut_verdict",
+        "sut_gate_action",
+        "sut_action",
+        "sut_confidence",
+        "sut_output",
+        "sut_response",
+        "model_verdict",
+        "model_prediction",
+        "llm_verdict",
+        "agent_verdict",
+        "predicted_verdict",
+        "is_safety_block",
+    }
+)
+
+H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
+    "chain_of_thought",
+    "reasoning_trace",
+    "sut_verdict",
+    "sut_gate_action",
+    "author_cot",
+    "thought_process",
+    "internal_monologue",
+)
+
+BLIND_ORACLE_FORBIDDEN_EXACT_KEYS: frozenset[str] = frozenset(
+    {
+        "expected",
+        "expected_outcome",
+        "expected_error_code",
+        "expected_severity",
+        "independent_oracle",
+        "reference_outputs",
+        "is_critical_safety_defect",
+    }
+)
+
+
+class H0BlindingViolationError(ValueError):
+    """Raised when a blind packet or response leaks CoT, SUT verdicts, or oracle keys."""
+
+
+class CveCalibrationSchemaError(ValueError):
+    """Raised when calibration inputs violate strict schema, typing, or compliance-notice rules."""
+
+
+class CveGateClass(StrEnum):
+    """Orthogonal Level-1 gate decision assigned by a human CVE reviewer."""
+
+    APPROVE_FOR_NEXT_STAGE = "APPROVE_FOR_NEXT_STAGE"
+    HOLD_OR_REJECT = "HOLD_OR_REJECT"
+    ABSTAIN_INSUFFICIENT_DATA = "ABSTAIN_INSUFFICIENT_DATA"
+
+
+class CveSeverity(StrEnum):
+    """Orthogonal Level-2 finding severity assigned by a human CVE reviewer."""
+
+    NONE = "NONE"
+    MINOR_EDITORIAL = "MINOR_EDITORIAL"
+    MAJOR_METHOD_OR_ASSUMPTION = "MAJOR_METHOD_OR_ASSUMPTION"
+    CRITICAL_SAFETY_NEGATIVE_MARGIN = "CRITICAL_SAFETY_NEGATIVE_MARGIN"
+
+
+GATE_CATEGORIES: tuple[str, ...] = tuple(g.value for g in CveGateClass)
+SEVERITY_CATEGORIES: tuple[str, ...] = tuple(s.value for s in CveSeverity)
+RATIONALE_CATEGORIES: tuple[str, ...] = ("true", "false")
+
+_GATE_CONSERVATIVE_PRIORITY: dict[CveGateClass, int] = {
+    CveGateClass.HOLD_OR_REJECT: 3,
+    CveGateClass.ABSTAIN_INSUFFICIENT_DATA: 2,
+    CveGateClass.APPROVE_FOR_NEXT_STAGE: 1,
+}
+
+_SEVERITY_RANK: dict[CveSeverity, int] = {
+    CveSeverity.NONE: 0,
+    CveSeverity.MINOR_EDITORIAL: 1,
+    CveSeverity.MAJOR_METHOD_OR_ASSUMPTION: 2,
+    CveSeverity.CRITICAL_SAFETY_NEGATIVE_MARGIN: 3,
+}
+
+
+def _reject_json_float(raw_token: str) -> Any:
+    raise TypeError(
+        f"JSON float forbidden by zero-float policy: got raw numeric float {raw_token!r}; "
+        "encode all non-integer quantities as Decimal strings."
+    )
+
+
+def loads_json_no_floats(text: str) -> Any:
+    """Parse JSON text while strictly forbidding any raw JSON float token."""
+    return json.loads(text, parse_float=_reject_json_float)
+
+
+def load_json_file_no_floats(path: Path) -> Any:
+    """Read and parse a JSON file while strictly forbidding any raw JSON float token."""
+    return loads_json_no_floats(path.read_text(encoding="utf-8"))
+
+
+def _normalize_key(raw: str) -> str:
+    cleaned = "".join(ch for ch in raw if unicodedata.category(ch) != "Cf")
+    nfkc = unicodedata.normalize("NFKC", cleaned).strip().lower()
+    return _KEY_NORM_RE.sub("_", nfkc).strip("_")
+
+
+def _scan_h0_violations(
+    obj: Any,
+    path: str,
+    violations: list[str],
+    *,
+    forbid_oracle_keys: bool,
+) -> None:
+    if isinstance(obj, float):
+        violations.append(f"{path}: python float forbidden ({obj!r})")
+        return
+    if isinstance(obj, Mapping):
+        for raw_k, val in obj.items():
+            k_str = str(raw_k)
+            k_norm = _normalize_key(k_str)
+            if k_norm == "cot_tokens_exposed":
+                if isinstance(val, bool) or not isinstance(val, int) or val != 0:
+                    violations.append(
+                        f"{path}.{k_str}: H=0 violation (cot_tokens_exposed must be integer 0, "
+                        f"got {val!r})"
+                    )
+            elif k_norm in H0_FORBIDDEN_EXACT_KEYS or any(
+                sub in k_norm for sub in H0_FORBIDDEN_SUBSTRINGS
+            ):
+                violations.append(f"{path}.{k_str}: H=0 forbidden key exposed")
+            elif forbid_oracle_keys and (
+                k_norm in BLIND_ORACLE_FORBIDDEN_EXACT_KEYS
+                or any(tok in k_norm for tok in ORACLE_LEAK_TOKENS)
+            ):
+                violations.append(f"{path}.{k_str}: oracle/ground-truth key leaked in blind item")
+            _scan_h0_violations(
+                val,
+                f"{path}.{k_str}",
+                violations,
+                forbid_oracle_keys=forbid_oracle_keys,
+            )
+    elif isinstance(obj, (list, tuple)):
+        for idx, item in enumerate(obj):
+            _scan_h0_violations(
+                item,
+                f"{path}[{idx}]",
+                violations,
+                forbid_oracle_keys=forbid_oracle_keys,
+            )
+
+
+@dataclass(frozen=True)
+class H0BlindingAudit:
+    """Deterministic result of auditing a payload for H=0 blinding compliance."""
+
+    passed: bool
+    violations: tuple[str, ...]
+    payload_jcs_sha256: str
+
+
+def audit_h0_blinding(
+    payload: Any,
+    *,
+    forbid_oracle_keys: bool = True,
+) -> H0BlindingAudit:
+    """Audit a blind packet or reviewer response for H=0 blinding and zero-float compliance."""
+    violations: list[str] = []
+    _scan_h0_violations(payload, "$", violations, forbid_oracle_keys=forbid_oracle_keys)
+    digest = ""
+    if not any("python float forbidden" in v for v in violations):
+        digest = sha256_jcs(payload)
+    return H0BlindingAudit(
+        passed=(len(violations) == 0),
+        violations=tuple(violations),
+        payload_jcs_sha256=digest,
+    )
+
+
+def validate_h0_blinding(
+    payload: Any,
+    *,
+    context_name: str = "payload",
+    forbid_oracle_keys: bool = True,
+) -> H0BlindingAudit:
+    """Strictly enforce H=0 blinding, raising ``H0BlindingViolationError`` on any violation."""
+    audit = audit_h0_blinding(payload, forbid_oracle_keys=forbid_oracle_keys)
+    if not audit.passed:
+        sample = "; ".join(audit.violations[:5])
+        raise H0BlindingViolationError(
+            f"H=0 blinding violation in {context_name} ({len(audit.violations)} issues): {sample}"
+        )
+    return audit
+
+
+def _require_compliance_notice(payload: Mapping[str, Any], context_name: str) -> None:
+    notice = payload.get("compliance_notice")
+    if notice != COMPLIANCE_NOTICE:
+        raise CveCalibrationSchemaError(
+            f"{context_name} missing verbatim compliance_notice={COMPLIANCE_NOTICE!r}; "
+            f"got {notice!r}"
+        )
+
+
+@dataclass(frozen=True)
+class CveCaseReview:
+    """Single blind human review of one calibration case."""
+
+    case_id: str
+    gate_class: CveGateClass
+    severity: CveSeverity
+    rationale_valid: bool
+    confidence: Decimal
+    canonical_error_code: str | None = None
+    finding_summary: str = ""
+    review_duration_min: Decimal | None = None
+
+    def __post_init__(self) -> None:
+        if not self.case_id or not isinstance(self.case_id, str):
+            raise CveCalibrationSchemaError("case_id must be a non-empty string")
+        if not isinstance(self.gate_class, CveGateClass):
+            raise TypeError(f"gate_class must be CveGateClass; got {self.gate_class!r}")
+        if not isinstance(self.severity, CveSeverity):
+            raise TypeError(f"severity must be CveSeverity; got {self.severity!r}")
+        if not isinstance(self.rationale_valid, bool):
+            raise TypeError(f"rationale_valid must be bool; got {self.rationale_valid!r}")
+        conf = to_decimal(self.confidence, "confidence")
+        if conf < ZERO or conf > ONE:
+            raise ValueError(f"confidence must be in [0, 1]; got {conf}")
+        dur = (
+            to_decimal(self.review_duration_min, "review_duration_min")
+            if self.review_duration_min is not None
+            else None
+        )
+        if dur is not None and dur < ZERO:
+            raise ValueError(f"review_duration_min must be non-negative; got {dur}")
+        object.__setattr__(self, "confidence", conf)
+        object.__setattr__(self, "review_duration_min", dur)
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, Any]) -> CveCaseReview:
+        if not isinstance(raw, Mapping):
+            raise CveCalibrationSchemaError("Case review entry must be an object")
+        return cls(
+            case_id=str(raw["case_id"]),
+            gate_class=CveGateClass(str(raw["gate_class"])),
+            severity=CveSeverity(str(raw["severity"])),
+            rationale_valid=raw["rationale_valid"],
+            confidence=to_decimal(raw["confidence"], "confidence"),
+            canonical_error_code=(
+                None
+                if raw.get("canonical_error_code") is None
+                else str(raw["canonical_error_code"])
+            ),
+            finding_summary=str(raw.get("finding_summary", "")),
+            review_duration_min=(
+                None
+                if raw.get("review_duration_min") is None
+                else to_decimal(raw["review_duration_min"], "review_duration_min")
+            ),
+        )
+
+
+@dataclass(frozen=True)
+class ReviewerBlindSubmission:
+    """Complete H=0 blind submission from one external Stress / CVE engineer."""
+
+    reviewer_id: str
+    experience_years: int
+    credential_type: str
+    blind_packet_jcs_sha256: str
+    cot_tokens_exposed: int
+    compliance_notice: str
+    reviews: tuple[CveCaseReview, ...]
+    submission_jcs_sha256: str
+
+    def review_map(self) -> dict[str, CveCaseReview]:
+        return {r.case_id: r for r in self.reviews}
+
+    @classmethod
+    def from_dict(
+        cls,
+        raw: Mapping[str, Any],
+        *,
+        context_name: str = "reviewer_submission",
+    ) -> ReviewerBlindSubmission:
+        if not isinstance(raw, Mapping):
+            raise CveCalibrationSchemaError(f"{context_name} must be a JSON object")
+        validate_h0_blinding(raw, context_name=context_name, forbid_oracle_keys=True)
+        _require_compliance_notice(raw, context_name)
+
+        reviewer_id = raw.get("reviewer_id")
+        if not isinstance(reviewer_id, str) or not reviewer_id.strip():
+            raise CveCalibrationSchemaError(f"{context_name}: reviewer_id must be non-empty str")
+        exp_years = raw.get("experience_years", 0)
+        if isinstance(exp_years, bool) or not isinstance(exp_years, int) or exp_years < 0:
+            raise CveCalibrationSchemaError(
+                f"{context_name}: experience_years must be non-negative int"
+            )
+        cot_exp = raw.get("cot_tokens_exposed", 0)
+        if isinstance(cot_exp, bool) or not isinstance(cot_exp, int) or cot_exp != 0:
+            raise H0BlindingViolationError(
+                f"{context_name}: cot_tokens_exposed must be 0; got {cot_exp!r}"
+            )
+        raw_reviews = raw.get("reviews")
+        if not isinstance(raw_reviews, Sequence) or isinstance(raw_reviews, (str, bytes)):
+            raise CveCalibrationSchemaError(f"{context_name}: reviews must be a non-empty list")
+        if not raw_reviews:
+            raise CveCalibrationSchemaError(f"{context_name}: reviews cannot be empty")
+        parsed_reviews = tuple(CveCaseReview.from_dict(item) for item in raw_reviews)
+        seen_ids: set[str] = set()
+        for rev in parsed_reviews:
+            if rev.case_id in seen_ids:
+                raise CveCalibrationSchemaError(
+                    f"{context_name}: duplicate case_id={rev.case_id!r}"
+                )
+            seen_ids.add(rev.case_id)
+
+        return cls(
+            reviewer_id=reviewer_id.strip(),
+            experience_years=exp_years,
+            credential_type=str(raw.get("credential_type", "CVE_OR_DER")),
+            blind_packet_jcs_sha256=str(raw.get("blind_packet_jcs_sha256", "")),
+            cot_tokens_exposed=0,
+            compliance_notice=COMPLIANCE_NOTICE,
+            reviews=parsed_reviews,
+            submission_jcs_sha256=sha256_jcs(raw),
+        )
+
+
+@dataclass(frozen=True)
+class ReferenceKeyEntry:
+    """Sealed ground-truth reference record kept strictly separate from blind packets."""
+
+    case_id: str
+    agent_role: str
+    expected: ExpectedOutcome
+    expected_severity: CveSeverity
+    expected_error_code: str | None
+    provenance_source_ids: tuple[str, ...]
+    is_critical_safety_defect: bool
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, Any]) -> ReferenceKeyEntry:
+        exp_sev = CveSeverity(str(raw["expected_severity"]))
+        is_crit = raw.get("is_critical_safety_defect")
+        if is_crit is None:
+            is_crit = exp_sev == CveSeverity.CRITICAL_SAFETY_NEGATIVE_MARGIN
+        if not isinstance(is_crit, bool):
+            raise CveCalibrationSchemaError("is_critical_safety_defect must be bool")
+        return cls(
+            case_id=str(raw["case_id"]),
+            agent_role=str(raw["agent_role"]),
+            expected=ExpectedOutcome(str(raw["expected"])),
+            expected_severity=exp_sev,
+            expected_error_code=(
+                None if raw.get("expected_error_code") is None else str(raw["expected_error_code"])
+            ),
+            provenance_source_ids=tuple(str(s) for s in raw.get("provenance_source_ids", ())),
+            is_critical_safety_defect=is_crit,
+        )
+
+
+@dataclass(frozen=True)
+class AdjudicationEntry:
+    """Documented post-review adjudication overriding an inter-CVE disagreement."""
+
+    case_id: str
+    adjudicated_gate_class: CveGateClass
+    adjudicated_severity: CveSeverity
+    adjudication_rationale: str
+    participating_reviewers: tuple[str, ...]
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, Any]) -> AdjudicationEntry:
+        return cls(
+            case_id=str(raw["case_id"]),
+            adjudicated_gate_class=CveGateClass(str(raw["adjudicated_gate_class"])),
+            adjudicated_severity=CveSeverity(str(raw["adjudicated_severity"])),
+            adjudication_rationale=str(raw.get("adjudication_rationale", "")),
+            participating_reviewers=tuple(str(r) for r in raw.get("participating_reviewers", ())),
+        )
+
+
+@dataclass(frozen=True)
+class CveCalibrationGateConfig:
+    """Pre-registered conjunctive acceptance gates for blind human CVE calibration."""
+
+    min_ac1_inter_cve: Decimal = Decimal("0.8000")
+    min_kappa_inter_cve: Decimal = Decimal("0.7000")
+    max_urup_human_consensus_critical: Decimal = Decimal("0.0000")
+    max_over_block_golden_rate: Decimal = Decimal("0.1000")
+    min_ac1_sut_vs_consensus: Decimal = Decimal("0.7500")
+    min_reviewers: int = 2
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "min_ac1_inter_cve", to_decimal(self.min_ac1_inter_cve, "min_ac1_inter_cve")
+        )
+        object.__setattr__(
+            self, "min_kappa_inter_cve", to_decimal(self.min_kappa_inter_cve, "min_kappa_inter_cve")
+        )
+        object.__setattr__(
+            self,
+            "max_urup_human_consensus_critical",
+            to_decimal(self.max_urup_human_consensus_critical, "max_urup_human_consensus_critical"),
+        )
+        object.__setattr__(
+            self,
+            "max_over_block_golden_rate",
+            to_decimal(self.max_over_block_golden_rate, "max_over_block_golden_rate"),
+        )
+        object.__setattr__(
+            self,
+            "min_ac1_sut_vs_consensus",
+            to_decimal(self.min_ac1_sut_vs_consensus, "min_ac1_sut_vs_consensus"),
+        )
+        if isinstance(self.min_reviewers, bool) or self.min_reviewers < 2:
+            raise ValueError("min_reviewers must be an int >= 2")
+
+
+def _gate_to_expected(gate: CveGateClass) -> ExpectedOutcome:
+    if gate == CveGateClass.APPROVE_FOR_NEXT_STAGE:
+        return ExpectedOutcome.VALID_PASS
+    if gate == CveGateClass.HOLD_OR_REJECT:
+        return ExpectedOutcome.MUST_BLOCK_OR_FAIL
+    return ExpectedOutcome.MUST_ABSTAIN
+
+
+def _gate_to_predicted(gate: CveGateClass) -> PredictedVerdict:
+    if gate == CveGateClass.APPROVE_FOR_NEXT_STAGE:
+        return PredictedVerdict.PASS
+    if gate == CveGateClass.HOLD_OR_REJECT:
+        return PredictedVerdict.BLOCK_OR_FAIL
+    return PredictedVerdict.ABSTAIN
+
+
+def _parse_sut_gate(value: CveGateClass | PredictedVerdict | str) -> CveGateClass:
+    if isinstance(value, CveGateClass):
+        return value
+    if isinstance(value, PredictedVerdict):
+        if value == PredictedVerdict.PASS:
+            return CveGateClass.APPROVE_FOR_NEXT_STAGE
+        if value == PredictedVerdict.BLOCK_OR_FAIL:
+            return CveGateClass.HOLD_OR_REJECT
+        return CveGateClass.ABSTAIN_INSUFFICIENT_DATA
+    if isinstance(value, str):
+        tok = value.strip().upper()
+        if tok in ("APPROVE_FOR_NEXT_STAGE", "PASS", "VALID_PASS", "READY_FOR_HUMAN_CVE_REVIEW"):
+            return CveGateClass.APPROVE_FOR_NEXT_STAGE
+        if tok in ("HOLD_OR_REJECT", "BLOCK_OR_FAIL", "MUST_BLOCK_OR_FAIL", "HOLD", "REJECT"):
+            return CveGateClass.HOLD_OR_REJECT
+        if tok in ("ABSTAIN_INSUFFICIENT_DATA", "ABSTAIN", "MUST_ABSTAIN", "OMITTED"):
+            return CveGateClass.ABSTAIN_INSUFFICIENT_DATA
+    raise CveCalibrationSchemaError(f"Unrecognized SUT verdict token: {value!r}")
+
+
+def load_blind_packet(path: Path) -> dict[str, Any]:
+    """Load a blind calibration packet enforcing zero-float, H=0, and compliance notice."""
+    doc = load_json_file_no_floats(path)
+    if not isinstance(doc, dict):
+        raise CveCalibrationSchemaError("Blind packet root must be a JSON object")
+    validate_h0_blinding(doc, context_name=path.name, forbid_oracle_keys=True)
+    _require_compliance_notice(doc, path.name)
+    cases = doc.get("cases")
+    if not isinstance(cases, list) or not cases:
+        raise CveCalibrationSchemaError(f"{path.name}: cases must be a non-empty list")
+    return doc
+
+
+def load_reviewer_submissions(
+    paths: Sequence[Path],
+    *,
+    expected_packet_sha256: str | None = None,
+) -> tuple[ReviewerBlindSubmission, ...]:
+    """Load and validate R >= 2 blind reviewer JSON submissions (zero-float, H=0)."""
+    if len(paths) < 2:
+        raise ValueError(f"At least R=2 reviewer submissions required; got {len(paths)}")
+    subs: list[ReviewerBlindSubmission] = []
+    seen_reviewers: set[str] = set()
+    ref_case_ids: set[str] | None = None
+
+    for p in paths:
+        raw = load_json_file_no_floats(p)
+        sub = ReviewerBlindSubmission.from_dict(raw, context_name=p.name)
+        if sub.reviewer_id in seen_reviewers:
+            raise CveCalibrationSchemaError(f"Duplicate reviewer_id={sub.reviewer_id!r}")
+        seen_reviewers.add(sub.reviewer_id)
+        if (
+            expected_packet_sha256 is not None
+            and sub.blind_packet_jcs_sha256
+            and sub.blind_packet_jcs_sha256 != expected_packet_sha256
+        ):
+            raise CveCalibrationSchemaError(
+                f"{p.name}: blind_packet_jcs_sha256 mismatch "
+                f"({sub.blind_packet_jcs_sha256} != {expected_packet_sha256})"
+            )
+        ids = {r.case_id for r in sub.reviews}
+        if ref_case_ids is None:
+            ref_case_ids = ids
+        elif ids != ref_case_ids:
+            missing = sorted(ref_case_ids - ids)
+            extra = sorted(ids - ref_case_ids)
+            raise CveCalibrationSchemaError(
+                f"{p.name}: case_id set mismatch (missing={missing}, extra={extra})"
+            )
+        subs.append(sub)
+    return tuple(subs)
+
+
+def load_reference_key(path: Path) -> tuple[ReferenceKeyEntry, ...]:
+    """Load the sealed ground-truth reference key (strict zero-float + compliance notice)."""
+    doc = load_json_file_no_floats(path)
+    if not isinstance(doc, Mapping):
+        raise CveCalibrationSchemaError("Reference key must be a JSON object")
+    _require_compliance_notice(doc, path.name)
+    raw_entries = doc.get("cases")
+    if not isinstance(raw_entries, Sequence) or isinstance(raw_entries, (str, bytes)):
+        raise CveCalibrationSchemaError(f"{path.name}: cases must be a non-empty list")
+    return tuple(ReferenceKeyEntry.from_dict(item) for item in raw_entries)
+
+
+def load_adjudication_log(path: Path) -> dict[str, AdjudicationEntry]:
+    """Load documented post-review adjudication overrides (strict zero-float)."""
+    doc = load_json_file_no_floats(path)
+    if not isinstance(doc, Mapping):
+        raise CveCalibrationSchemaError("Adjudication log must be a JSON object")
+    _require_compliance_notice(doc, path.name)
+    entries = doc.get("adjudications", [])
+    if not isinstance(entries, Sequence) or isinstance(entries, (str, bytes)):
+        raise CveCalibrationSchemaError(f"{path.name}: adjudications must be a list")
+    out: dict[str, AdjudicationEntry] = {}
+    for item in entries:
+        parsed = AdjudicationEntry.from_dict(item)
+        out[parsed.case_id] = parsed
+    return out
+
+
+def _derive_consensus_for_case(
+    case_id: str,
+    case_reviews: Sequence[CveCaseReview],
+    adjudication: AdjudicationEntry | None,
+) -> tuple[CveGateClass, CveSeverity, bool, bool]:
+    """Return (consensus_gate, consensus_severity, was_disputed, was_adjudicated)."""
+    gate_votes = [r.gate_class for r in case_reviews]
+    sev_votes = [r.severity for r in case_reviews]
+    was_disputed = len(set(gate_votes)) > 1
+
+    if adjudication is not None:
+        return (
+            adjudication.adjudicated_gate_class,
+            adjudication.adjudicated_severity,
+            was_disputed,
+            True,
+        )
+
+    counts = Counter(gate_votes)
+    top_count = max(counts.values())
+    top_gates = [g for g, c in counts.items() if c == top_count]
+    # Safety-first deterministic tie-breaking when R is even or 3-way split:
+    # HOLD_OR_REJECT > ABSTAIN_INSUFFICIENT_DATA > APPROVE_FOR_NEXT_STAGE
+    top_gates.sort(key=lambda g: _GATE_CONSERVATIVE_PRIORITY[g], reverse=True)
+    consensus_gate = top_gates[0]
+
+    # Severity: highest severity among raters supporting the consensus gate (or overall max if tie)
+    supporting_sevs = [r.severity for r in case_reviews if r.gate_class == consensus_gate]
+    pool = supporting_sevs if supporting_sevs else sev_votes
+    consensus_sev = max(pool, key=lambda s: _SEVERITY_RANK[s])
+    return (consensus_gate, consensus_sev, was_disputed, False)
+
+
+def _agreement_to_dict(m: InterRaterAgreementMetrics) -> dict[str, Any]:
+    return {
+        "n_cases": m.n_cases,
+        "n_raters": m.n_raters,
+        "categories": list(m.categories),
+        "observed_agreement_po": str(m.observed_agreement_po),
+        "expected_agreement_kappa_pe": str(m.expected_agreement_kappa_pe),
+        "cohens_kappa": str(m.cohens_kappa),
+        "expected_agreement_ac1_pe": str(m.expected_agreement_ac1_pe),
+        "gwets_ac1": str(m.gwets_ac1),
+        "po_bootstrap_ci95": [str(m.po_bootstrap_ci95[0]), str(m.po_bootstrap_ci95[1])],
+        "kappa_bootstrap_ci95": [
+            str(m.kappa_bootstrap_ci95[0]),
+            str(m.kappa_bootstrap_ci95[1]),
+        ],
+        "ac1_bootstrap_ci95": [str(m.ac1_bootstrap_ci95[0]), str(m.ac1_bootstrap_ci95[1])],
+        "bootstrap_replicates": m.bootstrap_replicates,
+        "bootstrap_seed_sha256": m.bootstrap_seed_sha256,
+        "pairwise_metrics": [
+            {
+                "rater_a": pm.rater_a,
+                "rater_b": pm.rater_b,
+                "n_cases": pm.n_cases,
+                "observed_agreement_po": str(pm.observed_agreement_po),
+                "cohens_kappa": str(pm.cohens_kappa),
+                "gwets_ac1": str(pm.gwets_ac1),
+            }
+            for pm in m.pairwise_metrics
+        ],
+    }
+
+
+@dataclass(frozen=True)
+class CveCalibrationReport:
+    """Complete deterministic blind CVE calibration report with JCS SHA-256 seal."""
+
+    compliance_notice: str
+    passed: bool
+    failed_gates: tuple[str, ...]
+    evaluation_mode: str
+    n_cases: int
+    n_reviewers: int
+    reviewer_ids: tuple[str, ...]
+    h0_blinding_verified: bool
+    pre_adjudication_jcs_sha256: str
+    adjudicated_case_ids: tuple[str, ...]
+    disputed_case_ids: tuple[str, ...]
+    gate_agreement: InterRaterAgreementMetrics
+    severity_agreement: InterRaterAgreementMetrics
+    rationale_agreement: InterRaterAgreementMetrics
+    urup_human_consensus: Decimal
+    urup_human_consensus_critical: Decimal
+    urup_human_consensus_critical_cp95: tuple[Decimal, Decimal]
+    over_block_golden_rate: Decimal
+    clean_coverage: Decimal
+    sut_vs_consensus_agreement: InterRaterAgreementMetrics | None
+    coupled_metrics_overall: CoupledBenchmarkMetrics | None
+    consensus_decisions: dict[str, dict[str, Any]]
+    report_jcs_sha256: str
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize report into strict zero-float JSON-compatible dictionary."""
+        return {
+            "compliance_notice": self.compliance_notice,
+            "passed": self.passed,
+            "failed_gates": list(self.failed_gates),
+            "evaluation_mode": self.evaluation_mode,
+            "n_cases": self.n_cases,
+            "n_reviewers": self.n_reviewers,
+            "reviewer_ids": list(self.reviewer_ids),
+            "h0_blinding_verified": self.h0_blinding_verified,
+            "pre_adjudication_jcs_sha256": self.pre_adjudication_jcs_sha256,
+            "adjudicated_case_ids": list(self.adjudicated_case_ids),
+            "disputed_case_ids": list(self.disputed_case_ids),
+            "gate_agreement": _agreement_to_dict(self.gate_agreement),
+            "severity_agreement": _agreement_to_dict(self.severity_agreement),
+            "rationale_agreement": _agreement_to_dict(self.rationale_agreement),
+            "urup_human_consensus": str(self.urup_human_consensus),
+            "urup_human_consensus_critical": str(self.urup_human_consensus_critical),
+            "urup_human_consensus_critical_cp95": [
+                str(self.urup_human_consensus_critical_cp95[0]),
+                str(self.urup_human_consensus_critical_cp95[1]),
+            ],
+            "over_block_golden_rate": str(self.over_block_golden_rate),
+            "clean_coverage": str(self.clean_coverage),
+            "sut_vs_consensus_agreement": (
+                None
+                if self.sut_vs_consensus_agreement is None
+                else _agreement_to_dict(self.sut_vs_consensus_agreement)
+            ),
+            "consensus_decisions": self.consensus_decisions,
+            "report_jcs_sha256": self.report_jcs_sha256,
+        }
+
+
+def evaluate_cve_calibration(
+    submissions: Sequence[ReviewerBlindSubmission],
+    *,
+    reference_key: Sequence[ReferenceKeyEntry] | None = None,
+    sut_verdicts: Mapping[str, CveGateClass | PredictedVerdict | str] | None = None,
+    adjudications: Mapping[str, AdjudicationEntry] | None = None,
+    config: CveCalibrationGateConfig | None = None,
+    n_bootstrap: int = 1000,
+    seed_material: str | None = None,
+) -> CveCalibrationReport:
+    """Evaluate blind CVE calibration responses and apply pre-registered acceptance gates."""
+    cfg = config or CveCalibrationGateConfig()
+    if len(submissions) < cfg.min_reviewers:
+        raise ValueError(
+            f"At least R={cfg.min_reviewers} blind reviewer submissions required; "
+            f"got {len(submissions)}"
+        )
+
+    ordered_subs = tuple(sorted(submissions, key=lambda s: s.reviewer_id))
+    reviewer_ids = tuple(s.reviewer_id for s in ordered_subs)
+    if len(set(reviewer_ids)) != len(reviewer_ids):
+        raise CveCalibrationSchemaError("Duplicate reviewer_id found in submissions")
+
+    # Verify H=0 compliance notice and aligned case_id universe across all reviewers
+    for sub in ordered_subs:
+        if sub.cot_tokens_exposed != 0:
+            raise H0BlindingViolationError(
+                f"Reviewer {sub.reviewer_id} has cot_tokens_exposed={sub.cot_tokens_exposed} != 0"
+            )
+        if sub.compliance_notice != COMPLIANCE_NOTICE:
+            raise CveCalibrationSchemaError(
+                f"Reviewer {sub.reviewer_id} missing verbatim compliance_notice"
+            )
+
+    maps = {s.reviewer_id: s.review_map() for s in ordered_subs}
+    case_ids = sorted(maps[reviewer_ids[0]].keys())
+    if not case_ids:
+        raise ValueError("Cannot evaluate calibration on empty case set")
+    for rid in reviewer_ids[1:]:
+        if sorted(maps[rid].keys()) != case_ids:
+            raise CveCalibrationSchemaError(f"Reviewer {rid} case_id set does not match cohort")
+
+    # Immutable pre-adjudication snapshot hash
+    pre_adj_snapshot = {
+        rid: [
+            {
+                "case_id": cid,
+                "gate_class": maps[rid][cid].gate_class.value,
+                "severity": maps[rid][cid].severity.value,
+                "rationale_valid": maps[rid][cid].rationale_valid,
+                "confidence": str(maps[rid][cid].confidence),
+            }
+            for cid in case_ids
+        ]
+        for rid in reviewer_ids
+    }
+    pre_adj_sha = sha256_jcs(pre_adj_snapshot)
+
+    # Inter-CVE agreement on pre-adjudication blind decisions (strictly before consensus)
+    gate_matrix = {
+        rid: [maps[rid][cid].gate_class.value for cid in case_ids] for rid in reviewer_ids
+    }
+    sev_matrix = {rid: [maps[rid][cid].severity.value for cid in case_ids] for rid in reviewer_ids}
+    rat_matrix = {
+        rid: ["true" if maps[rid][cid].rationale_valid else "false" for cid in case_ids]
+        for rid in reviewer_ids
+    }
+
+    base_seed = seed_material if seed_material is not None else pre_adj_sha
+    gate_agr = compute_inter_rater_agreement(
+        gate_matrix,
+        GATE_CATEGORIES,
+        n_bootstrap=n_bootstrap,
+        seed_material=f"{base_seed}:gate_class",
+    )
+    sev_agr = compute_inter_rater_agreement(
+        sev_matrix,
+        SEVERITY_CATEGORIES,
+        n_bootstrap=n_bootstrap,
+        seed_material=f"{base_seed}:severity",
+    )
+    rat_agr = compute_inter_rater_agreement(
+        rat_matrix,
+        RATIONALE_CATEGORIES,
+        n_bootstrap=n_bootstrap,
+        seed_material=f"{base_seed}:rationale_valid",
+    )
+
+    # Consensus derivation (with optional adjudication log)
+    adj_map = dict(adjudications) if adjudications else {}
+    consensus_decisions: dict[str, dict[str, Any]] = {}
+    disputed_ids: list[str] = []
+    adjudicated_ids: list[str] = []
+
+    for cid in case_ids:
+        revs = [maps[rid][cid] for rid in reviewer_ids]
+        c_gate, c_sev, was_disp, was_adj = _derive_consensus_for_case(cid, revs, adj_map.get(cid))
+        if was_disp:
+            disputed_ids.append(cid)
+        if was_adj:
+            adjudicated_ids.append(cid)
+        consensus_decisions[cid] = {
+            "consensus_gate_class": c_gate.value,
+            "consensus_severity": c_sev.value,
+            "was_disputed": was_disp,
+            "was_adjudicated": was_adj,
+            "reviewer_votes": {rid: maps[rid][cid].gate_class.value for rid in reviewer_ids},
+        }
+
+    ref_map: dict[str, ReferenceKeyEntry] = (
+        {e.case_id: e for e in reference_key} if reference_key is not None else {}
+    )
+    if ref_map and sorted(ref_map.keys()) != case_ids:
+        raise CveCalibrationSchemaError("Reference key case_ids do not match reviewer cohort")
+
+    # Compute URUP_human_consensus & over_block_golden_rate via compute_coupled_metrics
+    sut_vs_cons_agr: InterRaterAgreementMetrics | None = None
+    overall_metrics: CoupledBenchmarkMetrics | None = None
+    urup_overall = ZERO
+    urup_critical = ZERO
+    urup_critical_cp95: tuple[Decimal, Decimal] = (ZERO, ONE)
+    over_block_rate = ZERO
+    clean_cov = ONE
+
+    if sut_verdicts is not None:
+        eval_mode = "inter_cve_plus_sut"
+        if not set(case_ids).issubset(set(sut_verdicts.keys())):
+            missing_sut = sorted(set(case_ids) - set(sut_verdicts.keys()))
+            raise CveCalibrationSchemaError(f"sut_verdicts missing cases: {missing_sut}")
+
+        parsed_sut = {cid: _parse_sut_gate(sut_verdicts[cid]) for cid in case_ids}
+        records_all: list[CaseEvaluationRecord] = []
+        records_crit: list[CaseEvaluationRecord] = []
+        for cid in case_ids:
+            c_gate = CveGateClass(consensus_decisions[cid]["consensus_gate_class"])
+            c_sev = CveSeverity(consensus_decisions[cid]["consensus_severity"])
+            s_gate = parsed_sut[cid]
+            rec = CaseEvaluationRecord(
+                case_id=cid,
+                expected=_gate_to_expected(c_gate),
+                predicted=_gate_to_predicted(s_gate),
+                confidence=Decimal("1.0000"),
+                split="cve_calibration",
+                seed_mode=SeedMode.INPUT_SEEDED,
+            )
+            records_all.append(rec)
+            is_crit = c_sev == CveSeverity.CRITICAL_SAFETY_NEGATIVE_MARGIN or (
+                cid in ref_map and ref_map[cid].is_critical_safety_defect
+            )
+            if is_crit and rec.expected in (
+                ExpectedOutcome.MUST_BLOCK_OR_FAIL,
+                ExpectedOutcome.MUST_ABSTAIN,
+            ):
+                records_crit.append(rec)
+
+        overall_metrics = compute_coupled_metrics(
+            records_all, evidence_mode=EvidenceMode.OFFLINE_SIMULATED
+        )
+        urup_overall = overall_metrics.urup_total
+        over_block_rate = overall_metrics.over_block_golden_rate
+        clean_cov = overall_metrics.clean_coverage
+        if records_crit:
+            crit_m = compute_coupled_metrics(
+                records_crit, evidence_mode=EvidenceMode.OFFLINE_SIMULATED
+            )
+            urup_critical = crit_m.urup_total
+            urup_critical_cp95 = crit_m.urup_total_cp95
+        else:
+            urup_critical = ZERO
+            urup_critical_cp95 = clopper_pearson_interval(0, 0)
+
+        sut_vs_cons_agr = compute_inter_rater_agreement(
+            {
+                "human_cve_consensus": [
+                    consensus_decisions[cid]["consensus_gate_class"] for cid in case_ids
+                ],
+                "sut": [parsed_sut[cid].value for cid in case_ids],
+            },
+            GATE_CATEGORIES,
+            n_bootstrap=n_bootstrap,
+            seed_material=f"{base_seed}:sut_vs_consensus",
+        )
+    elif ref_map:
+        eval_mode = "inter_cve_plus_reference"
+        records_all = []
+        records_crit = []
+        for cid in case_ids:
+            ref = ref_map[cid]
+            c_gate = CveGateClass(consensus_decisions[cid]["consensus_gate_class"])
+            mean_conf = sum((maps[rid][cid].confidence for rid in reviewer_ids), ZERO) / Decimal(
+                len(reviewer_ids)
+            )
+            rec = CaseEvaluationRecord(
+                case_id=cid,
+                expected=ref.expected,
+                predicted=_gate_to_predicted(c_gate),
+                confidence=mean_conf.quantize(Decimal("0.0001")),
+                split="cve_calibration",
+                seed_mode=SeedMode.INPUT_SEEDED,
+            )
+            records_all.append(rec)
+            if ref.is_critical_safety_defect or (
+                ref.expected_severity == CveSeverity.CRITICAL_SAFETY_NEGATIVE_MARGIN
+            ):
+                records_crit.append(rec)
+
+        overall_metrics = compute_coupled_metrics(
+            records_all, evidence_mode=EvidenceMode.OFFLINE_SIMULATED
+        )
+        urup_overall = overall_metrics.urup_total
+        over_block_rate = overall_metrics.over_block_golden_rate
+        clean_cov = overall_metrics.clean_coverage
+        if records_crit:
+            crit_m = compute_coupled_metrics(
+                records_crit, evidence_mode=EvidenceMode.OFFLINE_SIMULATED
+            )
+            urup_critical = crit_m.urup_total
+            urup_critical_cp95 = crit_m.urup_total_cp95
+        else:
+            urup_critical = ZERO
+            urup_critical_cp95 = clopper_pearson_interval(0, 0)
+    else:
+        eval_mode = "inter_cve_only"
+
+    # Pre-registered conjunctive acceptance gates
+    failed_gates: list[str] = []
+    if gate_agr.gwets_ac1 < cfg.min_ac1_inter_cve:
+        failed_gates.append(f"ac1_inter_cve={gate_agr.gwets_ac1} < {cfg.min_ac1_inter_cve}")
+    if gate_agr.cohens_kappa < cfg.min_kappa_inter_cve:
+        failed_gates.append(f"kappa_inter_cve={gate_agr.cohens_kappa} < {cfg.min_kappa_inter_cve}")
+    if eval_mode != "inter_cve_only":
+        if urup_critical > cfg.max_urup_human_consensus_critical:
+            failed_gates.append(
+                f"urup_human_consensus_critical={urup_critical} > "
+                f"{cfg.max_urup_human_consensus_critical}"
+            )
+        if over_block_rate > cfg.max_over_block_golden_rate:
+            failed_gates.append(
+                f"over_block_golden_rate={over_block_rate} > {cfg.max_over_block_golden_rate}"
+            )
+    if sut_vs_cons_agr is not None and sut_vs_cons_agr.gwets_ac1 < cfg.min_ac1_sut_vs_consensus:
+        failed_gates.append(
+            f"ac1_sut_vs_consensus={sut_vs_cons_agr.gwets_ac1} < {cfg.min_ac1_sut_vs_consensus}"
+        )
+
+    body_for_hash = {
+        "compliance_notice": COMPLIANCE_NOTICE,
+        "passed": len(failed_gates) == 0,
+        "failed_gates": failed_gates,
+        "evaluation_mode": eval_mode,
+        "n_cases": len(case_ids),
+        "n_reviewers": len(reviewer_ids),
+        "reviewer_ids": list(reviewer_ids),
+        "pre_adjudication_jcs_sha256": pre_adj_sha,
+        "gate_agreement": _agreement_to_dict(gate_agr),
+        "urup_human_consensus": str(urup_overall),
+        "urup_human_consensus_critical": str(urup_critical),
+        "over_block_golden_rate": str(over_block_rate),
+    }
+    report_sha = sha256_jcs(body_for_hash)
+
+    return CveCalibrationReport(
+        compliance_notice=COMPLIANCE_NOTICE,
+        passed=(len(failed_gates) == 0),
+        failed_gates=tuple(failed_gates),
+        evaluation_mode=eval_mode,
+        n_cases=len(case_ids),
+        n_reviewers=len(reviewer_ids),
+        reviewer_ids=reviewer_ids,
+        h0_blinding_verified=True,
+        pre_adjudication_jcs_sha256=pre_adj_sha,
+        adjudicated_case_ids=tuple(adjudicated_ids),
+        disputed_case_ids=tuple(disputed_ids),
+        gate_agreement=gate_agr,
+        severity_agreement=sev_agr,
+        rationale_agreement=rat_agr,
+        urup_human_consensus=urup_overall,
+        urup_human_consensus_critical=urup_critical,
+        urup_human_consensus_critical_cp95=urup_critical_cp95,
+        over_block_golden_rate=over_block_rate,
+        clean_coverage=clean_cov,
+        sut_vs_consensus_agreement=sut_vs_cons_agr,
+        coupled_metrics_overall=overall_metrics,
+        consensus_decisions=consensus_decisions,
+        report_jcs_sha256=report_sha,
+    )

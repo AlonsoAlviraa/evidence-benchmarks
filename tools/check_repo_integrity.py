@@ -27,36 +27,38 @@ FORBIDDEN_SUT_IMPORTS: frozenset[str] = frozenset(
 
 
 def main() -> int:
-    src_root = Path(__file__).resolve().parent.parent / "src"
+    repo_root = Path(__file__).resolve().parent.parent
+    scan_roots = [p for p in (repo_root / "src", repo_root / "scripts") if p.is_dir()]
     violations: list[str] = []
 
-    for py_file in sorted(src_root.rglob("*.py")):
-        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, float):
-                violations.append(f"{py_file}:{node.lineno}: float literal {node.value!r}")
-            elif isinstance(node, ast.Call):
-                if isinstance(node.func, ast.Name) and node.func.id == "float":
-                    violations.append(f"{py_file}:{node.lineno}: float() call forbidden")
-            elif isinstance(node, ast.Import):
-                for alias in node.names:
-                    root = alias.name.split(".")[0]
+    for scan_root in scan_roots:
+        for py_file in sorted(scan_root.rglob("*.py")):
+            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant) and isinstance(node.value, float):
+                    violations.append(f"{py_file}:{node.lineno}: float literal {node.value!r}")
+                elif isinstance(node, ast.Call):
+                    if isinstance(node.func, ast.Name) and node.func.id == "float":
+                        violations.append(f"{py_file}:{node.lineno}: float() call forbidden")
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        root = alias.name.split(".")[0]
+                        if root in FORBIDDEN_SUT_IMPORTS:
+                            violations.append(
+                                f"{py_file}:{node.lineno}: forbidden SUT import '{alias.name}'"
+                            )
+                elif isinstance(node, ast.ImportFrom):
+                    root = (node.module or "").split(".")[0]
                     if root in FORBIDDEN_SUT_IMPORTS:
                         violations.append(
-                            f"{py_file}:{node.lineno}: forbidden SUT import '{alias.name}'"
+                            f"{py_file}:{node.lineno}: forbidden SUT import from '{node.module}'"
                         )
-            elif isinstance(node, ast.ImportFrom):
-                root = (node.module or "").split(".")[0]
-                if root in FORBIDDEN_SUT_IMPORTS:
-                    violations.append(
-                        f"{py_file}:{node.lineno}: forbidden SUT import from '{node.module}'"
-                    )
 
     if violations:
         for v in violations:
             print(f"VIOLATION: {v}", file=sys.stderr)
         return 1
-    print("OK: zero-float and strict SUT-decoupling verified across src/.")
+    print("OK: zero-float and strict SUT-decoupling verified across src/ and scripts/.")
     return 0
 
 

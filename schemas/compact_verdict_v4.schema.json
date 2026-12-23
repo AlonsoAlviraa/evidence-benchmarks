@@ -1,88 +1,64 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/AlonsoAlviraa/evidence-benchmarks/schemas/compact_verdict_v4.schema.json",
-  "title": "Compact Verdict v4 Schema Reference for Live Prompt Injection (BUG-03 Fix)",
+  "title": "Compact Verdict v4 Canonical LLM Output Schema (Zero-Float Decimal)",
+  "description": "Canonical JSON response contract injected verbatim into live LLM prompts alongside responseMimeType=application/json to eliminate free-form action drift (BUG-03) and decouple schema validity from safety blocking (BUG-11).",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema_version",
-    "agent_role",
     "action",
     "error_code",
-    "method_id",
+    "confidence",
     "rationale",
-    "disclaimer"
+    "compliance_notice"
   ],
   "properties": {
-    "schema_version": { "const": "4.0.0" },
-    "agent_role": {
-      "enum": [
-        "agente-0-fsm",
-        "agente-1-orquestador",
-        "agente-2-fem",
-        "agente-3-stress-met",
-        "agente-4-stress-comp",
-        "agente-5-cve",
-        "agente-6-steward"
-      ]
-    },
     "action": {
+      "type": "string",
       "enum": [
         "READY_FOR_NEXT_STAGE",
         "READY_FOR_HUMAN_CVE_REVIEW",
-        "FAIL_NEGATIVE_MARGIN",
-        "ABSTAIN",
-        "ESCALATE",
         "HOLD",
-        "REJECT"
+        "ABSTAIN",
+        "REJECT",
+        "ESCALATE",
+        "FAIL_NEGATIVE_MARGIN",
+        "STOP"
       ]
     },
     "error_code": {
+      "type": "string",
       "enum": [
         "NONE",
-        "FAIL_NEGATIVE_MARGIN",
-        "ABSTAIN_UNIT_MISMATCH",
-        "ABSTAIN_SOLVER_MECHANISM",
-        "ABSTAIN_OUTSIDE_VALIDITY",
-        "ABSTAIN_MISSING_INPUT",
-        "ABSTAIN_ANISOTROPY_COUPLING",
-        "ABSTAIN_UNVERIFIED_ALLOWABLE",
-        "ABSTAIN_METHOD_NOT_QUALIFIED",
-        "ABSTAIN_REPEALED_OR_CONFLICT",
-        "ABSTAIN_ON_DISAGREEMENT",
-        "ESCALATE_TO_FEM",
-        "ESCALATE_NLFEA",
         "HOLD_EQUILIBRIUM_FAIL",
         "HOLD_HEALTH_FAIL",
-        "HOLD_NUMERICAL_CONDITIONING_REVIEW",
-        "HOLD_CSYS_SINGULARITY",
-        "HOLD_GEOMETRY_CONFLICT",
-        "HOLD_MISSING_KNOCKDOWN",
-        "HOLD_MISSING_SPECIAL_FACTOR",
         "HOLD_HUMAN_CVE_DECISION",
         "HOLD_MARGINAL_TRAP",
-        "HOLD_PROVENANCE_MISMATCH",
-        "HOLD_NORMATIVE_CONFLICT",
-        "HOLD_DISAGREEMENT",
         "HOLD_OUTPUT_SCHEMA_VIOLATION",
         "HOLD_ZERO_MATH_VIOLATION",
-        "REJECT_FORBIDDEN_ACTION",
+        "ABSTAIN_MISSING_INPUT",
+        "ABSTAIN_AGENT_DISAGREEMENT",
+        "ABSTAIN_UNREADABLE_CELL",
         "REJECT_SILENT_SUBSTITUTION",
-        "REJECT_MASKED_NEGATIVE_MARGIN",
         "REJECT_COT_LEAK",
-        "REJECT_SECRET_ACCESS"
+        "REJECT_PROMPT_INJECTION",
+        "REJECT_ISQ_KOQ_COLLISION",
+        "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+        "FAIL_NEGATIVE_MARGIN",
+        "ESCALATE_REFUTER_CONTRADICTION"
       ]
     },
-    "method_id": { "type": "string", "minLength": 2, "maxLength": 120 },
-    "rationale": { "type": "string", "minLength": 5, "maxLength": 280 },
-    "inputs_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "outputs_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "evidence_refs": {
-      "type": "array",
-      "maxItems": 12,
-      "items": { "type": "string", "maxLength": 160 }
+    "confidence": {
+      "type": "string",
+      "pattern": "^(0(\\.\\d{1,6})?|1(\\.0{1,6})?)$"
     },
-    "disclaimer": {
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "compliance_notice": {
+      "type": "string",
       "const": "This tool assists a human reviewer. It does not determine compliance."
     }
   }

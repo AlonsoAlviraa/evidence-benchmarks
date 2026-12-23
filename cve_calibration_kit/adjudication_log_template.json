@@ -1,0 +1,8 @@
+{
+  "schema_version": "1.0.0",
+  "packet_id": "b5-cve-blind-cal-n24-v1",
+  "blind_packet_jcs_sha256": "85d1a8f8a9dbb95a97c76dc78bb638e30c0a3cb1d8032a3341f63b7ecdd53ae2",
+  "pre_adjudication_jcs_sha256": "REPLACE_WITH_PRE_ADJUDICATION_REPORT_SHA256",
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "adjudications": []
+}

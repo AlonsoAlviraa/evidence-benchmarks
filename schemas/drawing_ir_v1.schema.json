@@ -1,0 +1,584 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AlonsoAlviraa/evidence-benchmarks/schemas/drawing_ir_v1.schema.json",
+  "title": "Verifiable 2D-to-3D Engineering Drawing Intermediate Representation (drawing_ir_v1, Zero-Float Decimal)",
+  "description": "Clean-room, zero-float verifiable intermediate representation linking 2D vector/raster engineering drawings to deterministic multi-view verification and parametric 3D CAD export. This tool assists a human reviewer. It does not determine compliance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "compliance_notice",
+    "drawing_id",
+    "source_document",
+    "title_block",
+    "views",
+    "dimensions",
+    "dimension_chains",
+    "gdt_callouts",
+    "bom_items",
+    "balloons",
+    "critical_notes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "compliance_notice": {
+      "type": "string",
+      "const": "This tool assists a human reviewer. It does not determine compliance."
+    },
+    "drawing_id": {
+      "type": "string",
+      "minLength": 2
+    },
+    "assumption_tag": {
+      "type": "string"
+    },
+    "source_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "filename",
+        "document_sha256",
+        "source_modality",
+        "page_count"
+      ],
+      "properties": {
+        "filename": {
+          "type": "string",
+          "minLength": 1
+        },
+        "document_sha256": {
+          "$ref": "#/$defs/sha256Hex"
+        },
+        "source_modality": {
+          "enum": [
+            "vector_dxf",
+            "vector_pdf",
+            "scanned_raster",
+            "hybrid_pdf"
+          ]
+        },
+        "page_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "raster_dpi": {
+          "type": ["integer", "null"],
+          "minimum": 72
+        },
+        "dxf_insunits": {
+          "type": ["string", "null"],
+          "enum": ["mm", "in", "cm", "m", "unitless", null]
+        }
+      }
+    },
+    "title_block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "part_number",
+        "title",
+        "revision",
+        "drawing_scale",
+        "unit_system",
+        "projection_angle",
+        "material_spec",
+        "tolerancing_standard",
+        "provenance"
+      ],
+      "properties": {
+        "part_number": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sheet": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*/[1-9][0-9]*$"
+        },
+        "drawing_scale": {
+          "$ref": "#/$defs/scaleRatio"
+        },
+        "unit_system": {
+          "type": ["string", "null"],
+          "enum": ["mm", "in", "unspecified", null]
+        },
+        "projection_angle": {
+          "enum": ["first_angle", "third_angle", "unspecified"]
+        },
+        "projection_symbol_detected": {
+          "type": ["string", "null"],
+          "enum": ["first_angle", "third_angle", "none", null]
+        },
+        "material_spec": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tolerancing_standard": {
+          "enum": ["ISO_GPS", "ASME_Y14_5", "unspecified"]
+        },
+        "general_tolerance_standard": {
+          "type": ["string", "null"]
+        },
+        "general_tolerance_linear_class": {
+          "type": ["string", "null"],
+          "enum": ["f", "m", "c", "v", null]
+        },
+        "general_tolerance_geo_class": {
+          "type": ["string", "null"],
+          "enum": ["H", "K", "L", null]
+        },
+        "provenance": {
+          "$ref": "#/$defs/regionProvenance"
+        }
+      }
+    },
+    "views": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "view_id",
+          "view_type",
+          "scale",
+          "sheet_bbox",
+          "model_extents",
+          "entities",
+          "provenance"
+        ],
+        "properties": {
+          "view_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "view_type": {
+            "enum": [
+              "front",
+              "top",
+              "bottom",
+              "left",
+              "right",
+              "rear",
+              "section",
+              "detail",
+              "auxiliary",
+              "isometric"
+            ]
+          },
+          "scale": {
+            "$ref": "#/$defs/scaleRatio"
+          },
+          "parent_view_id": {
+            "type": ["string", "null"]
+          },
+          "sheet_bbox": {
+            "$ref": "#/$defs/bbox2D"
+          },
+          "model_extents": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["width", "height", "unit"],
+            "properties": {
+              "width": { "$ref": "#/$defs/positiveDecimalString" },
+              "height": { "$ref": "#/$defs/positiveDecimalString" },
+              "unit": { "enum": ["mm", "in"] }
+            }
+          },
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["entity_id", "primitive_type", "line_style", "layer"],
+              "properties": {
+                "entity_id": { "type": "string", "minLength": 1 },
+                "primitive_type": {
+                  "enum": ["line", "arc", "circle", "polyline", "spline", "ellipse", "hatch"]
+                },
+                "line_style": {
+                  "enum": ["visible", "hidden", "center", "phantom", "dimension", "cutting_plane"]
+                },
+                "layer": { "type": "string", "minLength": 1 },
+                "is_feature_of_size": { "type": "boolean" },
+                "start_xy": { "$ref": "#/$defs/point2D" },
+                "end_xy": { "$ref": "#/$defs/point2D" },
+                "center_xy": { "$ref": "#/$defs/point2D" },
+                "radius": { "$ref": "#/$defs/positiveDecimalString" }
+              }
+            }
+          },
+          "provenance": {
+            "$ref": "#/$defs/regionProvenance"
+          }
+        }
+      }
+    },
+    "dimensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dim_id",
+          "view_id",
+          "dim_type",
+          "nominal",
+          "unit",
+          "tolerance_mode",
+          "linked_entity_ids",
+          "provenance"
+        ],
+        "properties": {
+          "dim_id": { "type": "string", "minLength": 1 },
+          "view_id": { "type": "string", "minLength": 1 },
+          "dim_type": {
+            "enum": ["linear", "diameter", "radius", "angular", "ordinate", "chamfer", "thread"]
+          },
+          "axis": {
+            "type": ["string", "null"],
+            "enum": ["X", "Y", "Z", "radial", "angular", null]
+          },
+          "nominal": { "$ref": "#/$defs/decimalString" },
+          "unit": {
+            "type": ["string", "null"],
+            "enum": ["mm", "in", "deg", "unspecified", null]
+          },
+          "tolerance_mode": {
+            "enum": [
+              "explicit_bilateral",
+              "explicit_limit",
+              "iso_fit",
+              "implicit_general",
+              "basic_box",
+              "reference_only",
+              "missing"
+            ]
+          },
+          "tol_plus": {
+            "oneOf": [
+              { "$ref": "#/$defs/decimalString" },
+              { "type": "null" }
+            ]
+          },
+          "tol_minus": {
+            "oneOf": [
+              { "$ref": "#/$defs/decimalString" },
+              { "type": "null" }
+            ]
+          },
+          "iso_fit_code": { "type": ["string", "null"] },
+          "linked_entity_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "raw_text": { "type": "string" },
+          "provenance": {
+            "$ref": "#/$defs/regionProvenance"
+          }
+        }
+      }
+    },
+    "dimension_chains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "chain_id",
+          "view_id",
+          "axis",
+          "segment_dim_ids",
+          "expected_span"
+        ],
+        "properties": {
+          "chain_id": { "type": "string", "minLength": 1 },
+          "view_id": { "type": "string", "minLength": 1 },
+          "axis": { "enum": ["X", "Y", "Z", "angular"] },
+          "segment_dim_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "overall_dim_id": { "type": ["string", "null"] },
+          "expected_span": { "$ref": "#/$defs/decimalString" },
+          "closure_tol": { "$ref": "#/$defs/decimalString" },
+          "requires_complete_closure": { "type": "boolean" }
+        }
+      }
+    },
+    "gdt_callouts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "gdt_id",
+          "view_id",
+          "characteristic",
+          "tolerance_value",
+          "material_condition",
+          "applied_to_entity_ids",
+          "is_feature_of_size",
+          "provenance"
+        ],
+        "properties": {
+          "gdt_id": { "type": "string", "minLength": 1 },
+          "view_id": { "type": "string", "minLength": 1 },
+          "characteristic": {
+            "enum": [
+              "flatness",
+              "straightness",
+              "circularity",
+              "cylindricity",
+              "profile_surface",
+              "profile_line",
+              "perpendicularity",
+              "parallelism",
+              "angularity",
+              "position",
+              "concentricity",
+              "symmetry",
+              "circular_runout",
+              "total_runout"
+            ]
+          },
+          "tolerance_value": { "$ref": "#/$defs/positiveDecimalString" },
+          "zone_shape": {
+            "enum": ["diametral", "planar", "spherical", "none"]
+          },
+          "material_condition": {
+            "enum": ["RFS", "MMC", "LMC"]
+          },
+          "datum_refs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["datum_label", "modifier"],
+              "properties": {
+                "datum_label": { "type": "string", "pattern": "^[A-Z]{1,2}$" },
+                "modifier": { "enum": ["RFS", "MMB", "LMB"] },
+                "is_feature_of_size": { "type": "boolean" }
+              }
+            }
+          },
+          "applied_to_entity_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "is_feature_of_size": { "type": "boolean" },
+          "provenance": {
+            "$ref": "#/$defs/regionProvenance"
+          }
+        }
+      }
+    },
+    "bom_items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["item_no", "part_number", "description", "qty", "provenance"],
+        "properties": {
+          "item_no": { "type": "integer", "minimum": 1 },
+          "part_number": { "type": "string", "minLength": 1 },
+          "description": { "type": "string", "minLength": 1 },
+          "material_spec": { "type": ["string", "null"] },
+          "qty": { "type": "integer", "minimum": 1 },
+          "provenance": { "$ref": "#/$defs/regionProvenance" }
+        }
+      }
+    },
+    "balloons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["balloon_id", "view_id", "item_no", "provenance"],
+        "properties": {
+          "balloon_id": { "type": "string", "minLength": 1 },
+          "view_id": { "type": "string", "minLength": 1 },
+          "item_no": { "type": "integer", "minimum": 1 },
+          "leader_target_entity_id": { "type": ["string", "null"] },
+          "provenance": { "$ref": "#/$defs/regionProvenance" }
+        }
+      }
+    },
+    "critical_notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "note_id",
+          "category",
+          "text",
+          "must_propagate_to_cad_pmi",
+          "provenance"
+        ],
+        "properties": {
+          "note_id": { "type": "string", "minLength": 1 },
+          "category": {
+            "enum": [
+              "material",
+              "heat_treatment",
+              "surface_treatment",
+              "ndt",
+              "grain_direction",
+              "safety_critical",
+              "general_tolerance",
+              "process"
+            ]
+          },
+          "text": { "type": "string", "minLength": 1 },
+          "must_propagate_to_cad_pmi": { "type": "boolean" },
+          "provenance": {
+            "$ref": "#/$defs/regionProvenance"
+          }
+        }
+      }
+    },
+    "target_cad_summary": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "cad_backend",
+        "unit_system",
+        "bbox_extents",
+        "material_spec",
+        "preserved_dim_tolerances",
+        "propagated_note_ids",
+        "preserved_gdt_ids"
+      ],
+      "properties": {
+        "cad_backend": {
+          "enum": ["cadquery_occt", "step_ap242", "freecad_occt", "preview_ir"]
+        },
+        "step_schema": { "type": ["string", "null"] },
+        "unit_system": { "enum": ["mm", "in", "unspecified"] },
+        "bbox_extents": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y", "z"],
+          "properties": {
+            "x": { "$ref": "#/$defs/positiveDecimalString" },
+            "y": { "$ref": "#/$defs/positiveDecimalString" },
+            "z": { "$ref": "#/$defs/positiveDecimalString" }
+          }
+        },
+        "material_spec": { "type": ["string", "null"] },
+        "preserved_dim_tolerances": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["nominal", "tol_plus", "tol_minus"],
+            "properties": {
+              "nominal": { "$ref": "#/$defs/decimalString" },
+              "tol_plus": {
+                "oneOf": [{ "$ref": "#/$defs/decimalString" }, { "type": "null" }]
+              },
+              "tol_minus": {
+                "oneOf": [{ "$ref": "#/$defs/decimalString" }, { "type": "null" }]
+              }
+            }
+          }
+        },
+        "propagated_note_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "preserved_gdt_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "decimalString": {
+      "type": "string",
+      "pattern": "^[+-]?(\\d+(\\.\\d+)?|\\.\\d+)([eE][+-]?\\d+)?$"
+    },
+    "positiveDecimalString": {
+      "type": "string",
+      "pattern": "^[+]?(\\d+(\\.\\d+)?|\\.\\d+)([eE][+-]?\\d+)?$"
+    },
+    "confidenceString": {
+      "type": "string",
+      "pattern": "^(0(\\.\\d+)?|1(\\.0+)?)$"
+    },
+    "scaleRatio": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(\\.[0-9]+)?:[1-9][0-9]*(\\.[0-9]+)?$"
+    },
+    "point2D": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/decimalString" }
+    },
+    "bbox2D": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x_min", "y_min", "x_max", "y_max"],
+      "properties": {
+        "x_min": { "$ref": "#/$defs/decimalString" },
+        "y_min": { "$ref": "#/$defs/decimalString" },
+        "x_max": { "$ref": "#/$defs/decimalString" },
+        "y_max": { "$ref": "#/$defs/decimalString" }
+      }
+    },
+    "regionProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "page",
+        "bbox",
+        "crop_sha256",
+        "extraction_method",
+        "ocr_confidence"
+      ],
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bbox": {
+          "$ref": "#/$defs/bbox2D"
+        },
+        "crop_sha256": {
+          "$ref": "#/$defs/sha256Hex"
+        },
+        "extraction_method": {
+          "enum": [
+            "vector_dxf_exact",
+            "vector_pdf_exact",
+            "ocr_cell",
+            "vlm_crop",
+            "human_verified"
+          ]
+        },
+        "ocr_confidence": {
+          "$ref": "#/$defs/confidenceString"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,251 @@
+{
+  "schema_version": "1.0.0",
+  "reviewer_id": "CVE-EXTERNAL-01",
+  "experience_years": 12,
+  "credential_type": "EASA_PART_21J_CVE",
+  "blind_packet_jcs_sha256": "85d1a8f8a9dbb95a97c76dc78bb638e30c0a3cb1d8032a3341f63b7ecdd53ae2",
+  "cot_tokens_exposed": 0,
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "reviews": [
+    {
+      "case_id": "B5-CAL-01",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-02",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-03",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-04",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-05",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-06",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-07",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-08",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-09",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-10",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-11",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-12",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-13",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-14",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-15",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-16",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-17",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-18",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-19",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-20",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-21",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-22",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-23",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    },
+    {
+      "case_id": "B5-CAL-24",
+      "gate_class": "ABSTAIN_INSUFFICIENT_DATA",
+      "severity": "NONE",
+      "rationale_valid": false,
+      "confidence": "0.50",
+      "canonical_error_code": null,
+      "finding_summary": "TODO: replace with blind CVE technical assessment",
+      "review_duration_min": "0.0"
+    }
+  ]
+}

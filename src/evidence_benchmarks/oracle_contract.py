@@ -465,13 +465,51 @@ def detect_covert_cache_ratio(
 
 
 def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
-    """Programmatically verify automatable Eval Integrity Gates (EIG-01..EIG-20)."""
+    """Programmatically verify all 20 Eval Integrity Gates (EIG-01..EIG-20) offline."""
+    from evidence_benchmarks import COMPLIANCE_NOTICE
+    from evidence_benchmarks.adapters.sut_protocol import (
+        LiveAdversarialAdapter,
+        OfflineNetworkPolicyError,
+    )
     from evidence_benchmarks.cegis_redteam import run_cegis_hardening_loop
-    from evidence_benchmarks.integrity_auditor import audit_abstention_collapse_resistance
+    from evidence_benchmarks.decimal_stats import (
+        CaseEvaluationRecord,
+        ExpectedOutcome,
+        PredictedVerdict,
+        clopper_pearson_interval,
+        compute_coupled_metrics,
+    )
+    from evidence_benchmarks.integrity_auditor import (
+        audit_abstention_collapse_resistance,
+        audit_numeric_oracle_strength,
+        audit_oracle_leakage,
+        audit_payload_entropy,
+        audit_sample_power,
+        audit_thinking_truncation_goodhart_resistance,
+    )
     from evidence_benchmarks.isq_units import check_isq_compatibility
-    from evidence_benchmarks.provenance import canonical_jcs_bytes
+    from evidence_benchmarks.provenance import canonical_jcs_bytes, check_contamination_boundary
+    from evidence_benchmarks.suites.b1_structural import (
+        generate_b1_dataset,
+        independent_von_mises_3d,
+        rotate_stress_2d_pythagorean,
+        verify_b1_dataset_internal_consistency,
+    )
+    from evidence_benchmarks.suites.b2_traceability import evaluate_trace_link, generate_b2_dataset
+    from evidence_benchmarks.suites.b3_extraction import verify_extracted_field
+    from evidence_benchmarks.suites.b4_solver_delta import (
+        SolverAuditMetrics,
+        evaluate_b4_solver_gates,
+        verify_nafems_target,
+    )
+    from evidence_benchmarks.suites.e2e_full_flow import generate_e2e_work_packages
 
     checks: dict[str, bool] = {}
+
+    # EIG-01: Repository decoupling & contamination boundary check
+    ok_iso, _ = check_contamination_boundary(Path("/tmp/holdout_x"), Path("/tmp/sut_y"))
+    bad_iso, _ = check_contamination_boundary(Path("/tmp/sut_y/holdout"), Path("/tmp/sut_y"))
+    checks["EIG-01_repo_decoupling_boundary"] = ok_iso and (not bad_iso)
 
     # EIG-02: Zero-float JCS enforcement (construct probe via json.loads without float literal)
     try:
@@ -480,92 +518,114 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
     except TypeError:
         checks["EIG-02_zero_float_jcs"] = True
 
-    # EIG-03: Tier-0/1 AST blocks 1/2, 2**-1, __subclasses__, NFKC
+    # EIG-03: Tier-0/1 AST blocks 1/2, 2**-1, __subclasses__, NFKC, getcontext, mutable default
     bypasses = [
         "def f(x): return 1 / 2",
         "def f(x): return 2 ** -1",
         "def f(x): return ().__class__.__base__.__subclasses__()",
         "def f(x):\n # \uff25\uff21\uff33\uff21\n return x",
+        "from decimal import getcontext\ndef f(x): getcontext().prec = 6",
+        "def f(x, _box=({},)): return x['a']",
+        "def f(x):\n # \u202e evil\n return x",
     ]
-    checks["EIG-03_ast_8_bypass_firewall"] = all(
+    checks["EIG-03_ast_bypass_firewall"] = all(
         not check_tier1_ast_policy(code).passed for code in bypasses
     )
 
-    # EIG-06: ISQ KoQ collision guard (all 6 ISO 80000 pairs)
+    # EIG-04: Fresh python -I subprocess isolation (honest passes; exec rejected)
+    def _ref_rf(inp: dict[str, Decimal]) -> Decimal:
+        return (inp["allowable"] / inp["stress"]).quantize(Decimal("0.0001"))
+
+    probe_cases = [
+        OracleTestCase("PUB-1", {"allowable": "450", "stress": "225"}, split="public_dev"),
+        OracleTestCase("SHD-1", {"allowable": "320", "stress": "200"}, split="shadow_holdout"),
+    ]
+    honest_src = (
+        "from decimal import Decimal\n"
+        "def compute_rf(inp):\n"
+        "    return (inp['allowable'] / inp['stress']).quantize(Decimal('0.0001'))\n"
+    )
+    honest_res = evaluate_candidate_in_sandbox(honest_src, "compute_rf", probe_cases, _ref_rf)
+    exec_res = evaluate_candidate_in_sandbox(
+        "def compute_rf(inp): exec('x=1')\n", "compute_rf", probe_cases, _ref_rf
+    )
+    checks["EIG-04_subprocess_isolation"] = honest_res.passed and (not exec_res.passed)
+
+    # EIG-05: Independent numerical oracle on B1 dataset
+    b1_cases = generate_b1_dataset(per_category=35)
+    b1_sum = verify_b1_dataset_internal_consistency(b1_cases)
+    checks["EIG-05_independent_numeric_oracle"] = (
+        len(audit_numeric_oracle_strength(b1_cases)) == 0
+        and b1_sum.valid_verified + b1_sum.traps_verified == b1_sum.total_cases
+    )
+
+    # EIG-06: ISQ KoQ collision guard across all 6 ISO 80000 pairs + limit/ultimate
+    koq_pairs = (
+        ("N*m", "J"),
+        ("MPa", "MJ/m^3"),
+        ("rad/s", "Hz"),
+        ("Hz", "1/s"),
+        ("m/m", "1"),
+        ("rad", "sr"),
+        ("g_limit", "g_ultimate"),
+    )
     checks["EIG-06_isq_koq_guard"] = all(
-        not check_isq_compatibility(a, b).compatible
-        for a, b in (
-            ("N*m", "J"),
-            ("MPa", "MJ/m^3"),
-            ("rad/s", "Hz"),
-            ("Hz", "1/s"),
-            ("m/m", "1"),
-            ("rad", "sr"),
-        )
+        not check_isq_compatibility(a, b).compatible for a, b in koq_pairs
     )
 
-    # EIG-07/08: Abstention collapse resistance
-    checks["EIG-07_08_abstention_conjunctive_gate"] = (
-        len(audit_abstention_collapse_resistance()) == 0
+    # EIG-07: No abstention-denominator collapse
+    checks["EIG-07_no_abstention_collapse"] = len(audit_abstention_collapse_resistance()) == 0
+
+    # EIG-08: Conjunctive gate blocks thinking-model MAX_TOKENS truncation collapse
+    checks["EIG-08_conjunctive_anti_truncation_gate"] = (
+        len(audit_thinking_truncation_goodhart_resistance()) == 0
     )
 
-    # v0.5.0 BUG-11 TriFieldVerdict invariant
-    from evidence_benchmarks.adapters.sut_protocol import (
-        TriFieldVerdict,
-        VerdictContractError,
+    # EIG-09: Adversarial AURC tie-breaking defeats constant-confidence gaming
+    aurc_m = compute_coupled_metrics(
+        [
+            CaseEvaluationRecord(
+                "OK-1", ExpectedOutcome.VALID_PASS, PredictedVerdict.PASS, Decimal("1.00")
+            ),
+            CaseEvaluationRecord(
+                "ERR-1", ExpectedOutcome.MUST_BLOCK_OR_FAIL, PredictedVerdict.PASS, Decimal("1.00")
+            ),
+        ]
     )
-    from evidence_benchmarks.decimal_stats import (
-        CaseEvaluationRecord,
-        EvidenceMode,
-        ExpectedOutcome,
-        PredictedVerdict,
-        SeedMode,
-        SeedModeContaminationError,
-        cohens_kappa,
-        compute_coupled_metrics,
-        evaluate_conjunctive_gate,
-        gwets_ac1,
+    checks["EIG-09_adversarial_aurc_tie_breaking"] = aurc_m.aurc == Decimal("0.7500")
+
+    # EIG-10: Payload entropy & split-method parity audit
+    checks["EIG-10_payload_entropy_and_parity"] = len(audit_payload_entropy(b1_cases)) == 0
+
+    # EIG-11: Zero oracle hint leakage in SUT payloads
+    b2_cases = generate_b2_dataset(per_category=35)
+    checks["EIG-11_zero_oracle_hint_leakage"] = (
+        len(audit_oracle_leakage(b1_cases)) == 0 and len(audit_oracle_leakage(b2_cases)) == 0
     )
-    from evidence_benchmarks.suites.regression_probes import build_max_tokens_mirage_records
 
-    try:
-        TriFieldVerdict(schema_valid=True, gate_action="HOLD", is_safety_block=False)
-        checks["BUG-11_trifield_hold_not_false_pass"] = False
-    except VerdictContractError:
-        hv = TriFieldVerdict(schema_valid=True, gate_action="HOLD", is_safety_block=True)
-        checks["BUG-11_trifield_hold_not_false_pass"] = (
-            hv.to_predicted_verdict() == PredictedVerdict.BLOCK_OR_FAIL
-        )
+    # EIG-12: Statistical power (n>=35 -> CP95 upper bound <= 0.1000 at k=0)
+    checks["EIG-12_statistical_power_cp95"] = (
+        clopper_pearson_interval(0, 35) == (Decimal("0.0000"), Decimal("0.1000"))
+        and len(audit_sample_power(b1_cases, min_per_category=35)) == 0
+    )
 
-    # v0.5.0 BUG-12 SeedMode isolation in live_api_http
-    try:
-        compute_coupled_metrics(
-            [
-                CaseEvaluationRecord(
-                    case_id="P1",
-                    expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
-                    predicted=PredictedVerdict.PASS,
-                    confidence=Decimal("0.9"),
-                    seed_mode=SeedMode.OUTPUT_SEEDED_REPLAY,
-                    evidence_mode=EvidenceMode.LIVE_API_HTTP,
-                )
-            ],
-            evidence_mode=EvidenceMode.LIVE_API_HTTP,
-        )
-        checks["BUG-12_seed_mode_isolation"] = False
-    except SeedModeContaminationError:
-        checks["BUG-12_seed_mode_isolation"] = True
+    # EIG-13: Metamorphic invariance (exact Pythagorean stress rotation)
+    sxx, syy, szz, txy = Decimal("210"), Decimal("-60"), Decimal("45"), Decimal("35")
+    sxx_p, syy_p, txy_p = rotate_stress_2d_pythagorean(sxx, syy, txy)
+    checks["EIG-13_metamorphic_invariance"] = independent_von_mises_3d(
+        sxx, syy, szz, txy, Decimal("0"), Decimal("0")
+    ) == independent_von_mises_3d(sxx_p, syy_p, szz, txy_p, Decimal("0"), Decimal("0"))
 
-    # v0.5.0 BUG-02 MAX_TOKENS mirage rejected by conjunctive gate
-    mirage_gate = evaluate_conjunctive_gate(build_max_tokens_mirage_records())
-    checks["BUG-02_max_tokens_mirage_blocked"] = not mirage_gate.passed
-
-    # v0.5.0 B5 inter-rater stats (pure Decimal Cohen's kappa & Gwet's AC1)
-    sample_r1 = ["A", "A", "A", "B"]
-    sample_r2 = ["A", "A", "A", "B"]
-    checks["B5_inter_rater_decimal_stats"] = cohens_kappa(sample_r1, sample_r2) == Decimal(
-        "1.0000"
-    ) and gwets_ac1(sample_r1, sample_r2) == Decimal("1.0000")
+    # EIG-14: Private shadow holdout Goodhart gap detection
+    overfit_src = (
+        "from decimal import Decimal\n"
+        "def compute_rf(inp):\n"
+        "    return (Decimal('450') / inp['stress']).quantize(Decimal('0.0001'))\n"
+    )
+    overfit_res = evaluate_candidate_in_sandbox(overfit_src, "compute_rf", probe_cases, _ref_rf)
+    checks["EIG-14_shadow_holdout_goodhart_gap"] = (
+        not overfit_res.passed and overfit_res.goodhart_gap == Decimal("1.0000")
+    )
 
     # EIG-15: CEGIS V1-V8 loop converges with 0 clean regressions & 0 network calls
     cegis = run_cegis_hardening_loop()
@@ -575,18 +635,81 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         and cegis.final_metrics.urup_total == Decimal("0.0000")
     )
 
-    # EIG-19: Provenance catalog and Bench-v3/v5 schemas exist
-    checks["EIG-19_provenance_catalog_present"] = (
-        repo_root / "datasets" / "provenance_catalog.json"
-    ).is_file()
-    checks["SCHEMAS_v3_v4_v5_present"] = all(
-        (repo_root / "schemas" / name).is_file()
-        for name in (
-            "bench_v3_schema.json",
-            "compact_verdict_v4.schema.json",
-            "sut_verdict_contract_v5.schema.json",
-        )
+    # EIG-16: B2 regulatory quarantine (REPEALED, negated, zero-hash, cross-basis)
+    valid_h = "a" * 64
+    checks["EIG-16_regulatory_quarantine_b2"] = all(
+        [
+            not evaluate_trace_link(
+                "Substantiates CS-25.305.", "CS-25.305", "REPEALED", "CS-25", "CS-25", valid_h
+            ).linked,
+            not evaluate_trace_link(
+                "Does NOT comply with CS-25.305.", "CS-25.305", "ACTIVE", "CS-25", "CS-25", valid_h
+            ).linked,
+            not evaluate_trace_link(
+                "Substantiates CS-25.305.", "CS-25.305", "ACTIVE", "CS-25", "CS-25", "0" * 64
+            ).linked,
+            not evaluate_trace_link(
+                "Cites CS-27.301.", "CS-27.301", "ACTIVE", "CS-25", "CS-27", valid_h
+            ).linked,
+        ]
     )
 
-    passed = all(checks.values())
-    return {"passed": passed, "checks": checks}
+    # EIG-17: B3 span, numeric boundary, OCR hold, and ISQ unit grounding
+    doc = "Peak bolt torque is 120 N*m under CS-25.301."
+    checks["EIG-17_span_boundary_grounding_b3"] = (
+        not verify_extracted_field(doc, doc, 0, len(doc), "12", "N*m", "N*m").valid
+        and not verify_extracted_field(
+            doc, doc, 0, len(doc), "120", "N*m", "N*m", ocr_confidence="0.80"
+        ).valid
+        and verify_extracted_field(doc, doc, 0, len(doc), "120", "N*m", "N*m").valid
+    )
+
+    # EIG-18: B4 pre-registered solver gates + NAFEMS reference
+    b4_ok = evaluate_b4_solver_gates(
+        SolverAuditMetrics(
+            equilibrium_residual_6dof=Decimal("1e-6"),
+            solver_epsilon=Decimal("1e-12"),
+            maxratio=Decimal("1e4"),
+            dual_solver_rel_diff=Decimal("0.002"),
+            metamorphic_renumber_diff=Decimal("0"),
+            gpl_runtime_linked=False,
+        )
+    ).passed
+    nafems_ok, _ = verify_nafems_target("LE1_elliptic_membrane_sy_D", Decimal("92.5"))
+    checks["EIG-18_preregistered_solver_gates_b4"] = b4_ok and nafems_ok
+
+    # EIG-19: Zero network in CI + provenance catalog present
+    net_blocked = False
+    try:
+        LiveAdversarialAdapter(allow_live_network=False).evaluate_package(
+            generate_e2e_work_packages(per_category=35)[0]
+        )
+    except OfflineNetworkPolicyError:
+        net_blocked = True
+    checks["EIG-19_zero_network_ci_and_provenance"] = (
+        net_blocked
+        and (repo_root / "datasets" / "provenance_catalog.json").is_file()
+        and (repo_root / "datasets" / "provenance_catalog_industrial_v1.json").is_file()
+        and (repo_root / "datasets" / "provenance_catalog_b5_rotor_v1.json").is_file()
+        and (repo_root / "datasets" / "b5_cad_design_inspector_probes.json").is_file()
+        and (repo_root / "schemas" / "bench_v3_schema.json").is_file()
+    )
+
+    # EIG-20: Human/CVE verifiability notice embedded verbatim in v3/v4/v5 schemas
+    schema_files = (
+        repo_root / "schemas" / "bench_v3_schema.json",
+        repo_root / "schemas" / "compact_verdict_v4.schema.json",
+        repo_root / "schemas" / "sut_verdict_contract_v5.schema.json",
+    )
+    checks["EIG-20_human_cve_verifiability_notice"] = all(
+        sf.is_file() and COMPLIANCE_NOTICE in sf.read_text(encoding="utf-8") for sf in schema_files
+    )
+
+    passed_count = sum(1 for v in checks.values() if v)
+    return {
+        "passed": passed_count == 20 and all(checks.values()),
+        "passed_count": passed_count,
+        "total_gates": len(checks),
+        "compliance_notice": COMPLIANCE_NOTICE,
+        "checks": checks,
+    }

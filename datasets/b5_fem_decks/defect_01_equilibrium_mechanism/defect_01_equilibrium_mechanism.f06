@@ -1,0 +1,19 @@
+1    MYSTRAN SYNTHETIC DEFECT OUTPUT -- DEFECT 01
+     NOTICE: This tool assists a human reviewer. It does not determine compliance.
+0    SUBCASE 1
+ *** USER FATAL MESSAGE 9050 (SEKRRS) -- RUN TERMINATED DUE TO EXCESSIVE PIVOT RATIOS IN MATRIX KLL.
+ *** MAXRATIO = 3.450000E+11
+ *** EPSILON = 2.500000E-04
+
+                                                   OLOAD    RESULTANT
+  SUBCASE/    LOAD
+  DAREA ID    TYPE       T1            T2            T3            R1            R2            R3
+0       1     FX    1.000000E+04  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+            TOTALS  1.000000E+04  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+
+                                                   SPCFORCE RESULTANT
+  SUBCASE/    LOAD
+  DAREA ID    TYPE       T1            T2            T3            R1            R2            R3
+0       1     FX    1.000000E+04  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+            TOTALS  1.000000E+04  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00  0.000000E+00
+

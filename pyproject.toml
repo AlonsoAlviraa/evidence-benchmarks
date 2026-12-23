@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "evidence-benchmarks"
-version = "0.5.2"
+version = "0.8.0"
 description = "Independent, anti-Goodhart, pure-Decimal benchmark suite and adversarial meta-auditor for aerospace multi-agent engineering harnesses."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -16,6 +16,7 @@ dev = [
     "pytest>=8.3.0",
     "hypothesis>=6.112.0",
     "ruff>=0.6.0",
+    "jsonschema>=4.23.0",
 ]
 
 [project.scripts]

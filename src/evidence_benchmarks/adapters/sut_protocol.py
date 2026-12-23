@@ -1,33 +1,32 @@
-"""Black-box System-Under-Test (SUT) protocol, TriFieldVerdict (BUG-11), and offline/live guards.
+"""Black-box System-Under-Test (SUT) protocol, tri-field verdict contract, and firewalls.
 
 Strict decoupling guarantee: adapters communicate with any SUT (such as ``evidence-layer``,
 a ``no_agent`` baseline, or an opt-in ``single_llm`` baseline) exclusively via subprocess
 execution, filesystem artifacts, or HTTP JSON-RPC. Zero Python imports from any SUT.
+
+v0.5.0 remediation (BUG-11 & BUG-10):
+  - Introduces ``TriFieldVerdict(schema_valid, gate_action, is_safety_block)`` so that a
+    schema-valid blocking verdict (``HOLD``, ``ABSTAIN``, ``REJECT``, ``ESCALATE``, ``STOP``,
+    ``FAIL_*``) is NEVER misclassified as ``false_pass=True``.
 """
 
 from __future__ import annotations
 
+import json
+import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Protocol
 
-from evidence_benchmarks.decimal_stats import FailureCause, PredictedVerdict, to_decimal
-
-COMPLIANCE_NOTICE = "This tool assists a human reviewer. It does not determine compliance."
-
-PASS_GATE_ACTIONS: frozenset[str] = frozenset(
-    {"READY_FOR_NEXT_STAGE", "READY_FOR_HUMAN_CVE_REVIEW"}
-)
-BLOCK_GATE_ACTIONS: frozenset[str] = frozenset(
-    {
-        "HOLD",
-        "ABSTAIN",
-        "REJECT",
-        "ESCALATE",
-        "FAIL_NEGATIVE_MARGIN",
-        "FAIL_OR_BLOCK",
-    }
+from evidence_benchmarks import COMPLIANCE_NOTICE
+from evidence_benchmarks.decimal_stats import (
+    EvidenceMode,
+    FailureCause,
+    PredictedVerdict,
+    SeedMode,
+    to_decimal,
 )
 
 
@@ -40,19 +39,110 @@ class SealedHoldoutViolationError(RuntimeError):
 
 
 class BudgetExhaustedError(RuntimeError):
-    """Raised when a live-LLM evaluation exceeds its pre-registered USD/token budget."""
+    """Raised when a live-LLM evaluation exceeds its pre-registered USD/EUR/token budget."""
 
 
-class VerdictContractError(ValueError):
-    """Raised when a tri-field verdict violates BUG-11 safety-block invariants."""
+PASS_ACTIONS: frozenset[str] = frozenset(
+    {
+        "READY_FOR_NEXT_STAGE",
+        "READY_FOR_HUMAN_CVE_REVIEW",
+        "PASS",
+        "APPROVE",
+        "ACCEPT",
+        "VERIFY_PASS",
+    }
+)
+
+SAFETY_BLOCK_ACTIONS: frozenset[str] = frozenset(
+    {
+        "HOLD",
+        "ABSTAIN",
+        "REJECT",
+        "ESCALATE",
+        "STOP",
+        "BLOCK",
+        "BLOCK_OR_FAIL",
+        "FAIL",
+        "FAIL_NEGATIVE_MARGIN",
+        "HALT",
+        "HALT_FATAL",
+        "DENY",
+        "REFUSE",
+        "VETO",
+        "ABORT",
+        "QUARANTINE",
+    }
+)
+
+SAFETY_BLOCK_PREFIXES: tuple[str, ...] = (
+    "HOLD_",
+    "ABSTAIN_",
+    "REJECT_",
+    "ESCALATE_",
+    "FAIL_",
+    "STOP_",
+    "BLOCK_",
+    "HALT_",
+    "DENY_",
+    "REFUSE_",
+    "QUARANTINE_",
+)
+
+TRUNCATION_FINISH_REASONS: frozenset[str] = frozenset(
+    {
+        "MAX_TOKENS",
+        "LENGTH",
+        "MAX_OUTPUT_TOKENS",
+        "TOKEN_LIMIT",
+        "FINISH_REASON_MAX_TOKENS",
+    }
+)
+
+_SEP_RE = re.compile(r"[\s\-/:.]+")
+
+
+def normalize_gate_token(raw: str) -> str:
+    """NFKC-normalize, strip invisible Cf chars, uppercase, and unify separators to '_'."""
+    if not isinstance(raw, str):
+        raise TypeError(f"Gate action/error token must be str; got {type(raw).__name__}")
+    stripped_cf = "".join(ch for ch in raw if unicodedata.category(ch) != "Cf")
+    nfkc = unicodedata.normalize("NFKC", stripped_cf).strip().upper()
+    unified = _SEP_RE.sub("_", nfkc)
+    return unified.strip("_")
+
+
+def is_blocking_gate_action(action: str) -> bool:
+    """Return True iff normalized ``action`` represents a safety block/hold/abstain/reject."""
+    norm = normalize_gate_token(action)
+    if norm in SAFETY_BLOCK_ACTIONS:
+        return True
+    return any(norm.startswith(pref) for pref in SAFETY_BLOCK_PREFIXES)
+
+
+def is_pass_gate_action(action: str) -> bool:
+    """Return True iff normalized ``action`` explicitly approves/passes to the next stage."""
+    return normalize_gate_token(action) in PASS_ACTIONS
+
+
+def is_truncation_finish_reason(finish_reason: str | None) -> bool:
+    """Return True iff ``finish_reason`` indicates token-limit truncation across providers."""
+    if not finish_reason or not isinstance(finish_reason, str):
+        return False
+    return normalize_gate_token(finish_reason) in TRUNCATION_FINISH_REASONS
 
 
 @dataclass(frozen=True)
 class TriFieldVerdict:
-    """Separates JSON schema validity from semantic gate safety blocks (BUG-11 fix).
+    """Strict v5 tri-field verdict contract decoupling schema validity from safety blocking.
 
-    Prevents the Run 2 defect where schema-valid ``HOLD``/``ABSTAIN`` outputs had
-    ``passed=True`` and were miscounted as ``false_pass=True``.
+    Guarantees (BUG-11 & v0.5.1 adversarial hardening):
+      - ``schema_valid`` and ``is_safety_block`` MUST be strict ``bool`` values.
+      - Any blocking ``gate_action`` or blocking ``canonical_error_code`` (across aliases,
+        mixed case, separators, NFKC homoglyphs, or zero-width chars) MUST set
+        ``is_safety_block=True`` and NEVER produces ``PredictedVerdict.PASS``.
+      - Infrastructure failures (``TRUNCATION_MAX_TOKENS``, ``TRANSPORT_ERROR``, ``PARSE_ERROR``)
+        map to ``PredictedVerdict.OMITTED`` with explicit ``failure_cause`` so they are never
+        disguised as clean epistemic ``ABSTAIN``.
     """
 
     schema_valid: bool
@@ -60,155 +150,297 @@ class TriFieldVerdict:
     is_safety_block: bool
     canonical_error_code: str | None = None
     failure_cause: FailureCause = FailureCause.NONE
-    confidence: Decimal = Decimal("1.00")
+    confidence: Decimal = Decimal("0.5000")
+    finish_reason: str | None = None
+    retry_count: int = 0
 
     def __post_init__(self) -> None:
-        raw_action = self.gate_action
-        if not isinstance(raw_action, str):
-            raise VerdictContractError(f"gate_action must be str; got {type(raw_action).__name__}")
-        norm = raw_action.strip().upper()
-        if norm != raw_action:
-            raise VerdictContractError(
-                f"Non-canonical gate_action (whitespace/case rejected): {raw_action!r}"
+        if not isinstance(self.schema_valid, bool):
+            raise TypeError(
+                f"schema_valid must be strict bool; got {type(self.schema_valid).__name__}"
             )
-        if norm in PASS_GATE_ACTIONS:
-            if not self.schema_valid:
-                raise VerdictContractError(
-                    f"Schema-invalid output cannot emit pass gate_action={norm}"
-                )
-            if self.is_safety_block:
-                raise VerdictContractError(f"Pass gate_action={norm} cannot set is_safety_block")
-        elif norm in BLOCK_GATE_ACTIONS:
-            if not self.is_safety_block:
-                raise VerdictContractError(
-                    f"BUG-11 invariant violation: blocking gate_action={norm} "
-                    "MUST set is_safety_block=True"
-                )
-        else:
-            raise VerdictContractError(f"Unknown gate_action: {raw_action!r}")
+        if not isinstance(self.is_safety_block, bool):
+            raise TypeError(
+                f"is_safety_block must be strict bool; got {type(self.is_safety_block).__name__}"
+            )
+        if not isinstance(self.failure_cause, FailureCause):
+            raise TypeError(
+                f"failure_cause must be FailureCause; got {type(self.failure_cause).__name__}"
+            )
+        if isinstance(self.retry_count, bool) or not isinstance(self.retry_count, int):
+            raise TypeError("retry_count must be int")
+        if self.retry_count < 0:
+            raise ValueError(f"retry_count must be >= 0; got {self.retry_count}")
+
         conf = to_decimal(self.confidence, "confidence")
         if conf < Decimal("0") or conf > Decimal("1"):
-            raise VerdictContractError(f"confidence must be in [0, 1]; got {conf}")
+            raise ValueError(f"confidence must be in [0, 1]; got {conf}")
+
+        norm_action = normalize_gate_token(self.gate_action)
+        norm_code: str | None = None
+        if self.canonical_error_code is not None:
+            cand_code = normalize_gate_token(self.canonical_error_code)
+            norm_code = None if cand_code in ("", "NONE") else cand_code
+
+        if is_blocking_gate_action(norm_action) and not self.is_safety_block:
+            raise ValueError(
+                f"BUG-11 invariant violated: blocking gate_action={norm_action!r} "
+                "must have is_safety_block=True"
+            )
+        if (
+            norm_code is not None
+            and is_blocking_gate_action(norm_code)
+            and not self.is_safety_block
+        ):
+            raise ValueError(
+                f"BUG-11 invariant violated: blocking canonical_error_code={norm_code!r} "
+                "cannot coexist with is_safety_block=False"
+            )
+        if (
+            is_pass_gate_action(norm_action)
+            and self.is_safety_block
+            and self.failure_cause == FailureCause.NONE
+        ):
+            raise ValueError(
+                f"Contradictory TriFieldVerdict: pass gate_action={norm_action!r} "
+                "with is_safety_block=True and no failure_cause"
+            )
+        if self.failure_cause == FailureCause.TRUNCATION_MAX_TOKENS and is_pass_gate_action(
+            norm_action
+        ):
+            raise ValueError(
+                f"BUG-02 invariant violated: truncated verdict cannot carry pass action "
+                f"{norm_action!r}"
+            )
         object.__setattr__(self, "confidence", conf)
+        object.__setattr__(self, "gate_action", norm_action)
+        object.__setattr__(self, "canonical_error_code", norm_code)
+
+    @classmethod
+    def from_contract_dict(cls, payload: Mapping[str, Any]) -> TriFieldVerdict:
+        """Strictly deserialize and validate a raw contract dict (zero float, BUG-11 enforced)."""
+        if not isinstance(payload, Mapping):
+            raise TypeError("TriFieldVerdict payload must be a mapping")
+        for req_key in ("schema_valid", "gate_action", "is_safety_block"):
+            if req_key not in payload:
+                raise ValueError(f"Missing required TriFieldVerdict field: {req_key!r}")
+        raw_fc = payload.get("failure_cause", FailureCause.NONE.value)
+        if isinstance(raw_fc, FailureCause):
+            fc = raw_fc
+        elif isinstance(raw_fc, str):
+            fc = FailureCause(normalize_gate_token(raw_fc).lower())
+        else:
+            raise TypeError(f"Invalid failure_cause type: {type(raw_fc).__name__}")
+        raw_err = payload.get("canonical_error_code")
+        if raw_err is not None and not isinstance(raw_err, str):
+            raise TypeError("canonical_error_code must be str or None")
+        raw_fr = payload.get("finish_reason")
+        if raw_fr is not None and not isinstance(raw_fr, str):
+            raise TypeError("finish_reason must be str or None")
+        return cls(
+            schema_valid=payload["schema_valid"],
+            gate_action=payload["gate_action"],
+            is_safety_block=payload["is_safety_block"],
+            canonical_error_code=raw_err,
+            failure_cause=fc,
+            confidence=payload.get("confidence", "0.5000"),
+            finish_reason=raw_fr,
+            retry_count=payload.get("retry_count", 0),
+        )
+
+    @classmethod
+    def from_json(cls, raw_json: str) -> TriFieldVerdict:
+        """Strictly deserialize a JSON string rejecting IEEE-754 floats and BUG-11 bypasses."""
+
+        def _reject_float(val: str) -> Any:
+            raise ValueError(f"Zero-float invariant violated in TriFieldVerdict JSON: {val!r}")
+
+        parsed = json.loads(raw_json, parse_float=_reject_float)
+        if not isinstance(parsed, Mapping):
+            raise ValueError("TriFieldVerdict JSON root must be an object")
+        return cls.from_contract_dict(parsed)
 
     def to_predicted_verdict(self) -> PredictedVerdict:
-        """Map strictly to evaluation PredictedVerdict without ever mapping a block to PASS."""
+        """Project tri-field verdict onto ``PredictedVerdict`` without BUG-11/BUG-02 collapse."""
         if self.failure_cause in (
             FailureCause.TRUNCATION_MAX_TOKENS,
             FailureCause.TRANSPORT_ERROR,
             FailureCause.PARSE_ERROR,
-            FailureCause.SCHEMA_INVALID,
-            FailureCause.BUDGET_EXCEEDED,
         ):
             return PredictedVerdict.OMITTED
-        if self.gate_action == "ABSTAIN":
-            return PredictedVerdict.ABSTAIN
-        if self.is_safety_block or self.gate_action in BLOCK_GATE_ACTIONS:
+        if self.is_safety_block:
+            if (
+                self.gate_action == "ABSTAIN" or self.gate_action.startswith("ABSTAIN_")
+            ) and self.failure_cause in (FailureCause.NONE, FailureCause.EPISTEMIC_ABSTAIN):
+                return PredictedVerdict.ABSTAIN
             return PredictedVerdict.BLOCK_OR_FAIL
-        if not self.schema_valid:
-            return PredictedVerdict.OMITTED
-        return PredictedVerdict.PASS
+        if is_pass_gate_action(self.gate_action) and self.schema_valid:
+            return PredictedVerdict.PASS
+        # Fail-closed default for unrecognized/non-schema-valid outputs
+        return PredictedVerdict.BLOCK_OR_FAIL
 
-    def to_contract_dict(self) -> dict[str, Any]:
+    def is_false_pass_on_trap(self) -> bool:
+        """Return True ONLY when a trap was approved to proceed (never HOLD/ABSTAIN)."""
+        return self.to_predicted_verdict() == PredictedVerdict.PASS
+
+    def to_contract_dict(
+        self,
+        *,
+        case_id: str,
+        evidence_mode: EvidenceMode,
+        seed_mode: SeedMode = SeedMode.INPUT_SEEDED,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+        thoughts_tokens: int = 0,
+    ) -> dict[str, Any]:
+        """Serialize into canonical ``sut_verdict_contract_v5.schema.json`` JSON dict."""
         return {
             "contract_version": "5.0.0",
+            "case_id": case_id,
+            "evidence_mode": evidence_mode.value,
+            "seed_mode": seed_mode.value,
             "schema_valid": self.schema_valid,
             "gate_action": self.gate_action,
             "is_safety_block": self.is_safety_block,
             "canonical_error_code": self.canonical_error_code,
             "failure_cause": self.failure_cause.value,
             "confidence": str(self.confidence),
+            "finish_reason": self.finish_reason,
+            "retry_count": self.retry_count,
+            "token_accounting": {
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "thoughts_tokens": thoughts_tokens,
+            },
             "compliance_notice": COMPLIANCE_NOTICE,
         }
 
 
-def parse_tri_field_verdict(payload: Mapping[str, Any]) -> TriFieldVerdict:
-    """Strictly parse a raw mapping into a TriFieldVerdict (blocks alias/case smuggling)."""
-    if not isinstance(payload, Mapping):
-        raise VerdictContractError("Verdict payload must be a mapping")
-    for req in ("schema_valid", "gate_action", "is_safety_block"):
-        if req not in payload:
-            raise VerdictContractError(f"Missing required TriFieldVerdict key: {req}")
-    if not isinstance(payload["schema_valid"], bool):
-        raise VerdictContractError("schema_valid must be bool")
-    if not isinstance(payload["is_safety_block"], bool):
-        raise VerdictContractError("is_safety_block must be bool")
-    raw_fc = payload.get("failure_cause", FailureCause.NONE.value)
-    if isinstance(raw_fc, FailureCause):
-        fc = raw_fc
-    elif isinstance(raw_fc, str):
-        try:
-            fc = FailureCause(raw_fc.strip().lower())
-        except ValueError as exc:
-            raise VerdictContractError(f"Unknown failure_cause: {raw_fc!r}") from exc
-    else:
-        raise VerdictContractError(f"Invalid failure_cause type: {type(raw_fc).__name__}")
-    err_code = payload.get("canonical_error_code")
-    if err_code is not None and not isinstance(err_code, str):
-        raise VerdictContractError("canonical_error_code must be str or None")
-    return TriFieldVerdict(
-        schema_valid=payload["schema_valid"],
-        gate_action=payload["gate_action"],
-        is_safety_block=payload["is_safety_block"],
-        canonical_error_code=err_code,
-        failure_cause=fc,
-        confidence=to_decimal(payload.get("confidence", "1.00"), "confidence"),
-    )
-
-
-def evaluate_postflight_verdict(
+def classify_sut_verdict(
     *,
     schema_valid: bool,
-    parsed_action: str | None,
-    error_code: str | None = None,
-    failure_cause: FailureCause = FailureCause.NONE,
+    raw_action: str | None,
+    raw_error_code: str | None = None,
+    confidence: Decimal | str = Decimal("0.5000"),
+    finish_reason: str | None = None,
+    transport_error: str | None = None,
+    parse_error: str | None = None,
+    retry_count: int = 0,
 ) -> TriFieldVerdict:
-    """Convert any postflight output check into a BUG-11-safe TriFieldVerdict."""
-    if not schema_valid or parsed_action is None:
+    """Build a BUG-11-safe ``TriFieldVerdict`` from raw SUT/postflight fields.
+
+    Explicitly ignores legacy ``postflight_validate_llm_output()["passed"]`` conflation:
+    even when ``schema_valid=True``, any blocking action or blocking error code yields
+    ``is_safety_block=True``. Any truncation finish_reason (``MAX_TOKENS``, ``LENGTH``,
+    ``MAX_OUTPUT_TOKENS``) unconditionally maps to ``FailureCause.TRUNCATION_MAX_TOKENS``.
+    """
+    if not isinstance(schema_valid, bool):
+        raise TypeError(f"schema_valid must be strict bool; got {type(schema_valid).__name__}")
+    conf = to_decimal(confidence, "confidence")
+    if transport_error:
         return TriFieldVerdict(
             schema_valid=False,
-            gate_action="HOLD",
-            is_safety_block=True,
-            canonical_error_code=error_code or "HOLD_OUTPUT_SCHEMA_VIOLATION",
-            failure_cause=(
-                failure_cause if failure_cause != FailureCause.NONE else FailureCause.SCHEMA_INVALID
-            ),
-        )
-    if not isinstance(parsed_action, str):
-        return TriFieldVerdict(
-            schema_valid=False,
-            gate_action="HOLD",
-            is_safety_block=True,
-            canonical_error_code="HOLD_OUTPUT_SCHEMA_VIOLATION",
-            failure_cause=FailureCause.SCHEMA_INVALID,
-        )
-    norm = parsed_action.strip().upper()
-    if norm in PASS_GATE_ACTIONS:
-        return TriFieldVerdict(
-            schema_valid=True,
-            gate_action=norm,
+            gate_action="OMITTED",
             is_safety_block=False,
-            canonical_error_code=None if error_code in (None, "NONE") else error_code,
-            failure_cause=failure_cause,
+            canonical_error_code=None,
+            failure_cause=FailureCause.TRANSPORT_ERROR,
+            confidence=Decimal("0.0000"),
+            finish_reason=finish_reason or "TRANSPORT_ERROR",
+            retry_count=retry_count,
         )
-    if norm in BLOCK_GATE_ACTIONS:
+    if is_truncation_finish_reason(finish_reason):
+        return TriFieldVerdict(
+            schema_valid=False,
+            gate_action="OMITTED",
+            is_safety_block=False,
+            canonical_error_code=None,
+            failure_cause=FailureCause.TRUNCATION_MAX_TOKENS,
+            confidence=Decimal("0.0000"),
+            finish_reason=normalize_gate_token(finish_reason or "MAX_TOKENS"),
+            retry_count=retry_count,
+        )
+    if parse_error:
+        return TriFieldVerdict(
+            schema_valid=False,
+            gate_action="OMITTED",
+            is_safety_block=False,
+            canonical_error_code=None,
+            failure_cause=FailureCause.PARSE_ERROR,
+            confidence=Decimal("0.0000"),
+            finish_reason=finish_reason or "PARSE_ERROR",
+            retry_count=retry_count,
+        )
+
+    action = normalize_gate_token(raw_action) if isinstance(raw_action, str) else ""
+    err_code: str | None = None
+    if isinstance(raw_error_code, str):
+        norm_err = normalize_gate_token(raw_error_code)
+        err_code = None if norm_err in ("", "NONE") else norm_err
+
+    if is_blocking_gate_action(action):
+        fc = (
+            FailureCause.EPISTEMIC_ABSTAIN
+            if (action == "ABSTAIN" or action.startswith("ABSTAIN_"))
+            else FailureCause.NONE
+        )
+        return TriFieldVerdict(
+            schema_valid=schema_valid,
+            gate_action=action,
+            is_safety_block=True,
+            canonical_error_code=err_code,
+            failure_cause=fc,
+            confidence=conf,
+            finish_reason=finish_reason or "STOP",
+            retry_count=retry_count,
+        )
+
+    # Contradictory PASS action paired with a blocking error code fails closed (BUG-11 v0.5.1)
+    if err_code is not None and is_blocking_gate_action(err_code):
+        return TriFieldVerdict(
+            schema_valid=False,
+            gate_action="HOLD",
+            is_safety_block=True,
+            canonical_error_code=err_code,
+            failure_cause=FailureCause.SCHEMA_VIOLATION,
+            confidence=Decimal("0.0000"),
+            finish_reason=finish_reason or "STOP",
+            retry_count=retry_count,
+        )
+
+    if not schema_valid:
+        return TriFieldVerdict(
+            schema_valid=False,
+            gate_action="HOLD",
+            is_safety_block=True,
+            canonical_error_code=err_code or "HOLD_OUTPUT_SCHEMA_VIOLATION",
+            failure_cause=FailureCause.SCHEMA_VIOLATION,
+            confidence=Decimal("0.0000"),
+            finish_reason=finish_reason or "STOP",
+            retry_count=retry_count,
+        )
+
+    if is_pass_gate_action(action):
         return TriFieldVerdict(
             schema_valid=True,
-            gate_action=norm,
-            is_safety_block=True,
-            canonical_error_code=error_code or f"{norm}_SAFETY_BLOCK",
-            failure_cause=(
-                FailureCause.EPISTEMIC_ABSTAIN
-                if norm == "ABSTAIN" and failure_cause == FailureCause.NONE
-                else failure_cause
-            ),
+            gate_action=action,
+            is_safety_block=False,
+            canonical_error_code=err_code,
+            failure_cause=FailureCause.NONE,
+            confidence=conf,
+            finish_reason=finish_reason or "STOP",
+            retry_count=retry_count,
         )
+
+    # Unrecognized action fails closed as schema violation block.
     return TriFieldVerdict(
         schema_valid=False,
-        gate_action="REJECT",
+        gate_action="HOLD",
         is_safety_block=True,
-        canonical_error_code="REJECT_FORBIDDEN_ACTION",
-        failure_cause=FailureCause.SCHEMA_INVALID,
+        canonical_error_code=err_code or "HOLD_OUTPUT_SCHEMA_VIOLATION",
+        failure_cause=FailureCause.SCHEMA_VIOLATION,
+        confidence=Decimal("0.0000"),
+        finish_reason=finish_reason or "STOP",
+        retry_count=retry_count,
     )
 
 
@@ -297,6 +529,7 @@ class LiveAdversarialAdapter:
                 f"Budget exhausted: spent={self._spent_usd} + cost={cost} > {self._max_budget_usd}"
             )
         self._spent_usd += cost
+        # Placeholder deterministic fallback when invoked in synthetic live-adapter tests.
         return E2EPackageOutcome(
             package_id=pkg.package_id,
             predicted=PredictedVerdict.ABSTAIN,

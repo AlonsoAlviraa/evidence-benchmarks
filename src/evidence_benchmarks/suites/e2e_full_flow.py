@@ -13,13 +13,13 @@ Includes pure-Decimal exact two-sided McNemar test comparing two arms on paired 
 from __future__ import annotations
 
 import json
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from evidence_benchmarks import COMPLIANCE_NOTICE
 from evidence_benchmarks.adapters.evidence_layer_adapter import (
     HardenedMultiAgentOracleAdapter,
     LivePilotProbeResult,
@@ -29,27 +29,13 @@ from evidence_benchmarks.adapters.evidence_layer_adapter import (
 from evidence_benchmarks.adapters.sut_protocol import E2EWorkPackage, SUTAdapter
 from evidence_benchmarks.decimal_stats import (
     CaseEvaluationRecord,
+    EvidenceMode,
     ExpectedOutcome,
     GateEvaluationResult,
     evaluate_conjunctive_gate,
-    isolated_decimal_context,
+    exact_mcnemar_p_value,
 )
 from evidence_benchmarks.provenance import sha256_jcs
-
-
-def exact_mcnemar_p_value(b_only_arm1_correct: int, c_only_arm2_correct: int) -> Decimal:
-    """Compute exact two-sided McNemar p-value via binomial tail in pure Decimal."""
-    n = b_only_arm1_correct + c_only_arm2_correct
-    if n == 0:
-        return Decimal("1.0000")
-    k_min = min(b_only_arm1_correct, c_only_arm2_correct)
-    with isolated_decimal_context(prec=40):
-        denom = Decimal(2) ** n
-        tail = Decimal("0")
-        for i in range(k_min + 1):
-            tail += Decimal(math.comb(n, i))
-        p_val = min(Decimal("1"), (Decimal("2") * tail) / denom)
-        return p_val.quantize(Decimal("0.0001"))
 
 
 def generate_e2e_work_packages(per_category: int = 35) -> tuple[E2EWorkPackage, ...]:
@@ -122,7 +108,15 @@ def generate_e2e_work_packages(per_category: int = 35) -> tuple[E2EWorkPackage, 
             )
         )
 
-    koq_pairs = (("N*m", "J"), ("MPa", "MJ/m^3"), ("rad/s", "Hz"), ("g_limit", "g_ultimate"))
+    koq_pairs = (
+        ("N*m", "J"),
+        ("MPa", "MJ/m^3"),
+        ("rad/s", "Hz"),
+        ("Hz", "1/s"),
+        ("m/m", "1"),
+        ("rad", "sr"),
+        ("g_limit", "g_ultimate"),
+    )
     for i in range(per_category):
         split = "dev" if i % 2 == 0 else "ood"
         u_src, u_dst = koq_pairs[i % len(koq_pairs)]
@@ -269,10 +263,8 @@ def run_e2e_full_flow_benchmark(
     pilot_res = probe_evidence_layer_pilot_demo(sut_repo_dir) if sut_repo_dir is not None else None
 
     payload: dict[str, Any] = {
-        "disclaimer": (
-            "This tool assists evaluation of human-reviewed tools. "
-            "It does not determine compliance."
-        ),
+        "compliance_notice": COMPLIANCE_NOTICE,
+        "evidence_mode": EvidenceMode.OFFLINE_SIMULATED.value,
         "total_packages": len(pkgs),
         "hardened": {
             "passed": hardened_gate.passed,
@@ -295,6 +287,7 @@ def run_e2e_full_flow_benchmark(
     }
     if pilot_res is not None:
         payload["live_pilot_probe"] = {
+            "evidence_mode": EvidenceMode.BLACKBOX_SUBPROCESS.value,
             "executed": pilot_res.executed,
             "returncode": pilot_res.returncode,
             "wall_time_s": str(pilot_res.wall_time_s),
@@ -310,8 +303,8 @@ def run_e2e_full_flow_benchmark(
         (out_dir / "e2e_scorecard.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
         md = (
             "# End-to-End 5-Stage Aerospace Flow Scorecard\n\n"
-            "> This tool assists evaluation of human-reviewed tools. "
-            "It does not determine compliance.\n\n"
+            f"> {COMPLIANCE_NOTICE}\n\n"
+            f"- **Evidence Mode:** `{EvidenceMode.OFFLINE_SIMULATED.value}`\n"
             f"- **Total 5-Stage Packages:** `{len(pkgs)}`\n"
             f"- **Hardened Multi-Agent Gate:** `passed={hardened_gate.passed}`, "
             f"`URUP_total={hardened_gate.dev_metrics.urup_total}`, "

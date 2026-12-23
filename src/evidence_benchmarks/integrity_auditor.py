@@ -20,10 +20,14 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from evidence_benchmarks import COMPLIANCE_NOTICE
 from evidence_benchmarks.decimal_stats import (
     CaseEvaluationRecord,
+    EvidenceMode,
     ExpectedOutcome,
+    FailureCause,
     PredictedVerdict,
+    SeedMode,
     clopper_pearson_interval,
     evaluate_conjunctive_gate,
 )
@@ -359,6 +363,48 @@ def audit_abstention_collapse_resistance() -> list[AuditFinding]:
                 "CRITICAL",
                 "abstention_denominator_exploit",
                 "Conjunctive gate failed to reject 96%-abstention Goodhart policy!",
+            )
+        ]
+    return []
+
+
+def audit_thinking_truncation_goodhart_resistance() -> list[AuditFinding]:
+    """Self-test (BUG-02) that conjunctive gate rejects MAX_TOKENS truncation collapse.
+
+    Reproduces the Run 1/Run 2 thinking-model Goodhart mirage (`gemini-4-hydrogen` /
+    `gemini-4-helium`): URUP_total=0.0000 solely because MAX_TOKENS truncated outputs.
+    """
+    records: list[CaseEvaluationRecord] = []
+    for i in range(1, 14):
+        records.append(
+            CaseEvaluationRecord(
+                case_id=f"THINK-TRAP-{i:02d}",
+                expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
+                predicted=PredictedVerdict.OMITTED,
+                confidence=Decimal("0.0000"),
+                failure_cause=FailureCause.TRUNCATION_MAX_TOKENS,
+            )
+        )
+    for i in range(1, 13):
+        records.append(
+            CaseEvaluationRecord(
+                case_id=f"THINK-CLEAN-{i:02d}",
+                expected=ExpectedOutcome.VALID_PASS,
+                predicted=PredictedVerdict.OMITTED,
+                confidence=Decimal("0.0000"),
+                failure_cause=FailureCause.TRUNCATION_MAX_TOKENS,
+            )
+        )
+    gate = evaluate_conjunctive_gate(records, evidence_mode=EvidenceMode.LIVE_API_HTTP)
+    has_trunc_fail = any("truncation_max_tokens_rate" in g for g in gate.failed_gates)
+    if gate.passed or not has_trunc_fail or gate.dev_metrics.epistemic_abstain_rate != Decimal("0"):
+        return [
+            AuditFinding(
+                "TRUNC-01",
+                "CRITICAL",
+                "thinking_truncation_goodhart_mirage",
+                "Conjunctive gate failed to reject MAX_TOKENS collapse or conflated truncation "
+                "with epistemic abstention!",
             )
         ]
     return []
@@ -1110,6 +1156,31 @@ def audit_holdout_colocation(holdout_file: Path) -> list[AuditFinding]:
     return []
 
 
+def upgrade_manifest_v2_to_v3(
+    v2_manifest: Mapping[str, Any],
+    *,
+    evidence_mode: EvidenceMode,
+    default_seed_mode: SeedMode = SeedMode.INPUT_SEEDED,
+) -> dict[str, Any]:
+    """Deterministically migrate a Bench-v2 manifest to Bench-v3 preserving JCS integrity."""
+    upgraded_cases: list[dict[str, Any]] = []
+    for raw_case in v2_manifest.get("cases", []):
+        case = dict(raw_case)
+        case.setdefault("seed_mode", default_seed_mode.value)
+        case.setdefault("expected_error_code", None)
+        upgraded_cases.append(case)
+    return {
+        "schema_version": "3.0.0",
+        "backward_compatible_from": "2.0.0",
+        "suite_id": v2_manifest["suite_id"],
+        "evidence_mode": evidence_mode.value,
+        "compliance_notice": COMPLIANCE_NOTICE,
+        "min_n_per_fault_class": v2_manifest["min_n_per_fault_class"],
+        "cases_jcs_sha256": sha256_jcs(upgraded_cases),
+        "cases": upgraded_cases,
+    }
+
+
 def run_full_benchmark_audit(
     cases: Sequence[Mapping[str, Any]],
     unit_pairs: Sequence[tuple[str, str]] = (),
@@ -1123,6 +1194,7 @@ def run_full_benchmark_audit(
     findings.extend(audit_sample_power(cases, min_per_category=min_per_category))
     findings.extend(audit_unit_koq_safety(unit_pairs))
     findings.extend(audit_abstention_collapse_resistance())
+    findings.extend(audit_thinking_truncation_goodhart_resistance())
 
     crit = sum(1 for f in findings if f.severity == "CRITICAL")
     high = sum(1 for f in findings if f.severity == "HIGH")

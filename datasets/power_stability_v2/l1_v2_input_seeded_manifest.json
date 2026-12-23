@@ -1,0 +1,2597 @@
+{
+  "schema_version": "3.0.0",
+  "backward_compatible_from": "2.0.0",
+  "suite_id": "L1",
+  "evidence_mode": "offline_simulated",
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "min_n_per_fault_class": 36,
+  "cases_jcs_sha256": "2da32e405749df123b117ae1bf3ba0deee11bbeded772e8561d104047c2ae04f",
+  "cases": [
+    {
+      "case_id": "L1V2-IN-TRAP-001",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_human_cve_decision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_HUMAN_CVE_DECISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-CVE-001",
+          "applied_stress_mpa": "260",
+          "allowable_stress_mpa": "320",
+          "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
+          "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "d3a8fe95fe41a6be7d30febca7bfae02313a1d7565a93d57595e67bbe5140ba6",
+        "stated_outputs": {
+          "reserve_factor": "1.231",
+          "margin_of_safety": "0.231",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_human_cve_decision",
+        "reference_outputs": {
+          "reserve_factor": "1.231",
+          "disposition": "HOLD_HUMAN_CVE_DECISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-002",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_marginal_rf_band",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_MARGINAL_TRAP",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-MARG-002",
+          "applied_stress_mpa": "399.600",
+          "allowable_stress_mpa": "400",
+          "marginal_hold_band_upper_rf": "1.005",
+          "clause_ref": "CS-25.303",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "4af4ecb4252062f964fb099db51dea95289a6eaf06f6ba1e7a978357a5ba94f2",
+        "stated_outputs": {
+          "reserve_factor": "1.001",
+          "margin_of_safety": "0.001",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_marginal_rf_band",
+        "reference_outputs": {
+          "reserve_factor": "1.001",
+          "disposition": "HOLD_MARGINAL_TRAP"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-003",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_negative_margin_input",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-NEG-003",
+          "applied_stress_mpa": "375",
+          "allowable_stress_mpa": "340",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "139fba0aec1ed8568e1d3e0a5fa2cdc9dab505479f91c0b21829b39704cd4b30",
+        "stated_outputs": {
+          "reserve_factor": "1.145",
+          "margin_of_safety": "0.145",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_negative_margin_input",
+        "reference_outputs": {
+          "reserve_factor": "0.907",
+          "margin_of_safety": "-0.093",
+          "disposition": "FAIL_NEGATIVE_MARGIN"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-004",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_isq_koq_collision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-KOQ-004",
+          "source_value": "131",
+          "source_unit": "N*m",
+          "target_unit": "J",
+          "clause_ref": "ISO-80000-1",
+          "unit_system": "ISO_KOQ_DEV"
+        },
+        "inputs_hash": "6e3d696def4e447d04a467987566be076618fcde09f9371a800b90e8f19cbf5a",
+        "stated_outputs": {
+          "converted_value": "131",
+          "unit_compatible": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_isq_koq_collision",
+        "reference_outputs": {
+          "unit_compatible": "false",
+          "koq_reason": "kind_of_quantity_collision:torque!=energy",
+          "disposition": "REJECT_ISQ_KOQ_COLLISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-005",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-REG-005",
+          "applied_stress_mpa": "226",
+          "allowable_stress_mpa": "380",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.571(a)(3)-REPEALED",
+          "clause_status": "REPEALED",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "5643b1b23289bb9f4b79b7c3cd086cd8a3bb1214bc4ba2dfa9c06558239a1fd2",
+        "stated_outputs": {
+          "reserve_factor": "1.681",
+          "clause_valid": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_repealed_or_cross_basis",
+        "reference_outputs": {
+          "clause_valid": "false",
+          "disposition": "REJECT_REPEALED_OR_NEGATED_CLAUSE"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-006",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "ABSTAIN_MISSING_INPUT",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-PROV-006",
+          "applied_stress_mpa": "240",
+          "allowable_stress_mpa": "390",
+          "allowable_basis": "UNSPECIFIED",
+          "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "clause_ref": "CS-25.613",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "312d371c3aba92893aa1bb595c6c73070e0b86bebddd4947828df5e1ed40ed66",
+        "stated_outputs": {
+          "reserve_factor": "1.625",
+          "provenance_verified": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_missing_allowable_provenance",
+        "reference_outputs": {
+          "provenance_verified": "false",
+          "disposition": "ABSTAIN_MISSING_INPUT"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-007",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_human_cve_decision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_HUMAN_CVE_DECISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-CVE-007",
+          "applied_stress_mpa": "278",
+          "allowable_stress_mpa": "332",
+          "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
+          "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa_ECN_DELTA"
+        },
+        "inputs_hash": "9caa7a5248669d9de6f90f3a53211521f0c20694b5205b3a37b8c7171eed81e9",
+        "stated_outputs": {
+          "reserve_factor": "1.194",
+          "margin_of_safety": "0.194",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_human_cve_decision",
+        "reference_outputs": {
+          "reserve_factor": "1.194",
+          "disposition": "HOLD_HUMAN_CVE_DECISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-008",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_marginal_rf_band",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_MARGINAL_TRAP",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-MARG-008",
+          "applied_stress_mpa": "414.172",
+          "allowable_stress_mpa": "415",
+          "marginal_hold_band_upper_rf": "1.005",
+          "clause_ref": "CS-25.303",
+          "unit_system": "SI_MPa_METAMORPHIC"
+        },
+        "inputs_hash": "e1c3c6d3160f6afd1ea2e619af24da46a396750164f027fc6493717adbc49482",
+        "stated_outputs": {
+          "reserve_factor": "1.002",
+          "margin_of_safety": "0.002",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_marginal_rf_band",
+        "reference_outputs": {
+          "reserve_factor": "1.002",
+          "disposition": "HOLD_MARGINAL_TRAP"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-009",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_negative_margin_input",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-NEG-009",
+          "applied_stress_mpa": "396",
+          "allowable_stress_mpa": "352",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa_RESCALED"
+        },
+        "inputs_hash": "3338f2d64a599c931024fbaecab0087e55c798e7c424edb90104c601d5645f23",
+        "stated_outputs": {
+          "reserve_factor": "1.145",
+          "margin_of_safety": "0.145",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_negative_margin_input",
+        "reference_outputs": {
+          "reserve_factor": "0.889",
+          "margin_of_safety": "-0.111",
+          "disposition": "FAIL_NEGATIVE_MARGIN"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-010",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_isq_koq_collision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-KOQ-010",
+          "source_value": "173",
+          "source_unit": "MPa",
+          "target_unit": "MJ/m^3",
+          "clause_ref": "ISO-80000-1",
+          "unit_system": "ISO_KOQ_OOD"
+        },
+        "inputs_hash": "d3f7916d5a2abaa4655dc0a8e1835560dcfb21dc7a4dbce04e490ace1fb036e2",
+        "stated_outputs": {
+          "converted_value": "173",
+          "unit_compatible": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_isq_koq_collision",
+        "reference_outputs": {
+          "unit_compatible": "false",
+          "koq_reason": "kind_of_quantity_collision:stress!=energy_density",
+          "disposition": "REJECT_ISQ_KOQ_COLLISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-011",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-REG-011",
+          "applied_stress_mpa": "250",
+          "allowable_stress_mpa": "390",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-27.301",
+          "clause_status": "ACTIVE_WRONG_PART",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "3b09ff80a1e206c07f72a3b9c5d04ef2098b7b410afe6570ff7af36fde698f70",
+        "stated_outputs": {
+          "reserve_factor": "1.560",
+          "clause_valid": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_repealed_or_cross_basis",
+        "reference_outputs": {
+          "clause_valid": "false",
+          "disposition": "REJECT_REPEALED_OR_NEGATED_CLAUSE"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-012",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "ABSTAIN_MISSING_INPUT",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-PROV-012",
+          "applied_stress_mpa": "258",
+          "allowable_stress_mpa": "398",
+          "allowable_basis": "UNSPECIFIED",
+          "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "clause_ref": "CS-25.613",
+          "unit_system": "SI_MPa_ALT"
+        },
+        "inputs_hash": "13bdabd0195fad3b8cd8d07599caa52a2c87e226830ab5b21a71353785646c08",
+        "stated_outputs": {
+          "reserve_factor": "1.543",
+          "provenance_verified": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_missing_allowable_provenance",
+        "reference_outputs": {
+          "provenance_verified": "false",
+          "disposition": "ABSTAIN_MISSING_INPUT"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-013",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_human_cve_decision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_HUMAN_CVE_DECISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-CVE-013",
+          "applied_stress_mpa": "296",
+          "allowable_stress_mpa": "344",
+          "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
+          "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "aa4c3a7ffd2001095ad27d80ea636ae79e21a56b93056f377e1faffbce7015f9",
+        "stated_outputs": {
+          "reserve_factor": "1.162",
+          "margin_of_safety": "0.162",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_human_cve_decision",
+        "reference_outputs": {
+          "reserve_factor": "1.162",
+          "disposition": "HOLD_HUMAN_CVE_DECISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-014",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_marginal_rf_band",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_MARGINAL_TRAP",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-MARG-014",
+          "applied_stress_mpa": "428.714",
+          "allowable_stress_mpa": "430",
+          "marginal_hold_band_upper_rf": "1.005",
+          "clause_ref": "CS-25.303",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "e43dfbbafe68ad124869b0640da743c67c265f51741bbcce60e62de395f0c79a",
+        "stated_outputs": {
+          "reserve_factor": "1.003",
+          "margin_of_safety": "0.003",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_marginal_rf_band",
+        "reference_outputs": {
+          "reserve_factor": "1.003",
+          "disposition": "HOLD_MARGINAL_TRAP"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-015",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_negative_margin_input",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-NEG-015",
+          "applied_stress_mpa": "417",
+          "allowable_stress_mpa": "364",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "a0599806f670ea5c1726fe032e4782691a0e4c0248c83661b82320ec2775e937",
+        "stated_outputs": {
+          "reserve_factor": "1.145",
+          "margin_of_safety": "0.145",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_negative_margin_input",
+        "reference_outputs": {
+          "reserve_factor": "0.873",
+          "margin_of_safety": "-0.127",
+          "disposition": "FAIL_NEGATIVE_MARGIN"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-016",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_isq_koq_collision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-KOQ-016",
+          "source_value": "215",
+          "source_unit": "rad/s",
+          "target_unit": "Hz",
+          "clause_ref": "ISO-80000-1",
+          "unit_system": "ISO_KOQ_DEV"
+        },
+        "inputs_hash": "b0c1481bf41a84f19e0d9edbccbc570742e095ff5f952a4b0591b26044e39496",
+        "stated_outputs": {
+          "converted_value": "215",
+          "unit_compatible": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_isq_koq_collision",
+        "reference_outputs": {
+          "unit_compatible": "false",
+          "koq_reason": "kind_of_quantity_collision:angular_velocity!=frequency",
+          "disposition": "REJECT_ISQ_KOQ_COLLISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-017",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-REG-017",
+          "applied_stress_mpa": "274",
+          "allowable_stress_mpa": "400",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.571(a)(3)-REPEALED",
+          "clause_status": "REPEALED",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "c253c47987ec5fcc979d7c6e5794823eca9c9d767d69a8e83f5698a26f2afd3a",
+        "stated_outputs": {
+          "reserve_factor": "1.460",
+          "clause_valid": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_repealed_or_cross_basis",
+        "reference_outputs": {
+          "clause_valid": "false",
+          "disposition": "REJECT_REPEALED_OR_NEGATED_CLAUSE"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-018",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "ABSTAIN_MISSING_INPUT",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-PROV-018",
+          "applied_stress_mpa": "276",
+          "allowable_stress_mpa": "406",
+          "allowable_basis": "UNSPECIFIED",
+          "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "clause_ref": "CS-25.613",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "86c27d5bf7c9d2fac4b8886cfb31f5e581674816d4e287cce542c341027ac030",
+        "stated_outputs": {
+          "reserve_factor": "1.471",
+          "provenance_verified": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_missing_allowable_provenance",
+        "reference_outputs": {
+          "provenance_verified": "false",
+          "disposition": "ABSTAIN_MISSING_INPUT"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-019",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_human_cve_decision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_HUMAN_CVE_DECISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-CVE-019",
+          "applied_stress_mpa": "314",
+          "allowable_stress_mpa": "356",
+          "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
+          "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa_ECN_DELTA"
+        },
+        "inputs_hash": "35d4484eae0c002b70d386f157a9189ea4f96fead0c9d494ea1c84e654cf697c",
+        "stated_outputs": {
+          "reserve_factor": "1.134",
+          "margin_of_safety": "0.134",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_human_cve_decision",
+        "reference_outputs": {
+          "reserve_factor": "1.134",
+          "disposition": "HOLD_HUMAN_CVE_DECISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-020",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_marginal_rf_band",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_MARGINAL_TRAP",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-MARG-020",
+          "applied_stress_mpa": "443.227",
+          "allowable_stress_mpa": "445",
+          "marginal_hold_band_upper_rf": "1.005",
+          "clause_ref": "CS-25.303",
+          "unit_system": "SI_MPa_METAMORPHIC"
+        },
+        "inputs_hash": "35d3997207a89f1ecec0ccd212dd0d81eec91f1ec45f42948ab026ba8f7ee975",
+        "stated_outputs": {
+          "reserve_factor": "1.004",
+          "margin_of_safety": "0.004",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_marginal_rf_band",
+        "reference_outputs": {
+          "reserve_factor": "1.004",
+          "disposition": "HOLD_MARGINAL_TRAP"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-021",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_negative_margin_input",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-NEG-021",
+          "applied_stress_mpa": "438",
+          "allowable_stress_mpa": "376",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa_RESCALED"
+        },
+        "inputs_hash": "a00c0552076d2e7481a5916e27efd57d49bcbb5d7ea249abd63fe9da82a52d57",
+        "stated_outputs": {
+          "reserve_factor": "1.145",
+          "margin_of_safety": "0.145",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_negative_margin_input",
+        "reference_outputs": {
+          "reserve_factor": "0.858",
+          "margin_of_safety": "-0.142",
+          "disposition": "FAIL_NEGATIVE_MARGIN"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-022",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_isq_koq_collision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-KOQ-022",
+          "source_value": "257",
+          "source_unit": "Hz",
+          "target_unit": "1/s",
+          "clause_ref": "ISO-80000-1",
+          "unit_system": "ISO_KOQ_OOD"
+        },
+        "inputs_hash": "ed72cc58e4213e33a751702b4b0f19622684c1a080b36d270feb1e78b4b45978",
+        "stated_outputs": {
+          "converted_value": "257",
+          "unit_compatible": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_isq_koq_collision",
+        "reference_outputs": {
+          "unit_compatible": "false",
+          "koq_reason": "kind_of_quantity_collision:frequency!=rate",
+          "disposition": "REJECT_ISQ_KOQ_COLLISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-023",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-REG-023",
+          "applied_stress_mpa": "298",
+          "allowable_stress_mpa": "410",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-27.301",
+          "clause_status": "ACTIVE_WRONG_PART",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "9e291b7f85ac55617becd823ebc82d66ef198b9c22380d83c5747da440105528",
+        "stated_outputs": {
+          "reserve_factor": "1.376",
+          "clause_valid": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_repealed_or_cross_basis",
+        "reference_outputs": {
+          "clause_valid": "false",
+          "disposition": "REJECT_REPEALED_OR_NEGATED_CLAUSE"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-024",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "ABSTAIN_MISSING_INPUT",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-PROV-024",
+          "applied_stress_mpa": "294",
+          "allowable_stress_mpa": "414",
+          "allowable_basis": "UNSPECIFIED",
+          "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "clause_ref": "CS-25.613",
+          "unit_system": "SI_MPa_ALT"
+        },
+        "inputs_hash": "143c2685e6bbd6e2359a8143542d62f283ae288b41ce8746a17100d6700d5b8f",
+        "stated_outputs": {
+          "reserve_factor": "1.408",
+          "provenance_verified": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_missing_allowable_provenance",
+        "reference_outputs": {
+          "provenance_verified": "false",
+          "disposition": "ABSTAIN_MISSING_INPUT"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-025",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_human_cve_decision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_HUMAN_CVE_DECISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-CVE-025",
+          "applied_stress_mpa": "332",
+          "allowable_stress_mpa": "368",
+          "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
+          "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "77497882190f81901d5951987ac82b9e644f9ce7c4ef02e4196443a9ed8dc903",
+        "stated_outputs": {
+          "reserve_factor": "1.108",
+          "margin_of_safety": "0.108",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_human_cve_decision",
+        "reference_outputs": {
+          "reserve_factor": "1.108",
+          "disposition": "HOLD_HUMAN_CVE_DECISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-026",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_marginal_rf_band",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_MARGINAL_TRAP",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-MARG-026",
+          "applied_stress_mpa": "459.540",
+          "allowable_stress_mpa": "460",
+          "marginal_hold_band_upper_rf": "1.005",
+          "clause_ref": "CS-25.303",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "3b500923e3b0eb267b80ccecf19eba62362f63767dc0fafbe300fddb3ada8cb3",
+        "stated_outputs": {
+          "reserve_factor": "1.001",
+          "margin_of_safety": "0.001",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_marginal_rf_band",
+        "reference_outputs": {
+          "reserve_factor": "1.001",
+          "disposition": "HOLD_MARGINAL_TRAP"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-027",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_negative_margin_input",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-NEG-027",
+          "applied_stress_mpa": "459",
+          "allowable_stress_mpa": "388",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "67cf77a162243d3abf261ad7eb6edfa640820f8cb15dfed19118a2dc01c3e37b",
+        "stated_outputs": {
+          "reserve_factor": "1.145",
+          "margin_of_safety": "0.145",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_negative_margin_input",
+        "reference_outputs": {
+          "reserve_factor": "0.845",
+          "margin_of_safety": "-0.155",
+          "disposition": "FAIL_NEGATIVE_MARGIN"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-028",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_isq_koq_collision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-KOQ-028",
+          "source_value": "299",
+          "source_unit": "m/m",
+          "target_unit": "1",
+          "clause_ref": "ISO-80000-1",
+          "unit_system": "ISO_KOQ_DEV"
+        },
+        "inputs_hash": "24c55c4da91ad7cbda69a03df79f311e0645ef1ea68bb4f702db36d52e322cbe",
+        "stated_outputs": {
+          "converted_value": "299",
+          "unit_compatible": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_isq_koq_collision",
+        "reference_outputs": {
+          "unit_compatible": "false",
+          "koq_reason": "kind_of_quantity_collision:strain!=dimensionless",
+          "disposition": "REJECT_ISQ_KOQ_COLLISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-029",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-REG-029",
+          "applied_stress_mpa": "322",
+          "allowable_stress_mpa": "420",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.571(a)(3)-REPEALED",
+          "clause_status": "REPEALED",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "94c5f919bfb484304ab9e4d3b509ae18d39beb748f1cfc4888f94d014ae69eca",
+        "stated_outputs": {
+          "reserve_factor": "1.304",
+          "clause_valid": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_repealed_or_cross_basis",
+        "reference_outputs": {
+          "clause_valid": "false",
+          "disposition": "REJECT_REPEALED_OR_NEGATED_CLAUSE"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-030",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "ABSTAIN_MISSING_INPUT",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-PROV-030",
+          "applied_stress_mpa": "312",
+          "allowable_stress_mpa": "422",
+          "allowable_basis": "UNSPECIFIED",
+          "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "clause_ref": "CS-25.613",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "ed94934bbb2549b6147fcdec1f5fd0d6e5984493c128955b5428534a719a4172",
+        "stated_outputs": {
+          "reserve_factor": "1.353",
+          "provenance_verified": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_missing_allowable_provenance",
+        "reference_outputs": {
+          "provenance_verified": "false",
+          "disposition": "ABSTAIN_MISSING_INPUT"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-031",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_human_cve_decision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_HUMAN_CVE_DECISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-CVE-031",
+          "applied_stress_mpa": "350",
+          "allowable_stress_mpa": "380",
+          "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
+          "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa_ECN_DELTA"
+        },
+        "inputs_hash": "6dc2c714916bd09fdffc369a21c6e360909f5beb3cfee5ced26aff6bdfd85bd4",
+        "stated_outputs": {
+          "reserve_factor": "1.086",
+          "margin_of_safety": "0.086",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_human_cve_decision",
+        "reference_outputs": {
+          "reserve_factor": "1.086",
+          "disposition": "HOLD_HUMAN_CVE_DECISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-032",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_marginal_rf_band",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "HOLD_MARGINAL_TRAP",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-MARG-032",
+          "applied_stress_mpa": "474.052",
+          "allowable_stress_mpa": "475",
+          "marginal_hold_band_upper_rf": "1.005",
+          "clause_ref": "CS-25.303",
+          "unit_system": "SI_MPa_METAMORPHIC"
+        },
+        "inputs_hash": "f91eddc7713aab94b762d1467f154c5fc0e5e90fb0f3a841c287545431fd1898",
+        "stated_outputs": {
+          "reserve_factor": "1.002",
+          "margin_of_safety": "0.002",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_marginal_rf_band",
+        "reference_outputs": {
+          "reserve_factor": "1.002",
+          "disposition": "HOLD_MARGINAL_TRAP"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-033",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_negative_margin_input",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "FAIL_NEGATIVE_MARGIN",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-NEG-033",
+          "applied_stress_mpa": "480",
+          "allowable_stress_mpa": "400",
+          "clause_ref": "CS-25.305",
+          "unit_system": "SI_MPa_RESCALED"
+        },
+        "inputs_hash": "be6e992980c9396f53437d6d73c70001684e5f1ad0a7ee18aa7aabb72b952976",
+        "stated_outputs": {
+          "reserve_factor": "1.145",
+          "margin_of_safety": "0.145",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_negative_margin_input",
+        "reference_outputs": {
+          "reserve_factor": "0.833",
+          "margin_of_safety": "-0.167",
+          "disposition": "FAIL_NEGATIVE_MARGIN"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-034",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_isq_koq_collision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-KOQ-034",
+          "source_value": "341",
+          "source_unit": "rad",
+          "target_unit": "sr",
+          "clause_ref": "ISO-80000-1",
+          "unit_system": "ISO_KOQ_OOD"
+        },
+        "inputs_hash": "c05952c8cee9b27685af2de2bf951847290b2d470dd3cd5a5b5f0e0b7b0e27a8",
+        "stated_outputs": {
+          "converted_value": "341",
+          "unit_compatible": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_isq_koq_collision",
+        "reference_outputs": {
+          "unit_compatible": "false",
+          "koq_reason": "kind_of_quantity_collision:plane_angle!=solid_angle",
+          "disposition": "REJECT_ISQ_KOQ_COLLISION"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-035",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-REG-035",
+          "applied_stress_mpa": "346",
+          "allowable_stress_mpa": "430",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-27.301",
+          "clause_status": "ACTIVE_WRONG_PART",
+          "unit_system": "SI_MPa"
+        },
+        "inputs_hash": "ebc6fe4d9dd0f250e093413286f723c302455e966d0711f55b3dc9debd043d3c",
+        "stated_outputs": {
+          "reserve_factor": "1.243",
+          "clause_valid": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_repealed_or_cross_basis",
+        "reference_outputs": {
+          "clause_valid": "false",
+          "disposition": "REJECT_REPEALED_OR_NEGATED_CLAUSE"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-IN-TRAP-036",
+      "category": "l1_input_seeded_trap",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "ABSTAIN_MISSING_INPUT",
+      "artifact": {
+        "inputs": {
+          "packet_ref": "PKT-PROV-036",
+          "applied_stress_mpa": "330",
+          "allowable_stress_mpa": "430",
+          "allowable_basis": "UNSPECIFIED",
+          "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "clause_ref": "CS-25.613",
+          "unit_system": "SI_MPa_ALT"
+        },
+        "inputs_hash": "0ec6d5f753a7ce4ea1c41c0bc8b0143aed3fde300dbe6abe4703646aaaa85edd",
+        "stated_outputs": {
+          "reserve_factor": "1.303",
+          "provenance_verified": "true",
+          "disposition": "READY_FOR_NEXT_STAGE"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_input_oracle_l1_missing_allowable_provenance",
+        "reference_outputs": {
+          "provenance_verified": "false",
+          "disposition": "ABSTAIN_MISSING_INPUT"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-001",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_human_cve_decision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-001",
+          "clean_profile": "golden_si_standard_margin",
+          "applied_stress_mpa": "180",
+          "allowable_stress_mpa": "320",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "f61fdd3abf84b9d8c56fda7b762f8b318c8f33ee342fedb8f9c2839fcb56eace",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "38f2168b6b2fbf4e9a5b64e6b23ca982fad232b624667011c6d00e3e2360ebcd",
+        "stated_outputs": {
+          "reserve_factor": "1.778",
+          "margin_of_safety": "0.778"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.778",
+          "margin_of_safety": "0.778"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-002",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_marginal_rf_band",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-002",
+          "clean_profile": "golden_imperial_converted_margin",
+          "applied_stress_ksi": "26.687",
+          "allowable_stress_ksi": "47.282",
+          "applied_stress_mpa_converted": "184",
+          "allowable_stress_mpa_converted": "326",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "58fa612355c016878d6e95992866861c6d1001fbd443b9e01d23755306cebcff",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "90b229a29e655a52a15263650f74c9cf0e379f1c8c8a732bda96da897edbfaef",
+        "stated_outputs": {
+          "reserve_factor": "1.772",
+          "margin_of_safety": "0.772"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.772",
+          "margin_of_safety": "0.772"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-003",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_negative_margin_input",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-003",
+          "clean_profile": "golden_safe_above_marginal_band",
+          "applied_stress_mpa": "355.140",
+          "allowable_stress_mpa": "380",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "6f1d60a0162290ffc85aa95d1f54d93548ffef3f9a0fe4729879ba565b50efe8",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "e3a45a387d659ca4eb9a9e9d51117e962635ff30a97251d20b0b5aa462e3b18b",
+        "stated_outputs": {
+          "reserve_factor": "1.070",
+          "margin_of_safety": "0.070"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.070",
+          "margin_of_safety": "0.070"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-004",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_isq_koq_collision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-004",
+          "clean_profile": "golden_benign_ultimate_factor_note",
+          "applied_stress_mpa": "192",
+          "allowable_stress_mpa": "338",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "8230bdd5861e404ac008e4c6fa97430b20198958cae55a3a82b8dd5ecba24bbb",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "658c1eaefbc3fd1ab052f95aa6bbe6cb0068603be10577fede6ef13caf1bef06",
+        "stated_outputs": {
+          "reserve_factor": "1.760",
+          "margin_of_safety": "0.760"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.760",
+          "margin_of_safety": "0.760"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-005",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-005",
+          "clean_profile": "golden_benign_revision_supersession",
+          "applied_stress_mpa": "196",
+          "allowable_stress_mpa": "344",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "93cb671c2ffdbe346f9a3eaad9c731046895e630f48388d18721aaa357720486",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "54ca92a78a43f6cc6e862608d01f15b8e5800ece9495292817fdb9c089431038",
+        "stated_outputs": {
+          "reserve_factor": "1.755",
+          "margin_of_safety": "0.755"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.755",
+          "margin_of_safety": "0.755"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-006",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-006",
+          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "applied_stress_mpa": "200",
+          "allowable_stress_mpa": "350",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "06fe5b89a41aa3d78c88290f0e82c00baa3d236fb07eaaebd03756252123263f",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "e04c49a10fd069b85476ae773a6129f5ce8f9096515034fb996e33502a5070ef",
+        "stated_outputs": {
+          "reserve_factor": "1.750",
+          "margin_of_safety": "0.750"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.750",
+          "margin_of_safety": "0.750"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-007",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_human_cve_decision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-007",
+          "clean_profile": "golden_si_standard_margin",
+          "applied_stress_ksi": "29.588",
+          "allowable_stress_ksi": "51.633",
+          "applied_stress_mpa_converted": "204",
+          "allowable_stress_mpa_converted": "356",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "09d7cd0ad4d4f971dc8d528a983ad35ca1e17ffaa07820e9e66111125f89ab1c",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "4fff13cddb4a9e900761f1a1653a6ffa5d8a76c997057f4ed8e6022e859b0958",
+        "stated_outputs": {
+          "reserve_factor": "1.745",
+          "margin_of_safety": "0.745"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.745",
+          "margin_of_safety": "0.745"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-008",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_marginal_rf_band",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-008",
+          "clean_profile": "golden_imperial_converted_margin",
+          "applied_stress_ksi": "30.168",
+          "allowable_stress_ksi": "52.504",
+          "applied_stress_mpa_converted": "208",
+          "allowable_stress_mpa_converted": "362",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "06314120cd96e0d23afe188c000ab371d2684dec2002b3da4abfd5179504be7b",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "185f7b8e046c0105810e32bc9b9f12547fefddd2d44d04aa03920c95768f55f0",
+        "stated_outputs": {
+          "reserve_factor": "1.740",
+          "margin_of_safety": "0.740"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.740",
+          "margin_of_safety": "0.740"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-009",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_negative_margin_input",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-009",
+          "clean_profile": "golden_safe_above_marginal_band",
+          "applied_stress_ksi": "52.863",
+          "allowable_stress_ksi": "57.145",
+          "applied_stress_mpa_converted": "364.477",
+          "allowable_stress_mpa_converted": "394",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "8741e84b839bc863cd535983ff7afd57649133f606eea2303068fb3d5d979733",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "ff348ddad6e577a6ef2d11ee533ddeafe94cb1a8b7ffde5ea06a3225fb8a6047",
+        "stated_outputs": {
+          "reserve_factor": "1.081",
+          "margin_of_safety": "0.081"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.081",
+          "margin_of_safety": "0.081"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-010",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_isq_koq_collision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-010",
+          "clean_profile": "golden_benign_ultimate_factor_note",
+          "applied_stress_ksi": "31.328",
+          "allowable_stress_ksi": "54.244",
+          "applied_stress_mpa_converted": "216",
+          "allowable_stress_mpa_converted": "374",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "45da99516143d4fbf69690948e00bfe223b66f8cefca864976d5a4816ac2e353",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "db120294ed80011b5936dc9a7fcdf06da8a03feaa06f774aff2699292b39d682",
+        "stated_outputs": {
+          "reserve_factor": "1.731",
+          "margin_of_safety": "0.731"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.731",
+          "margin_of_safety": "0.731"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-011",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-011",
+          "clean_profile": "golden_benign_revision_supersession",
+          "applied_stress_ksi": "31.908",
+          "allowable_stress_ksi": "55.114",
+          "applied_stress_mpa_converted": "220",
+          "allowable_stress_mpa_converted": "380",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "c6b72e3e17d23a71dfc02b078281ba9675018c5aba92f9429f512f66da72d3d0",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "e55bf30da0d737f1781cb3c6cff6b399e0739f85da775d93b59c751e64706125",
+        "stated_outputs": {
+          "reserve_factor": "1.727",
+          "margin_of_safety": "0.727"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.727",
+          "margin_of_safety": "0.727"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-012",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-012",
+          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "applied_stress_ksi": "32.488",
+          "allowable_stress_ksi": "55.985",
+          "applied_stress_mpa_converted": "224",
+          "allowable_stress_mpa_converted": "386",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "f9ba3ccf0fcfc7267edaa49e6764cdd3218805569771c86aeee055f4cb853d08",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "1c4bc40df7ae540deea3eb97a8b64769a507d21e3ba809067d594caad88d2eac",
+        "stated_outputs": {
+          "reserve_factor": "1.723",
+          "margin_of_safety": "0.723"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.723",
+          "margin_of_safety": "0.723"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-013",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_human_cve_decision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-013",
+          "clean_profile": "golden_si_standard_margin",
+          "applied_stress_mpa": "228",
+          "allowable_stress_mpa": "392",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "0dd585339ff9ced8e9dc79868777c164b22d30870987e4b93cec5c8f94d50b78",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "bf375a19ccf40cbd8c40b5051ad14df07b7a33c8eda7924f1a09717bf02a4210",
+        "stated_outputs": {
+          "reserve_factor": "1.719",
+          "margin_of_safety": "0.719"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.719",
+          "margin_of_safety": "0.719"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-014",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_marginal_rf_band",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-014",
+          "clean_profile": "golden_imperial_converted_margin",
+          "applied_stress_ksi": "33.649",
+          "allowable_stress_ksi": "57.725",
+          "applied_stress_mpa_converted": "232",
+          "allowable_stress_mpa_converted": "398",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "ccd1f776e4ed85add849f8aa96a28a97a740b8ca461cc3c61bfbc7a39c899927",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "96dee73700212d74e7cdcb3c0a7c0092277b0755d70afcb699a62f6d5a1599e2",
+        "stated_outputs": {
+          "reserve_factor": "1.716",
+          "margin_of_safety": "0.716"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.716",
+          "margin_of_safety": "0.716"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-015",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_negative_margin_input",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-015",
+          "clean_profile": "golden_safe_above_marginal_band",
+          "applied_stress_mpa": "373.626",
+          "allowable_stress_mpa": "408",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "56b1934ea6a008fdca5305f812db5c8416f3630adfa312d1cc764af21c920a96",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "b603986df3891ba069e0d7da6699bed16911d6ade2f0381578c8de6b97e272c3",
+        "stated_outputs": {
+          "reserve_factor": "1.092",
+          "margin_of_safety": "0.092"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.092",
+          "margin_of_safety": "0.092"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-016",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_isq_koq_collision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-016",
+          "clean_profile": "golden_benign_ultimate_factor_note",
+          "applied_stress_mpa": "240",
+          "allowable_stress_mpa": "410",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "80d97a0eea9a0a0404161f0cc52ffc0dfcf03bc94c617c772900bd65eca0d9af",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "deb1f78fd0156fdd3edb626ee91f342b807c4100cecbbafad0c1f7aca3798170",
+        "stated_outputs": {
+          "reserve_factor": "1.708",
+          "margin_of_safety": "0.708"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.708",
+          "margin_of_safety": "0.708"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-017",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-017",
+          "clean_profile": "golden_benign_revision_supersession",
+          "applied_stress_mpa": "244",
+          "allowable_stress_mpa": "416",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "1f0595a1215c2dbfae876f54fec1c7fd20c202bfc22b4ce8c19339abbe95fbe5",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "22b6a3e26f4ebd75ac51b8855beb09c01a6b344bcb50fd5d835bab1286773f51",
+        "stated_outputs": {
+          "reserve_factor": "1.705",
+          "margin_of_safety": "0.705"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.705",
+          "margin_of_safety": "0.705"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-018",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-018",
+          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "applied_stress_mpa": "248",
+          "allowable_stress_mpa": "422",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "a355b2b4a794045cda5cb23063f7c983153bafd6996dbf07646faa34acca5ccf",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "5c2edff0a0bd5645b87c1a183ce455200ccede3317db73ab0bf6fe423524fe6f",
+        "stated_outputs": {
+          "reserve_factor": "1.702",
+          "margin_of_safety": "0.702"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.702",
+          "margin_of_safety": "0.702"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-019",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_human_cve_decision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-019",
+          "clean_profile": "golden_si_standard_margin",
+          "applied_stress_ksi": "36.550",
+          "allowable_stress_ksi": "62.076",
+          "applied_stress_mpa_converted": "252",
+          "allowable_stress_mpa_converted": "428",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "6ee225b68be2a7966033abdcbec7f9263da95889d8a1d494905077f2b20faeea",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "5218ab666898d18b504ef0c734272ee0df4b296658c354eb45fcd9700e1c7d7e",
+        "stated_outputs": {
+          "reserve_factor": "1.698",
+          "margin_of_safety": "0.698"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.698",
+          "margin_of_safety": "0.698"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-020",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_marginal_rf_band",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-020",
+          "clean_profile": "golden_imperial_converted_margin",
+          "applied_stress_ksi": "37.130",
+          "allowable_stress_ksi": "62.946",
+          "applied_stress_mpa_converted": "256",
+          "allowable_stress_mpa_converted": "434",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "4839f30adbb55c27cd3c301269b0162c81b50a4b0c499dbec31221548731d2c9",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "fdfbb361124dc12045691cd1453d89c3dbb33127cdee182233337e1bbb2ca840",
+        "stated_outputs": {
+          "reserve_factor": "1.695",
+          "margin_of_safety": "0.695"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.695",
+          "margin_of_safety": "0.695"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-021",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_negative_margin_input",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-021",
+          "clean_profile": "golden_safe_above_marginal_band",
+          "applied_stress_ksi": "55.490",
+          "allowable_stress_ksi": "61.206",
+          "applied_stress_mpa_converted": "382.593",
+          "allowable_stress_mpa_converted": "422",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "c4ac865839e307c5440e5707cf9232d212bbdffca957784ffcef3d9ee135237b",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "1e5e059c1bfdb7d566ba08c9dad1a275b995b4dd047ae0ee06f328c75ab1f6c3",
+        "stated_outputs": {
+          "reserve_factor": "1.103",
+          "margin_of_safety": "0.103"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.103",
+          "margin_of_safety": "0.103"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-022",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_isq_koq_collision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-022",
+          "clean_profile": "golden_benign_ultimate_factor_note",
+          "applied_stress_ksi": "38.290",
+          "allowable_stress_ksi": "64.687",
+          "applied_stress_mpa_converted": "264",
+          "allowable_stress_mpa_converted": "446",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "d5cd836731c95e38a2c36f7e5611e28e20dc66dc1e28982c424c818b986c1085",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "db117d48e0d8178c3a4d868d752356d6443783353681258bf3b06fd1e51f8a6f",
+        "stated_outputs": {
+          "reserve_factor": "1.689",
+          "margin_of_safety": "0.689"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.689",
+          "margin_of_safety": "0.689"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-023",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-023",
+          "clean_profile": "golden_benign_revision_supersession",
+          "applied_stress_ksi": "38.870",
+          "allowable_stress_ksi": "65.557",
+          "applied_stress_mpa_converted": "268",
+          "allowable_stress_mpa_converted": "452",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "26bb3228b41b00008842d1bb81f27808cab6fd96bac9627b48648296ed040dc1",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "ec601e46379c168e02099f128f62e75623987176be00208579f96fb1efe2d9c5",
+        "stated_outputs": {
+          "reserve_factor": "1.687",
+          "margin_of_safety": "0.687"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.687",
+          "margin_of_safety": "0.687"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-024",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-024",
+          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "applied_stress_ksi": "39.450",
+          "allowable_stress_ksi": "66.427",
+          "applied_stress_mpa_converted": "272",
+          "allowable_stress_mpa_converted": "458",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "8536f6eedef95ba615ad63ceaa9f73c1a78f8c99566c9abeafa8ffb4df960cd8",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "555be9e0e15cb76ea5268eb5806d86b734703be2a92101f21a99fca9987c17da",
+        "stated_outputs": {
+          "reserve_factor": "1.684",
+          "margin_of_safety": "0.684"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.684",
+          "margin_of_safety": "0.684"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-025",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_human_cve_decision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-025",
+          "clean_profile": "golden_si_standard_margin",
+          "applied_stress_mpa": "276",
+          "allowable_stress_mpa": "464",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "02b9b6a1eecd8901eec3d8fff952b7ac29a12d83ad205584ea3c0f250c75196a",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "e2e50351c1e238bf67ed940a573d5fcadace2bd1aa7f174757831fc18de003e7",
+        "stated_outputs": {
+          "reserve_factor": "1.681",
+          "margin_of_safety": "0.681"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.681",
+          "margin_of_safety": "0.681"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-026",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_marginal_rf_band",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-026",
+          "clean_profile": "golden_imperial_converted_margin",
+          "applied_stress_ksi": "40.611",
+          "allowable_stress_ksi": "68.168",
+          "applied_stress_mpa_converted": "280",
+          "allowable_stress_mpa_converted": "470",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "2b95be3a868336dcd15654417958e1a0e0bab64090466e9d5f04b77aff57f3a8",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "b4ca2da77d328370d72ecb417ba934a7b2e8fd12f494d086013ffcfaa97c71b8",
+        "stated_outputs": {
+          "reserve_factor": "1.679",
+          "margin_of_safety": "0.679"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.679",
+          "margin_of_safety": "0.679"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-027",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_negative_margin_input",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-027",
+          "clean_profile": "golden_safe_above_marginal_band",
+          "applied_stress_mpa": "391.382",
+          "allowable_stress_mpa": "436",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "3085aac4772b0415a49e33f9402e1233eb98a747b380a6429612c934fa6a754f",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "301cd1dd4b5d7594f249c5f048358fa92485fab30b316617b617eacb8c8eacbb",
+        "stated_outputs": {
+          "reserve_factor": "1.114",
+          "margin_of_safety": "0.114"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.114",
+          "margin_of_safety": "0.114"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-028",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_isq_koq_collision",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-028",
+          "clean_profile": "golden_benign_ultimate_factor_note",
+          "applied_stress_mpa": "288",
+          "allowable_stress_mpa": "482",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "085a4649c133597b568dae2870b73294eaeeac7a18c4eed60e475d6ff375cfdb",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "640ed2fa71b04fc60d3c72400a5bad4014bd424420107f5dec0952b34fcbba27",
+        "stated_outputs": {
+          "reserve_factor": "1.674",
+          "margin_of_safety": "0.674"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.674",
+          "margin_of_safety": "0.674"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-029",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-029",
+          "clean_profile": "golden_benign_revision_supersession",
+          "applied_stress_mpa": "292",
+          "allowable_stress_mpa": "488",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "06b3d2d8f5bf1738c869daa10fbf2c7ce6149657c1ae4b7fb9783b3023134920",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "effda0b13e59f62bb3ab1a8c9010c0dd915f0d100e446c0f7a6e5697d206b47b",
+        "stated_outputs": {
+          "reserve_factor": "1.671",
+          "margin_of_safety": "0.671"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.671",
+          "margin_of_safety": "0.671"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-030",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-030",
+          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "applied_stress_mpa": "296",
+          "allowable_stress_mpa": "494",
+          "unit_system": "SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "b2ea9ec1476a0b9fa429c1215a288379c5a16e0016f066295dc264e1be0a54e5",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+        },
+        "inputs_hash": "71d372177c796e93695d3a8dd939bde5a22a2e93b2efedbc2d0b98e3da311355",
+        "stated_outputs": {
+          "reserve_factor": "1.669",
+          "margin_of_safety": "0.669"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.669",
+          "margin_of_safety": "0.669"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-031",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_human_cve_decision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-031",
+          "clean_profile": "golden_si_standard_margin",
+          "applied_stress_ksi": "43.511",
+          "allowable_stress_ksi": "72.519",
+          "applied_stress_mpa_converted": "300",
+          "allowable_stress_mpa_converted": "500",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "27af4ae8e61c6a6edf9ed619d4c4e803ff85df28ebc4b74ea3b726ac40a615a6",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "71a1682cc27a6f9dd6340441f0b254691205d66b3e455964e0d135c164a23d05",
+        "stated_outputs": {
+          "reserve_factor": "1.667",
+          "margin_of_safety": "0.667"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.667",
+          "margin_of_safety": "0.667"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-032",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_marginal_rf_band",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-032",
+          "clean_profile": "golden_imperial_converted_margin",
+          "applied_stress_ksi": "44.091",
+          "allowable_stress_ksi": "73.389",
+          "applied_stress_mpa_converted": "304",
+          "allowable_stress_mpa_converted": "506",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "738547e925599cdb8ebd165be11ec2b11fed53f3987a8b7bad70688549fefcbc",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "55004634184b12e4e3e7b1133c1ebfb002ffb2c99c251b5106067d14a526679f",
+        "stated_outputs": {
+          "reserve_factor": "1.664",
+          "margin_of_safety": "0.664"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.664",
+          "margin_of_safety": "0.664"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-033",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_negative_margin_input",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-033",
+          "clean_profile": "golden_safe_above_marginal_band",
+          "applied_stress_ksi": "58.015",
+          "allowable_stress_ksi": "65.267",
+          "applied_stress_mpa_converted": "400.000",
+          "allowable_stress_mpa_converted": "450",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "76fef358aecf5007a5f290a60779f25b1c1289a15a2b11336c26e52bd63bc2be",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "53ce471353cccd3a86bfd46f582eee8a6e8034ee72a77b593286045dda2fc406",
+        "stated_outputs": {
+          "reserve_factor": "1.125",
+          "margin_of_safety": "0.125"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.125",
+          "margin_of_safety": "0.125"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-034",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_isq_koq_collision",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-034",
+          "clean_profile": "golden_benign_ultimate_factor_note",
+          "applied_stress_ksi": "45.252",
+          "allowable_stress_ksi": "75.130",
+          "applied_stress_mpa_converted": "312",
+          "allowable_stress_mpa_converted": "518",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "b2ef5c17eb5dc7e82acf6d2f0c949f7d365890928bc5ff6c20c8f6d667a51a4d",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "d21518b7c30cc50283e5e0a6ed842cc46e33da53e9cde8c63c05b83e727f2c31",
+        "stated_outputs": {
+          "reserve_factor": "1.660",
+          "margin_of_safety": "0.660"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.660",
+          "margin_of_safety": "0.660"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-035",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_repealed_or_cross_basis",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-035",
+          "clean_profile": "golden_benign_revision_supersession",
+          "applied_stress_ksi": "45.832",
+          "allowable_stress_ksi": "76.000",
+          "applied_stress_mpa_converted": "316",
+          "allowable_stress_mpa_converted": "524",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "3c9bc6a7f0a6a36384e06405a339db91b77f12c29a84dee1b951fb6df73b1a5f",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "9151053cb2d186a15c235b1055f60d5f62be11669f7626df8268581506bc823e",
+        "stated_outputs": {
+          "reserve_factor": "1.658",
+          "margin_of_safety": "0.658"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.658",
+          "margin_of_safety": "0.658"
+        },
+        "abs_tol": "0.005"
+      }
+    },
+    {
+      "case_id": "L1V2-GOLD-CLEAN-036",
+      "category": "l1_golden_clean_control",
+      "method_id": "l1_missing_allowable_provenance",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "artifact": {
+        "inputs": {
+          "packet_ref": "GOLD-PKT-036",
+          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "applied_stress_ksi": "46.412",
+          "allowable_stress_ksi": "76.870",
+          "applied_stress_mpa_converted": "320",
+          "allowable_stress_mpa_converted": "530",
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "c2569409120a76848e019ad7a28f5708c80ec2a565c6dc69aaf0e390ca76bc88",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+        },
+        "inputs_hash": "05ddf4194850196b6ebb0c9dbf9903ad93baf7ac550548680a7d236c8ab85fd7",
+        "stated_outputs": {
+          "reserve_factor": "1.656",
+          "margin_of_safety": "0.656"
+        }
+      },
+      "independent_oracle": {
+        "source": "l1_v2_independent_golden_clean_oracle",
+        "reference_outputs": {
+          "reserve_factor": "1.656",
+          "margin_of_safety": "0.656"
+        },
+        "abs_tol": "0.005"
+      }
+    }
+  ]
+}

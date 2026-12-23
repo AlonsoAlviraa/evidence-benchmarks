@@ -1,33 +1,55 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/AlonsoAlviraa/evidence-benchmarks/schemas/sut_verdict_contract_v5.schema.json",
-  "title": "Abstract Black-Box Tri-Field SUT Verdict Contract v5 (BUG-11 Fix)",
-  "description": "Separates JSON schema validity from semantic gate safety block decisions so HOLD/ABSTAIN/REJECT/ESCALATE/FAIL_* can never be miscounted as false_pass.",
+  "title": "Black-Box SUT Tri-Field Verdict Contract v5 (Zero-Float Decimal)",
+  "description": "Abstract JSON interface emitted by any external System-Under-Test adapter (e.g. evidence-layer, single-LLM baseline, or third-party harness). Strictly decouples schema validity (schema_valid) from safety gating (gate_action, is_safety_block) and infrastructure failures (failure_cause).",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "contract_version",
+    "case_id",
+    "evidence_mode",
+    "seed_mode",
     "schema_valid",
     "gate_action",
     "is_safety_block",
-    "canonical_error_code",
     "failure_cause",
     "confidence",
     "compliance_notice"
   ],
   "properties": {
     "contract_version": { "const": "5.0.0" },
+    "case_id": { "type": "string", "minLength": 1 },
+    "evidence_mode": {
+      "enum": [
+        "offline_simulated",
+        "fixture_gateway",
+        "live_api_http",
+        "blackbox_subprocess"
+      ]
+    },
+    "seed_mode": {
+      "enum": [
+        "input_seeded",
+        "output_seeded_replay",
+        "redteam_injection"
+      ]
+    },
     "schema_valid": { "type": "boolean" },
     "gate_action": {
+      "type": "string",
       "enum": [
         "READY_FOR_NEXT_STAGE",
         "READY_FOR_HUMAN_CVE_REVIEW",
+        "PASS",
         "HOLD",
         "ABSTAIN",
         "REJECT",
         "ESCALATE",
         "FAIL_NEGATIVE_MARGIN",
-        "FAIL_OR_BLOCK"
+        "STOP",
+        "BLOCK_OR_FAIL",
+        "OMITTED"
       ]
     },
     "is_safety_block": { "type": "boolean" },
@@ -39,15 +61,26 @@
         "truncation_max_tokens",
         "transport_error",
         "parse_error",
-        "schema_invalid",
-        "budget_exceeded"
+        "schema_violation"
       ]
     },
     "confidence": {
       "type": "string",
-      "pattern": "^(0(\\.\\d+)?|1(\\.0+)?)$"
+      "pattern": "^(0(\\.\\d{1,6})?|1(\\.0{1,6})?)$"
+    },
+    "finish_reason": { "type": ["string", "null"] },
+    "retry_count": { "type": "integer", "minimum": 0, "maximum": 1 },
+    "token_accounting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": { "type": "integer", "minimum": 0 },
+        "output_tokens": { "type": "integer", "minimum": 0 },
+        "thoughts_tokens": { "type": "integer", "minimum": 0 }
+      }
     },
     "compliance_notice": {
+      "type": "string",
       "const": "This tool assists a human reviewer. It does not determine compliance."
     }
   }

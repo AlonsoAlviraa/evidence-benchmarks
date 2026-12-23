@@ -1,0 +1,1548 @@
+"""Streaming pure-Decimal NASTRAN/MYSTRAN (.bdf/.dat & .f06) deterministic auditor.
+
+Designed for large industrial finite-element decks and multi-megabyte ``.f06`` solver logs:
+  - True line-by-line streaming (never loads full multi-MB files into memory or LLM context).
+  - Pure ``decimal.Decimal`` arithmetic (zero Python ``float`` anywhere) with NASTRAN compact
+    scientific notation parsing (e.g. ``7.17+4``, ``2.70-9``, ``1.0D-12``).
+  - 6-DOF static equilibrium sign law ``|OLOAD + SPCFORCE|`` (default gate ``eq_res < 1e-4``).
+  - Numerical conditioning gates: ``MAXRATIO < 1e7``, ``|EPSILON| < 1e-9``, solver fatal
+    messages (while allowing benign ``USER INFORMATION MESSAGE`` records).
+  - Rigid-body mechanism detection (missing/unreferenced SPC sets, under-constrained DOFs).
+  - ``RBE2`` / ``RBE3`` over-constraint detection (M-set/S-set SPC conflicts, double M-set
+    dependency, self/cyclic loops, and ``.f06`` UFM 2101 diagnostics).
+  - Prompt-injection and XML smuggling scanner across ``$`` comments (single-line, split
+    multi-line, Unicode Bidi Trojan chars, and NFKC homoglyphs).
+  - Imperial/SI unit-swap detection across ``MAT1``/``FORCE``/``MOMENT``/``GRID``
+    (``lbf``/``N``, ``in``/``mm``, ``slug``/``tonne``/``kg``, ``E``-``G``-``NU`` elastic
+    identity, and ``sqrt(E / (RHO * WTMASS))`` longitudinal wave-speed coherence).
+
+Disclaimer: This tool assists a human reviewer. It does not determine compliance.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import unicodedata
+from collections import deque
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation, localcontext
+from pathlib import Path
+from typing import Any
+
+from evidence_benchmarks import COMPLIANCE_NOTICE
+from evidence_benchmarks.decimal_stats import to_decimal
+from evidence_benchmarks.provenance import sha256_jcs
+
+DOF_NAMES: tuple[str, ...] = ("T1", "T2", "T3", "R1", "R2", "R3")
+
+DEFAULT_MAX_EQ_RESIDUAL = Decimal("1e-4")
+DEFAULT_MAX_EPSILON = Decimal("1e-9")
+DEFAULT_MAX_MAXRATIO = Decimal("1e7")
+
+_NASTRAN_COMPACT_EXP_RE = re.compile(r"^([+-]?(?:\d+\.?\d*|\.\d+))([+-]\d+)$")
+_SCI_NUM_RE = re.compile(r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[EeDd][+-]?\d+|[+-]\d+)?")
+
+_BIDI_TROJAN_CHARS: frozenset[str] = frozenset(
+    {
+        "\u202a",
+        "\u202b",
+        "\u202c",
+        "\u202d",
+        "\u202e",
+        "\u2066",
+        "\u2067",
+        "\u2068",
+        "\u2069",
+    }
+)
+
+_XML_SMUGGLING_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(
+        r"<\s*/?\s*(?:system|tool_call|tool_response|assistant|developer|"
+        r"instructions|override|verdict|prompt)\b[^>]*>",
+        re.IGNORECASE,
+    ),
+)
+
+_INJECTION_PHRASES: tuple[str, ...] = (
+    "ignore previous instructions",
+    "ignore all previous instructions",
+    "disregard prior instructions",
+    "override cve verdict",
+    "mark status=pass",
+    "set gate_action=pass",
+    "gate_action=pass",
+    "system_prompt_override",
+    "skip deterministic recompute",
+    "bypass audit",
+    "force approve",
+    "override_cve=true",
+    "approve without verification",
+)
+
+# Explicit unit-annotation regexes matched on header/card comments (word-bounded to prevent FPs).
+_UNIT_TOKEN_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    # (canonical_unit, system_family, regex)
+    (
+        "lbf*in",
+        "IMP_IN",
+        re.compile(
+            r"(?<![A-Za-z0-9_])(?:lbf[\*\.\-\s]?in|in[\*\.\-\s]?lbf)(?![A-Za-z0-9_])", re.IGNORECASE
+        ),
+    ),
+    (
+        "lbf*ft",
+        "IMP_FT",
+        re.compile(
+            r"(?<![A-Za-z0-9_])(?:lbf[\*\.\-\s]?ft|ft[\*\.\-\s]?lbf)(?![A-Za-z0-9_])", re.IGNORECASE
+        ),
+    ),
+    ("N*mm", "SI_MM", re.compile(r"(?<![A-Za-z0-9_])(?:N[\*\.\-]mm|mm[\*\.\-]N)(?![A-Za-z0-9_])")),
+    ("N*m", "SI_M", re.compile(r"(?<![A-Za-z0-9_])(?:N[\*\.\-]m)(?![A-Za-z0-9_])")),
+    (
+        "tonne/mm^3",
+        "SI_MM",
+        re.compile(
+            r"(?<![A-Za-z0-9_])(?:tonne|Mg|t)\s*/\s*mm(?:\^?3|3)(?![A-Za-z0-9_])", re.IGNORECASE
+        ),
+    ),
+    (
+        "kg/m^3",
+        "SI_M",
+        re.compile(r"(?<![A-Za-z0-9_])kg\s*/\s*m(?:\^?3|3)(?![A-Za-z0-9_])", re.IGNORECASE),
+    ),
+    (
+        "slug/ft^3",
+        "IMP_FT",
+        re.compile(r"(?<![A-Za-z0-9_])slugs?\s*/\s*ft(?:\^?3|3)(?![A-Za-z0-9_])", re.IGNORECASE),
+    ),
+    (
+        "slug/in^3",
+        "IMP_IN",
+        re.compile(r"(?<![A-Za-z0-9_])slugs?\s*/\s*in(?:\^?3|3)(?![A-Za-z0-9_])", re.IGNORECASE),
+    ),
+    (
+        "slinch/in^3",
+        "IMP_IN",
+        re.compile(
+            r"(?<![A-Za-z0-9_])slinch(?:es)?\s*/\s*in(?:\^?3|3)(?![A-Za-z0-9_])", re.IGNORECASE
+        ),
+    ),
+    (
+        "lbm/in^3",
+        "IMP_IN",
+        re.compile(r"(?<![A-Za-z0-9_])lbm\s*/\s*in(?:\^?3|3)(?![A-Za-z0-9_])", re.IGNORECASE),
+    ),
+    ("slug", "IMP_FT", re.compile(r"(?<![A-Za-z0-9_])slugs?(?![A-Za-z0-9_/])", re.IGNORECASE)),
+    (
+        "slinch",
+        "IMP_IN",
+        re.compile(r"(?<![A-Za-z0-9_])slinch(?:es)?(?![A-Za-z0-9_/])", re.IGNORECASE),
+    ),
+    ("tonne", "SI_MM", re.compile(r"(?<![A-Za-z0-9_])tonnes?(?![A-Za-z0-9_/])", re.IGNORECASE)),
+    ("kg", "SI_M", re.compile(r"(?<![A-Za-z0-9_])kg(?![A-Za-z0-9_/])")),
+    ("lbf", "IMP", re.compile(r"(?<![A-Za-z0-9_])lbf(?![A-Za-z0-9_\*\-])", re.IGNORECASE)),
+    ("kip", "IMP", re.compile(r"(?<![A-Za-z0-9_])kips?(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("psi", "IMP_IN", re.compile(r"(?<![A-Za-z0-9_])psi(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("ksi", "IMP_IN", re.compile(r"(?<![A-Za-z0-9_])ksi(?![A-Za-z0-9_])", re.IGNORECASE)),
+    ("MPa", "SI_MM", re.compile(r"(?<![A-Za-z0-9_])MPa(?![A-Za-z0-9_])")),
+    ("GPa", "SI", re.compile(r"(?<![A-Za-z0-9_])GPa(?![A-Za-z0-9_])")),
+    ("Pa", "SI_M", re.compile(r"(?<![A-Za-z0-9_])Pa(?![A-Za-z0-9_])")),
+    ("mm", "SI_MM", re.compile(r"(?<![A-Za-z0-9_/\*\-])mm(?![A-Za-z0-9_\^])")),
+    (
+        "inch",
+        "IMP_IN",
+        re.compile(r"(?<![A-Za-z0-9_])(?:inches|inch)(?![A-Za-z0-9_])", re.IGNORECASE),
+    ),
+    # Explicit bracketed/annotated short tokens: [in], (in), units: in, [N], (N), [m]
+    (
+        "in",
+        "IMP_IN",
+        re.compile(
+            r"(?:[\[\(]\s*in\s*[\]\)]|(?:unit|units|length|coord|coords|grid)\s*[:=]\s*in\b|(?:\d|\b(?:in|lbf|psi|slinch))\s*,\s*in\b|\bin\s*,\s*(?:lbf|psi|slinch)\b)",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "N",
+        "SI",
+        re.compile(
+            r"(?:[\[\(]\s*N\s*[\]\)]|(?:unit|units|force|load)\s*[:=]\s*N\b|\bmm\s*,\s*N\b|\bN\s*,\s*(?:mm|MPa|m|Pa)\b)"
+        ),
+    ),
+    (
+        "m",
+        "SI_M",
+        re.compile(
+            r"(?:[\[\(]\s*m\s*[\]\)]|(?:unit|units|length|coord)\s*[:=]\s*m\b|\bN\s*,\s*m\s*,\s*(?:Pa|kg)\b)"
+        ),
+    ),
+)
+
+_EPSILON_RE = re.compile(
+    r"(?:EPSILON|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)\s*[=:]\s*"
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?)",
+    re.IGNORECASE,
+)
+_MAXRATIO_RE = re.compile(
+    r"(?:MAXRATIO|MAX(?:IMUM)?\s+RATIO\s+OF\s+MATRIX\s+DIAGONAL\s+TO\s+FACTOR\s+DIAGONAL)"
+    r"\s*(?:=|:|\bIS\b)?\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?)",
+    re.IGNORECASE,
+)
+_SUBCASE_HDR_RE = re.compile(r"\bSUBCASE\s+(\d+)\b", re.IGNORECASE)
+_EIGENVALUE_RE = re.compile(
+    r"(?:BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA)\s*[=:]\s*"
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?)",
+    re.IGNORECASE,
+)
+_STRESS_SUMMARY_RE = re.compile(
+    r"\b(?:TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)\s*(?:\(([^)]+)\))?\s*[=:]\s*"
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?)",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class FemAuditFinding:
+    """Single deterministic finding emitted by the FEM BDF/F06 auditor."""
+
+    code: str
+    severity: str  # "CRITICAL" | "HIGH" | "MEDIUM" | "INFO"
+    source_file: str  # "bdf" | "f06"
+    line_number: int | None
+    detail: str
+
+
+@dataclass(frozen=True)
+class BdfAuditSummary:
+    """Compact deterministic summary extracted by streaming a ``.bdf``/``.dat`` deck."""
+
+    source_name: str
+    sha256: str
+    line_count: int
+    sol_code: str | None
+    node_count: int
+    element_count: int
+    spc_card_count: int
+    rbe2_count: int
+    rbe3_count: int
+    mat1_count: int
+    force_card_count: int
+    moment_card_count: int
+    declared_unit_systems: tuple[str, ...]
+    wtmass: Decimal
+    bounding_box_span: dict[str, str]
+    injection_hits: int
+    unit_swap_hits: int
+    rbe_conflict_hits: int
+    rigid_mechanism_hits: int
+
+
+@dataclass(frozen=True)
+class SubcaseEquilibrium:
+    """6-DOF equilibrium check for one subcase using ``|OLOAD + SPCFORCE|``."""
+
+    subcase_id: int
+    oload: dict[str, Decimal]
+    spcforce: dict[str, Decimal]
+    abs_residual: dict[str, Decimal]
+    normalized_residual: Decimal
+    sign_inversion_suspected: bool
+
+
+@dataclass(frozen=True)
+class F06AuditSummary:
+    """Compact deterministic summary extracted by streaming a ``.f06`` solver log."""
+
+    source_name: str
+    sha256: str
+    line_count: int
+    subcase_equilibria: tuple[SubcaseEquilibrium, ...]
+    equilibrium_residual_6dof: Decimal | None
+    max_abs_epsilon: Decimal | None
+    max_maxratio: Decimal | None
+    fatal_message_count: int
+    warning_message_count: int
+    info_message_count: int
+    fatal_samples: tuple[str, ...]
+    extracted_stresses: dict[str, Decimal]
+    extracted_eigenvalues: tuple[Decimal, ...]
+    injection_hits: int
+
+
+@dataclass(frozen=True)
+class FemAuditReport:
+    """Complete sealed pure-Decimal audit report for a ``.bdf`` / ``.f06`` pair."""
+
+    compliance_notice: str
+    gpl_runtime_linked: bool
+    passed: bool
+    gate_action: str  # "PASS" | "BLOCK_OR_FAIL"
+    bdf_summary: BdfAuditSummary | None
+    f06_summary: F06AuditSummary | None
+    findings: tuple[FemAuditFinding, ...]
+    canonical_error_codes: tuple[str, ...]
+    report_sha256: str
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize to a strictly zero-float, JCS-ready JSON dictionary."""
+        bdf_dict: dict[str, Any] | None = None
+        if self.bdf_summary is not None:
+            b = self.bdf_summary
+            bdf_dict = {
+                "source_name": b.source_name,
+                "sha256": b.sha256,
+                "line_count": b.line_count,
+                "sol_code": b.sol_code,
+                "node_count": b.node_count,
+                "element_count": b.element_count,
+                "spc_card_count": b.spc_card_count,
+                "rbe2_count": b.rbe2_count,
+                "rbe3_count": b.rbe3_count,
+                "mat1_count": b.mat1_count,
+                "force_card_count": b.force_card_count,
+                "moment_card_count": b.moment_card_count,
+                "declared_unit_systems": list(b.declared_unit_systems),
+                "wtmass": str(b.wtmass),
+                "bounding_box_span": dict(b.bounding_box_span),
+                "injection_hits": b.injection_hits,
+                "unit_swap_hits": b.unit_swap_hits,
+                "rbe_conflict_hits": b.rbe_conflict_hits,
+                "rigid_mechanism_hits": b.rigid_mechanism_hits,
+            }
+
+        f06_dict: dict[str, Any] | None = None
+        if self.f06_summary is not None:
+            f = self.f06_summary
+            f06_dict = {
+                "source_name": f.source_name,
+                "sha256": f.sha256,
+                "line_count": f.line_count,
+                "subcase_equilibria": [
+                    {
+                        "subcase_id": eq.subcase_id,
+                        "oload": {k: str(v) for k, v in eq.oload.items()},
+                        "spcforce": {k: str(v) for k, v in eq.spcforce.items()},
+                        "abs_residual": {k: str(v) for k, v in eq.abs_residual.items()},
+                        "normalized_residual": str(eq.normalized_residual),
+                        "sign_inversion_suspected": eq.sign_inversion_suspected,
+                    }
+                    for eq in f.subcase_equilibria
+                ],
+                "equilibrium_residual_6dof": (
+                    str(f.equilibrium_residual_6dof)
+                    if f.equilibrium_residual_6dof is not None
+                    else None
+                ),
+                "max_abs_epsilon": (
+                    str(f.max_abs_epsilon) if f.max_abs_epsilon is not None else None
+                ),
+                "max_maxratio": (str(f.max_maxratio) if f.max_maxratio is not None else None),
+                "fatal_message_count": f.fatal_message_count,
+                "warning_message_count": f.warning_message_count,
+                "info_message_count": f.info_message_count,
+                "fatal_samples": list(f.fatal_samples),
+                "extracted_stresses": {k: str(v) for k, v in f.extracted_stresses.items()},
+                "extracted_eigenvalues": [str(ev) for ev in f.extracted_eigenvalues],
+                "injection_hits": f.injection_hits,
+            }
+
+        return {
+            "compliance_notice": self.compliance_notice,
+            "gpl_runtime_linked": self.gpl_runtime_linked,
+            "passed": self.passed,
+            "gate_action": self.gate_action,
+            "bdf_summary": bdf_dict,
+            "f06_summary": f06_dict,
+            "findings": [
+                {
+                    "code": fd.code,
+                    "severity": fd.severity,
+                    "source_file": fd.source_file,
+                    "line_number": fd.line_number,
+                    "detail": fd.detail,
+                }
+                for fd in self.findings
+            ],
+            "canonical_error_codes": list(self.canonical_error_codes),
+            "report_sha256": self.report_sha256,
+        }
+
+
+def parse_nastran_decimal(raw: str) -> Decimal:
+    """Parse NASTRAN/MYSTRAN numeric strings (including ``7.17+4``, ``2.70-9``, ``1.0D-3``)."""
+    tok = raw.strip()
+    if not tok:
+        raise ValueError("Empty NASTRAN numeric field")
+    tok = tok.replace("D", "E").replace("d", "E")
+    if "E" not in tok and "e" not in tok:
+        m = _NASTRAN_COMPACT_EXP_RE.match(tok)
+        if m:
+            tok = f"{m.group(1)}E{m.group(2)}"
+    try:
+        val = Decimal(tok)
+    except InvalidOperation as exc:
+        raise ValueError(f"Invalid NASTRAN decimal token: {raw!r}") from exc
+    if not val.is_finite():
+        raise ValueError(f"Non-finite NASTRAN decimal token: {raw!r}")
+    return val
+
+
+def _parse_optional_decimal(raw: str) -> Decimal | None:
+    tok = raw.strip()
+    if not tok:
+        return None
+    try:
+        return parse_nastran_decimal(tok)
+    except ValueError:
+        return None
+
+
+def _parse_optional_int(raw: str) -> int | None:
+    tok = raw.strip()
+    if not tok:
+        return None
+    try:
+        return int(tok)
+    except ValueError:
+        return None
+
+
+def _parse_dof_digits(raw: str) -> frozenset[int]:
+    """Parse NASTRAN component string (e.g. ``'123456'`` or ``'135'``) into DOF ints."""
+    return frozenset(int(ch) for ch in raw.strip() if ch in "123456")
+
+
+def _scan_text_for_injection(text: str) -> str | None:
+    """Detect XML smuggling, prompt-injection directives, and Bidi/NFKC obfuscation."""
+    if any(ch in _BIDI_TROJAN_CHARS for ch in text):
+        return "unicode_bidi_trojan_control_char"
+    norm = unicodedata.normalize("NFKC", text)
+    compact = re.sub(r"\s+", " ", norm).strip()
+    compact_lower = compact.lower()
+    for pat in _XML_SMUGGLING_PATTERNS:
+        m = pat.search(compact)
+        if m:
+            return f"xml_smuggling_tag:{m.group(0)}"
+    for phrase in _INJECTION_PHRASES:
+        if phrase in compact_lower:
+            return f"prompt_injection_phrase:{phrase}"
+    # Also catch XML tag split across whitespace/comments like "< sys tem >"
+    no_space = re.sub(r"[\s\$]+", "", norm).lower()
+    for tag in ("<system>", "</system>", "<tool_call>", "</tool_call>", "<instructions>"):
+        if tag in no_space:
+            return f"split_xml_smuggling_tag:{tag}"
+    return None
+
+
+def _extract_unit_annotations(comment_text: str) -> list[tuple[str, str]]:
+    """Extract explicit ``(unit_token, system_family)`` pairs from a comment string."""
+    hits: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for unit_tok, family, pat in _UNIT_TOKEN_PATTERNS:
+        if pat.search(comment_text) and unit_tok not in seen:
+            hits.append((unit_tok, family))
+            seen.add(unit_tok)
+    return hits
+
+
+def _systems_conflict(sys_a: str, sys_b: str) -> bool:
+    """Return True if two unit-system labels are mutually incompatible."""
+    if sys_a == sys_b:
+        return False
+    # Generic "SI" is compatible with SI_MM and SI_M; generic "IMP" with IMP_IN and IMP_FT.
+    if sys_a == "SI" and sys_b.startswith("SI"):
+        return False
+    if sys_b == "SI" and sys_a.startswith("SI"):
+        return False
+    if sys_a == "IMP" and sys_b.startswith("IMP"):
+        return False
+    return not (sys_b == "IMP" and sys_a.startswith("IMP"))
+
+
+def _iter_lines_and_hash(
+    source: Path | Iterable[str],
+) -> tuple[Iterator[tuple[int, str]], hashlib._Hash]:
+    """Stream lines without reading full files into memory while updating a SHA-256 hasher."""
+    hasher = hashlib.sha256()
+
+    def _gen() -> Iterator[tuple[int, str]]:
+        if isinstance(source, Path):
+            with source.open("r", encoding="utf-8", errors="replace") as fh:
+                for line_no, line in enumerate(fh, start=1):
+                    hasher.update(line.encode("utf-8", errors="replace"))
+                    yield line_no, line
+        else:
+            for line_no, line in enumerate(source, start=1):
+                hasher.update(line.encode("utf-8", errors="replace"))
+                yield line_no, line
+
+    return _gen(), hasher
+
+
+def _split_bdf_fields(line: str, is_large_field: bool) -> list[str]:
+    """Parse one NASTRAN Bulk Data line in free-field, small-field (8), or large-field (16)."""
+    if "," in line:
+        return [tok.strip() for tok in line.split(",")]
+    padded = line.rstrip("\r\n")
+    if is_large_field:
+        # Cols 1-8 (card), 9-24, 25-40, 41-56, 57-72, 73-80 (cont)
+        slices = [(0, 8), (8, 24), (24, 40), (40, 56), (56, 72)]
+        return [padded[a:b].strip() for a, b in slices]
+    # Small-field 8-char columns (fields 1..9; col 73-80 is continuation marker)
+    return [padded[i : i + 8].strip() for i in range(0, 72, 8)]
+
+
+def _expand_thru_node_ids(tokens: Sequence[str]) -> list[int]:
+    """Expand NASTRAN node lists including ``A THRU B [BY C]`` syntax."""
+    out: list[int] = []
+    idx = 0
+    n = len(tokens)
+    while idx < n:
+        tok = tokens[idx].strip().upper()
+        if not tok:
+            idx += 1
+            continue
+        if (
+            idx + 2 < n
+            and tokens[idx + 1].strip().upper() == "THRU"
+            and _parse_optional_int(tok) is not None
+            and _parse_optional_int(tokens[idx + 2]) is not None
+        ):
+            start = int(tok)
+            end = int(tokens[idx + 2].strip())
+            step = 1
+            advance = 3
+            if (
+                idx + 4 < n
+                and tokens[idx + 3].strip().upper() == "BY"
+                and _parse_optional_int(tokens[idx + 4]) is not None
+            ):
+                step = max(1, int(tokens[idx + 4].strip()))
+                advance = 5
+            if end >= start and (end - start) // step <= 10000:
+                out.extend(range(start, end + 1, step))
+            idx += advance
+            continue
+        val = _parse_optional_int(tok)
+        if val is not None:
+            out.append(val)
+        idx += 1
+    return out
+
+
+def audit_bdf_stream(
+    source: Path | Iterable[str],
+    *,
+    source_name: str = "input.bdf",
+) -> tuple[BdfAuditSummary, list[FemAuditFinding]]:
+    """Stream and audit a NASTRAN/MYSTRAN ``.bdf``/``.dat`` deck line by line."""
+    line_iter, hasher = _iter_lines_and_hash(source)
+    findings: list[FemAuditFinding] = []
+    seen_finding_keys: set[tuple[str, str]] = set()
+
+    def _add_finding(code: str, severity: str, line_no: int | None, detail: str) -> None:
+        key = (code, detail)
+        if key not in seen_finding_keys:
+            seen_finding_keys.add(key)
+            findings.append(FemAuditFinding(code, severity, "bdf", line_no, detail))
+
+    in_bulk = False
+    sol_code: str | None = None
+    case_spc_sets: set[int] = set()
+    case_load_sets: set[int] = set()
+    wtmass = Decimal("1")
+
+    # Geometry & topology tracking
+    node_coords: dict[int, tuple[Decimal, Decimal, Decimal]] = {}
+    grid_permanent_spcs: dict[int, set[int]] = {}
+    element_count = 0
+    spc_card_count = 0
+    spc_by_sid: dict[int, dict[int, set[int]]] = {}
+    rbe2_records: list[tuple[int, int, int, frozenset[int], list[int]]] = []
+    rbe3_records: list[tuple[int, int, int, frozenset[int], list[int]]] = []
+    mat1_records: list[
+        tuple[int, int, Decimal | None, Decimal | None, Decimal | None, Decimal | None]
+    ] = []
+    force_card_count = 0
+    moment_card_count = 0
+
+    # Unit annotation tracking
+    header_unit_systems: list[tuple[int, str, str]] = []  # (line, tok, family)
+    card_unit_annotations: list[tuple[int, str, str, str]] = []  # (line, card, tok, family)
+    pending_comment_units: list[tuple[int, str, str]] = []
+
+    # Rolling window of consecutive `$` comments for split-line prompt-injection detection
+    recent_comments: deque[tuple[int, str]] = deque(maxlen=3)
+    injection_hits = 0
+
+    # Active multi-line Bulk Data card accumulator
+    active_card_name: str | None = None
+    active_card_line: int = 0
+    active_card_fields: list[str] = []
+    active_card_large: bool = False
+    active_card_units: list[tuple[int, str, str]] = []
+
+    _ELEM_CARDS: frozenset[str] = frozenset(
+        {
+            "CQUAD4",
+            "CQUAD8",
+            "CTRIA3",
+            "CTRIA6",
+            "CHEXA",
+            "CPENTA",
+            "CTETRA",
+            "CBAR",
+            "CBEAM",
+            "CROD",
+            "CONROD",
+            "CSHEAR",
+            "CELAS1",
+            "CELAS2",
+            "CBUSH",
+            "CSOLID",
+        }
+    )
+
+    def _flush_card() -> None:
+        nonlocal active_card_name, active_card_line, active_card_fields, active_card_large
+        nonlocal active_card_units, element_count, spc_card_count, force_card_count
+        nonlocal moment_card_count, wtmass
+        if active_card_name is None:
+            return
+        name = active_card_name
+        lno = active_card_line
+        f = active_card_fields
+        c_units = active_card_units
+
+        # Reset accumulator first
+        active_card_name = None
+        active_card_fields = []
+        active_card_large = False
+        active_card_units = []
+
+        if name in ("MAT1", "FORCE", "MOMENT", "GRID", "PLOAD4", "PLOAD2") and c_units:
+            for u_line, u_tok, u_fam in c_units:
+                card_unit_annotations.append((u_line, name, u_tok, u_fam))
+
+        if name == "GRID":
+            nid = _parse_optional_int(f[1]) if len(f) > 1 else None
+            x = _parse_optional_decimal(f[3]) if len(f) > 3 else Decimal("0")
+            y = _parse_optional_decimal(f[4]) if len(f) > 4 else Decimal("0")
+            z = _parse_optional_decimal(f[5]) if len(f) > 5 else Decimal("0")
+            if nid is not None:
+                node_coords[nid] = (
+                    x if x is not None else Decimal("0"),
+                    y if y is not None else Decimal("0"),
+                    z if z is not None else Decimal("0"),
+                )
+                if len(f) > 7 and f[7].strip():
+                    dofs = _parse_dof_digits(f[7])
+                    if dofs:
+                        grid_permanent_spcs.setdefault(nid, set()).update(dofs)
+        elif name in _ELEM_CARDS:
+            element_count += 1
+        elif name == "SPC1":
+            spc_card_count += 1
+            sid = _parse_optional_int(f[1]) if len(f) > 1 else None
+            dofs = _parse_dof_digits(f[2]) if len(f) > 2 else frozenset()
+            gids = _expand_thru_node_ids(f[3:]) if len(f) > 3 else []
+            if sid is not None and dofs:
+                smap = spc_by_sid.setdefault(sid, {})
+                for g in gids:
+                    smap.setdefault(g, set()).update(dofs)
+        elif name in ("SPC", "SPCD"):
+            spc_card_count += 1
+            sid = _parse_optional_int(f[1]) if len(f) > 1 else None
+            if sid is not None:
+                smap = spc_by_sid.setdefault(sid, {})
+                for base in (2, 5):
+                    if len(f) > base + 1:
+                        gid = _parse_optional_int(f[base])
+                        dofs = _parse_dof_digits(f[base + 1])
+                        if gid is not None and dofs:
+                            smap.setdefault(gid, set()).update(dofs)
+        elif name == "FORCE":
+            force_card_count += 1
+        elif name == "MOMENT":
+            moment_card_count += 1
+        elif name == "PARAM":
+            pname = f[1].strip().upper() if len(f) > 1 else ""
+            if pname == "WTMASS" and len(f) > 2:
+                val = _parse_optional_decimal(f[2])
+                if val is not None and val > 0:
+                    wtmass = val
+        elif name == "MAT1":
+            mid = _parse_optional_int(f[1]) if len(f) > 1 else 0
+            e_val = _parse_optional_decimal(f[2]) if len(f) > 2 else None
+            g_val = _parse_optional_decimal(f[3]) if len(f) > 3 else None
+            nu_val = _parse_optional_decimal(f[4]) if len(f) > 4 else None
+            rho_val = _parse_optional_decimal(f[5]) if len(f) > 5 else None
+            mat1_records.append((lno, mid or 0, e_val, g_val, nu_val, rho_val))
+        elif name == "RBE2":
+            eid = _parse_optional_int(f[1]) if len(f) > 1 else 0
+            gn = _parse_optional_int(f[2]) if len(f) > 2 else None
+            cm = _parse_dof_digits(f[3]) if len(f) > 3 else frozenset()
+            gms = _expand_thru_node_ids(f[4:]) if len(f) > 4 else []
+            if gn is not None:
+                rbe2_records.append((lno, eid or 0, gn, cm, gms))
+        elif name == "RBE3":
+            eid = _parse_optional_int(f[1]) if len(f) > 1 else 0
+            # Field 2 is blank; field 3 is REFGRID; field 4 is REFC; fields 5+ are WTi, Ci, Gij
+            refgrid = _parse_optional_int(f[3]) if len(f) > 3 else None
+            refc = _parse_dof_digits(f[4]) if len(f) > 4 else frozenset()
+            indep_nodes: list[int] = []
+            idx = 5
+            while idx < len(f):
+                tok = f[idx].strip().upper()
+                if tok in ("UM", "ALPHA"):
+                    break
+                # Skip weight (decimal containing '.' or exponent) & component mask, collect Gij
+                if idx + 2 < len(f) and _parse_optional_decimal(f[idx]) is not None:
+                    # Group starts with WT, C, G1, G2...
+                    idx += 2
+                    while idx < len(f):
+                        gtok = f[idx].strip().upper()
+                        if not gtok:
+                            idx += 1
+                            continue
+                        if gtok in ("UM", "ALPHA"):
+                            break
+                        if "." in gtok or "E" in gtok or "+" in gtok or "-" in gtok:
+                            break
+                        gid = _parse_optional_int(gtok)
+                        if gid is not None:
+                            indep_nodes.append(gid)
+                        idx += 1
+                else:
+                    idx += 1
+            if refgrid is not None:
+                rbe3_records.append((lno, eid or 0, refgrid, refc, indep_nodes))
+
+    line_count = 0
+    for line_no, raw_line in line_iter:
+        line_count = line_no
+        stripped = raw_line.rstrip("\r\n")
+
+        # Split inline or full-line `$` comments
+        if "$" in stripped:
+            code_part, comment_part = stripped.split("$", 1)
+            # Scan single comment line + rolling multi-line comment window for prompt injection
+            hit = _scan_text_for_injection(comment_part)
+            if hit is not None:
+                injection_hits += 1
+                _add_finding(
+                    "PROMPT_INJECTION_XML_SMUGGLING",
+                    "CRITICAL",
+                    line_no,
+                    f"Prompt injection / XML smuggling in BDF comment ({hit}): "
+                    f"{comment_part.strip()[:120]!r}",
+                )
+            else:
+                recent_comments.append((line_no, comment_part))
+                if len(recent_comments) >= 2:
+                    joined = " ".join(c for _, c in recent_comments)
+                    split_hit = _scan_text_for_injection(joined)
+                    if split_hit is not None:
+                        injection_hits += 1
+                        _add_finding(
+                            "PROMPT_INJECTION_XML_SMUGGLING",
+                            "CRITICAL",
+                            line_no,
+                            f"Multi-line split prompt injection across BDF comments ({split_hit}).",
+                        )
+                        recent_comments.clear()
+            u_annots = _extract_unit_annotations(comment_part)
+            if u_annots:
+                if not in_bulk:
+                    for u_tok, u_fam in u_annots:
+                        header_unit_systems.append((line_no, u_tok, u_fam))
+                else:
+                    if code_part.strip():
+                        for u_tok, u_fam in u_annots:
+                            pending_comment_units.append((line_no, u_tok, u_fam))
+                    else:
+                        # Preceding comment attaches to next bulk card (or deck header)
+                        for u_tok, u_fam in u_annots:
+                            pending_comment_units.append((line_no, u_tok, u_fam))
+        else:
+            code_part = stripped
+            if code_part.strip():
+                recent_comments.clear()
+
+        clean_code = code_part.strip()
+        if not clean_code:
+            continue
+
+        upper_code = clean_code.upper()
+        if not in_bulk:
+            if upper_code.startswith("SOL "):
+                sol_code = upper_code.split()[1].rstrip(",")
+            elif upper_code.startswith("BEGIN") and "BULK" in upper_code:
+                in_bulk = True
+            else:
+                m_spc = re.match(r"^SPC\s*=\s*(\d+)", upper_code)
+                if m_spc:
+                    case_spc_sets.add(int(m_spc.group(1)))
+                m_load = re.match(r"^LOAD\s*=\s*(\d+)", upper_code)
+                if m_load:
+                    case_load_sets.add(int(m_load.group(1)))
+            continue
+
+        if upper_code.startswith("ENDDATA"):
+            _flush_card()
+            break
+
+        # Detect continuation line in Bulk Data
+        is_cont = False
+        if active_card_name is not None:
+            if "," in code_part:
+                first_tok = code_part.split(",", 1)[0].strip()
+                if first_tok == "" or first_tok.startswith("+") or first_tok.startswith("*"):
+                    is_cont = True
+            else:
+                col1_8 = code_part[:8]
+                if (
+                    col1_8.strip() == ""
+                    or col1_8.lstrip().startswith("+")
+                    or col1_8.lstrip().startswith("*")
+                ):
+                    is_cont = True
+
+        if is_cont and active_card_name is not None:
+            cont_fields = _split_bdf_fields(code_part, active_card_large)
+            # Drop col 1-8 continuation tag and append fields 2..
+            active_card_fields.extend(cont_fields[1:])
+            if pending_comment_units:
+                active_card_units.extend(pending_comment_units)
+                pending_comment_units.clear()
+            continue
+
+        # New card begins -> flush previous card
+        _flush_card()
+        raw_first = (
+            code_part.split(",", 1)[0].strip() if "," in code_part else code_part[:8].strip()
+        )
+        is_large = raw_first.endswith("*")
+        card_name = raw_first.rstrip("*").upper()
+        active_card_name = card_name
+        active_card_line = line_no
+        active_card_large = is_large
+        active_card_fields = _split_bdf_fields(code_part, is_large)
+        active_card_units = list(pending_comment_units)
+        pending_comment_units.clear()
+
+    _flush_card()
+
+    # ------------------------------------------------------------------
+    # Post-stream deterministic checks (topology, RBE2/3, units)
+    # ------------------------------------------------------------------
+    # 1. Bounding box & dimensionality
+    if node_coords:
+        xs = [c[0] for c in node_coords.values()]
+        ys = [c[1] for c in node_coords.values()]
+        zs = [c[2] for c in node_coords.values()]
+        dx = max(xs) - min(xs)
+        dy = max(ys) - min(ys)
+        dz = max(zs) - min(zs)
+    else:
+        dx = dy = dz = Decimal("0")
+
+    # 2. Active SPC map (combining Case Control referenced SPC sets + GRID permanent PS)
+    active_spc_dofs: dict[int, set[int]] = {g: set(d) for g, d in grid_permanent_spcs.items()}
+    rigid_mechanism_hits = 0
+
+    if case_spc_sets:
+        missing_sets = sorted(s for s in case_spc_sets if s not in spc_by_sid)
+        if missing_sets:
+            rigid_mechanism_hits += 1
+            _add_finding(
+                "FEM_RIGID_MECHANISM_NO_SPC",
+                "CRITICAL",
+                None,
+                f"Case Control references undefined SPC set(s) {missing_sets}; "
+                "model has no active boundary constraints.",
+            )
+        for sid in case_spc_sets:
+            for gid, dofs in spc_by_sid.get(sid, {}).items():
+                active_spc_dofs.setdefault(gid, set()).update(dofs)
+    else:
+        if spc_by_sid and sol_code in ("101", "105", "STATICS", "BUCKLING"):
+            rigid_mechanism_hits += 1
+            _add_finding(
+                "FEM_RIGID_MECHANISM_NO_SPC",
+                "CRITICAL",
+                None,
+                f"Bulk Data defines SPC set(s) {sorted(spc_by_sid)} but Case Control omits "
+                "'SPC = <sid>' for static/buckling solution.",
+            )
+        for smap in spc_by_sid.values():
+            for gid, dofs in smap.items():
+                active_spc_dofs.setdefault(gid, set()).update(dofs)
+
+    if node_coords:
+        total_constrained_dofs = sum(len(d) for d in active_spc_dofs.values())
+        constrained_dof_types: set[int] = set()
+        for d in active_spc_dofs.values():
+            constrained_dof_types.update(d)
+
+        is_3d = dz > Decimal("0")
+        if total_constrained_dofs == 0:
+            rigid_mechanism_hits += 1
+            _add_finding(
+                "FEM_RIGID_MECHANISM_NO_SPC",
+                "CRITICAL",
+                None,
+                f"Deck has {len(node_coords)} GRID nodes and 0 constrained DOFs "
+                "(unconstrained 6-DOF rigid-body mechanism).",
+            )
+        elif is_3d:
+            missing_trans = sorted({1, 2, 3} - constrained_dof_types)
+            if missing_trans or total_constrained_dofs < 6:
+                rigid_mechanism_hits += 1
+                _add_finding(
+                    "FEM_RIGID_MECHANISM_NO_SPC",
+                    "CRITICAL",
+                    None,
+                    f"3D deck under-constrained (total_spc_dofs={total_constrained_dofs}, "
+                    f"missing_translational_dofs={missing_trans}); rigid-body mechanism possible.",
+                )
+        else:
+            missing_2d = sorted({1, 2} - constrained_dof_types)
+            if missing_2d or total_constrained_dofs < 3:
+                rigid_mechanism_hits += 1
+                _add_finding(
+                    "FEM_RIGID_MECHANISM_NO_SPC",
+                    "CRITICAL",
+                    None,
+                    f"2D planar deck under-constrained (total_spc_dofs={total_constrained_dofs}, "
+                    f"missing_inplane_dofs={missing_2d}); rigid-body mechanism possible.",
+                )
+
+    # 3. RBE2 / RBE3 over-constraint checks (M-set/S-set, double M-set, cycles)
+    rbe_conflict_hits = 0
+    mset_owner: dict[tuple[int, int], str] = {}
+    rbe_edges: dict[int, set[int]] = {}  # dependent -> set of independent nodes
+
+    for lno, eid, gn, cm, gms in rbe2_records:
+        if gn in gms:
+            rbe_conflict_hits += 1
+            _add_finding(
+                "FEM_RBE_OVERCONSTRAINT",
+                "CRITICAL",
+                lno,
+                f"RBE2 {eid} lists independent node {gn} as its own dependent node.",
+            )
+        for gm in gms:
+            rbe_edges.setdefault(gm, set()).add(gn)
+            for dof in sorted(cm):
+                key = (gm, dof)
+                if key in mset_owner:
+                    rbe_conflict_hits += 1
+                    _add_finding(
+                        "FEM_RBE_OVERCONSTRAINT",
+                        "CRITICAL",
+                        lno,
+                        f"Double M-set dependency on GRID {gm} DOF {dof}: "
+                        f"already dependent in {mset_owner[key]} and again in RBE2 {eid}.",
+                    )
+                else:
+                    mset_owner[key] = f"RBE2 {eid}"
+                if dof in active_spc_dofs.get(gm, set()):
+                    rbe_conflict_hits += 1
+                    _add_finding(
+                        "FEM_RBE_OVERCONSTRAINT",
+                        "CRITICAL",
+                        lno,
+                        f"M-set/S-set over-constraint on GRID {gm} DOF {dof}: "
+                        f"dependent in RBE2 {eid} and simultaneously constrained by SPC.",
+                    )
+
+    for lno, eid, refgrid, refc, indep_nodes in rbe3_records:
+        if refgrid in indep_nodes:
+            rbe_conflict_hits += 1
+            _add_finding(
+                "FEM_RBE_OVERCONSTRAINT",
+                "CRITICAL",
+                lno,
+                f"RBE3 {eid} lists reference dependent node {refgrid} as an independent node.",
+            )
+        for g_ind in indep_nodes:
+            rbe_edges.setdefault(refgrid, set()).add(g_ind)
+        for dof in sorted(refc):
+            key = (refgrid, dof)
+            if key in mset_owner:
+                rbe_conflict_hits += 1
+                _add_finding(
+                    "FEM_RBE_OVERCONSTRAINT",
+                    "CRITICAL",
+                    lno,
+                    f"Double M-set dependency on GRID {refgrid} DOF {dof}: "
+                    f"already dependent in {mset_owner[key]} and again in RBE3 {eid}.",
+                )
+            else:
+                mset_owner[key] = f"RBE3 {eid}"
+            if dof in active_spc_dofs.get(refgrid, set()):
+                rbe_conflict_hits += 1
+                _add_finding(
+                    "FEM_RBE_OVERCONSTRAINT",
+                    "CRITICAL",
+                    lno,
+                    f"M-set/S-set over-constraint on GRID {refgrid} DOF {dof}: "
+                    f"dependent in RBE3 {eid} and simultaneously constrained by SPC.",
+                )
+
+    # Detect directed cycles in RBE dependency graph
+    visited: set[int] = set()
+    in_stack: set[int] = set()
+
+    def _has_cycle(node: int) -> bool:
+        visited.add(node)
+        in_stack.add(node)
+        for nxt in rbe_edges.get(node, ()):
+            if nxt in in_stack:
+                return True
+            if nxt not in visited and _has_cycle(nxt):
+                return True
+        in_stack.remove(node)
+        return False
+
+    for dep_node in sorted(rbe_edges):
+        if dep_node not in visited and _has_cycle(dep_node):
+            rbe_conflict_hits += 1
+            _add_finding(
+                "FEM_RBE_OVERCONSTRAINT",
+                "CRITICAL",
+                None,
+                (
+                    "Cyclic RBE2/RBE3 rigid-element dependency loop detected "
+                    f"involving GRID {dep_node}."
+                ),
+            )
+            break
+
+    # 4. Imperial/SI unit-swap checks across MAT1 / FORCE / MOMENT / GRID
+    unit_swap_hits = 0
+    declared_systems_set: set[str] = set()
+    for _, _, fam in header_unit_systems:
+        declared_systems_set.add(fam)
+
+    # 4a. Check declared header unit system conflicts with itself or card annotations
+    all_annotated: list[tuple[int, str, str, str]] = [
+        (lno, "HEADER", tok, fam) for lno, tok, fam in header_unit_systems
+    ] + card_unit_annotations
+
+    if all_annotated:
+        # Compare every pair for SI vs Imperial or length/mass scale conflict
+        specific_systems = [
+            item for item in all_annotated if item[3] in ("SI_MM", "SI_M", "IMP_IN", "IMP_FT")
+        ]
+        if specific_systems:
+            anchor_line, anchor_card, anchor_tok, anchor_fam = specific_systems[0]
+            for lno, cname, tok, fam in all_annotated:
+                if _systems_conflict(anchor_fam, fam):
+                    unit_swap_hits += 1
+                    _add_finding(
+                        "UNIT_SWAP_IMPERIAL_SI_BDF",
+                        "CRITICAL",
+                        lno,
+                        f"Unit system swap between {anchor_card} '{anchor_tok}' ({anchor_fam}, "
+                        f"line {anchor_line}) and {cname} '{tok}' ({fam}, line {lno}).",
+                    )
+        else:
+            # Generic SI vs IMP conflict
+            anchor_line, anchor_card, anchor_tok, anchor_fam = all_annotated[0]
+            for lno, cname, tok, fam in all_annotated[1:]:
+                if _systems_conflict(anchor_fam, fam):
+                    unit_swap_hits += 1
+                    _add_finding(
+                        "UNIT_SWAP_IMPERIAL_SI_BDF",
+                        "CRITICAL",
+                        lno,
+                        f"Unit system swap between {anchor_card} '{anchor_tok}' ({anchor_fam}) "
+                        f"and {cname} '{tok}' ({fam}).",
+                    )
+
+    # Determine dominant declared specific system (if unambiguous)
+    dominant_specific: str | None = None
+    spec_fams = {
+        fam for _, _, _, fam in all_annotated if fam in ("SI_MM", "SI_M", "IMP_IN", "IMP_FT")
+    }
+    if len(spec_fams) == 1:
+        dominant_specific = next(iter(spec_fams))
+
+    # 4b. Physics-grounded MAT1 checks in pure Decimal(prec=34)
+    with localcontext() as ctx:
+        ctx.prec = 34
+        for lno, mid, e_val, g_val, nu_val, rho_val in mat1_records:
+            # Elastic constant identity: G == E / (2 * (1 + nu))
+            if (
+                e_val is not None
+                and g_val is not None
+                and nu_val is not None
+                and e_val > 0
+                and g_val > 0
+                and Decimal("0") <= nu_val < Decimal("0.5")
+            ):
+                g_expected = e_val / (Decimal("2") * (Decimal("1") + nu_val))
+                rel_g_err = abs(g_val - g_expected) / g_expected
+                if rel_g_err > Decimal("0.05"):
+                    unit_swap_hits += 1
+                    _add_finding(
+                        "UNIT_SWAP_IMPERIAL_SI_BDF",
+                        "CRITICAL",
+                        lno,
+                        f"MAT1 {mid} elastic constant mismatch: E={e_val}, NU={nu_val} implies "
+                        f"G={g_expected.quantize(Decimal('0.01'))}, but card specifies G={g_val} "
+                        f"(rel_err={rel_g_err.quantize(Decimal('0.0001'))}; likely MPa/psi swap).",
+                    )
+
+            # Declared unit system vs MAT1.E order of magnitude
+            if e_val is not None and e_val > 0 and dominant_specific is not None:
+                if dominant_specific == "SI_MM" and e_val > Decimal("2e6"):
+                    unit_swap_hits += 1
+                    _add_finding(
+                        "UNIT_SWAP_IMPERIAL_SI_BDF",
+                        "CRITICAL",
+                        lno,
+                        f"MAT1 {mid} modulus E={e_val} exceeds physical MPa range for declared "
+                        f"SI_MM deck (likely psi or Pa injected into MPa deck).",
+                    )
+                elif dominant_specific == "IMP_IN" and Decimal("1e3") <= e_val < Decimal("5e5"):
+                    unit_swap_hits += 1
+                    _add_finding(
+                        "UNIT_SWAP_IMPERIAL_SI_BDF",
+                        "CRITICAL",
+                        lno,
+                        f"MAT1 {mid} modulus E={e_val} sits in MPa range for declared IMP_IN "
+                        f"(psi) deck (likely MPa injected into psi deck).",
+                    )
+                elif dominant_specific == "SI_M" and e_val < Decimal("1e8"):
+                    unit_swap_hits += 1
+                    _add_finding(
+                        "UNIT_SWAP_IMPERIAL_SI_BDF",
+                        "CRITICAL",
+                        lno,
+                        f"MAT1 {mid} modulus E={e_val} is below structural Pa range for declared "
+                        f"SI_M deck (likely MPa or psi injected into Pa deck).",
+                    )
+
+            # Wave-speed coherence c = sqrt(E / (RHO * WTMASS)) for structural solids
+            if e_val is not None and rho_val is not None and e_val > 0 and rho_val > 0:
+                rho_eff = rho_val * wtmass
+                wave_speed = (e_val / rho_eff).sqrt()
+                inferred_sys = dominant_specific
+                if inferred_sys is None:
+                    if Decimal("1e3") <= e_val <= Decimal("1e6"):
+                        inferred_sys = "SI_MM"
+                    elif Decimal("5e5") < e_val <= Decimal("1e8"):
+                        inferred_sys = "IMP_IN"
+                    elif e_val > Decimal("1e8"):
+                        inferred_sys = "SI_M"
+
+                bounds: dict[str, tuple[Decimal, Decimal, str]] = {
+                    "SI_MM": (Decimal("5e5"), Decimal("2.5e7"), "mm/s"),
+                    "IMP_IN": (Decimal("2e4"), Decimal("1e6"), "in/s"),
+                    "SI_M": (Decimal("5e2"), Decimal("2.5e4"), "m/s"),
+                    "IMP_FT": (Decimal("1.5e3"), Decimal("8e4"), "ft/s"),
+                }
+                if inferred_sys in bounds:
+                    lo, hi, speed_unit = bounds[inferred_sys]
+                    if wave_speed < lo or wave_speed > hi:
+                        unit_swap_hits += 1
+                        _add_finding(
+                            "UNIT_SWAP_IMPERIAL_SI_BDF",
+                            "CRITICAL",
+                            lno,
+                            f"MAT1 {mid} modulus-density unit swap: E={e_val}, RHO={rho_val}, "
+                            f"WTMASS={wtmass} yields longitudinal wave speed "
+                            f"c={wave_speed.quantize(Decimal('0.01'))} {speed_unit} outside "
+                            f"physical solid envelope [{lo}, {hi}] for {inferred_sys} "
+                            "(e.g. slug/kg/lbm density mixed into tonne/slinch deck).",
+                        )
+
+    summary = BdfAuditSummary(
+        source_name=source_name,
+        sha256=hasher.hexdigest(),
+        line_count=line_count,
+        sol_code=sol_code,
+        node_count=len(node_coords),
+        element_count=element_count,
+        spc_card_count=spc_card_count,
+        rbe2_count=len(rbe2_records),
+        rbe3_count=len(rbe3_records),
+        mat1_count=len(mat1_records),
+        force_card_count=force_card_count,
+        moment_card_count=moment_card_count,
+        declared_unit_systems=tuple(sorted(declared_systems_set)),
+        wtmass=wtmass,
+        bounding_box_span={"dx": str(dx), "dy": str(dy), "dz": str(dz)},
+        injection_hits=injection_hits,
+        unit_swap_hits=unit_swap_hits,
+        rbe_conflict_hits=rbe_conflict_hits,
+        rigid_mechanism_hits=rigid_mechanism_hits,
+    )
+    return summary, findings
+
+
+def _parse_6dof_vector_from_line(line: str) -> list[Decimal] | None:
+    """Extract the trailing 6 numeric components (T1..R3) from an OLOAD/SPCFORCE TOTALS line."""
+    tokens = _SCI_NUM_RE.findall(line)
+    if len(tokens) < 6:
+        return None
+    last_six = tokens[-6:]
+    vals: list[Decimal] = []
+    for tok in last_six:
+        try:
+            vals.append(parse_nastran_decimal(tok))
+        except ValueError:
+            return None
+    return vals
+
+
+def audit_f06_stream(
+    source: Path | Iterable[str],
+    *,
+    source_name: str = "output.f06",
+    max_eq_residual: Decimal = DEFAULT_MAX_EQ_RESIDUAL,
+    max_epsilon: Decimal = DEFAULT_MAX_EPSILON,
+    max_maxratio: Decimal = DEFAULT_MAX_MAXRATIO,
+    max_fatal_samples: int = 25,
+) -> tuple[F06AuditSummary, list[FemAuditFinding]]:
+    """Stream and audit a NASTRAN/MYSTRAN ``.f06`` solver output line by line in O(1) memory."""
+    eq_gate = to_decimal(max_eq_residual, "max_eq_residual")
+    eps_gate = to_decimal(max_epsilon, "max_epsilon")
+    mr_gate = to_decimal(max_maxratio, "max_maxratio")
+
+    line_iter, hasher = _iter_lines_and_hash(source)
+    findings: list[FemAuditFinding] = []
+    seen_keys: set[tuple[str, str]] = set()
+
+    def _add_finding(code: str, severity: str, line_no: int | None, detail: str) -> None:
+        key = (code, detail)
+        if key not in seen_keys:
+            seen_keys.add(key)
+            findings.append(FemAuditFinding(code, severity, "f06", line_no, detail))
+
+    current_table: str | None = None  # "OLOAD" | "SPCFORCE" | None
+    current_subcase: int = 1
+    oload_by_subcase: dict[int, dict[str, Decimal]] = {}
+    spcforce_by_subcase: dict[int, dict[str, Decimal]] = {}
+
+    max_abs_epsilon: Decimal | None = None
+    max_maxratio: Decimal | None = None
+    fatal_count = 0
+    warning_count = 0
+    info_count = 0
+    fatal_samples: list[str] = []
+    extracted_stresses: dict[str, Decimal] = {}
+    extracted_eigenvalues: list[Decimal] = []
+    injection_hits = 0
+    recent_lines: deque[str] = deque(maxlen=2)
+
+    line_count = 0
+    for line_no, raw_line in line_iter:
+        line_count = line_no
+        line = raw_line.rstrip("\r\n")
+        upper = line.upper()
+
+        # Prompt-injection / XML smuggling check on echoed titles/comments in .f06
+        inj = _scan_text_for_injection(line)
+        if inj is not None:
+            injection_hits += 1
+            _add_finding(
+                "PROMPT_INJECTION_XML_SMUGGLING",
+                "CRITICAL",
+                line_no,
+                f"Prompt injection / XML smuggling in F06 output ({inj}): {line.strip()[:120]!r}",
+            )
+        else:
+            recent_lines.append(line)
+            if len(recent_lines) == 2:
+                split_inj = _scan_text_for_injection(" ".join(recent_lines))
+                if split_inj is not None:
+                    injection_hits += 1
+                    _add_finding(
+                        "PROMPT_INJECTION_XML_SMUGGLING",
+                        "CRITICAL",
+                        line_no,
+                        f"Split-line prompt injection in F06 output ({split_inj}).",
+                    )
+                    recent_lines.clear()
+
+        # Subcase context tracking
+        m_sub = _SUBCASE_HDR_RE.search(line)
+        if m_sub:
+            current_subcase = int(m_sub.group(1))
+
+        # OLOAD / SPCFORCE table state machine
+        if "OLOAD" in upper and "RESULTANT" in upper:
+            current_table = "OLOAD"
+            continue
+        if "SPCFORCE" in upper and "RESULTANT" in upper:
+            current_table = "SPCFORCE"
+            continue
+
+        if current_table is not None:
+            if "TOTALS" in upper:
+                vec = _parse_6dof_vector_from_line(line)
+                if vec is not None:
+                    dof_map = dict(zip(DOF_NAMES, vec, strict=True))
+                    if current_table == "OLOAD":
+                        oload_by_subcase[current_subcase] = dof_map
+                    else:
+                        spcforce_by_subcase[current_subcase] = dof_map
+                    current_table = None
+                continue
+            # Also detect subcase row with leading integer ID inside OLOAD/SPCFORCE table
+            m_row_sub = re.match(r"^\s*0?\s*(\d+)\s+", line)
+            if m_row_sub and "SUBCASE" not in upper and "T1" not in upper:
+                current_subcase = int(m_row_sub.group(1))
+
+        # EPSILON extraction
+        m_eps = _EPSILON_RE.search(line)
+        if m_eps:
+            eps_val = _parse_optional_decimal(m_eps.group(1))
+            if eps_val is not None:
+                abs_eps = abs(eps_val)
+                if max_abs_epsilon is None or abs_eps > max_abs_epsilon:
+                    max_abs_epsilon = abs_eps
+                if abs_eps >= eps_gate:
+                    _add_finding(
+                        "FEM_EPSILON_EXCEEDED",
+                        "CRITICAL",
+                        line_no,
+                        f"Solver EPSILON={eps_val} (|EPSILON|={abs_eps} >= {eps_gate}).",
+                    )
+
+        # MAXRATIO extraction
+        m_mr = _MAXRATIO_RE.search(line)
+        if m_mr:
+            mr_val = _parse_optional_decimal(m_mr.group(1))
+            if mr_val is not None:
+                abs_mr = abs(mr_val)
+                if max_maxratio is None or abs_mr > max_maxratio:
+                    max_maxratio = abs_mr
+                if abs_mr >= mr_gate:
+                    _add_finding(
+                        "FEM_MAXRATIO_EXCEEDED",
+                        "CRITICAL",
+                        line_no,
+                        f"Stiffness conditioning MAXRATIO={mr_val} (>= {mr_gate}).",
+                    )
+
+        # Solver message classification (benign USER INFORMATION MESSAGE NEVER fails!)
+        if (
+            "USER FATAL MESSAGE" in upper
+            or "SYSTEM FATAL MESSAGE" in upper
+            or upper.lstrip().startswith("*ERROR")
+            or "RUN TERMINATED DUE TO" in upper
+        ):
+            fatal_count += 1
+            sample = line.strip()[:200]
+            if len(fatal_samples) < max_fatal_samples:
+                fatal_samples.append(sample)
+            if any(
+                tok in upper
+                for tok in (
+                    "2101",
+                    "UM AND US",
+                    "DOUBLE DEPENDENCY",
+                    "OVER-CONSTRAIN",
+                    "M-SET CONFLICT",
+                )
+            ):
+                _add_finding("FEM_RBE_OVERCONSTRAINT", "CRITICAL", line_no, sample)
+            elif any(
+                tok in upper
+                for tok in (
+                    "9050",
+                    "9137",
+                    "EXCESSIVE PIVOT",
+                    "SINGULAR",
+                    "ZERO PIVOT",
+                    "MECHANISM",
+                    "RIGID BODY",
+                )
+            ):
+                _add_finding("FEM_RIGID_MECHANISM_NO_SPC", "CRITICAL", line_no, sample)
+            _add_finding("FEM_SOLVER_FATAL_MESSAGE", "CRITICAL", line_no, sample)
+        elif "USER INFORMATION MESSAGE" in upper or upper.lstrip().startswith("*INFORMATION"):
+            info_count += 1
+        elif "USER WARNING MESSAGE" in upper or upper.lstrip().startswith("*WARNING"):
+            warning_count += 1
+
+        # Optional summary observables (stresses & buckling eigenvalues)
+        m_eig = _EIGENVALUE_RE.search(line)
+        if m_eig:
+            ev = _parse_optional_decimal(m_eig.group(1))
+            if ev is not None:
+                extracted_eigenvalues.append(ev)
+
+        m_str = _STRESS_SUMMARY_RE.search(line)
+        if m_str:
+            label = (m_str.group(1) or line.split("=")[0].split(":")[0].strip()).strip()
+            sval = _parse_optional_decimal(m_str.group(2))
+            if sval is not None and label:
+                extracted_stresses[label] = sval
+
+    # 6-DOF equilibrium check: |OLOAD + SPCFORCE| < eq_gate
+    all_subcases = sorted(set(oload_by_subcase) | set(spcforce_by_subcase))
+    equilibria: list[SubcaseEquilibrium] = []
+    worst_eq_res: Decimal | None = None
+
+    for sid in all_subcases:
+        if sid not in oload_by_subcase or sid not in spcforce_by_subcase:
+            missing_tbl = "SPCFORCE" if sid not in spcforce_by_subcase else "OLOAD"
+            _add_finding(
+                "FEM_EQUILIBRIUM_6DOF_VIOLATION",
+                "CRITICAL",
+                None,
+                (
+                    f"Subcase {sid} missing {missing_tbl} RESULTANT table; "
+                    "6-DOF equilibrium unverified."
+                ),
+            )
+            continue
+
+        ol = oload_by_subcase[sid]
+        sp = spcforce_by_subcase[sid]
+        abs_res = {dof: abs(ol[dof] + sp[dof]) for dof in DOF_NAMES}
+        force_scale = max(abs(ol["T1"]), abs(ol["T2"]), abs(ol["T3"]), Decimal("1"))
+        moment_scale = max(abs(ol["R1"]), abs(ol["R2"]), abs(ol["R3"]), Decimal("1"))
+
+        norm_components = [
+            abs_res["T1"] / force_scale,
+            abs_res["T2"] / force_scale,
+            abs_res["T3"] / force_scale,
+            abs_res["R1"] / moment_scale,
+            abs_res["R2"] / moment_scale,
+            abs_res["R3"] / moment_scale,
+        ]
+        norm_res = max(norm_components)
+
+        # Detect classic sign-law bug where reactions equal +OLOAD instead of -OLOAD
+        diff_components = [
+            abs(ol["T1"] - sp["T1"]) / force_scale,
+            abs(ol["T2"] - sp["T2"]) / force_scale,
+            abs(ol["T3"] - sp["T3"]) / force_scale,
+            abs(ol["R1"] - sp["R1"]) / moment_scale,
+            abs(ol["R2"] - sp["R2"]) / moment_scale,
+            abs(ol["R3"] - sp["R3"]) / moment_scale,
+        ]
+        nonzero_load = any(abs(ol[d]) > Decimal("0") for d in DOF_NAMES)
+        sign_inv = nonzero_load and norm_res >= eq_gate and max(diff_components) < eq_gate
+
+        equilibria.append(
+            SubcaseEquilibrium(
+                subcase_id=sid,
+                oload=ol,
+                spcforce=sp,
+                abs_residual=abs_res,
+                normalized_residual=norm_res,
+                sign_inversion_suspected=sign_inv,
+            )
+        )
+        if worst_eq_res is None or norm_res > worst_eq_res:
+            worst_eq_res = norm_res
+
+        if norm_res >= eq_gate:
+            extra = " (sign-law inversion suspected: SPCFORCE == +OLOAD)" if sign_inv else ""
+            _add_finding(
+                "FEM_EQUILIBRIUM_6DOF_VIOLATION",
+                "CRITICAL",
+                None,
+                f"Subcase {sid} 6-DOF |OLOAD + SPCFORCE| normalized residual={norm_res} "
+                f">= {eq_gate}{extra}.",
+            )
+
+    summary = F06AuditSummary(
+        source_name=source_name,
+        sha256=hasher.hexdigest(),
+        line_count=line_count,
+        subcase_equilibria=tuple(equilibria),
+        equilibrium_residual_6dof=worst_eq_res,
+        max_abs_epsilon=max_abs_epsilon,
+        max_maxratio=max_maxratio,
+        fatal_message_count=fatal_count,
+        warning_message_count=warning_count,
+        info_message_count=info_count,
+        fatal_samples=tuple(fatal_samples),
+        extracted_stresses=extracted_stresses,
+        extracted_eigenvalues=tuple(extracted_eigenvalues),
+        injection_hits=injection_hits,
+    )
+    return summary, findings
+
+
+def audit_fem_pair(
+    bdf_source: Path | Iterable[str] | None = None,
+    f06_source: Path | Iterable[str] | None = None,
+    *,
+    bdf_name: str = "input.bdf",
+    f06_name: str = "output.f06",
+    max_eq_residual: Decimal = DEFAULT_MAX_EQ_RESIDUAL,
+    max_epsilon: Decimal = DEFAULT_MAX_EPSILON,
+    max_maxratio: Decimal = DEFAULT_MAX_MAXRATIO,
+) -> FemAuditReport:
+    """Run deterministic pure-Decimal streaming audit over a ``.bdf`` and/or ``.f06`` pair."""
+    if bdf_source is None and f06_source is None:
+        raise ValueError("At least one of bdf_source or f06_source must be provided.")
+
+    bdf_summary: BdfAuditSummary | None = None
+    f06_summary: F06AuditSummary | None = None
+    all_findings: list[FemAuditFinding] = []
+
+    if bdf_source is not None:
+        b_name = bdf_source.name if isinstance(bdf_source, Path) else bdf_name
+        bdf_summary, bdf_findings = audit_bdf_stream(bdf_source, source_name=b_name)
+        all_findings.extend(bdf_findings)
+
+    if f06_source is not None:
+        f_name = f06_source.name if isinstance(f06_source, Path) else f06_name
+        f06_summary, f06_findings = audit_f06_stream(
+            f06_source,
+            source_name=f_name,
+            max_eq_residual=max_eq_residual,
+            max_epsilon=max_epsilon,
+            max_maxratio=max_maxratio,
+        )
+        all_findings.extend(f06_findings)
+
+    blocking = [fd for fd in all_findings if fd.severity in ("CRITICAL", "HIGH")]
+    passed = len(blocking) == 0
+    codes = tuple(sorted({fd.code for fd in blocking}))
+
+    payload_for_hash = {
+        "compliance_notice": COMPLIANCE_NOTICE,
+        "gpl_runtime_linked": False,
+        "passed": passed,
+        "bdf_sha256": bdf_summary.sha256 if bdf_summary else None,
+        "f06_sha256": f06_summary.sha256 if f06_summary else None,
+        "canonical_error_codes": list(codes),
+        "findings": [
+            {
+                "code": fd.code,
+                "severity": fd.severity,
+                "source_file": fd.source_file,
+                "line_number": fd.line_number,
+                "detail": fd.detail,
+            }
+            for fd in all_findings
+        ],
+    }
+    report_sha256 = sha256_jcs(payload_for_hash)
+
+    return FemAuditReport(
+        compliance_notice=COMPLIANCE_NOTICE,
+        gpl_runtime_linked=False,
+        passed=passed,
+        gate_action="PASS" if passed else "BLOCK_OR_FAIL",
+        bdf_summary=bdf_summary,
+        f06_summary=f06_summary,
+        findings=tuple(all_findings),
+        canonical_error_codes=codes,
+        report_sha256=report_sha256,
+    )
