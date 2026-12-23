@@ -126,9 +126,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.dry_run:
-            target_em = (
-                EvidenceMode.LIVE_API_HTTP if args.allow_live_llm else EvidenceMode.LIVE_API_HTTP
-            )
+            target_em = EvidenceMode.LIVE_API_HTTP
             est = estimate_s38_dry_run_cost(
                 models=models,
                 suites=suites,

@@ -14,7 +14,7 @@ Guarantees:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, localcontext
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, localcontext
 from typing import Any
 
 from evidence_benchmarks.decimal_stats import ExpectedOutcome, to_decimal
@@ -52,12 +52,21 @@ def independent_bolt_interaction(
         rf = Decimal("999.999") if r_comb == 0 else Decimal("1") / r_comb
         ms = rf - Decimal("1")
         q = Decimal("0.001")
+
+        def _q_ceil(val: Decimal) -> Decimal:
+            out = val.quantize(q, rounding=ROUND_CEILING)
+            return Decimal("0.000") if out == 0 else out
+
+        def _q_floor(val: Decimal) -> Decimal:
+            out = val.quantize(q, rounding=ROUND_FLOOR)
+            return Decimal("0.000") if out == 0 else out
+
         return {
-            "shear_stress_mpa": tau.quantize(q),
-            "tensile_stress_mpa": sigma.quantize(q),
-            "interaction_ratio": r_comb.quantize(q),
-            "reserve_factor": rf.quantize(q),
-            "margin_of_safety": ms.quantize(q),
+            "shear_stress_mpa": _q_ceil(tau),
+            "tensile_stress_mpa": _q_ceil(sigma),
+            "interaction_ratio": _q_ceil(r_comb),
+            "reserve_factor": _q_floor(rf),
+            "margin_of_safety": _q_floor(ms),
         }
 
 
@@ -79,7 +88,10 @@ def independent_von_mises_3d(
             + (szz - sxx) ** 2
             + Decimal("6") * (txy**2 + tyz**2 + tzx**2)
         )
-        return val.sqrt().quantize(Decimal("0.001"))
+        if not all(c.is_finite() for c in (sxx, syy, szz, txy, tyz, tzx)):
+            raise ValueError("Stress tensor components must be finite Decimals")
+        out = val.sqrt().quantize(Decimal("0.001"), rounding=ROUND_CEILING)
+        return Decimal("0.000") if out == 0 else out
 
 
 def rotate_stress_2d_pythagorean(

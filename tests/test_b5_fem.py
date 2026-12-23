@@ -484,7 +484,7 @@ def test_analytical_oracles_sp8007_plate_and_lug_pure_decimal() -> None:
         applied_axial_stress_mpa="100.0",
     )
     assert sp["r_over_t"] == Decimal("250.0000")
-    assert sp["sigma_cr_classical_mpa"] == Decimal("175.4104")
+    assert sp["sigma_cr_classical_mpa"] == Decimal("175.4103")  # ROUND_FLOOR (SW5-014)
     assert Decimal("0.4000") < sp["knockdown_gamma"] < Decimal("0.5000")
     assert sp["classical_buckling_eigenvalue"] == Decimal("1.7541")
 

@@ -26,7 +26,7 @@ import subprocess
 import tempfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from decimal import Decimal, localcontext
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, localcontext
 from pathlib import Path
 from typing import Any
 
@@ -102,22 +102,25 @@ def compute_sp8007_cylinder_buckling_decimal(
         sigma_cr_knocked = gamma * sigma_cr_cl
 
         q4 = Decimal("0.0001")
+
+        def _qf(v: Decimal) -> Decimal:
+            r = v.quantize(q4, rounding=ROUND_FLOOR)
+            return Decimal("0.0000") if r == 0 else r
+
         out: dict[str, Decimal] = {
             "r_over_t": r_over_t.quantize(q4),
             "phi": phi.quantize(q4),
-            "knockdown_gamma": gamma.quantize(q4),
-            "sigma_cr_classical_mpa": sigma_cr_cl.quantize(q4),
-            "sigma_cr_knocked_mpa": sigma_cr_knocked.quantize(q4),
+            "knockdown_gamma": _qf(gamma),
+            "sigma_cr_classical_mpa": _qf(sigma_cr_cl),
+            "sigma_cr_knocked_mpa": _qf(sigma_cr_knocked),
         }
         if applied_axial_stress_mpa is not None:
             s_app = to_decimal(applied_axial_stress_mpa, "applied_axial_stress_mpa")
             if s_app <= 0:
                 raise ValueError("applied_axial_stress_mpa must be strictly positive.")
-            out["classical_buckling_eigenvalue"] = (sigma_cr_cl / s_app).quantize(q4)
-            out["knocked_reserve_factor"] = (sigma_cr_knocked / s_app).quantize(q4)
-            out["knocked_margin_of_safety"] = ((sigma_cr_knocked / s_app) - Decimal("1")).quantize(
-                q4
-            )
+            out["classical_buckling_eigenvalue"] = _qf(sigma_cr_cl / s_app)
+            out["knocked_reserve_factor"] = _qf(sigma_cr_knocked / s_app)
+            out["knocked_margin_of_safety"] = _qf((sigma_cr_knocked / s_app) - Decimal("1"))
     return out
 
 
@@ -151,7 +154,8 @@ def compute_plate_uniaxial_buckling_decimal(
             / (Decimal("12") * (Decimal("1") - nu * nu))
             * ((t_val / b_val) ** 2)
         )
-        return sigma_cr.quantize(Decimal("0.0001"))
+        out_cr = sigma_cr.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
+        return Decimal("0.0000") if out_cr == 0 else out_cr
 
 
 def compute_simple_lug_oracle_decimal(
@@ -188,15 +192,24 @@ def compute_simple_lug_oracle_decimal(
         rf_net = ftu / sigma_net
         ms_net = rf_net - Decimal("1")
         q4 = Decimal("0.0001")
+
+        def _qf(v: Decimal) -> Decimal:
+            r = v.quantize(q4, rounding=ROUND_FLOOR)
+            return Decimal("0.0000") if r == 0 else r
+
+        def _qc(v: Decimal) -> Decimal:
+            r = v.quantize(q4, rounding=ROUND_CEILING)
+            return Decimal("0.0000") if r == 0 else r
+
         return {
-            "net_area_mm2": a_net.quantize(q4),
-            "bearing_area_mm2": a_brg.quantize(q4),
-            "shear_out_area_mm2": a_so.quantize(q4),
-            "sigma_net_mpa": sigma_net.quantize(q4),
-            "sigma_bearing_mpa": sigma_brg.quantize(q4),
-            "tau_shear_out_mpa": tau_so.quantize(q4),
-            "rf_net_ultimate": rf_net.quantize(q4),
-            "ms_net_ultimate": ms_net.quantize(q4),
+            "net_area_mm2": _qf(a_net),
+            "bearing_area_mm2": _qf(a_brg),
+            "shear_out_area_mm2": _qf(a_so),
+            "sigma_net_mpa": _qc(sigma_net),
+            "sigma_bearing_mpa": _qc(sigma_brg),
+            "tau_shear_out_mpa": _qc(tau_so),
+            "rf_net_ultimate": _qf(rf_net),
+            "ms_net_ultimate": _qf(ms_net),
         }
 
 

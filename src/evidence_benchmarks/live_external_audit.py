@@ -32,7 +32,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, localcontext
+from decimal import ROUND_CEILING, Decimal, localcontext
 from pathlib import Path
 from typing import Any
 
@@ -331,7 +331,8 @@ MODEL_PRICING_EUR_PER_1M: dict[str, tuple[Decimal, Decimal]] = {
 def _q6(val: Decimal) -> Decimal:
     with localcontext() as ctx:
         ctx.prec = 34
-        return val.quantize(_Q6)
+        out = val.quantize(_Q6, rounding=ROUND_CEILING)
+        return Decimal("0.000000") if out == 0 else out
 
 
 def estimate_tokens(text: str) -> int:
@@ -515,7 +516,7 @@ class BudgetLedger:
                 + (Decimal(out_tok) * profile.output_usd_per_1m)
                 + (Decimal(th_tok) * profile.thinking_usd_per_1m)
             ) / ONE_MILLION
-            return (usd * self.usd_to_eur_rate).quantize(_Q6)
+            return (usd * self.usd_to_eur_rate).quantize(_Q6, rounding=ROUND_CEILING)
 
     def assert_preflight_budget(self, estimated_call_eur: Decimal) -> None:
         """Hard kill-switch before any HTTP call or retry attempt (v0.8.0 API)."""
@@ -618,8 +619,8 @@ class BudgetLedger:
                         + Decimal(th_tok) * profile.thinking_usd_per_1m
                     )
                     / ONE_MILLION
-                ).quantize(_Q6)
-                cost_eur = (cost_usd * self.usd_to_eur_rate).quantize(_Q6)
+                ).quantize(_Q6, rounding=ROUND_CEILING)
+                cost_eur = (cost_usd * self.usd_to_eur_rate).quantize(_Q6, rounding=ROUND_CEILING)
             eff_model_id = profile.model_id
             raise_on_post_breach = True
         else:

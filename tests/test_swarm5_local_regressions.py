@@ -25,9 +25,15 @@ from evidence_benchmarks.fem_f06_auditor import (
     audit_f06_stream,
     parse_nastran_decimal,
 )
+from evidence_benchmarks.live_external_audit import MODEL_CATALOG, BudgetLedger
 from evidence_benchmarks.provenance import canonical_jcs_bytes, hash_directory_tree
 from evidence_benchmarks.release_gate_rc1 import MIN_POWER_N_PER_CATEGORY
 from evidence_benchmarks.shadow_manifest import Oracle002ContaminationError, seal_shadow_holdout
+from evidence_benchmarks.suites.b1_structural import (
+    independent_bolt_interaction,
+    independent_von_mises_3d,
+)
+from evidence_benchmarks.suites.b5_fem import compute_simple_lug_oracle_decimal
 from evidence_benchmarks.suites.b5_units_nist_fuzzer import BLOCKED_UNIT_TOKENS
 
 
@@ -182,3 +188,42 @@ def test_sw5_023_raw_str_not_iterated_char_by_char() -> None:
     summary, findings = audit_bdf_stream(bdf)
     assert summary.line_count == 5
     assert any(f.code == "FEM_INVALID_WTMASS" for f in findings)
+
+
+def test_sw5_010_budget_ledger_rounds_costs_up_conservatively() -> None:
+    ledger = BudgetLedger(max_budget_eur=Decimal("10.00"))
+    prof = MODEL_CATALOG["gemini-3.1-flash-lite"]
+    est = ledger.estimate_call_eur(prof, est_input_tokens=1, est_output_tokens=0)
+    assert est == Decimal("0.000001")
+
+
+def test_sw5_013_b1_structural_conservative_rounding_and_nonfinite() -> None:
+    res = independent_bolt_interaction(
+        shear_force_n=Decimal("1000"),
+        tensile_force_n=Decimal("0"),
+        area_mm2=Decimal("3"),
+        shear_allowable_mpa=Decimal("500"),
+        tensile_allowable_mpa=Decimal("600"),
+    )
+    assert res["shear_stress_mpa"] == Decimal("333.334")
+    vm = independent_von_mises_3d(
+        Decimal("-0.0"), Decimal("0"), Decimal("0"), Decimal("0"), Decimal("0"), Decimal("0")
+    )
+    assert vm == Decimal("0.000") and not vm.is_signed()
+    with pytest.raises(ValueError, match="finite"):
+        independent_von_mises_3d(
+            Decimal("NaN"), Decimal("0"), Decimal("0"), Decimal("0"), Decimal("0"), Decimal("0")
+        )
+
+
+def test_sw5_014_b5_fem_lug_conservative_rounding() -> None:
+    lug = compute_simple_lug_oracle_decimal(
+        applied_load_n=Decimal("10000"),
+        width_w_mm=Decimal("20"),
+        pin_dia_d_mm=Decimal("8"),
+        edge_dist_e_mm=Decimal("12"),
+        thickness_t_mm=Decimal("5"),
+        ftu_mpa=Decimal("400"),
+        fty_mpa=Decimal("300"),
+    )
+    assert lug["sigma_net_mpa"] == Decimal("166.6667")
