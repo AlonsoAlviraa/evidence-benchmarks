@@ -97,7 +97,7 @@ RELEASE_TARGET = "v1.0.0-rc1"
 DEFAULT_PRIVATE_VAULT_REPO = "AlonsoAlviraa/evidence-holdout-private"
 EXCLUDED_MODEL_ID = "gemini-4-neon"
 MAX_CP95_UPPER_BOUND = Decimal("0.1000")
-MIN_POWER_N_PER_CATEGORY = 35
+MIN_POWER_N_PER_CATEGORY = 36
 
 FORBIDDEN_COMMERCIAL_TOKENS: tuple[str, ...] = (
     "leo ai",
@@ -352,19 +352,19 @@ def _optional_s39_manifest_specs() -> list[tuple[str, Callable[[], Any], str | N
             export_b5_comp_v2_manifest,
         )
 
-        specs.append(("B5-COMP-v2", lambda: export_b5_comp_v2_manifest(per_category=35), None))
+        specs.append(("B5-COMP-v2", lambda: export_b5_comp_v2_manifest(per_category=36), None))
     except ImportError:
         pass
     try:
         from evidence_benchmarks.suites.b5_fatigue import generate_b5_fatigue_dataset
 
-        specs.append(("B5-FATIGUE", lambda: generate_b5_fatigue_dataset(per_category=35), None))
+        specs.append(("B5-FATIGUE", lambda: generate_b5_fatigue_dataset(per_category=36), None))
     except ImportError:
         pass
     try:
         from evidence_benchmarks.suites.b5_units_nist_fuzzer import generate_b5_units_dataset
 
-        specs.append(("B5-UNITS", lambda: generate_b5_units_dataset(per_category=35), None))
+        specs.append(("B5-UNITS", lambda: generate_b5_units_dataset(per_category=36), None))
     except ImportError:
         pass
     return specs
@@ -376,10 +376,10 @@ def check_manifest_bit_for_bit_reproducibility(
     """RC1-02: Verify bit-for-bit deterministic manifest reproducibility & committed disk parity."""
     root = repo_root.resolve()
     specs: list[tuple[str, Callable[[], Any], str | None]] = [
-        ("B1", lambda: generate_b1_dataset(per_category=35), None),
-        ("B2", lambda: generate_b2_dataset(per_category=35), None),
-        ("B5-ROTOR", lambda: build_b5_rotor_public_manifest(per_category=35), None),
-        ("B5-COMP", lambda: generate_b5_comp_dataset(per_category=35), None),
+        ("B1", lambda: generate_b1_dataset(per_category=36), None),
+        ("B2", lambda: generate_b2_dataset(per_category=36), None),
+        ("B5-ROTOR", lambda: build_b5_rotor_public_manifest(per_category=36), None),
+        ("B5-COMP", lambda: generate_b5_comp_dataset(per_category=36), None),
         (
             "L1-v2-input",
             lambda: export_l1_v2_input_seeded_manifest(per_stratum=36),
@@ -717,13 +717,13 @@ def check_statistical_power_cp95_all_categories(repo_root: Path) -> ReleaseGateC
     """RC1-05: Verify CP95_hi(k=0) <= 0.1000 (n >= 35) across every powered suite category."""
     root = repo_root.resolve()
     powered_generators: list[tuple[str, Sequence[Mapping[str, Any]]]] = [
-        ("B1", generate_b1_dataset(per_category=35)),
-        ("B2", generate_b2_dataset(per_category=35)),
-        ("B5-ROTOR", generate_b5_rotor_powered_dataset(per_category=35)),
-        ("B5-COMP", generate_b5_comp_dataset(per_category=35)),
+        ("B1", generate_b1_dataset(per_category=36)),
+        ("B2", generate_b2_dataset(per_category=36)),
+        ("B5-ROTOR", generate_b5_rotor_powered_dataset(per_category=36)),
+        ("B5-COMP", generate_b5_comp_dataset(per_category=36)),
         ("L1-v2-input", generate_l1_v2_input_seeded_cases(per_stratum=36)),
         ("L3-v2", generate_l3_v2_dataset(per_stratum=36)),
-        ("L4-v2-powered", generate_l4_v2_powered_dataset(per_category=35)),
+        ("L4-v2-powered", generate_l4_v2_powered_dataset(per_category=36)),
     ]
 
     # Include S39 powered suites whenever present in checkout
@@ -732,19 +732,19 @@ def check_statistical_power_cp95_all_categories(repo_root: Path) -> ReleaseGateC
             generate_b5_comp_v2_dataset,
         )
 
-        powered_generators.append(("B5-COMP-v2", generate_b5_comp_v2_dataset(per_category=35)))
+        powered_generators.append(("B5-COMP-v2", generate_b5_comp_v2_dataset(per_category=36)))
     except ImportError:
         pass
     try:
         from evidence_benchmarks.suites.b5_fatigue import generate_b5_fatigue_dataset
 
-        powered_generators.append(("B5-FATIGUE", generate_b5_fatigue_dataset(per_category=35)))
+        powered_generators.append(("B5-FATIGUE", generate_b5_fatigue_dataset(per_category=36)))
     except ImportError:
         pass
     try:
         from evidence_benchmarks.suites.b5_units_nist_fuzzer import generate_b5_units_dataset
 
-        powered_generators.append(("B5-UNITS", generate_b5_units_dataset(per_category=35)))
+        powered_generators.append(("B5-UNITS", generate_b5_units_dataset(per_category=36)))
     except ImportError:
         pass
 

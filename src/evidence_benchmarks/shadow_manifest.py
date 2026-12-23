@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -243,11 +244,12 @@ def seal_shadow_holdout(
             cid = str(c.get("case_id", "")).strip()
             if not cid:
                 raise Oracle002ContaminationError(f"{rel_path}: case missing non-empty case_id")
-            if cid in seen_case_ids:
+            cid_nfc = unicodedata.normalize("NFC", cid)
+            if cid_nfc in seen_case_ids:
                 raise Oracle002ContaminationError(
-                    f"Duplicate shadow holdout case_id across vault: {cid!r}"
+                    f"Duplicate shadow holdout case_id across vault (NFC-equivalent): {cid!r}"
                 )
-            seen_case_ids.add(cid)
+            seen_case_ids.add(cid_nfc)
 
             split = str(c.get("split", ""))
             if split != "shadow_holdout":

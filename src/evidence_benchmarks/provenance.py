@@ -22,10 +22,25 @@ def _reject_floats(obj: Any, path: str = "$") -> None:
             _reject_floats(item, f"{path}[{idx}]")
 
 
+def _sort_jcs_keys(obj: Any) -> Any:
+    """Recursively sort mapping keys by RFC-8785 §3.2.3 UTF-16BE code-unit order."""
+    if isinstance(obj, dict):
+        return {
+            k: _sort_jcs_keys(obj[k])
+            for k in sorted(obj.keys(), key=lambda s: str(s).encode("utf-16-be"))
+        }
+    if isinstance(obj, list):
+        return [_sort_jcs_keys(item) for item in obj]
+    if isinstance(obj, tuple):
+        return [_sort_jcs_keys(item) for item in obj]
+    return obj
+
+
 def canonical_jcs_bytes(payload: Any) -> bytes:
-    """Serialize payload into canonical UTF-8 JSON bytes (sorted keys, compact, zero floats)."""
+    """Serialize payload into canonical UTF-8 JSON bytes (RFC-8785 UTF-16BE keys, zero floats)."""
     _reject_floats(payload)
-    text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    ordered = _sort_jcs_keys(payload)
+    text = json.dumps(ordered, sort_keys=False, separators=(",", ":"), ensure_ascii=False)
     return text.encode("utf-8")
 
 
@@ -44,15 +59,28 @@ def sha256_file(path: Path) -> str:
 
 
 def hash_directory_tree(root: Path) -> dict[str, Any]:
-    """Compute a deterministic freeze digest over all files in a directory tree."""
+    """Compute a deterministic freeze digest over all regular files in a directory tree.
+
+    Rejects symlinked roots, symlinked entries, and any path escaping ``root``.
+    """
+    if root.is_symlink():
+        raise ValueError(f"Symlink root rejected by hash_directory_tree: {root}")
     resolved = root.resolve()
     if not resolved.is_dir():
         raise FileNotFoundError(f"Directory does not exist: {resolved}")
     entries: list[dict[str, str]] = []
     for p in sorted(resolved.rglob("*")):
+        if p.is_symlink():
+            raise ValueError(f"Symlink entry rejected by hash_directory_tree: {p}")
         if p.is_file():
-            rel = p.relative_to(resolved).as_posix()
-            entries.append({"rel_path": rel, "sha256": sha256_file(p)})
+            p_res = p.resolve()
+            try:
+                rel = p_res.relative_to(resolved).as_posix()
+            except ValueError as exc:
+                raise ValueError(
+                    f"Path escapes root directory in hash_directory_tree: {p}"
+                ) from exc
+            entries.append({"rel_path": rel, "sha256": sha256_file(p_res)})
     return {
         "file_count": len(entries),
         "tree_sha256": sha256_jcs(entries),

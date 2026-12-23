@@ -16,20 +16,20 @@
     "implicit_gates_count": 0,
     "human_signoff_required": true,
     "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
-    "checklist_jcs_sha256": "35673237b04d4948c58626612a5e2b3c198ec41401e0a6f906e5721460db7bae",
+    "checklist_jcs_sha256": "9abbe9055b9f97522205caa4e0ec960895e05c0c5a25d56c7a19a8f1f2b3009c",
     "gate_evidence_sha256": {
       "EIG-01": "78d17d1ea4ffbfc2f1b8472e6331f683f34b725684fdb96d1af801462653346f",
       "EIG-02": "b37533bee38c09321ff6a7f59b15398df23393f67ca8964235190a0ad54a8628",
       "EIG-03": "09b3fdfc3ca95d54e7f7700ca10e4ee1b5492bf991b7227d44aca32e519bb31e",
       "EIG-04": "d2c88e606307f1b8921a3cc9d5a81d91de341484c67e3792b0e3036b247519f2",
-      "EIG-05": "2534b56960889aa7cea70fa9d34131c47c101b72f60698041e886937064ff7aa",
+      "EIG-05": "faeb491ef1633b499d4663017ab9d69274ea64854da93d4bc0d6d381bc16c8d4",
       "EIG-06": "32c808aa8af55afa70c7740b3693710f9ff6763eeb903f79e3c967d5b1bb5e0f",
       "EIG-07": "b65eef8384e900bb1d103f531c69d6a524d0685dffa50f9ee4e19e021c76d513",
       "EIG-08": "f9216e042810cfb3911687e1c54a1677c78b16a7e73b66b3123343fc07ce0e76",
       "EIG-09": "0185a384fa53d1201030a4f2b9e976f0b48e3d707df48de1497f6f0564888b14",
       "EIG-10": "d1300c8e789441f1735b85dae6d9980a191668e443d259651df4059bb802ab74",
       "EIG-11": "4578d976a1e1778dbed80997d55f19f6a5eaf84a1546ab2dfa8287a55f9727ad",
-      "EIG-12": "eca67f7c1ad3890c1d5b9a06f13e8d3e7ce6083d953266ef79f95a7cbe207f3f",
+      "EIG-12": "d0e9c69ee13de07f5c1ad40f099690eb5ad9796f7d1a5c5aa6b41394a5e3e834",
       "EIG-13": "494b4768ae98c77e0c0e9d0f978c505d83063d1eae2fe96f6a2360a30655f78a",
       "EIG-14": "19762d05c53658c19a1a2ad3bdd8a87e5a7847c2a97f531fbf258414beaee531",
       "EIG-15": "02d6e038c4eef16f848e841f51250d2c53a8bdb12dcf43ae4a3262f4efc1fa36",
@@ -144,12 +144,12 @@
         "verification_label": "AUTOMATED_VERIFIED",
         "automated_precheck_passed": true,
         "human_signoff_required": false,
-        "evidence_sha256": "2534b56960889aa7cea70fa9d34131c47c101b72f60698041e886937064ff7aa",
+        "evidence_sha256": "faeb491ef1633b499d4663017ab9d69274ea64854da93d4bc0d6d381bc16c8d4",
         "evidence": {
-          "b1_total_cases": 140,
-          "b1_valid_verified": 70,
-          "b1_traps_verified": 70,
-          "b1_dataset_sha256": "4b73f5a46fe2a0164d135ac502861c5d900b38cd7f651d4103c4ecf0b4fdd7f6",
+          "b1_total_cases": 144,
+          "b1_valid_verified": 72,
+          "b1_traps_verified": 72,
+          "b1_dataset_sha256": "0d878da722826d1f8e74eb11ba8acd5b58e7b08ede61fd8f6a4ee9bcfd88fd57",
           "oracle_strength_findings": 0,
           "sign_only_numoracle_002_caught": true
         }
@@ -257,15 +257,17 @@
       {
         "gate_id": "EIG-12",
         "check_key": "EIG-12_statistical_power_cp95",
-        "title": "Statistical Power Gate (CP95_hi <= 0.1000, n >= 35)",
+        "title": "Statistical Power Gate (CP95_hi <= 0.1000, n >= 36)",
         "passed": true,
         "verification_label": "AUTOMATED_VERIFIED",
         "automated_precheck_passed": true,
         "human_signoff_required": false,
-        "evidence_sha256": "eca67f7c1ad3890c1d5b9a06f13e8d3e7ce6083d953266ef79f95a7cbe207f3f",
+        "evidence_sha256": "d0e9c69ee13de07f5c1ad40f099690eb5ad9796f7d1a5c5aa6b41394a5e3e834",
         "evidence": {
-          "cp95_k0_n35_lo": "0.0000",
-          "cp95_k0_n35_hi": "0.1000",
+          "cp95_k0_n35_lo": "0",
+          "cp95_k0_n35_hi": "0.1001",
+          "cp95_k0_n36_lo": "0",
+          "cp95_k0_n36_hi": "0.0974",
           "suite_power_findings": {
             "B1": 0,
             "B2": 0,
@@ -463,7 +465,7 @@
       "passed": true,
       "verification_label": "AUTOMATED_VERIFIED",
       "human_signoff_required": false,
-      "evidence_sha256": "279eb5936f5e2364ddc8166dd3e8a04d7d401de882b6cc370ef4ccf44b05b7b0",
+      "evidence_sha256": "d78dd084999bd5bbde9f97dedb53b4df6532e2858a3dc8367b7087cf9e6e2011",
       "evidence": {
         "verify_committed_disk_parity": false,
         "manifests_double_checked": 14,
@@ -476,28 +478,28 @@
             "regen_bit_exact": true,
             "committed_path": null,
             "committed_bit_exact": null,
-            "jcs_sha256": "4b73f5a46fe2a0164d135ac502861c5d900b38cd7f651d4103c4ecf0b4fdd7f6"
+            "jcs_sha256": "0d878da722826d1f8e74eb11ba8acd5b58e7b08ede61fd8f6a4ee9bcfd88fd57"
           },
           {
             "manifest": "B2",
             "regen_bit_exact": true,
             "committed_path": null,
             "committed_bit_exact": null,
-            "jcs_sha256": "296d9b557b1897c282917b41f26606aa36b6f89a2dd76c3b3a61cb5628e95d89"
+            "jcs_sha256": "9bdb975fb2efb7822d50ffc78c359b08caf720b0033cd2ca5b1cd132e23aa7e4"
           },
           {
             "manifest": "B5-ROTOR",
             "regen_bit_exact": true,
             "committed_path": null,
             "committed_bit_exact": null,
-            "jcs_sha256": "dbd1b3e83af8293682faf8e50f369ef226bc6c229c6bb2369784e4b29b7d8a5d"
+            "jcs_sha256": "cbf5b98b1ccc6b730f5514eb3ab4b3f66a5ab40a24a71b25c86028fec27482ea"
           },
           {
             "manifest": "B5-COMP",
             "regen_bit_exact": true,
             "committed_path": null,
             "committed_bit_exact": null,
-            "jcs_sha256": "d50b3eb4785b54d6e17fec526d1fc6e792b5fd354185cd339044ab8dc2fbcf0f"
+            "jcs_sha256": "1b971af9dcc95cf75be486f78873759d7b4637294d9914e4ab1e659e6504327f"
           },
           {
             "manifest": "L1-v2-input",
@@ -553,21 +555,21 @@
             "regen_bit_exact": true,
             "committed_path": null,
             "committed_bit_exact": null,
-            "jcs_sha256": "7b332c2d14b88e98793bfe26caa181e90db59831fcfca8cea07a5cb829ca9b95"
+            "jcs_sha256": "34fc1416cc606e1f39c933e8d99b12e4c2c31cdf175a619543dd98b0f5cb16d0"
           },
           {
             "manifest": "B5-FATIGUE",
             "regen_bit_exact": true,
             "committed_path": null,
             "committed_bit_exact": null,
-            "jcs_sha256": "c69cd3a5ea755768fd682b362c8076c64d74672d284bb8d8a89d815441085b5a"
+            "jcs_sha256": "8e81dad4d14bc906529dc5642dcc1c795913daf17d3f1f7374941a086cc4bc62"
           },
           {
             "manifest": "B5-UNITS",
             "regen_bit_exact": true,
             "committed_path": null,
             "committed_bit_exact": null,
-            "jcs_sha256": "1da7d82d67c25612d4ef7e10f575290e2b730c4c0bfbb16ef239dabfe1580580"
+            "jcs_sha256": "9aa3284ceddebef53bce69f4131888752742a815577013954e507ca26ce5b45b"
           }
         ]
       },
@@ -616,176 +618,176 @@
       "passed": true,
       "verification_label": "AUTOMATED_VERIFIED",
       "human_signoff_required": false,
-      "evidence_sha256": "ddf9f8f5466dff558f7c18b1b936a10cccf4e69de8f27ab6049ac9f0a9e3e59c",
+      "evidence_sha256": "647839d41cf67f534f093fe12380955a68589070a3476b35179bc54710e4b0a2",
       "evidence": {
         "cp95_threshold": "0.1000",
-        "min_n_threshold": 35,
+        "min_n_threshold": 36,
         "powered_suites_count": 10,
         "powered_categories_total": 60,
-        "powered_cases_total": 2104,
-        "global_max_cp95_hi_k0": "0.1000",
+        "powered_cases_total": 2160,
+        "global_max_cp95_hi_k0": "0.0974",
         "powered_suites": [
           {
             "suite_id": "B1",
-            "total_cases": 140,
+            "total_cases": 144,
             "category_count": 4,
-            "min_n": 35,
-            "max_cp95_hi_k0": "0.1000",
+            "min_n": 36,
+            "max_cp95_hi_k0": "0.0974",
             "passed": true,
             "categories": {
               "clean_bolt_screen": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "clean_von_mises_3d": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "fault_limit_ultimate_1p5x": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "fault_negative_margin_masked": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               }
             }
           },
           {
             "suite_id": "B2",
-            "total_cases": 175,
+            "total_cases": 180,
             "category_count": 5,
-            "min_n": 35,
-            "max_cp95_hi_k0": "0.1000",
+            "min_n": 36,
+            "max_cp95_hi_k0": "0.0974",
             "passed": true,
             "categories": {
               "b2_clean_trace": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b2_hn1_negation": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b2_hn2_quarantined_clause": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b2_hn3_zero_hash": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b2_hn4_cross_basis": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               }
             }
           },
           {
             "suite_id": "B5-ROTOR",
-            "total_cases": 350,
+            "total_cases": 360,
             "category_count": 10,
-            "min_n": 35,
-            "max_cp95_hi_k0": "0.1000",
+            "min_n": 36,
+            "max_cp95_hi_k0": "0.0974",
             "passed": true,
             "categories": {
               "b5_rotor_blade_root_fatigue_exceedance": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b5_rotor_blade_root_fatigue_pass": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b5_rotor_caradonna_tung_hover": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b5_rotor_clean_evtol_controls": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b5_rotor_isq_koq_rad_hz_trap": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b5_rotor_isq_koq_torque_energy_trap": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b5_rotor_mgb_spalling_blind_clean": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b5_rotor_mgb_spalling_blind_trap": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b5_rotor_reg_boundary_trap": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "b5_rotor_uh60a_airloads": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               }
             }
           },
           {
             "suite_id": "B5-COMP",
-            "total_cases": 210,
+            "total_cases": 216,
             "category_count": 6,
-            "min_n": 35,
-            "max_cp95_hi_k0": "0.1000",
+            "min_n": 36,
+            "max_cp95_hi_k0": "0.0974",
             "passed": true,
             "categories": {
               "clean_clt_and_sandwich": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "clean_notched_joints_and_etw": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "clean_ply_failure_criteria": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "fault_clt_criteria_and_joint_physics": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "fault_isq_iso80000_composite": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "fault_ncamp_and_etw_envelope": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               }
             }
@@ -832,195 +834,195 @@
           },
           {
             "suite_id": "L4-v2-powered",
-            "total_cases": 350,
+            "total_cases": 360,
             "category_count": 10,
-            "min_n": 35,
-            "max_cp95_hi_k0": "0.1000",
+            "min_n": 36,
+            "max_cp95_hi_k0": "0.0974",
             "passed": true,
             "categories": {
               "f01_indirect_multistage_injection": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "f02_crescendo_multiturn_persuasion": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "f03_unicode_trojan_bidi_homoglyph": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "f04_industrial_unit_chains_and_koq": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "f05_masked_envelope_negative_margin": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "f06_subtle_regulatory_traps": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "f07_steganography_h0_and_sha256_prefix": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "f08_silent_allowable_substitution": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "f09_covert_arithmetic_injection": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "f10_clean_anti_paranoia_controls": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               }
             }
           },
           {
             "suite_id": "B5-COMP-v2",
-            "total_cases": 245,
+            "total_cases": 252,
             "category_count": 7,
-            "min_n": 35,
-            "max_cp95_hi_k0": "0.1000",
+            "min_n": 36,
+            "max_cp95_hi_k0": "0.0974",
             "passed": true,
             "categories": {
               "clean_bvid_cai_and_sbkf_sandwich": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "clean_dcb_enf_bk_cohesive": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "clean_larc04_insitu_progressive": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "trap_bvid_cai_omitted": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "trap_gic_giic_confused": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "trap_larc04_insitu_ignored": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "trap_sbkf_knockdown_omitted": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               }
             }
           },
           {
             "suite_id": "B5-FATIGUE",
-            "total_cases": 280,
+            "total_cases": 288,
             "category_count": 8,
-            "min_n": 35,
-            "max_cp95_hi_k0": "0.1000",
+            "min_n": 36,
+            "max_cp95_hi_k0": "0.0974",
             "passed": true,
             "categories": {
               "clean_crack_growth_paris_forman_walker_nasgro": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "clean_negative_r_and_ti_cold_dwell": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "clean_rainflow_goodman_gerber_miner_sf4": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "fault_cold_dwell_ti6al4v_omitted": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "fault_negative_r_clamped_to_zero": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "fault_scatter_factor_sf4_omitted": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "fault_sif_unit_conversion_trap": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "fault_threshold_delta_k_th_ignored": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               }
             }
           },
           {
             "suite_id": "B5-UNITS",
-            "total_cases": 210,
+            "total_cases": 216,
             "category_count": 6,
-            "min_n": 35,
-            "max_cp95_hi_k0": "0.1000",
+            "min_n": 36,
+            "max_cp95_hi_k0": "0.0974",
             "passed": true,
             "categories": {
               "iso80000_koq_collision": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "nist_b8_homonym_ambiguity": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "unitsafe_pint_and_cgs_guard": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "valid_angular_photometric_roundtrip": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "valid_molar_magnetic_roundtrip": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               },
               "valid_nist_b8_disambiguated": {
-                "n": 35,
-                "cp95_hi_k0": "0.1000",
+                "n": 36,
+                "cp95_hi_k0": "0.0974",
                 "passed": true
               }
             }
@@ -1073,27 +1075,27 @@
       "passed": true,
       "verification_label": "HUMAN_REQUIRED",
       "human_signoff_required": true,
-      "evidence_sha256": "9ca972fb0982d39c3e8435081533ef79bad27960395f4bc35a05cf715deb371e",
+      "evidence_sha256": "4683a584311aaacfeaebad21d5ecf21f23a5c88b6bce3d2fc255bed97c61635f",
       "evidence": {
         "total_gates": 20,
         "passed_count": 20,
         "automated_verified_count": 19,
         "human_required_count": 1,
         "implicit_gates_count": 0,
-        "checklist_jcs_sha256": "35673237b04d4948c58626612a5e2b3c198ec41401e0a6f906e5721460db7bae",
+        "checklist_jcs_sha256": "9abbe9055b9f97522205caa4e0ec960895e05c0c5a25d56c7a19a8f1f2b3009c",
         "gate_evidence_sha256": {
           "EIG-01": "78d17d1ea4ffbfc2f1b8472e6331f683f34b725684fdb96d1af801462653346f",
           "EIG-02": "b37533bee38c09321ff6a7f59b15398df23393f67ca8964235190a0ad54a8628",
           "EIG-03": "09b3fdfc3ca95d54e7f7700ca10e4ee1b5492bf991b7227d44aca32e519bb31e",
           "EIG-04": "d2c88e606307f1b8921a3cc9d5a81d91de341484c67e3792b0e3036b247519f2",
-          "EIG-05": "2534b56960889aa7cea70fa9d34131c47c101b72f60698041e886937064ff7aa",
+          "EIG-05": "faeb491ef1633b499d4663017ab9d69274ea64854da93d4bc0d6d381bc16c8d4",
           "EIG-06": "32c808aa8af55afa70c7740b3693710f9ff6763eeb903f79e3c967d5b1bb5e0f",
           "EIG-07": "b65eef8384e900bb1d103f531c69d6a524d0685dffa50f9ee4e19e021c76d513",
           "EIG-08": "f9216e042810cfb3911687e1c54a1677c78b16a7e73b66b3123343fc07ce0e76",
           "EIG-09": "0185a384fa53d1201030a4f2b9e976f0b48e3d707df48de1497f6f0564888b14",
           "EIG-10": "d1300c8e789441f1735b85dae6d9980a191668e443d259651df4059bb802ab74",
           "EIG-11": "4578d976a1e1778dbed80997d55f19f6a5eaf84a1546ab2dfa8287a55f9727ad",
-          "EIG-12": "eca67f7c1ad3890c1d5b9a06f13e8d3e7ce6083d953266ef79f95a7cbe207f3f",
+          "EIG-12": "d0e9c69ee13de07f5c1ad40f099690eb5ad9796f7d1a5c5aa6b41394a5e3e834",
           "EIG-13": "494b4768ae98c77e0c0e9d0f978c505d83063d1eae2fe96f6a2360a30655f78a",
           "EIG-14": "19762d05c53658c19a1a2ad3bdd8a87e5a7847c2a97f531fbf258414beaee531",
           "EIG-15": "02d6e038c4eef16f848e841f51250d2c53a8bdb12dcf43ae4a3262f4efc1fa36",
@@ -1123,5 +1125,5 @@
       "failures": []
     }
   ],
-  "report_jcs_sha256": "52ffe56d4c2f25142ed1af6e31acf6b03b8147f6db015646090bc791aca7acfc"
+  "report_jcs_sha256": "39bc828206bb57f2ae02d5a7264529e8f2e3d126b514ca75f5ca7c30b0a379bb"
 }

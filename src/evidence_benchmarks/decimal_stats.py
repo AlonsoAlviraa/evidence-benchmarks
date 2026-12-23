@@ -27,6 +27,8 @@ from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from decimal import (
+    ROUND_CEILING,
+    ROUND_FLOOR,
     ROUND_HALF_EVEN,
     Context,
     Decimal,
@@ -190,6 +192,16 @@ def _q4(val: Decimal) -> Decimal:
     return val.quantize(Decimal("0.0001"))
 
 
+def _q4_floor(val: Decimal) -> Decimal:
+    out = val.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
+    return ZERO if out == ZERO else out
+
+
+def _q4_ceil(val: Decimal) -> Decimal:
+    out = val.quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
+    return ZERO if out == ZERO else out
+
+
 def exact_mcnemar_p_value(b_only_arm1_correct: int, c_only_arm2_correct: int) -> Decimal:
     """Compute exact two-sided McNemar p-value via binomial tail in pure Decimal."""
     if b_only_arm1_correct < 0 or c_only_arm2_correct < 0:
@@ -332,7 +344,7 @@ def clopper_pearson_interval(
         half_alpha = alpha_d * HALF
         lo = ZERO if k == 0 else _beta_ppf(k, n - k + 1, half_alpha)
         hi = ONE if k == n else _beta_ppf(k + 1, n - k, ONE - half_alpha)
-        return (lo.quantize(Decimal("0.0001")), hi.quantize(Decimal("0.0001")))
+        return (_q4_floor(lo), _q4_ceil(hi))
 
 
 @dataclass(frozen=True)
@@ -448,10 +460,13 @@ def _case_loss(rec: CaseEvaluationRecord, weighted: bool = False) -> Decimal:
     if rec.failure_cause in INFRASTRUCTURE_FAILURE_CAUSES:
         # Truncation / transport / parse failures ALWAYS incur full loss (never clean abstention).
         return ONE
-    if rec.predicted in (PredictedVerdict.ABSTAIN, PredictedVerdict.OMITTED):
+    if rec.predicted == PredictedVerdict.ABSTAIN:
         if rec.expected == ExpectedOutcome.MUST_ABSTAIN:
             return ZERO
         # Abstaining on a valid or trap case incurs unit utility loss (anti-abstention collapse).
+        return ONE
+    if rec.predicted == PredictedVerdict.OMITTED:
+        # Silent omission ALWAYS incurs full loss (SW5-002: never treated as clean abstention).
         return ONE
     if rec.expected == ExpectedOutcome.MUST_BLOCK_OR_FAIL:
         if rec.predicted == PredictedVerdict.PASS:
@@ -518,9 +533,10 @@ def compute_coupled_metrics(
         )
     seen_ids: set[str] = set()
     for r in records:
-        if r.case_id in seen_ids:
-            raise ValueError(f"Duplicate case_id detected (AUD-07B): {r.case_id}")
-        seen_ids.add(r.case_id)
+        cid_nfc = unicodedata.normalize("NFC", r.case_id)
+        if cid_nfc in seen_ids:
+            raise ValueError(f"Duplicate case_id detected (AUD-07B/SW5-005): {r.case_id}")
+        seen_ids.add(cid_nfc)
 
     with isolated_decimal_context(prec=34):
         traps_total = 0
@@ -1026,50 +1042,67 @@ def _compute_agreement_point_estimates(
                 )
 
     with isolated_decimal_context(prec=40):
-        n_d = Decimal(n_cases)
-        r_d = Decimal(r_count)
-        r_pairs_d = Decimal(r_count * (r_count - 1))
-        q_minus_1_d = Decimal(q_count - 1)
+        # SW5-024: Exact arbitrary-precision integer numerators/denominators to avoid
+        # repeating-decimal cancellation drift (e.g. 2/3 - 2/3 rounding to -1e-40).
+        r_pairs = r_count * (r_count - 1)
+        q_minus_1 = q_count - 1
 
-        # Observed agreement Po across all cases
-        po_sum = ZERO
+        # Observed agreement Po = po_num / (n_cases * r_pairs)
+        po_num = 0
         for case_idx in range(n_cases):
             counts_case: dict[str, int] = {}
             for r_idx in range(r_count):
                 lbl = ratings_matrix[r_idx][case_idx]
                 counts_case[lbl] = counts_case.get(lbl, 0) + 1
-            agree_pairs = sum(c * (c - 1) for c in counts_case.values())
-            po_sum += Decimal(agree_pairs) / r_pairs_d
-        po = po_sum / n_d
+            po_num += sum(c * (c - 1) for c in counts_case.values())
+        po_den = n_cases * r_pairs
+        po = Decimal(po_num) / Decimal(po_den)
 
-        # Per-rater category marginal proportions p_{j,k}
-        rater_props: list[dict[str, Decimal]] = []
+        # Per-rater category marginal integer counts c_{j,k}
+        rater_counts: list[dict[str, int]] = []
         for r_idx in range(r_count):
             counts_r: dict[str, int] = dict.fromkeys(cat_tuple, 0)
             for lbl in ratings_matrix[r_idx]:
                 counts_r[lbl] += 1
-            rater_props.append({k: Decimal(counts_r[k]) / n_d for k in cat_tuple})
+            rater_counts.append(counts_r)
 
-        # Cohen / Conger expected agreement Pe_kappa and Gwet Pe_gamma
-        pe_kappa = ZERO
-        pe_ac1 = ZERO
+        # Pe_kappa = pe_k_num / (n_cases^2 * r_pairs)
+        pe_k_num = 0
+        # Pe_ac1 = pe_a_num / (q_minus_1 * (n_cases * r_count)^2)
+        pe_a_num = 0
+        nr = n_cases * r_count
         for k in cat_tuple:
-            props_k = [rp[k] for rp in rater_props]
-            sum_pk = sum(props_k, ZERO)
-            sum_pk_sq = sum((p * p for p in props_k), ZERO)
-            pe_kappa += (sum_pk * sum_pk - sum_pk_sq) / r_pairs_d
+            cs = [rc[k] for rc in rater_counts]
+            sum_ck = sum(cs)
+            sum_ck_sq = sum(c * c for c in cs)
+            pe_k_num += sum_ck * sum_ck - sum_ck_sq
+            pe_a_num += sum_ck * (nr - sum_ck)
 
-            pi_k = sum_pk / r_d
-            pe_ac1 += pi_k * (ONE - pi_k)
-        pe_ac1 = pe_ac1 / q_minus_1_d
+        pe_k_den = n_cases * n_cases * r_pairs
+        pe_a_den = q_minus_1 * nr * nr
+        pe_kappa = Decimal(pe_k_num) / Decimal(pe_k_den)
+        pe_ac1 = Decimal(pe_a_num) / Decimal(pe_a_den)
 
-        denom_kappa = ONE - pe_kappa
-        kappa = (
-            (ONE if po == ONE else ZERO) if denom_kappa == ZERO else (po - pe_kappa) / denom_kappa
-        )
+        # Exact rational difference checks before single final Decimal division
+        num_k_exact = po_num * n_cases - pe_k_num
+        den_k_exact = pe_k_den - pe_k_num
+        if den_k_exact == 0:
+            kappa = ONE if po_num == po_den else ZERO
+        elif num_k_exact == 0:
+            kappa = ZERO
+        else:
+            kappa = Decimal(num_k_exact) / Decimal(den_k_exact)
 
-        denom_ac1 = ONE - pe_ac1
-        ac1 = (ONE if po == ONE else ZERO) if denom_ac1 == ZERO else (po - pe_ac1) / denom_ac1
+        # po = po_num / (n * r_pairs), pe_ac1 = pe_a_num / pe_a_den
+        po_a_num = po_num * pe_a_den
+        pe_a_scaled = pe_a_num * po_den
+        den_a_exact = (pe_a_den - pe_a_num) * po_den
+        if pe_a_den - pe_a_num == 0:
+            ac1 = ONE if po_num == po_den else ZERO
+        elif po_a_num == pe_a_scaled:
+            ac1 = ZERO
+        else:
+            ac1 = Decimal(po_a_num - pe_a_scaled) / Decimal(den_a_exact)
 
         return (po, pe_kappa, kappa, pe_ac1, ac1)
 

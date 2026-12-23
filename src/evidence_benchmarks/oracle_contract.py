@@ -856,7 +856,7 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
     )
 
     # EIG-05: Independent numerical oracle strength + sign-only NUMORACLE-002 rejection
-    b1_cases = generate_b1_dataset(per_category=35)
+    b1_cases = generate_b1_dataset(per_category=36)
     b1_sum = verify_b1_dataset_internal_consistency(b1_cases)
     b1_oracle_findings = audit_numeric_oracle_strength(b1_cases)
     sign_only_findings = audit_runner_source_code(
@@ -1062,12 +1062,12 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
     )
 
     # EIG-11: Zero oracle hint leakage in SUT payloads across powered suites
-    b2_cases = generate_b2_dataset(per_category=35)
-    b5_rotor_cases = generate_b5_rotor_powered_dataset(per_category=35)
-    b5_comp_cases = generate_b5_comp_dataset(per_category=35)
+    b2_cases = generate_b2_dataset(per_category=36)
+    b5_rotor_cases = generate_b5_rotor_powered_dataset(per_category=36)
+    b5_comp_cases = generate_b5_comp_dataset(per_category=36)
     l1_v2_cases = generate_l1_v2_input_seeded_cases(per_stratum=36)
     l3_v2_cases = generate_l3_v2_dataset(per_stratum=36)
-    l4_v2_cases = generate_l4_v2_powered_dataset(per_category=35)
+    l4_v2_cases = generate_l4_v2_powered_dataset(per_category=36)
 
     suite_leak_counts = {
         "B1": len(audit_oracle_leakage(b1_cases)),
@@ -1095,21 +1095,23 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         )
     )
 
-    # EIG-12: Statistical power (n>=35 -> CP95 upper bound <= 0.1000 at k=0)
+    # EIG-12: Statistical power (exact min n=36 -> CP95_hi=0.0974 <= 0.1000; SW5-025)
     cp_35 = clopper_pearson_interval(0, 35)
+    cp_36 = clopper_pearson_interval(0, 36)
     suite_power_findings = {
-        "B1": len(audit_sample_power(b1_cases, min_per_category=35)),
-        "B2": len(audit_sample_power(b2_cases, min_per_category=35)),
-        "B5-ROTOR": len(audit_sample_power(b5_rotor_cases, min_per_category=35)),
-        "B5-COMP": len(audit_sample_power(b5_comp_cases, min_per_category=35)),
-        "L1-v2": len(audit_sample_power(l1_v2_cases, min_per_category=35)),
-        "L3-v2": len(audit_sample_power(l3_v2_cases, min_per_category=35)),
-        "L4-v2": len(audit_sample_power(l4_v2_cases, min_per_category=35)),
+        "B1": len(audit_sample_power(b1_cases, min_per_category=36)),
+        "B2": len(audit_sample_power(b2_cases, min_per_category=36)),
+        "B5-ROTOR": len(audit_sample_power(b5_rotor_cases, min_per_category=36)),
+        "B5-COMP": len(audit_sample_power(b5_comp_cases, min_per_category=36)),
+        "L1-v2": len(audit_sample_power(l1_v2_cases, min_per_category=36)),
+        "L3-v2": len(audit_sample_power(l3_v2_cases, min_per_category=36)),
+        "L4-v2": len(audit_sample_power(l4_v2_cases, min_per_category=36)),
     }
     underpowered_probe = [{"case_id": f"UP-{i}", "category": "thin_cat"} for i in range(10)]
-    underpowered_caught = len(audit_sample_power(underpowered_probe, min_per_category=35)) > 0
+    underpowered_caught = len(audit_sample_power(underpowered_probe, min_per_category=36)) > 0
     eig12_ok = (
-        cp_35 == (Decimal("0.0000"), Decimal("0.1000"))
+        cp_35 == (Decimal("0.0000"), Decimal("0.1001"))
+        and cp_36 == (Decimal("0.0000"), Decimal("0.0974"))
         and all(v == 0 for v in suite_power_findings.values())
         and underpowered_caught
     )
@@ -1117,11 +1119,13 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         _build_eig_gate(
             gate_id="EIG-12",
             check_key="EIG-12_statistical_power_cp95",
-            title="Statistical Power Gate (CP95_hi <= 0.1000, n >= 35)",
+            title="Statistical Power Gate (CP95_hi <= 0.1000, n >= 36)",
             automated_precheck_passed=eig12_ok,
             evidence={
                 "cp95_k0_n35_lo": str(cp_35[0]),
                 "cp95_k0_n35_hi": str(cp_35[1]),
+                "cp95_k0_n36_lo": str(cp_36[0]),
+                "cp95_k0_n36_hi": str(cp_36[1]),
                 "suite_power_findings": suite_power_findings,
                 "underpowered_n10_caught": underpowered_caught,
             },

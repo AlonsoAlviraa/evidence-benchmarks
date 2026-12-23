@@ -558,7 +558,7 @@ def test_full_b5_units_suite_meta_audit_and_jcs_serialization() -> None:
     assert len(S37_NIST_B8_DISAGREEMENT_CATALOG) == 4
     assert len(BLOCKED_UNIT_TOKENS) >= 24
 
-    report = run_b5_units_nist_fuzzer_suite(per_category=35)
+    report = run_b5_units_nist_fuzzer_suite(per_category=36)
     assert report.compliance_notice == COMPLIANCE_NOTICE
     assert report.audit_passed is True
     assert report.audit_critical_count == 0
@@ -568,8 +568,8 @@ def test_full_b5_units_suite_meta_audit_and_jcs_serialization() -> None:
     assert report.s37_koq_pairs_total == 6
     assert report.extended_koq_pairs_blocked == report.extended_koq_pairs_total
     assert report.category_count == 6
-    assert report.total_powered_cases == 210
-    assert report.clean_control_cases == 105
+    assert report.total_powered_cases == 216
+    assert report.clean_control_cases == 108
 
     # Verify RFC-8785 JCS zero-float JSON serialization on report and dataset
     rep_dict = report.to_dict()
@@ -577,6 +577,6 @@ def test_full_b5_units_suite_meta_audit_and_jcs_serialization() -> None:
     parsed = json.loads(raw_bytes.decode("utf-8"))
     assert parsed["compliance_notice"] == COMPLIANCE_NOTICE
 
-    dataset = generate_b5_units_dataset(per_category=35)
-    assert len(dataset) == 210
+    dataset = generate_b5_units_dataset(per_category=36)
+    assert len(dataset) == 216
     canonical_jcs_bytes(dataset)

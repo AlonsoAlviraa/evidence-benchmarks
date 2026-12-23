@@ -228,10 +228,17 @@ def test_rc1_05_statistical_power_cp95_and_underpowered_rejection(
     chk = next(c for c in rc1_gen_report.checks if c.check_id == "RC1-05")
     assert chk.passed is True, chk.failures
     assert chk.evidence["cp95_threshold"] == "0.1000"
-    assert chk.evidence["min_n_threshold"] == 35
+    assert chk.evidence["min_n_threshold"] == 36
     assert chk.evidence["powered_suites_count"] >= 7
     assert chk.evidence["powered_categories_total"] >= 39
-    assert chk.evidence["global_max_cp95_hi_k0"] == "0.1000"
+    assert chk.evidence["global_max_cp95_hi_k0"] == "0.0974"
+
+    # Negative test: n=35 exact CP95_hi=0.10003244... -> 0.1001 > 0.1000 must fail (SW5-025)
+    n35_cases = [{"category": "cat_n35"} for _ in range(35)]
+    sum35, errs35 = _summarize_suite_power("UNDERPOWERED_N35", n35_cases)
+    assert sum35["passed"] is False
+    assert sum35["min_n"] == 35
+    assert len(errs35) == 1
 
     # Negative test: n=10 underpowered category must fail CP95 <= 0.1000
     underpowered_cases = [{"category": "cat_small"} for _ in range(10)]

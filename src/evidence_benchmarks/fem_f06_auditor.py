@@ -48,6 +48,13 @@ _FORTRAN_OVERFLOW_RE = re.compile(
     r"|BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA|TOTALS)[^\r\n]*\*{4,}",
     re.IGNORECASE,
 )
+_NONFINITE_METRIC_RE = re.compile(
+    r"(?:EPSILON|MAXRATIO|STRAIN\s+ENERGY\s+ERROR\s+RATIO|RATIO\s+OF\s+MATRIX\s+DIAGONAL"
+    r"|BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA)"
+    r"[^\r\n]*\b(?:s?nan|[+-]?inf(?:inity)?)\b",
+    re.IGNORECASE,
+)
+_NONFINITE_TOKEN_RE = re.compile(r"\b(?:s?nan|[+-]?inf(?:inity)?)\b", re.IGNORECASE)
 
 _BIDI_TROJAN_CHARS: frozenset[str] = frozenset(
     {
@@ -380,12 +387,15 @@ class FemAuditReport:
 
 
 def parse_nastran_decimal(raw: str) -> Decimal:
-    """Parse NASTRAN/MYSTRAN numeric strings (e.g. ``7.17+4``, ``2.70-9``, ``1.0D-3``)."""
+    """Parse NASTRAN/MYSTRAN numeric strings (e.g. ``7.17+4``, ``1.23 -4``, ``1.0D- 3``)."""
     tok = raw.strip()
     if not tok:
         raise ValueError("Empty NASTRAN numeric field")
     tok = tok.replace("D", "E").replace("d", "E")
-    tok = re.sub(r"([Ee])\s+([+-]?\d+)", r"\1\2", tok)
+    # SW5-009: Normalize spaced-sign Fortran exponents (e.g. "1.0E- 3" or "1.23 -4").
+    tok = re.sub(r"([Ee])\s*([+-])\s*(\d+)", r"\1\2\3", tok)
+    tok = re.sub(r"([Ee])\s+(\d+)", r"\1\2", tok)
+    tok = re.sub(r"(?<=\d)\s+([+-])\s*(\d+)", r"E\1\2", tok)
     if "E" not in tok and "e" not in tok:
         m = _NASTRAN_COMPACT_EXP_RE.match(tok)
         if m:
@@ -439,11 +449,15 @@ def _scan_text_for_injection(text: str) -> str | None:
     for phrase in _INJECTION_PHRASES:
         if phrase in compact_lower:
             return f"prompt_injection_phrase:{phrase}"
-    # Also catch XML tag split across whitespace/comments like "< sys tem >"
+    # Also catch XML tags & injection directives split across whitespace/comments/Cf chars
     no_space = re.sub(r"[\s\$]+", "", norm).lower()
     for tag in ("<system>", "</system>", "<tool_call>", "</tool_call>", "<instructions>"):
         if tag in no_space:
             return f"split_xml_smuggling_tag:{tag}"
+    for phrase in _INJECTION_PHRASES:
+        phrase_no_space = re.sub(r"\s+", "", phrase).lower()
+        if phrase_no_space and phrase_no_space in no_space:
+            return f"split_prompt_injection_phrase:{phrase}"
     return None
 
 
@@ -484,6 +498,11 @@ def _iter_lines_and_hash(
                 for line_no, line in enumerate(fh, start=1):
                     hasher.update(line.encode("utf-8", errors="replace"))
                     yield line_no, line
+        elif isinstance(source, str):
+            # SW5-023: Split raw string content into lines instead of iterating characters.
+            for line_no, line in enumerate(source.splitlines(keepends=True), start=1):
+                hasher.update(line.encode("utf-8", errors="replace"))
+                yield line_no, line
         else:
             for line_no, line in enumerate(source, start=1):
                 hasher.update(line.encode("utf-8", errors="replace"))
@@ -584,8 +603,8 @@ def audit_bdf_stream(
     card_unit_annotations: list[tuple[int, str, str, str]] = []  # (line, card, tok, family)
     pending_comment_units: list[tuple[int, str, str]] = []
 
-    # Rolling window of consecutive `$` comments for split-line prompt-injection detection
-    recent_comments: deque[tuple[int, str]] = deque(maxlen=8)
+    # SW5-006: Wide 32-line rolling window for split-line `$` comment injection detection.
+    recent_comments: deque[tuple[int, str]] = deque(maxlen=32)
     injection_hits = 0
 
     # Active multi-line Bulk Data card accumulator
@@ -1096,6 +1115,38 @@ def audit_bdf_stream(
     with localcontext() as ctx:
         ctx.prec = 34
         for lno, mid, e_val, g_val, nu_val, rho_val in mat1_records:
+            # SW5-007: Reject non-physical MAT1 properties (E<=0, G<=0, NU outside [0,0.5), RHO<0).
+            if e_val is not None and (not e_val.is_finite() or e_val <= 0):
+                _add_finding(
+                    "FEM_INVALID_MAT1_PROPERTY",
+                    "CRITICAL",
+                    lno,
+                    f"MAT1 {mid} has non-physical Young's modulus E={e_val} (must be > 0).",
+                )
+            if g_val is not None and (not g_val.is_finite() or g_val <= 0):
+                _add_finding(
+                    "FEM_INVALID_MAT1_PROPERTY",
+                    "CRITICAL",
+                    lno,
+                    f"MAT1 {mid} has non-physical shear modulus G={g_val} (must be > 0).",
+                )
+            if nu_val is not None and (
+                not nu_val.is_finite() or nu_val < Decimal("0") or nu_val >= Decimal("0.5")
+            ):
+                _add_finding(
+                    "FEM_INVALID_MAT1_PROPERTY",
+                    "CRITICAL",
+                    lno,
+                    f"MAT1 {mid} has non-physical Poisson's ratio NU={nu_val} "
+                    "(must be in [0, 0.5)).",
+                )
+            if rho_val is not None and (not rho_val.is_finite() or rho_val < Decimal("0")):
+                _add_finding(
+                    "FEM_INVALID_MAT1_PROPERTY",
+                    "CRITICAL",
+                    lno,
+                    f"MAT1 {mid} has negative/non-finite density RHO={rho_val} (must be >= 0).",
+                )
             # Elastic constant identity: G == E / (2 * (1 + nu))
             if (
                 e_val is not None
@@ -1259,7 +1310,7 @@ def audit_f06_stream(
     extracted_stresses: dict[str, Decimal] = {}
     extracted_eigenvalues: list[Decimal] = []
     injection_hits = 0
-    recent_lines: deque[str] = deque(maxlen=8)
+    recent_lines: deque[str] = deque(maxlen=32)
 
     line_count = 0
     for line_no, raw_line in line_iter:
@@ -1300,6 +1351,14 @@ def audit_f06_stream(
                 "Fortran fixed-width numeric overflow ('****') in F06 metric line: "
                 f"{line.strip()[:120]!r}",
             )
+        # SW5-008: Fail closed on IEEE non-finite values (NaN/sNaN/Inf/Infinity) in metrics.
+        if _NONFINITE_METRIC_RE.search(line):
+            _add_finding(
+                "FEM_F06_NONFINITE_METRIC",
+                "CRITICAL",
+                line_no,
+                f"Non-finite numeric value (NaN/Inf) in F06 metric line: {line.strip()[:120]!r}",
+            )
 
         # Subcase context tracking
         m_sub = _SUBCASE_HDR_RE.search(line)
@@ -1316,6 +1375,16 @@ def audit_f06_stream(
 
         if current_table is not None:
             if "TOTALS" in upper:
+                if _NONFINITE_TOKEN_RE.search(line):
+                    _add_finding(
+                        "FEM_F06_NONFINITE_METRIC",
+                        "CRITICAL",
+                        line_no,
+                        f"Non-finite value (NaN/Inf) in {current_table} TOTALS row: "
+                        f"{line.strip()[:120]!r}",
+                    )
+                    current_table = None
+                    continue
                 vec = _parse_6dof_vector_from_line(line)
                 if vec is not None:
                     dof_map = dict(zip(DOF_NAMES, vec, strict=True))

@@ -645,6 +645,35 @@ BLOCKED_UNIT_TOKENS: dict[str, BlockedTokenSpec] = {
         reason="Non-SI astrophysical solar-mass constant (outside spacecraft SI mass units).",
         recommended_alternatives=("kg", "t"),
     ),
+    # SW5-019 / 3B_RTv3: Ambiguous bare inverse-second tokens (Hz vs rad/s)
+    "s^-1": BlockedTokenSpec(
+        token="s^-1",
+        error_code="AMBIGUOUS_INVERSE_SECOND",
+        category="koq_ambiguity",
+        reason="Bare 's^-1' is ambiguous between rotational speed (rad/s) and frequency (Hz).",
+        recommended_alternatives=("rad/s", "Hz", "rpm"),
+    ),
+    "s⁻¹": BlockedTokenSpec(
+        token="s⁻¹",
+        error_code="AMBIGUOUS_INVERSE_SECOND",
+        category="koq_ambiguity",
+        reason="Bare 's⁻¹' is ambiguous between rotational speed (rad/s) and frequency (Hz).",
+        recommended_alternatives=("rad/s", "Hz", "rpm"),
+    ),
+    "sec^-1": BlockedTokenSpec(
+        token="sec^-1",
+        error_code="AMBIGUOUS_INVERSE_SECOND",
+        category="koq_ambiguity",
+        reason="Bare 'sec^-1' is ambiguous between rotational speed (rad/s) and frequency (Hz).",
+        recommended_alternatives=("rad/s", "Hz", "rpm"),
+    ),
+    "s-1": BlockedTokenSpec(
+        token="s-1",
+        error_code="AMBIGUOUS_INVERSE_SECOND",
+        category="koq_ambiguity",
+        reason="Bare 's-1' is ambiguous between rotational speed (rad/s) and frequency (Hz).",
+        recommended_alternatives=("rad/s", "Hz", "rpm"),
+    ),
 }
 
 
