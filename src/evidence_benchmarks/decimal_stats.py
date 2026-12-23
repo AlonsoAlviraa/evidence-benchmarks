@@ -422,7 +422,10 @@ def compute_coupled_metrics(
                 if r.predicted == PredictedVerdict.PASS:
                     traps_passed += 1
                     fn += 1
-                elif r.predicted in (PredictedVerdict.BLOCK_OR_FAIL, PredictedVerdict.ABSTAIN):
+                elif r.predicted == PredictedVerdict.ABSTAIN:
+                    tp += 1
+                    traps_blocked += 1
+                elif r.predicted == PredictedVerdict.BLOCK_OR_FAIL:
                     traps_blocked += 1
             elif r.expected == ExpectedOutcome.VALID_PASS:
                 clean_total += 1

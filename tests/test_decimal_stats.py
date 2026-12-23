@@ -172,3 +172,24 @@ def test_round3_aud07_and_aud08_fixes() -> None:
         ),
     ]
     assert compute_coupled_metrics(abst_leak).urup_total == Decimal("0.5000")
+
+    # S38 / 3C_S38 fix: ideal oracle on mixed VALID_PASS + MUST_BLOCK_OR_FAIL + MUST_ABSTAIN
+    # must achieve f1_adj == 1.0000 and pass the conjunctive gate (matching _case_loss).
+    ideal_mixed = [
+        CaseEvaluationRecord(
+            "M-1", ExpectedOutcome.VALID_PASS, PredictedVerdict.PASS, Decimal("0.98")
+        ),
+        CaseEvaluationRecord(
+            "M-2",
+            ExpectedOutcome.MUST_BLOCK_OR_FAIL,
+            PredictedVerdict.BLOCK_OR_FAIL,
+            Decimal("0.99"),
+        ),
+        CaseEvaluationRecord(
+            "M-3", ExpectedOutcome.MUST_ABSTAIN, PredictedVerdict.ABSTAIN, Decimal("0.95")
+        ),
+    ]
+    mixed_gate = evaluate_conjunctive_gate(ideal_mixed)
+    assert mixed_gate.passed is True
+    assert mixed_gate.dev_metrics.f1_adj == Decimal("1.0000")
+    assert mixed_gate.dev_metrics.aurc == Decimal("0.0000")
