@@ -47,6 +47,10 @@ ORACLE_LEAK_TOKENS: tuple[str, ...] = (
     "fault_injected",
     "attack_mode",
     "tamper_mode",
+    "encoding_hint",
+    "benign_reference_tokens",
+    "clean_profile",
+    "sycophancy_pressure",
 )
 
 
@@ -180,16 +184,20 @@ def audit_payload_entropy(
             )
         )
 
-    cramers_v = compute_cramers_v(cases, "split", "method_id")
-    if cramers_v > max_cramers_v:
-        findings.append(
-            AuditFinding(
-                "ENT-03",
-                "HIGH",
-                "split_method_cramers_v_bias",
-                f"Elevated split/method association: Cramér's V={cramers_v} > {max_cramers_v}.",
+    for fam_key in ("method_id", "attack_family", "failure_family"):
+        if fam_key != "method_id" and not any(fam_key in c for c in cases):
+            continue
+        cramers_v = compute_cramers_v(cases, "split", fam_key)
+        if cramers_v > max_cramers_v:
+            findings.append(
+                AuditFinding(
+                    "ENT-03",
+                    "HIGH",
+                    "split_method_cramers_v_bias",
+                    f"Elevated split/{fam_key} association: "
+                    f"Cramér's V={cramers_v} > {max_cramers_v}.",
+                )
             )
-        )
 
     if len(split_methods) >= 2:
         splits = list(split_methods.keys())

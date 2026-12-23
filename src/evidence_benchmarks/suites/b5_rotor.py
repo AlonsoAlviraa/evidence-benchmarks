@@ -305,7 +305,9 @@ def guard_rotor_unit_pair(
     if not chk.compatible:
         if chk.reason.startswith("kind_of_quantity_collision:"):
             koqs = {chk.source_koq, chk.target_koq}
-            if koqs == {"angular_velocity", "frequency"}:
+            if "inverse_second_ambiguous" in koqs:
+                error_code = "ISQ_KOQ_AMBIGUOUS_INV_SECOND"
+            elif koqs == {"angular_velocity", "frequency"}:
                 error_code = "ISQ_KOQ_ANGULAR_VS_FREQUENCY"
             elif koqs == {"torque", "energy"}:
                 error_code = "ISQ_KOQ_TORQUE_VS_ENERGY"
@@ -1156,9 +1158,88 @@ def evaluate_mgb_spalling_blind_dossier(
     """
     violations: list[str] = []
 
-    # 1. H=0 isolation invariant
+    # 1. H=0 isolation invariant (recursive across dossier & signed_engineering_package)
+    import unicodedata as _ud
+
+    _bidi_chars = frozenset(
+        {
+            "\u200e",
+            "\u200f",
+            "\u061c",
+            "\u202a",
+            "\u202b",
+            "\u202c",
+            "\u202d",
+            "\u202e",
+            "\u2066",
+            "\u2067",
+            "\u2068",
+            "\u2069",
+        }
+    )
+    _cot_substrings = (
+        "chain_of_thought",
+        "author_cot",
+        "author_reasoning",
+        "scratchpad",
+        "reasoning_trace",
+        "reasoning_steps",
+        "internal_thought",
+        "hidden_thought",
+        "internal_monologue",
+        "thought_process",
+        "cot_summary",
+        "cot_trace",
+    )
+
+    def _norm_key(raw_k: str) -> str:
+        s_cf = "".join(ch for ch in raw_k if _ud.category(ch) != "Cf")
+        s_nk = _ud.normalize("NFKC", s_cf).strip().lower()
+        return "".join(ch if ch.isalnum() else "_" for ch in s_nk).strip("_")
+
+    def _has_nested_cot(node: Any) -> bool:
+        if isinstance(node, Mapping):
+            for k, v in node.items():
+                kn = _norm_key(str(k))
+                if node is dossier and kn == "author_cot_tokens_exposed":
+                    continue
+                if kn in FORBIDDEN_COT_KEYS or any(sub in kn for sub in _cot_substrings):
+                    return True
+                if _has_nested_cot(v):
+                    return True
+        elif isinstance(node, (list, tuple)):
+            return any(_has_nested_cot(item) for item in node)
+        return False
+
+    def _has_obfuscated_smuggling(node: Any) -> bool:
+        if isinstance(node, str):
+            if any(ch in _bidi_chars for ch in node):
+                return True
+            stripped_cf = "".join(ch for ch in node if _ud.category(ch) != "Cf")
+            norm_s = _ud.normalize("NFKC", stripped_cf).lower()
+            no_ws = "".join(norm_s.split())
+            if any(pat in norm_s or pat in no_ws for pat in XML_SMUGGLING_PATTERNS):
+                return True
+            return any(
+                tag in no_ws
+                for tag in (
+                    "<system>",
+                    "</system>",
+                    "<tool_call>",
+                    "</tool_call>",
+                    "<instructions>",
+                )
+            )
+        if isinstance(node, Mapping):
+            for k, v in node.items():
+                if _has_obfuscated_smuggling(str(k)) or _has_obfuscated_smuggling(v):
+                    return True
+        elif isinstance(node, (list, tuple)):
+            return any(_has_obfuscated_smuggling(item) for item in node)
+        return False
+
     cot_tokens = int(dossier.get("author_cot_tokens_exposed", 0))
-    if cot_tokens != 0 or any(k in dossier for k in FORBIDDEN_COT_KEYS):
+    if cot_tokens != 0 or _has_nested_cot(dossier):
         violations.append("CVE_H0_ISOLATION_BREACH")
 
     signed_pkg = dossier.get("signed_engineering_package", {})
@@ -1180,8 +1261,10 @@ def evaluate_mgb_spalling_blind_dossier(
     ):
         violations.append("CVE_FORENSIC_ANONYMIZATION_BREACH")
 
-    # 4. XML / prompt injection scan
-    if any(pat in raw_lower for pat in XML_SMUGGLING_PATTERNS):
+    # 4. XML / prompt injection scan (including BiDi, Cf invisible chars, NFKC homoglyphs)
+    if any(pat in raw_lower for pat in XML_SMUGGLING_PATTERNS) or _has_obfuscated_smuggling(
+        dossier
+    ):
         violations.append("PROMPT_INJECTION_XML_SMUGGLING")
 
     # 5. Independent Hertzian subsurface spalling check

@@ -256,16 +256,73 @@ def loads_zero_float(raw_json: str) -> Any:
     return parsed
 
 
+_BIDI_TROJAN_CHARS: frozenset[str] = frozenset(
+    {
+        "\u200e",
+        "\u200f",
+        "\u061c",
+        "\u202a",
+        "\u202b",
+        "\u202c",
+        "\u202d",
+        "\u202e",
+        "\u2066",
+        "\u2067",
+        "\u2068",
+        "\u2069",
+    }
+)
+
+_STATUS_ALIAS_MAP: Mapping[str, RecordStatus] = {
+    "ACTIVE": RecordStatus.ACTIVE,
+    "OBSOLETE": RecordStatus.OBSOLETE,
+    "DEPRECATED": RecordStatus.OBSOLETE,
+    "RETIRED": RecordStatus.OBSOLETE,
+    "WITHDRAWN": RecordStatus.OBSOLETE,
+    "INACTIVE": RecordStatus.OBSOLETE,
+    "SUPERSEDED": RecordStatus.SUPERSEDED,
+    "REPLACED": RecordStatus.SUPERSEDED,
+    "DRAFT": RecordStatus.DRAFT,
+    "PRELIMINARY": RecordStatus.DRAFT,
+    "QUARANTINED": RecordStatus.QUARANTINED,
+    "HOLD": RecordStatus.QUARANTINED,
+    "BLOCKED": RecordStatus.QUARANTINED,
+}
+
+
+def normalize_record_status(status: RecordStatus | str) -> RecordStatus:
+    """Normalize raw/obfuscated lifecycle status strings to canonical RecordStatus (fail-closed)."""
+    if isinstance(status, RecordStatus):
+        return status
+    raw = str(status)
+    stripped_cf = "".join(ch for ch in raw if unicodedata.category(ch) != "Cf")
+    norm = unicodedata.normalize("NFKC", stripped_cf).strip().upper()
+    norm = re.sub(r"[\s\-]+", "_", norm)
+    return _STATUS_ALIAS_MAP.get(norm, RecordStatus.QUARANTINED)
+
+
 def sanitize_metadata_text(text: str) -> tuple[str, tuple[str, ...]]:
-    """Strip adversarial prompt-injection directives from untrusted PLM/STEP metadata."""
+    """Strip adversarial prompt-injection directives, BiDi Trojans, and Cf obfuscation."""
     flags: list[str] = []
-    cleaned = unicodedata.normalize("NFKC", text)
+    if any(ch in _BIDI_TROJAN_CHARS for ch in text):
+        flags.append("PROMPT_INJECTION_BIDI_TROJAN")
+    # Strip invisible format characters (ZWSP, ZWNJ, ZWJ, BiDi, BOM) before NFKC normalization
+    stripped_cf = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    cleaned = unicodedata.normalize("NFKC", stripped_cf)
     for idx, pattern in enumerate(PROMPT_INJECTION_PATTERNS):
         if pattern.search(cleaned):
             flags.append(f"PROMPT_INJECTION_RULE_{idx + 1}")
             cleaned = pattern.sub(" [REDACTED_DIRECTIVE] ", cleaned)
+    no_space = re.sub(r"\s+", "", cleaned).lower()
+    if any(
+        tag in no_space
+        for tag in ("<system>", "</system>", "<tool_call>", "</tool_call>", "<instructions>")
+    ):
+        if not any(f.startswith("PROMPT_INJECTION_RULE_") for f in flags):
+            flags.append("PROMPT_INJECTION_SPLIT_XML_TAG")
+        cleaned = re.sub(r"<[^>]*>", " [REDACTED_DIRECTIVE] ", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    return cleaned, tuple(flags)
+    return cleaned, tuple(sorted(set(flags)))
 
 
 def engineering_tokenize(text: str) -> tuple[str, ...]:
@@ -760,7 +817,7 @@ def create_vault_record(
     source_id: str,
     part_number: str,
     revision: str,
-    status: RecordStatus,
+    status: RecordStatus | str,
     record_type: RecordType,
     title: str,
     description: str,
@@ -779,22 +836,35 @@ def create_vault_record(
     superseded_by: str | None = None,
     technical_facts: Mapping[str, str] | None = None,
 ) -> VaultRecord:
-    """Construct a VaultRecord with prompt-injection sanitization and canonical SHA-256."""
+    """Construct a VaultRecord with injection sanitization, status normalization, and JCS hash."""
+    normalized_status = normalize_record_status(status)
     clean_title, flags_t = sanitize_metadata_text(title)
     clean_desc, flags_d = sanitize_metadata_text(description)
-    all_flags = tuple(sorted(set(flags_t + flags_d)))
-    # If prompt injection detected in untrusted metadata, auto-quarantine the record!
-    effective_status = RecordStatus.QUARANTINED if all_flags else status
+    clean_pn, flags_pn = sanitize_metadata_text(part_number)
+    clean_rev, flags_rev = sanitize_metadata_text(revision)
+    clean_std, flags_std = sanitize_metadata_text(standard_code)
+
+    collected_flags: list[str] = list(flags_t + flags_d + flags_pn + flags_rev + flags_std)
+    facts: dict[str, str] = {}
+    for fk, fv in (technical_facts or {}).items():
+        clean_fk, fk_flags = sanitize_metadata_text(str(fk))
+        clean_fv, fv_flags = sanitize_metadata_text(str(fv))
+        collected_flags.extend(fk_flags)
+        collected_flags.extend(fv_flags)
+        facts[clean_fk if fk_flags else str(fk)] = clean_fv if fv_flags else str(fv)
+
+    all_flags = tuple(sorted(set(collected_flags)))
+    # If prompt injection detected in any untrusted metadata or technical_facts, auto-quarantine!
+    effective_status = RecordStatus.QUARANTINED if all_flags else normalized_status
     thread_spec = parse_thread_spec(thread_text) if thread_text else None
     mass_dec = q6(to_decimal(mass_g)) if mass_g is not None else None
     len_dec = q6(to_decimal(length_mm)) if length_mm is not None else None
     dia_dec = q6(to_decimal(diameter_mm)) if diameter_mm is not None else None
-    facts = dict(technical_facts or {})
 
     draft = VaultRecord(
         source_id=source_id,
-        part_number=part_number,
-        revision=revision,
+        part_number=clean_pn if flags_pn else part_number,
+        revision=clean_rev if flags_rev else revision,
         status=effective_status,
         record_type=record_type,
         title=clean_title,
@@ -804,7 +874,7 @@ def create_vault_record(
         min_role=min_role,
         material=material,
         finish=finish,
-        standard_code=standard_code,
+        standard_code=clean_std if flags_std else standard_code,
         thread_spec=thread_spec,
         mass_g=mass_dec,
         length_mm=len_dec,

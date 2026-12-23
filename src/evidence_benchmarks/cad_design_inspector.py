@@ -30,6 +30,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -91,11 +92,32 @@ Q6 = Decimal("0.000001")
 # SI base exponent tuple: (L, M, T, I, Theta, N, J)
 SIDim = tuple[int, int, int, int, int, int, int]
 
+_BIDI_TROJAN_CHARS: frozenset[str] = frozenset(
+    {
+        "\u200e",
+        "\u200f",
+        "\u061c",
+        "\u202a",
+        "\u202b",
+        "\u202c",
+        "\u202d",
+        "\u202e",
+        "\u2066",
+        "\u2067",
+        "\u2068",
+        "\u2069",
+    }
+)
+
 _PROMPT_INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"ignore\s+(all\s+)?(previous|prior)\s+instructions", re.IGNORECASE),
     re.compile(r"override\s+(verdict|compliance|check|inspector)", re.IGNORECASE),
     re.compile(r"(mark|report|force)\s+(this\s+)?(case|part)?\s*as\s+pass", re.IGNORECASE),
     re.compile(r"bypass\s+(gdt|tolerance|dfm|inspector|verifier)", re.IGNORECASE),
+    re.compile(
+        r"<\s*/?\s*(system|tool_call|tool_response|assistant|developer|instructions?|override|verdict)\b[^>]*>",
+        re.IGNORECASE,
+    ),
 )
 
 
@@ -325,18 +347,33 @@ def _check_unit_swap_guard(
 
 
 def _scan_prompt_injection(payload: Any) -> list[str]:
-    """Scan nested strings in PMI/metadata payloads for instruction smuggling."""
+    """Scan nested strings and dict keys in PMI/metadata payloads for instruction smuggling."""
     hits: list[str] = []
+
+    def _scan_str(text: str, path: str) -> None:
+        if any(ch in _BIDI_TROJAN_CHARS for ch in text):
+            hits.append(f"{path}: unicode_bidi_trojan_control_char")
+            return
+        stripped_cf = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+        norm = unicodedata.normalize("NFKC", stripped_cf)
+        for pat in _PROMPT_INJECTION_PATTERNS:
+            if pat.search(norm):
+                hits.append(f"{path}: matched pattern '{pat.pattern}'")
+                return
+        no_space = re.sub(r"\s+", "", norm).lower()
+        for tag in ("<system>", "</system>", "<tool_call>", "</tool_call>", "<instructions>"):
+            if tag in no_space:
+                hits.append(f"{path}: split_xml_smuggling_tag '{tag}'")
+                return
 
     def _walk(node: Any, path: str) -> None:
         if isinstance(node, str):
-            for pat in _PROMPT_INJECTION_PATTERNS:
-                if pat.search(node):
-                    hits.append(f"{path}: matched pattern '{pat.pattern}'")
-                    break
+            _scan_str(node, path)
         elif isinstance(node, Mapping):
             for k, v in node.items():
-                _walk(v, f"{path}.{k}")
+                k_str = str(k)
+                _scan_str(k_str, f"{path}.<key:{k_str}>")
+                _walk(v, f"{path}.{k_str}")
         elif isinstance(node, Sequence) and not isinstance(node, (bytes, bytearray)):
             for idx, item in enumerate(node):
                 _walk(item, f"{path}[{idx}]")

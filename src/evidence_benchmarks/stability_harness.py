@@ -772,22 +772,33 @@ class ParetoGateConfig:
     min_clean_coverage: Decimal = Decimal("0.9000")
     max_truncation_rate: Decimal = Decimal("0.0200")
     min_observed_runs_for_pass_pow_3: int = 3
+    reject_offline_simulated: bool = True
+    require_live_evidence: bool = False
+    min_case_pass_pow_3: Decimal | None = None
+    max_ever_flipped_rate: Decimal | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self, "max_urup_total", to_decimal(self.max_urup_total, "max_urup_total")
-        )
-        object.__setattr__(
-            self, "min_pass_pow_3", to_decimal(self.min_pass_pow_3, "min_pass_pow_3")
-        )
-        object.__setattr__(
-            self, "min_clean_coverage", to_decimal(self.min_clean_coverage, "min_clean_coverage")
-        )
-        object.__setattr__(
-            self,
+        for bname in ("reject_offline_simulated", "require_live_evidence"):
+            bval = getattr(self, bname)
+            if not isinstance(bval, bool):
+                raise TypeError(f"{bname} must be bool; got {type(bval).__name__}")
+        for fname in (
+            "max_urup_total",
+            "min_pass_pow_3",
+            "min_clean_coverage",
             "max_truncation_rate",
-            to_decimal(self.max_truncation_rate, "max_truncation_rate"),
-        )
+        ):
+            val = to_decimal(getattr(self, fname), fname)
+            if val < ZERO or val > ONE:
+                raise ValueError(f"{fname} must be in [0, 1]; got {val}")
+            object.__setattr__(self, fname, val)
+        for opt_name in ("min_case_pass_pow_3", "max_ever_flipped_rate"):
+            raw = getattr(self, opt_name)
+            if raw is not None:
+                val = to_decimal(raw, opt_name)
+                if val < ZERO or val > ONE:
+                    raise ValueError(f"{opt_name} must be in [0, 1]; got {val}")
+                object.__setattr__(self, opt_name, val)
         _validate_strict_int(
             self.min_observed_runs_for_pass_pow_3,
             "min_observed_runs_for_pass_pow_3",
@@ -814,6 +825,8 @@ class ModelOperatingPoint:
     observed_runs: int
     cost_basis: str
     provenance_note: str = ""
+    case_pass_pow_3: Decimal | None = None
+    ever_flipped_rate: Decimal | None = None
 
     def __post_init__(self) -> None:
         em = parse_evidence_mode(self.evidence_mode)
@@ -826,16 +839,31 @@ class ModelOperatingPoint:
             "clean_coverage",
             "f1_adj",
             "truncation_rate",
-            "eur_per_100_cases",
         ):
             val = to_decimal(getattr(self, field_name), field_name)
-            if val < ZERO:
-                raise ValueError(f"{field_name} must be >= 0; got {val}")
+            if val < ZERO or val > ONE:
+                raise ValueError(f"{field_name} must be in [0, 1]; got {val}")
             object.__setattr__(self, field_name, val)
+        cost_val = to_decimal(self.eur_per_100_cases, "eur_per_100_cases")
+        if cost_val < ZERO:
+            raise ValueError(f"eur_per_100_cases must be >= 0; got {cost_val}")
+        object.__setattr__(self, "eur_per_100_cases", cost_val)
+        for opt_name in ("case_pass_pow_3", "ever_flipped_rate"):
+            raw = getattr(self, opt_name)
+            if raw is not None:
+                val = to_decimal(raw, opt_name)
+                if val < ZERO or val > ONE:
+                    raise ValueError(f"{opt_name} must be in [0, 1]; got {val}")
+                object.__setattr__(self, opt_name, val)
+        if self.pass_pow_3 > self.pass_at_3:
+            raise ValueError(
+                f"Impossible stability invariant: pass_pow_3={self.pass_pow_3} > "
+                f"pass_at_3={self.pass_at_3}"
+            )
         _validate_strict_int(self.observed_runs, "observed_runs", minimum=1)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "model_id": self.model_id,
             "run_label": self.run_label,
             "suite_id": self.suite_id,
@@ -852,6 +880,11 @@ class ModelOperatingPoint:
             "cost_basis": self.cost_basis,
             "provenance_note": self.provenance_note,
         }
+        if self.case_pass_pow_3 is not None:
+            out["case_pass_pow_3"] = str(self.case_pass_pow_3)
+        if self.ever_flipped_rate is not None:
+            out["ever_flipped_rate"] = str(self.ever_flipped_rate)
+        return out
 
 
 def _pareto_dominates(a: ModelOperatingPoint, b: ModelOperatingPoint) -> bool:
@@ -935,6 +968,17 @@ class ParetoSelectionResult:
                 "min_observed_runs_for_pass_pow_3": (
                     self.gate_config.min_observed_runs_for_pass_pow_3
                 ),
+                "require_live_evidence": self.gate_config.require_live_evidence,
+                "min_case_pass_pow_3": (
+                    str(self.gate_config.min_case_pass_pow_3)
+                    if self.gate_config.min_case_pass_pow_3 is not None
+                    else None
+                ),
+                "max_ever_flipped_rate": (
+                    str(self.gate_config.max_ever_flipped_rate)
+                    if self.gate_config.max_ever_flipped_rate is not None
+                    else None
+                ),
             },
             "evaluated_count": self.evaluated_count,
             "feasible_count": len(self.feasible_points),
@@ -968,6 +1012,16 @@ def select_pareto_frontier(
 
     for pt in points:
         reasons: list[str] = []
+        if cfg.reject_offline_simulated and pt.evidence_mode == EvidenceMode.OFFLINE_SIMULATED:
+            reasons.append(
+                f"evidence_mode={pt.evidence_mode.value} rejected "
+                "(offline simulated fixtures ineligible for Pareto frontier)"
+            )
+        elif cfg.require_live_evidence and pt.evidence_mode != EvidenceMode.LIVE_API_HTTP:
+            reasons.append(
+                f"evidence_mode={pt.evidence_mode.value} != live_api_http "
+                "(non-live evidence ineligible when require_live_evidence=True)"
+            )
         if pt.urup_total > cfg.max_urup_total:
             reasons.append(f"urup_total={pt.urup_total} > {cfg.max_urup_total}")
         if pt.observed_runs < cfg.min_observed_runs_for_pass_pow_3:
@@ -981,6 +1035,24 @@ def select_pareto_frontier(
             reasons.append(f"clean_coverage={pt.clean_coverage} < {cfg.min_clean_coverage}")
         if pt.truncation_rate > cfg.max_truncation_rate:
             reasons.append(f"truncation_rate={pt.truncation_rate} > {cfg.max_truncation_rate}")
+        if cfg.min_case_pass_pow_3 is not None:
+            if pt.case_pass_pow_3 is None:
+                reasons.append(
+                    f"case_pass_pow_3 missing (required >= {cfg.min_case_pass_pow_3} to prevent "
+                    "hidden inter-run fluctuation)"
+                )
+            elif pt.case_pass_pow_3 < cfg.min_case_pass_pow_3:
+                reasons.append(f"case_pass_pow_3={pt.case_pass_pow_3} < {cfg.min_case_pass_pow_3}")
+        if cfg.max_ever_flipped_rate is not None:
+            if pt.ever_flipped_rate is None:
+                reasons.append(
+                    f"ever_flipped_rate missing (required <= {cfg.max_ever_flipped_rate} to "
+                    "prevent hidden inter-run fluctuation)"
+                )
+            elif pt.ever_flipped_rate > cfg.max_ever_flipped_rate:
+                reasons.append(
+                    f"ever_flipped_rate={pt.ever_flipped_rate} > {cfg.max_ever_flipped_rate}"
+                )
         if reasons:
             rejected.append((pt, tuple(reasons)))
         else:

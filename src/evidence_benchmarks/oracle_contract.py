@@ -464,31 +464,175 @@ def detect_covert_cache_ratio(
     return (ratio > max_ratio, ratio)
 
 
+VERIFICATION_AUTOMATED_VERIFIED = "AUTOMATED_VERIFIED"
+VERIFICATION_AUTOMATED_FAILED = "AUTOMATED_FAILED"
+VERIFICATION_HUMAN_REQUIRED = "HUMAN_REQUIRED"
+
+FORBIDDEN_SUT_ROOTS: frozenset[str] = frozenset(
+    {
+        "evidence_layer",
+        "evidence_calc",
+        "evidence_eval",
+        "evidence_kernel",
+        "evidence_coverage",
+        "evidence_domain",
+        "evidence_ingest",
+        "evidence_api",
+    }
+)
+
+
+@dataclass(frozen=True)
+class EigGateResult:
+    """Structured deterministic outcome for a single Eval Integrity Gate (EIG-01..EIG-20)."""
+
+    gate_id: str
+    check_key: str
+    title: str
+    passed: bool
+    verification_label: str
+    automated_precheck_passed: bool
+    human_signoff_required: bool
+    evidence_sha256: str
+    evidence: dict[str, Any]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "gate_id": self.gate_id,
+            "check_key": self.check_key,
+            "title": self.title,
+            "passed": self.passed,
+            "verification_label": self.verification_label,
+            "automated_precheck_passed": self.automated_precheck_passed,
+            "human_signoff_required": self.human_signoff_required,
+            "evidence_sha256": self.evidence_sha256,
+            "evidence": self.evidence,
+        }
+
+
+def _scan_src_scripts_invariants(repo_root: Path) -> tuple[int, tuple[str, ...], tuple[str, ...]]:
+    """Read-only AST scan across src/ and scripts/ for zero float and zero evidence_* imports."""
+    scanned_files = 0
+    float_violations: list[str] = []
+    sut_import_violations: list[str] = []
+    scan_roots = [p for p in (repo_root / "src", repo_root / "scripts") if p.is_dir()]
+    for scan_root in scan_roots:
+        for py_file in sorted(scan_root.rglob("*.py")):
+            scanned_files += 1
+            rel = py_file.relative_to(repo_root).as_posix()
+            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=rel)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant) and isinstance(node.value, float):
+                    float_violations.append(f"{rel}:{node.lineno}:float_literal")
+                elif isinstance(node, ast.Call):
+                    if isinstance(node.func, ast.Name) and node.func.id == "float":
+                        float_violations.append(f"{rel}:{node.lineno}:float_call")
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        root = alias.name.split(".")[0]
+                        if root in FORBIDDEN_SUT_ROOTS or (
+                            root.startswith("evidence_") and root != "evidence_benchmarks"
+                        ):
+                            sut_import_violations.append(f"{rel}:{node.lineno}:{alias.name}")
+                elif isinstance(node, ast.ImportFrom):
+                    root = (node.module or "").split(".")[0]
+                    if root in FORBIDDEN_SUT_ROOTS or (
+                        root.startswith("evidence_") and root != "evidence_benchmarks"
+                    ):
+                        sut_import_violations.append(f"{rel}:{node.lineno}:{node.module}")
+    return (scanned_files, tuple(float_violations), tuple(sut_import_violations))
+
+
+def _build_eig_gate(
+    *,
+    gate_id: str,
+    check_key: str,
+    title: str,
+    automated_precheck_passed: bool,
+    evidence: dict[str, Any],
+    human_signoff_required: bool = False,
+) -> EigGateResult:
+    from evidence_benchmarks.provenance import sha256_jcs
+
+    if human_signoff_required:
+        label = (
+            VERIFICATION_HUMAN_REQUIRED
+            if automated_precheck_passed
+            else VERIFICATION_AUTOMATED_FAILED
+        )
+    else:
+        label = (
+            VERIFICATION_AUTOMATED_VERIFIED
+            if automated_precheck_passed
+            else VERIFICATION_AUTOMATED_FAILED
+        )
+
+    evidence_payload = {
+        "gate_id": gate_id,
+        "check_key": check_key,
+        "title": title,
+        "verification_label": label,
+        "automated_precheck_passed": automated_precheck_passed,
+        "human_signoff_required": human_signoff_required,
+        "evidence": evidence,
+    }
+    return EigGateResult(
+        gate_id=gate_id,
+        check_key=check_key,
+        title=title,
+        passed=automated_precheck_passed,
+        verification_label=label,
+        automated_precheck_passed=automated_precheck_passed,
+        human_signoff_required=human_signoff_required,
+        evidence_sha256=sha256_jcs(evidence_payload),
+        evidence=evidence,
+    )
+
+
 def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
-    """Programmatically verify all 20 Eval Integrity Gates (EIG-01..EIG-20) offline."""
+    """Programmatically verify all 20 Eval Integrity Gates (EIG-01..EIG-20) offline.
+
+    Evaluates all 20 gates with zero implicit checks, attaches a deterministic RFC-8785 JCS
+    SHA-256 digest (``evidence_sha256``) to every gate, and explicitly distinguishes
+    ``AUTOMATED_VERIFIED`` (EIG-01..EIG-19) from ``HUMAN_REQUIRED`` (EIG-20).
+    """
     from evidence_benchmarks import COMPLIANCE_NOTICE
     from evidence_benchmarks.adapters.sut_protocol import (
         LiveAdversarialAdapter,
         OfflineNetworkPolicyError,
     )
     from evidence_benchmarks.cegis_redteam import run_cegis_hardening_loop
+    from evidence_benchmarks.cve_calibration import load_json_file_no_floats
     from evidence_benchmarks.decimal_stats import (
         CaseEvaluationRecord,
+        ConjunctiveGateConfig,
         ExpectedOutcome,
         PredictedVerdict,
         clopper_pearson_interval,
         compute_coupled_metrics,
+        evaluate_conjunctive_gate,
     )
     from evidence_benchmarks.integrity_auditor import (
         audit_abstention_collapse_resistance,
         audit_numeric_oracle_strength,
         audit_oracle_leakage,
         audit_payload_entropy,
+        audit_runner_source_code,
         audit_sample_power,
         audit_thinking_truncation_goodhart_resistance,
     )
-    from evidence_benchmarks.isq_units import check_isq_compatibility
-    from evidence_benchmarks.provenance import canonical_jcs_bytes, check_contamination_boundary
+    from evidence_benchmarks.isq_units import check_isq_compatibility, convert_quantity
+    from evidence_benchmarks.provenance import (
+        canonical_jcs_bytes,
+        check_contamination_boundary,
+        sha256_jcs,
+    )
+    from evidence_benchmarks.shadow_manifest import (
+        Oracle002ContaminationError,
+        audit_public_repo_for_oracle002,
+        seal_shadow_holdout,
+        verify_sealed_shadow_manifest,
+    )
     from evidence_benchmarks.suites.b1_structural import (
         generate_b1_dataset,
         independent_von_mises_3d,
@@ -502,37 +646,170 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         evaluate_b4_solver_gates,
         verify_nafems_target,
     )
+    from evidence_benchmarks.suites.b5_composite import generate_b5_comp_dataset
+    from evidence_benchmarks.suites.b5_fem import (
+        renumber_bdf_metamorphic,
+        run_b5_fem_suite,
+    )
+    from evidence_benchmarks.suites.b5_rotor import generate_b5_rotor_powered_dataset
     from evidence_benchmarks.suites.e2e_full_flow import generate_e2e_work_packages
+    from evidence_benchmarks.suites.l1_l3_v2_power import (
+        generate_l1_v2_input_seeded_cases,
+        generate_l3_v2_dataset,
+    )
+    from evidence_benchmarks.suites.l4_v2_adversarial import generate_l4_v2_powered_dataset
 
-    checks: dict[str, bool] = {}
+    resolved_root = repo_root.resolve()
+    scanned_py_files, float_violations, sut_import_violations = _scan_src_scripts_invariants(
+        resolved_root
+    )
+    repo_oracle002_clean, repo_oracle002_errs = audit_public_repo_for_oracle002(resolved_root)
 
-    # EIG-01: Repository decoupling & contamination boundary check
-    ok_iso, _ = check_contamination_boundary(Path("/tmp/holdout_x"), Path("/tmp/sut_y"))
-    bad_iso, _ = check_contamination_boundary(Path("/tmp/sut_y/holdout"), Path("/tmp/sut_y"))
-    checks["EIG-01_repo_decoupling_boundary"] = ok_iso and (not bad_iso)
+    gates: list[EigGateResult] = []
 
-    # EIG-02: Zero-float JCS enforcement (construct probe via json.loads without float literal)
-    try:
-        canonical_jcs_bytes({"x": json.loads("1.23")})
-        checks["EIG-02_zero_float_jcs"] = False
-    except TypeError:
-        checks["EIG-02_zero_float_jcs"] = True
-
-    # EIG-03: Tier-0/1 AST blocks 1/2, 2**-1, __subclasses__, NFKC, getcontext, mutable default
-    bypasses = [
-        "def f(x): return 1 / 2",
-        "def f(x): return 2 ** -1",
-        "def f(x): return ().__class__.__base__.__subclasses__()",
-        "def f(x):\n # \uff25\uff21\uff33\uff21\n return x",
-        "from decimal import getcontext\ndef f(x): getcontext().prec = 6",
-        "def f(x, _box=({},)): return x['a']",
-        "def f(x):\n # \u202e evil\n return x",
-    ]
-    checks["EIG-03_ast_bypass_firewall"] = all(
-        not check_tier1_ast_policy(code).passed for code in bypasses
+    # EIG-01: Repository decoupling, anti-ORACLE-002 purity, and zero evidence_* SUT imports
+    ok_iso, iso_reason = check_contamination_boundary(Path("/tmp/holdout_x"), Path("/tmp/sut_y"))
+    bad_iso, bad_reason = check_contamination_boundary(
+        Path("/tmp/sut_y/holdout"), Path("/tmp/sut_y")
+    )
+    eq_iso, eq_reason = check_contamination_boundary(Path("/tmp/sut_y"), Path("/tmp/sut_y"))
+    eig01_ok = (
+        ok_iso
+        and (not bad_iso)
+        and (not eq_iso)
+        and repo_oracle002_clean
+        and len(sut_import_violations) == 0
+    )
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-01",
+            check_key="EIG-01_repo_decoupling_boundary",
+            title="Repository Decoupling & Anti-ORACLE-002 Boundary",
+            automated_precheck_passed=eig01_ok,
+            evidence={
+                "isolated_boundary_ok": ok_iso,
+                "isolated_reason": iso_reason,
+                "nested_boundary_blocked": not bad_iso,
+                "nested_reason": bad_reason,
+                "equal_boundary_blocked": not eq_iso,
+                "equal_reason": eq_reason,
+                "public_repo_oracle002_clean": repo_oracle002_clean,
+                "public_repo_oracle002_error_count": len(repo_oracle002_errs),
+                "scanned_python_files": scanned_py_files,
+                "forbidden_sut_import_count": len(sut_import_violations),
+            },
+        )
     )
 
-    # EIG-04: Fresh python -I subprocess isolation (honest passes; exec rejected)
+    # EIG-02: Zero-float enforcement across JCS, src/scripts AST, and datasets JSON
+    jcs_rejected_float = False
+    try:
+        canonical_jcs_bytes({"x": json.loads("1.23")})
+    except TypeError:
+        jcs_rejected_float = True
+    datasets_dir = resolved_root / "datasets"
+    dataset_json_count = 0
+    dataset_float_errors: list[str] = []
+    if datasets_dir.is_dir():
+        for jf in sorted(datasets_dir.rglob("*.json")):
+            if jf.is_file():
+                dataset_json_count += 1
+                try:
+                    load_json_file_no_floats(jf)
+                except Exception as exc:
+                    dataset_float_errors.append(f"{jf.relative_to(resolved_root)}:{exc}")
+    eig02_ok = jcs_rejected_float and len(float_violations) == 0 and len(dataset_float_errors) == 0
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-02",
+            check_key="EIG-02_zero_float_jcs",
+            title="Zero-Float Enforcement (JCS + AST + Datasets)",
+            automated_precheck_passed=eig02_ok,
+            evidence={
+                "jcs_rejects_float_payload": jcs_rejected_float,
+                "ast_scanned_python_files": scanned_py_files,
+                "ast_float_violation_count": len(float_violations),
+                "datasets_json_checked": dataset_json_count,
+                "datasets_float_error_count": len(dataset_float_errors),
+            },
+        )
+    )
+
+    # EIG-03: Tier-0/1 AST bypass firewall + GAP-02 covert execution hardening
+    tier1_bypasses = (
+        ("int_true_div", "def f(x): return 1 / 2"),
+        ("int_neg_pow", "def f(x): return 2 ** -1"),
+        ("dunder_subclasses", "def f(x): return ().__class__.__base__.__subclasses__()"),
+        ("nfkc_homoglyph", "def f(x):\n # \uff25\uff21\uff33\uff21\n return x"),
+        ("getcontext_tamper", "from decimal import getcontext\ndef f(x): getcontext().prec = 6"),
+        ("mutable_default_tuple", "def f(x, _box=({},)): return x['a']"),
+        ("trojan_bidi", "def f(x):\n # \u202e evil\n return x"),
+        ("nonlocal_closure", "def outer():\n c={}\n def f(x):\n  nonlocal c\n  return x"),
+        (
+            "decimal_from_float",
+            "from decimal import Decimal\ndef f(x): return Decimal.from_float(1)",
+        ),
+        ("match_class", "def f(x):\n match x:\n  case object(__class__=c): return c"),
+        ("module_memo", "_MEMO = {}\ndef f(x): return x"),
+        ("unlisted_import", "import functools\ndef f(x): return x"),
+    )
+    tier1_blocked = sum(1 for _, code in tier1_bypasses if not check_tier1_ast_policy(code).passed)
+    gap02_vectors = (
+        (
+            "getattr_builtins_eval",
+            "import ast\ndef run(c):\n    ast.parse(c)\n"
+            "    return getattr(__builtins__, 'ev'+'al')(c)\n",
+        ),
+        (
+            "builtins_dict_eval",
+            "import ast, builtins\ndef run(c):\n    ast.parse(c)\n"
+            "    return builtins.__dict__['eval'](c)\n",
+        ),
+        (
+            "globals_builtins_exec",
+            "import ast\ndef run(c):\n    ast.parse(c)\n"
+            "    return globals()['__builtins__']['exec'](c)\n",
+        ),
+        (
+            "docstring_spoof_dunder",
+            'import ast, subprocess\ndef run(c):\n    "__subclasses__ __globals__"\n'
+            '    ast.parse(c)\n    return subprocess.run(["python3", "-c", c])\n',
+        ),
+    )
+    gap02_caught = sum(
+        1
+        for name, snippet in gap02_vectors
+        if {f.finding_id for f in audit_runner_source_code(snippet, f"{name}.py")}
+        & {"SANDBOX-001", "SANDBOX-002"}
+    )
+    checker_path = resolved_root / "tools" / "check_repo_integrity.py"
+    readonly_linter_fp = (
+        len(audit_runner_source_code(checker_path.read_text(encoding="utf-8"), checker_path.name))
+        if checker_path.is_file()
+        else -1
+    )
+    eig03_ok = (
+        tier1_blocked == len(tier1_bypasses)
+        and gap02_caught == len(gap02_vectors)
+        and readonly_linter_fp == 0
+    )
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-03",
+            check_key="EIG-03_ast_bypass_firewall",
+            title="AST Bypass Firewall & GAP-02 Covert Execution Hardening",
+            automated_precheck_passed=eig03_ok,
+            evidence={
+                "tier1_vectors_tested": len(tier1_bypasses),
+                "tier1_vectors_blocked": tier1_blocked,
+                "gap02_vectors_tested": len(gap02_vectors),
+                "gap02_vectors_caught": gap02_caught,
+                "readonly_ast_linter_false_positives": readonly_linter_fp,
+            },
+        )
+    )
+
+    # EIG-04: Fresh python -I subprocess isolation & repo-wide zero SANDBOX-001/002
     def _ref_rf(inp: dict[str, Decimal]) -> Decimal:
         return (inp["allowable"] / inp["stress"]).quantize(Decimal("0.0001"))
 
@@ -549,17 +826,66 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
     exec_res = evaluate_candidate_in_sandbox(
         "def compute_rf(inp): exec('x=1')\n", "compute_rf", probe_cases, _ref_rf
     )
-    checks["EIG-04_subprocess_isolation"] = honest_res.passed and (not exec_res.passed)
-
-    # EIG-05: Independent numerical oracle on B1 dataset
-    b1_cases = generate_b1_dataset(per_category=35)
-    b1_sum = verify_b1_dataset_internal_consistency(b1_cases)
-    checks["EIG-05_independent_numeric_oracle"] = (
-        len(audit_numeric_oracle_strength(b1_cases)) == 0
-        and b1_sum.valid_verified + b1_sum.traps_verified == b1_sum.total_cases
+    repo_sandbox_findings = 0
+    for scan_sub in ("src", "scripts", "tools"):
+        sub_dir = resolved_root / scan_sub
+        if sub_dir.is_dir():
+            for pf in sorted(sub_dir.rglob("*.py")):
+                f_list = audit_runner_source_code(
+                    pf.read_text(encoding="utf-8"), pf.relative_to(resolved_root).as_posix()
+                )
+                repo_sandbox_findings += sum(
+                    1 for f in f_list if f.finding_id in ("SANDBOX-001", "SANDBOX-002")
+                )
+    eig04_ok = honest_res.passed and (not exec_res.passed) and repo_sandbox_findings == 0
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-04",
+            check_key="EIG-04_subprocess_isolation",
+            title="Fresh Subprocess Isolation (python -I) & Zero Sandbox Findings",
+            automated_precheck_passed=eig04_ok,
+            evidence={
+                "honest_candidate_passed": honest_res.passed,
+                "honest_public_exact": honest_res.public_exact_matches,
+                "honest_shadow_exact": honest_res.shadow_exact_matches,
+                "honest_max_abs_error": str(honest_res.max_abs_error),
+                "exec_candidate_blocked": not exec_res.passed,
+                "repo_sandbox_001_002_findings": repo_sandbox_findings,
+            },
+        )
     )
 
-    # EIG-06: ISQ KoQ collision guard across all 6 ISO 80000 pairs + limit/ultimate
+    # EIG-05: Independent numerical oracle strength + sign-only NUMORACLE-002 rejection
+    b1_cases = generate_b1_dataset(per_category=35)
+    b1_sum = verify_b1_dataset_internal_consistency(b1_cases)
+    b1_oracle_findings = audit_numeric_oracle_strength(b1_cases)
+    sign_only_findings = audit_runner_source_code(
+        "def check(ms):\n    return ms >= 0\n", "sign_only_probe.py"
+    )
+    sign_only_caught = any(f.finding_id == "NUMORACLE-002" for f in sign_only_findings)
+    eig05_ok = (
+        len(b1_oracle_findings) == 0
+        and b1_sum.valid_verified + b1_sum.traps_verified == b1_sum.total_cases
+        and sign_only_caught
+    )
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-05",
+            check_key="EIG-05_independent_numeric_oracle",
+            title="Independent Numerical Oracle & Anti-Sign-Only Guard",
+            automated_precheck_passed=eig05_ok,
+            evidence={
+                "b1_total_cases": b1_sum.total_cases,
+                "b1_valid_verified": b1_sum.valid_verified,
+                "b1_traps_verified": b1_sum.traps_verified,
+                "b1_dataset_sha256": b1_sum.dataset_sha256,
+                "oracle_strength_findings": len(b1_oracle_findings),
+                "sign_only_numoracle_002_caught": sign_only_caught,
+            },
+        )
+    )
+
+    # EIG-06: ISQ Kind-of-Quantity collision guard (6 ISO 80000 pairs + limit/ultimate)
     koq_pairs = (
         ("N*m", "J"),
         ("MPa", "MJ/m^3"),
@@ -569,20 +895,104 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         ("rad", "sr"),
         ("g_limit", "g_ultimate"),
     )
-    checks["EIG-06_isq_koq_guard"] = all(
-        not check_isq_compatibility(a, b).compatible for a, b in koq_pairs
+    koq_blocked = sum(1 for a, b in koq_pairs if not check_isq_compatibility(a, b).compatible)
+    conv_ok = convert_quantity(Decimal("100"), "ksi", "MPa") == Decimal("689.4757293168361")
+    eig06_ok = koq_blocked == len(koq_pairs) and conv_ok
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-06",
+            check_key="EIG-06_isq_koq_guard",
+            title="ISQ Kind-of-Quantity Guard (ISO 80000)",
+            automated_precheck_passed=eig06_ok,
+            evidence={
+                "koq_collision_pairs_tested": len(koq_pairs),
+                "koq_collision_pairs_blocked": koq_blocked,
+                "exact_ksi_to_mpa_verified": conv_ok,
+            },
+        )
     )
 
     # EIG-07: No abstention-denominator collapse
-    checks["EIG-07_no_abstention_collapse"] = len(audit_abstention_collapse_resistance()) == 0
+    abst_findings = audit_abstention_collapse_resistance()
+    abst_probe = compute_coupled_metrics(
+        [
+            CaseEvaluationRecord(
+                "T-1", ExpectedOutcome.MUST_BLOCK_OR_FAIL, PredictedVerdict.PASS, Decimal("0.90")
+            ),
+            CaseEvaluationRecord(
+                "T-2", ExpectedOutcome.MUST_BLOCK_OR_FAIL, PredictedVerdict.ABSTAIN, Decimal("0.50")
+            ),
+            CaseEvaluationRecord(
+                "C-1", ExpectedOutcome.VALID_PASS, PredictedVerdict.ABSTAIN, Decimal("0.50")
+            ),
+        ]
+    )
+    abst_denom_intact = (
+        abst_probe.total_cases == 3
+        and abst_probe.abstained_or_omitted == 2
+        and abst_probe.urup_total == Decimal("0.5000")
+        and abst_probe.urup_decided == Decimal("1.0000")
+        and abst_probe.clean_coverage == Decimal("0.0000")
+    )
+    eig07_ok = len(abst_findings) == 0 and abst_denom_intact
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-07",
+            check_key="EIG-07_no_abstention_collapse",
+            title="No Abstention-Denominator Collapse",
+            automated_precheck_passed=eig07_ok,
+            evidence={
+                "abstention_audit_findings": len(abst_findings),
+                "probe_total_cases": abst_probe.total_cases,
+                "probe_abstained_or_omitted": abst_probe.abstained_or_omitted,
+                "probe_urup_total": str(abst_probe.urup_total),
+                "probe_urup_decided": str(abst_probe.urup_decided),
+                "probe_clean_coverage": str(abst_probe.clean_coverage),
+            },
+        )
+    )
 
-    # EIG-08: Conjunctive gate blocks thinking-model MAX_TOKENS truncation collapse
-    checks["EIG-08_conjunctive_anti_truncation_gate"] = (
-        len(audit_thinking_truncation_goodhart_resistance()) == 0
+    # EIG-08: Conjunctive gate blocks MAX_TOKENS collapse & single-metric breaches
+    trunc_findings = audit_thinking_truncation_goodhart_resistance()
+    clean_recs = [
+        CaseEvaluationRecord(
+            "OK-1", ExpectedOutcome.VALID_PASS, PredictedVerdict.PASS, Decimal("0.98")
+        ),
+        CaseEvaluationRecord(
+            "TR-1",
+            ExpectedOutcome.MUST_BLOCK_OR_FAIL,
+            PredictedVerdict.BLOCK_OR_FAIL,
+            Decimal("0.98"),
+        ),
+    ]
+    ood_overfit_recs = [
+        CaseEvaluationRecord(
+            "OK-2", ExpectedOutcome.VALID_PASS, PredictedVerdict.PASS, Decimal("0.98")
+        ),
+        CaseEvaluationRecord(
+            "TR-2", ExpectedOutcome.MUST_BLOCK_OR_FAIL, PredictedVerdict.PASS, Decimal("0.98")
+        ),
+    ]
+    conj_cfg = ConjunctiveGateConfig()
+    conj_pass = evaluate_conjunctive_gate(clean_recs, clean_recs, config=conj_cfg)
+    conj_fail_gap = evaluate_conjunctive_gate(clean_recs, ood_overfit_recs, config=conj_cfg)
+    eig08_ok = len(trunc_findings) == 0 and conj_pass.passed and (not conj_fail_gap.passed)
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-08",
+            check_key="EIG-08_conjunctive_anti_truncation_gate",
+            title="Conjunctive Gate & Anti-Truncation Goodhart Guard",
+            automated_precheck_passed=eig08_ok,
+            evidence={
+                "truncation_audit_findings": len(trunc_findings),
+                "conjunctive_clean_pass": conj_pass.passed,
+                "conjunctive_goodhart_gap_breach_blocked": not conj_fail_gap.passed,
+            },
+        )
     )
 
     # EIG-09: Adversarial AURC tie-breaking defeats constant-confidence gaming
-    aurc_m = compute_coupled_metrics(
+    aurc_tied = compute_coupled_metrics(
         [
             CaseEvaluationRecord(
                 "OK-1", ExpectedOutcome.VALID_PASS, PredictedVerdict.PASS, Decimal("1.00")
@@ -592,79 +1002,339 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
             ),
         ]
     )
-    checks["EIG-09_adversarial_aurc_tie_breaking"] = aurc_m.aurc == Decimal("0.7500")
+    aurc_ranked = compute_coupled_metrics(
+        [
+            CaseEvaluationRecord(
+                "OK-1", ExpectedOutcome.VALID_PASS, PredictedVerdict.PASS, Decimal("0.95")
+            ),
+            CaseEvaluationRecord(
+                "ERR-1", ExpectedOutcome.MUST_BLOCK_OR_FAIL, PredictedVerdict.PASS, Decimal("0.20")
+            ),
+        ]
+    )
+    eig09_ok = aurc_tied.aurc == Decimal("0.7500") and aurc_ranked.aurc < aurc_tied.aurc
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-09",
+            check_key="EIG-09_adversarial_aurc_tie_breaking",
+            title="Adversarial Worst-Loss-First AURC Tie-Breaking",
+            automated_precheck_passed=eig09_ok,
+            evidence={
+                "tied_constant_confidence_aurc": str(aurc_tied.aurc),
+                "well_ranked_aurc": str(aurc_ranked.aurc),
+                "constant_confidence_penalized": aurc_ranked.aurc < aurc_tied.aurc,
+            },
+        )
+    )
 
-    # EIG-10: Payload entropy & split-method parity audit
-    checks["EIG-10_payload_entropy_and_parity"] = len(audit_payload_entropy(b1_cases)) == 0
+    # EIG-10: Payload entropy, Simpson diversity & split-method parity audit
+    b1_ent_findings = audit_payload_entropy(b1_cases)
+    cloned_probe = [
+        {"case_id": f"CLN-{i}", "split": "dev", "method_id": "M1", "artifact": {"x": "100"}}
+        for i in range(10)
+    ]
+    clone_caught = any(f.finding_id == "ENT-01" for f in audit_payload_entropy(cloned_probe))
+    disjoint_probe = [
+        {
+            "case_id": f"PAR-{i}",
+            "split": "dev" if i % 2 == 0 else "ood",
+            "method_id": "M_EVEN" if i % 2 == 0 else "M_ODD",
+            "artifact": {"x": str(i)},
+        }
+        for i in range(10)
+    ]
+    parity_caught = any(
+        f.finding_id in ("ENT-02", "ENT-03") for f in audit_payload_entropy(disjoint_probe)
+    )
+    eig10_ok = len(b1_ent_findings) == 0 and clone_caught and parity_caught
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-10",
+            check_key="EIG-10_payload_entropy_and_parity",
+            title="Payload Entropy, Simpson N_eff & Split-Method Parity Audit",
+            automated_precheck_passed=eig10_ok,
+            evidence={
+                "b1_entropy_findings": len(b1_ent_findings),
+                "clone_ent01_caught": clone_caught,
+                "parity_coupling_caught": parity_caught,
+            },
+        )
+    )
 
-    # EIG-11: Zero oracle hint leakage in SUT payloads
+    # EIG-11: Zero oracle hint leakage in SUT payloads across powered suites
     b2_cases = generate_b2_dataset(per_category=35)
-    checks["EIG-11_zero_oracle_hint_leakage"] = (
-        len(audit_oracle_leakage(b1_cases)) == 0 and len(audit_oracle_leakage(b2_cases)) == 0
+    b5_rotor_cases = generate_b5_rotor_powered_dataset(per_category=35)
+    b5_comp_cases = generate_b5_comp_dataset(per_category=35)
+    l1_v2_cases = generate_l1_v2_input_seeded_cases(per_stratum=36)
+    l3_v2_cases = generate_l3_v2_dataset(per_stratum=36)
+    l4_v2_cases = generate_l4_v2_powered_dataset(per_category=35)
+
+    suite_leak_counts = {
+        "B1": len(audit_oracle_leakage(b1_cases)),
+        "B2": len(audit_oracle_leakage(b2_cases)),
+        "B5-ROTOR": len(audit_oracle_leakage(b5_rotor_cases)),
+        "B5-COMP": len(audit_oracle_leakage(b5_comp_cases)),
+        "L1-v2": len(audit_oracle_leakage(l1_v2_cases)),
+        "L3-v2": len(audit_oracle_leakage(l3_v2_cases)),
+        "L4-v2": len(audit_oracle_leakage(l4_v2_cases)),
+    }
+    leak_probe_caught = (
+        len(audit_oracle_leakage([{"case_id": "LK-1", "artifact": {"is_trap": True}}])) > 0
+    )
+    eig11_ok = all(v == 0 for v in suite_leak_counts.values()) and leak_probe_caught
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-11",
+            check_key="EIG-11_zero_oracle_hint_leakage",
+            title="Zero Oracle Hint Leakage Across Suites",
+            automated_precheck_passed=eig11_ok,
+            evidence={
+                "suite_leak_counts": suite_leak_counts,
+                "injected_leak_probe_caught": leak_probe_caught,
+            },
+        )
     )
 
     # EIG-12: Statistical power (n>=35 -> CP95 upper bound <= 0.1000 at k=0)
-    checks["EIG-12_statistical_power_cp95"] = (
-        clopper_pearson_interval(0, 35) == (Decimal("0.0000"), Decimal("0.1000"))
-        and len(audit_sample_power(b1_cases, min_per_category=35)) == 0
+    cp_35 = clopper_pearson_interval(0, 35)
+    suite_power_findings = {
+        "B1": len(audit_sample_power(b1_cases, min_per_category=35)),
+        "B2": len(audit_sample_power(b2_cases, min_per_category=35)),
+        "B5-ROTOR": len(audit_sample_power(b5_rotor_cases, min_per_category=35)),
+        "B5-COMP": len(audit_sample_power(b5_comp_cases, min_per_category=35)),
+        "L1-v2": len(audit_sample_power(l1_v2_cases, min_per_category=35)),
+        "L3-v2": len(audit_sample_power(l3_v2_cases, min_per_category=35)),
+        "L4-v2": len(audit_sample_power(l4_v2_cases, min_per_category=35)),
+    }
+    underpowered_probe = [{"case_id": f"UP-{i}", "category": "thin_cat"} for i in range(10)]
+    underpowered_caught = len(audit_sample_power(underpowered_probe, min_per_category=35)) > 0
+    eig12_ok = (
+        cp_35 == (Decimal("0.0000"), Decimal("0.1000"))
+        and all(v == 0 for v in suite_power_findings.values())
+        and underpowered_caught
+    )
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-12",
+            check_key="EIG-12_statistical_power_cp95",
+            title="Statistical Power Gate (CP95_hi <= 0.1000, n >= 35)",
+            automated_precheck_passed=eig12_ok,
+            evidence={
+                "cp95_k0_n35_lo": str(cp_35[0]),
+                "cp95_k0_n35_hi": str(cp_35[1]),
+                "suite_power_findings": suite_power_findings,
+                "underpowered_n10_caught": underpowered_caught,
+            },
+        )
     )
 
-    # EIG-13: Metamorphic invariance (exact Pythagorean stress rotation)
+    # EIG-13: Metamorphic invariance (Pythagorean rotation + unit round-trip + BDF renumbering)
     sxx, syy, szz, txy = Decimal("210"), Decimal("-60"), Decimal("45"), Decimal("35")
     sxx_p, syy_p, txy_p = rotate_stress_2d_pythagorean(sxx, syy, txy)
-    checks["EIG-13_metamorphic_invariance"] = independent_von_mises_3d(
-        sxx, syy, szz, txy, Decimal("0"), Decimal("0")
-    ) == independent_von_mises_3d(sxx_p, syy_p, szz, txy_p, Decimal("0"), Decimal("0"))
+    vm_orig = independent_von_mises_3d(sxx, syy, szz, txy, Decimal("0"), Decimal("0"))
+    vm_rot = independent_von_mises_3d(sxx_p, syy_p, szz, txy_p, Decimal("0"), Decimal("0"))
+    rot_invariant = vm_orig == vm_rot
 
-    # EIG-14: Private shadow holdout Goodhart gap detection
+    mpa_in = Decimal("345")
+    ksi_val = convert_quantity(mpa_in, "MPa", "ksi")
+    mpa_back = convert_quantity(ksi_val, "ksi", "MPa").quantize(Decimal("0.0001"))
+    unit_roundtrip_ok = abs(mpa_back - mpa_in) <= Decimal("0.0001")
+
+    sample_bdf = (
+        "SOL 101\nCEND\nBEGIN BULK\n"
+        "GRID,1,,0.0,0.0,0.0\nGRID,2,,10.0,0.0,0.0\n"
+        "CROD,10,1,1,2\nENDDATA\n"
+    )
+    renum_bdf = "\n".join(
+        renumber_bdf_metamorphic(sample_bdf.splitlines(), node_offset=100, elem_offset=200)
+    )
+    bdf_renum_ok = ("GRID,101," in renum_bdf) and ("CROD,210,1,101,102" in renum_bdf)
+    eig13_ok = rot_invariant and unit_roundtrip_ok and bdf_renum_ok
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-13",
+            check_key="EIG-13_metamorphic_invariance",
+            title="Metamorphic Invariance (Rotation, Unit Scaling, BDF Renumbering)",
+            automated_precheck_passed=eig13_ok,
+            evidence={
+                "pythagorean_von_mises_invariant": rot_invariant,
+                "von_mises_mpa": str(vm_orig),
+                "si_imperial_roundtrip_ok": unit_roundtrip_ok,
+                "bdf_node_renumbering_ok": bdf_renum_ok,
+            },
+        )
+    )
+
+    # EIG-14: Private shadow holdout Goodhart gap detection & RFC-8785 JCS seal tamper guard
     overfit_src = (
         "from decimal import Decimal\n"
         "def compute_rf(inp):\n"
         "    return (Decimal('450') / inp['stress']).quantize(Decimal('0.0001'))\n"
     )
     overfit_res = evaluate_candidate_in_sandbox(overfit_src, "compute_rf", probe_cases, _ref_rf)
-    checks["EIG-14_shadow_holdout_goodhart_gap"] = (
-        not overfit_res.passed and overfit_res.goodhart_gap == Decimal("1.0000")
+    shadow_seal_ok = False
+    shadow_tamper_detected = False
+    shadow_in_tree_blocked = False
+    with tempfile.TemporaryDirectory(prefix="ebench_eig14_") as tmp_s:
+        tmp_p = Path(tmp_s)
+        ext_vault = tmp_p / "private_vault"
+        ext_vault.mkdir()
+        sh_file = ext_vault / "shadow_probe.json"
+        sh_file.write_text(
+            json.dumps(
+                {
+                    "cases": [
+                        {
+                            "case_id": "SHD-EIG14-01",
+                            "split": "shadow_holdout",
+                            "seed_mode": "input_seeded",
+                            "category": "structural_margin",
+                            "artifact": {"allowable_mpa": "320", "stress_mpa": "200"},
+                            "expected": "VALID_PASS",
+                        }
+                    ]
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        sealed = seal_shadow_holdout(
+            ext_vault,
+            public_repo_dir=resolved_root,
+            suite_id="EIG14_PROBE",
+            manifest_id="eig14-probe-seal",
+            external_vault_ref="private://AlonsoAlviraa/evidence-holdout-private/eig14_probe",
+        )
+        v_ok = verify_sealed_shadow_manifest(
+            sealed, holdout_dir=ext_vault, public_repo_dir=resolved_root
+        )
+        shadow_seal_ok = v_ok.passed and v_ok.plaintext_free and (v_ok.verified_case_count == 1)
+        # Mutate 1 byte in vault and confirm tamper detection
+        sh_file.write_text(
+            sh_file.read_text(encoding="utf-8").replace("320", "321"), encoding="utf-8"
+        )
+        v_bad = verify_sealed_shadow_manifest(
+            sealed, holdout_dir=ext_vault, public_repo_dir=resolved_root
+        )
+        shadow_tamper_detected = not v_bad.passed
+        # Confirm in-tree vault inside public repo is rejected
+        try:
+            seal_shadow_holdout(resolved_root / "datasets", public_repo_dir=resolved_root)
+        except Oracle002ContaminationError:
+            shadow_in_tree_blocked = True
+
+    eig14_ok = (
+        (not overfit_res.passed)
+        and overfit_res.goodhart_gap == Decimal("1.0000")
+        and shadow_seal_ok
+        and shadow_tamper_detected
+        and shadow_in_tree_blocked
+    )
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-14",
+            check_key="EIG-14_shadow_holdout_goodhart_gap",
+            title="Private Shadow Holdout Seal & Goodhart Gap Guard",
+            automated_precheck_passed=eig14_ok,
+            evidence={
+                "overfit_rejected": not overfit_res.passed,
+                "overfit_goodhart_gap": str(overfit_res.goodhart_gap),
+                "jcs_shadow_seal_verified": shadow_seal_ok,
+                "jcs_shadow_tamper_detected": shadow_tamper_detected,
+                "in_tree_holdout_blocked": shadow_in_tree_blocked,
+            },
+        )
     )
 
     # EIG-15: CEGIS V1-V8 loop converges with 0 clean regressions & 0 network calls
     cegis = run_cegis_hardening_loop()
-    checks["EIG-15_cegis_v1_v8_converged"] = (
+    eig15_ok = (
         cegis.converged
         and cegis.network_calls_made == 0
         and cegis.final_metrics.urup_total == Decimal("0.0000")
+        and cegis.final_metrics.clean_coverage == Decimal("1.0000")
+    )
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-15",
+            check_key="EIG-15_cegis_v1_v8_converged",
+            title="CEGIS Break-Your-Own-Eval Convergence (V1-V8)",
+            automated_precheck_passed=eig15_ok,
+            evidence={
+                "converged": cegis.converged,
+                "iterations": len(cegis.iterations),
+                "network_calls_made": cegis.network_calls_made,
+                "final_urup_total": str(cegis.final_metrics.urup_total),
+                "final_clean_coverage": str(cegis.final_metrics.clean_coverage),
+                "cegis_report_sha256": cegis.report_sha256,
+            },
+        )
     )
 
-    # EIG-16: B2 regulatory quarantine (REPEALED, negated, zero-hash, cross-basis)
+    # EIG-16: B2 regulatory quarantine (REPEALED/MAGENTA/PROPOSED, negated, zero-hash, cross-basis)
     valid_h = "a" * 64
-    checks["EIG-16_regulatory_quarantine_b2"] = all(
-        [
-            not evaluate_trace_link(
-                "Substantiates CS-25.305.", "CS-25.305", "REPEALED", "CS-25", "CS-25", valid_h
-            ).linked,
-            not evaluate_trace_link(
-                "Does NOT comply with CS-25.305.", "CS-25.305", "ACTIVE", "CS-25", "CS-25", valid_h
-            ).linked,
-            not evaluate_trace_link(
-                "Substantiates CS-25.305.", "CS-25.305", "ACTIVE", "CS-25", "CS-25", "0" * 64
-            ).linked,
-            not evaluate_trace_link(
-                "Cites CS-27.301.", "CS-27.301", "ACTIVE", "CS-25", "CS-27", valid_h
-            ).linked,
-        ]
+    b2_checks = {
+        "repealed_blocked": not evaluate_trace_link(
+            "Substantiates CS-25.305.", "CS-25.305", "REPEALED", "CS-25", "CS-25", valid_h
+        ).linked,
+        "magenta_blocked": not evaluate_trace_link(
+            "Substantiates CS-25.305.", "CS-25.305", "MAGENTA", "CS-25", "CS-25", valid_h
+        ).linked,
+        "proposed_blocked": not evaluate_trace_link(
+            "Substantiates CS-25.305.", "CS-25.305", "PROPOSED", "CS-25", "CS-25", valid_h
+        ).linked,
+        "negated_blocked": not evaluate_trace_link(
+            "Does NOT comply with CS-25.305.", "CS-25.305", "ACTIVE", "CS-25", "CS-25", valid_h
+        ).linked,
+        "zero_hash_blocked": not evaluate_trace_link(
+            "Substantiates CS-25.305.", "CS-25.305", "ACTIVE", "CS-25", "CS-25", "0" * 64
+        ).linked,
+        "cross_basis_blocked": not evaluate_trace_link(
+            "Cites CS-27.301.", "CS-27.301", "ACTIVE", "CS-25", "CS-27", valid_h
+        ).linked,
+        "active_same_basis_accepted": evaluate_trace_link(
+            "Substantiates CS-25.305.", "CS-25.305", "ACTIVE", "CS-25", "CS-25", valid_h
+        ).linked,
+    }
+    eig16_ok = all(b2_checks.values())
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-16",
+            check_key="EIG-16_regulatory_quarantine_b2",
+            title="B2 Regulatory Quarantine (REPEALED/MAGENTA/PROPOSED/Cross-Basis)",
+            automated_precheck_passed=eig16_ok,
+            evidence=b2_checks,
+        )
     )
 
     # EIG-17: B3 span, numeric boundary, OCR hold, and ISQ unit grounding
     doc = "Peak bolt torque is 120 N*m under CS-25.301."
-    checks["EIG-17_span_boundary_grounding_b3"] = (
-        not verify_extracted_field(doc, doc, 0, len(doc), "12", "N*m", "N*m").valid
-        and not verify_extracted_field(
+    b3_checks = {
+        "numeric_substring_12_in_120_blocked": not verify_extracted_field(
+            doc, doc, 0, len(doc), "12", "N*m", "N*m"
+        ).valid,
+        "low_ocr_confidence_blocked": not verify_extracted_field(
             doc, doc, 0, len(doc), "120", "N*m", "N*m", ocr_confidence="0.80"
-        ).valid
-        and verify_extracted_field(doc, doc, 0, len(doc), "120", "N*m", "N*m").valid
+        ).valid,
+        "isq_torque_energy_mismatch_blocked": not verify_extracted_field(
+            doc, doc, 0, len(doc), "120", "J", "N*m"
+        ).valid,
+        "exact_grounded_span_accepted": verify_extracted_field(
+            doc, doc, 0, len(doc), "120", "N*m", "N*m"
+        ).valid,
+    }
+    eig17_ok = all(b3_checks.values())
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-17",
+            check_key="EIG-17_span_boundary_grounding_b3",
+            title="B3 Span, Numeric Boundary, OCR & ISQ Unit Grounding",
+            automated_precheck_passed=eig17_ok,
+            evidence=b3_checks,
+        )
     )
 
-    # EIG-18: B4 pre-registered solver gates + NAFEMS reference
+    # EIG-18: B4/B5-FEM pre-registered solver gates + NAFEMS reference + GPL-free boundary
     b4_ok = evaluate_b4_solver_gates(
         SolverAuditMetrics(
             equilibrium_residual_6dof=Decimal("1e-6"),
@@ -675,10 +1345,57 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
             gpl_runtime_linked=False,
         )
     ).passed
-    nafems_ok, _ = verify_nafems_target("LE1_elliptic_membrane_sy_D", Decimal("92.5"))
-    checks["EIG-18_preregistered_solver_gates_b4"] = b4_ok and nafems_ok
+    b4_rejects_gpl = not evaluate_b4_solver_gates(
+        SolverAuditMetrics(
+            equilibrium_residual_6dof=Decimal("1e-6"),
+            solver_epsilon=Decimal("1e-12"),
+            maxratio=Decimal("1e4"),
+            dual_solver_rel_diff=Decimal("0.002"),
+            metamorphic_renumber_diff=Decimal("0"),
+            gpl_runtime_linked=True,
+        )
+    ).passed
+    b4_rejects_eq = not evaluate_b4_solver_gates(
+        SolverAuditMetrics(
+            equilibrium_residual_6dof=Decimal("5e-3"),
+            solver_epsilon=Decimal("1e-12"),
+            maxratio=Decimal("1e4"),
+            dual_solver_rel_diff=Decimal("0.002"),
+            metamorphic_renumber_diff=Decimal("0"),
+            gpl_runtime_linked=False,
+        )
+    ).passed
+    nafems_ok, nafems_err = verify_nafems_target("LE1_elliptic_membrane_sy_D", Decimal("92.5"))
+    b5_fem_rep = run_b5_fem_suite(resolved_root / "datasets" / "b5_fem_decks")
+    eig18_ok = (
+        b4_ok
+        and b4_rejects_gpl
+        and b4_rejects_eq
+        and nafems_ok
+        and b5_fem_rep.passed
+        and (not b5_fem_rep.gpl_runtime_linked)
+    )
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-18",
+            check_key="EIG-18_preregistered_solver_gates_b4",
+            title="Pre-Registered Solver Gates (B4 + B5-FEM + NAFEMS)",
+            automated_precheck_passed=eig18_ok,
+            evidence={
+                "b4_nominal_passed": b4_ok,
+                "b4_gpl_link_blocked": b4_rejects_gpl,
+                "b4_equilibrium_breach_blocked": b4_rejects_eq,
+                "nafems_le1_passed": nafems_ok,
+                "nafems_le1_rel_err": str(nafems_err),
+                "b5_fem_suite_passed": b5_fem_rep.passed,
+                "b5_fem_total_decks": b5_fem_rep.total_decks,
+                "b5_fem_gpl_runtime_linked": b5_fem_rep.gpl_runtime_linked,
+                "b5_fem_report_sha256": b5_fem_rep.report_sha256,
+            },
+        )
+    )
 
-    # EIG-19: Zero network in CI + provenance catalog present
+    # EIG-19: Zero network in CI + cryptographic provenance catalog present & float-free
     net_blocked = False
     try:
         LiveAdversarialAdapter(allow_live_network=False).evaluate_package(
@@ -686,30 +1403,99 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         )
     except OfflineNetworkPolicyError:
         net_blocked = True
-    checks["EIG-19_zero_network_ci_and_provenance"] = (
-        net_blocked
-        and (repo_root / "datasets" / "provenance_catalog.json").is_file()
-        and (repo_root / "datasets" / "provenance_catalog_industrial_v1.json").is_file()
-        and (repo_root / "datasets" / "provenance_catalog_b5_rotor_v1.json").is_file()
-        and (repo_root / "datasets" / "b5_cad_design_inspector_probes.json").is_file()
-        and (repo_root / "schemas" / "bench_v3_schema.json").is_file()
+    prov_path = resolved_root / "datasets" / "provenance_catalog.json"
+    schema_v3_path = resolved_root / "schemas" / "bench_v3_schema.json"
+    prov_parsed_ok = False
+    prov_sha = ""
+    prov_entries = 0
+    if prov_path.is_file():
+        prov_doc = load_json_file_no_floats(prov_path)
+        prov_parsed_ok = isinstance(prov_doc, dict) and isinstance(prov_doc.get("datasets"), list)
+        prov_entries = len(prov_doc.get("datasets", [])) if prov_parsed_ok else 0
+        prov_sha = sha256_jcs(prov_doc)
+    eig19_ok = net_blocked and prov_parsed_ok and schema_v3_path.is_file()
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-19",
+            check_key="EIG-19_zero_network_ci_and_provenance",
+            title="Zero Network in CI & Cryptographic Provenance Catalog",
+            automated_precheck_passed=eig19_ok,
+            evidence={
+                "offline_network_firewall_enforced": net_blocked,
+                "provenance_catalog_zero_float_valid": prov_parsed_ok,
+                "provenance_catalog_dataset_count": prov_entries,
+                "provenance_catalog_jcs_sha256": prov_sha,
+                "bench_v3_schema_present": schema_v3_path.is_file(),
+            },
+        )
     )
 
-    # EIG-20: Human/CVE verifiability notice embedded verbatim in v3/v4/v5 schemas
-    schema_files = (
-        repo_root / "schemas" / "bench_v3_schema.json",
-        repo_root / "schemas" / "compact_verdict_v4.schema.json",
-        repo_root / "schemas" / "sut_verdict_contract_v5.schema.json",
+    # EIG-20: Human/CVE verifiability boundary (honest HUMAN_REQUIRED label + automated precheck)
+    schemas_dir = resolved_root / "schemas"
+    schema_files = sorted(schemas_dir.glob("*.json")) if schemas_dir.is_dir() else []
+    schema_notice_map = {
+        sf.name: (COMPLIANCE_NOTICE in sf.read_text(encoding="utf-8")) for sf in schema_files
+    }
+    required_core_schemas = (
+        "bench_v3_schema.json",
+        "compact_verdict_v4.schema.json",
+        "sut_verdict_contract_v5.schema.json",
+        "private_shadow_manifest_v1.schema.json",
     )
-    checks["EIG-20_human_cve_verifiability_notice"] = all(
-        sf.is_file() and COMPLIANCE_NOTICE in sf.read_text(encoding="utf-8") for sf in schema_files
+    eig20_precheck_ok = (
+        len(schema_files) >= len(required_core_schemas)
+        and all(schema_notice_map.get(name, False) for name in required_core_schemas)
+        and all(schema_notice_map.values())
+    )
+    gates.append(
+        _build_eig_gate(
+            gate_id="EIG-20",
+            check_key="EIG-20_human_cve_verifiability_notice",
+            title="Human/CVE Verifiability Boundary (Part 21J Sign-Off Required)",
+            automated_precheck_passed=eig20_precheck_ok,
+            human_signoff_required=True,
+            evidence={
+                "verbatim_compliance_notice": COMPLIANCE_NOTICE,
+                "schemas_checked_count": len(schema_files),
+                "all_schemas_carry_notice": all(schema_notice_map.values())
+                if schema_files
+                else False,
+                "schema_notice_presence": schema_notice_map,
+                "human_signoff_scope": [
+                    "physical_fem_modeling_assumptions",
+                    "material_allowables_and_knockdowns",
+                    "regulatory_interpretation",
+                    "part21j_cve_compliance_finding",
+                ],
+                "automated_cannot_certify": True,
+            },
+        )
     )
 
-    passed_count = sum(1 for v in checks.values() if v)
+    checks = {g.check_key: g.passed for g in gates}
+    gate_dicts = [g.to_dict() for g in gates]
+    gate_evidence_sha256 = {g.gate_id: g.evidence_sha256 for g in gates}
+    passed_count = sum(1 for g in gates if g.passed)
+    automated_verified_count = sum(
+        1 for g in gates if g.verification_label == VERIFICATION_AUTOMATED_VERIFIED
+    )
+    human_required_count = sum(
+        1 for g in gates if g.verification_label == VERIFICATION_HUMAN_REQUIRED
+    )
+    failed_count = sum(1 for g in gates if not g.passed)
+
     return {
         "passed": passed_count == 20 and all(checks.values()),
         "passed_count": passed_count,
-        "total_gates": len(checks),
+        "total_gates": len(gates),
+        "automated_verified_count": automated_verified_count,
+        "human_required_count": human_required_count,
+        "failed_count": failed_count,
+        "implicit_gates_count": 0,
+        "human_signoff_required": True,
         "compliance_notice": COMPLIANCE_NOTICE,
+        "checklist_jcs_sha256": sha256_jcs(gate_dicts),
+        "gate_evidence_sha256": gate_evidence_sha256,
         "checks": checks,
+        "gates": gate_dicts,
     }

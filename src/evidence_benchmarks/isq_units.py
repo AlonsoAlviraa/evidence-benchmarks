@@ -70,6 +70,10 @@ UNIT_REGISTRY: dict[str, UnitSpec] = {
     # Frequency vs. Angular velocity (same SI dim T^-1, 2*pi factor hazard!)
     "Hz": UnitSpec("Hz", (0, 0, -1, 0, 0, 0, 0), "frequency", Decimal("1")),
     "1/s": UnitSpec("1/s", (0, 0, -1, 0, 0, 0, 0), "rate", Decimal("1")),
+    "s^-1": UnitSpec("s^-1", (0, 0, -1, 0, 0, 0, 0), "inverse_second_ambiguous", Decimal("1")),
+    "s⁻¹": UnitSpec("s⁻¹", (0, 0, -1, 0, 0, 0, 0), "inverse_second_ambiguous", Decimal("1")),
+    "sec^-1": UnitSpec("sec^-1", (0, 0, -1, 0, 0, 0, 0), "inverse_second_ambiguous", Decimal("1")),
+    "s-1": UnitSpec("s-1", (0, 0, -1, 0, 0, 0, 0), "inverse_second_ambiguous", Decimal("1")),
     "rad/s": UnitSpec("rad/s", (0, 0, -1, 0, 0, 0, 0), "angular_velocity", Decimal("1")),
     "rpm": UnitSpec(
         "rpm",

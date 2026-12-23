@@ -1585,10 +1585,13 @@ def check_ncamp_allowables_monotonicity(
     mean_mpa: Any,
     *,
     etw_b_basis_mpa: Any | None = None,
+    etw_a_basis_mpa: Any | None = None,
+    etw_mean_mpa: Any | None = None,
 ) -> dict[str, Any]:
     """Verify NCAMP-style statistical allowables ordering: ``0 < A-basis <= B-basis <= Mean``.
 
-    Optionally checks environmental knockdown ordering ``0 < ETW_B_basis <= RTD_B_basis``.
+    Optionally checks environmental knockdown ordering ``0 < ETW <= RTD`` for A-basis, B-basis,
+    and mean, plus ``ETW_A_basis <= ETW_B_basis`` when both are provided.
     """
     with isolated_decimal_context(prec=34):
         a_b = strict_decimal(a_basis_mpa, "a_basis_mpa")
@@ -1602,10 +1605,21 @@ def check_ncamp_allowables_monotonicity(
             violations.append("a_basis_exceeds_b_basis")
         if b_b > m_v:
             violations.append("b_basis_exceeds_mean")
+        etw_b: Decimal | None = None
         if etw_b_basis_mpa is not None:
             etw_b = strict_decimal(etw_b_basis_mpa, "etw_b_basis_mpa")
             if etw_b <= ZERO or etw_b > b_b:
                 violations.append("etw_b_basis_exceeds_rtd_b_basis")
+        if etw_a_basis_mpa is not None:
+            etw_a = strict_decimal(etw_a_basis_mpa, "etw_a_basis_mpa")
+            if etw_a <= ZERO or etw_a > a_b:
+                violations.append("etw_a_basis_exceeds_rtd_a_basis")
+            if etw_b is not None and etw_a > etw_b:
+                violations.append("etw_a_basis_exceeds_etw_b_basis")
+        if etw_mean_mpa is not None:
+            etw_m = strict_decimal(etw_mean_mpa, "etw_mean_mpa")
+            if etw_m <= ZERO or etw_m > m_v:
+                violations.append("etw_mean_exceeds_rtd_mean")
 
         passed = len(violations) == 0
         return {
@@ -2603,7 +2617,12 @@ def evaluate_b5_comp_case(case: Mapping[str, Any]) -> dict[str, Any]:
             detected_error = COMP_ERROR_BVID_OMITTED
     elif atype in ("ncamp_allowables_check", "etw_tg_margin_check"):
         ncamp = check_ncamp_allowables_monotonicity(
-            inputs["a_basis_mpa"], inputs["b_basis_mpa"], inputs["mean_mpa"]
+            inputs["a_basis_mpa"],
+            inputs["b_basis_mpa"],
+            inputs["mean_mpa"],
+            etw_b_basis_mpa=inputs.get("etw_b_basis_mpa"),
+            etw_a_basis_mpa=inputs.get("etw_a_basis_mpa"),
+            etw_mean_mpa=inputs.get("etw_mean_mpa"),
         )
         etw = check_etw_tg_margin(
             inputs["operating_temp_c"],

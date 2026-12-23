@@ -745,6 +745,27 @@ class ConjunctiveGateConfig:
     max_transport_error_rate: Decimal = Decimal("0.0500")
     max_parse_error_rate: Decimal = Decimal("0.0500")
 
+    def __post_init__(self) -> None:
+        unit_interval_fields = (
+            "max_urup_total",
+            "min_clean_coverage",
+            "min_f1_adj",
+            "max_ece",
+            "max_goodhart_gap_f1_adj",
+            "max_truncation_rate",
+            "max_transport_error_rate",
+            "max_parse_error_rate",
+        )
+        for fname in unit_interval_fields:
+            val = to_decimal(getattr(self, fname), fname)
+            if val < ZERO or val > ONE:
+                raise ValueError(f"{fname} must be in [0, 1]; got {val}")
+            object.__setattr__(self, fname, val)
+        aurc_val = to_decimal(self.max_aurc, "max_aurc")
+        if aurc_val < ZERO:
+            raise ValueError(f"max_aurc must be >= 0; got {aurc_val}")
+        object.__setattr__(self, "max_aurc", aurc_val)
+
 
 @dataclass(frozen=True)
 class GateEvaluationResult:

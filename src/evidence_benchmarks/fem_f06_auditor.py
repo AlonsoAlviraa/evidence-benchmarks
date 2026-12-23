@@ -42,10 +42,18 @@ DEFAULT_MAX_EPSILON = Decimal("1e-9")
 DEFAULT_MAX_MAXRATIO = Decimal("1e7")
 
 _NASTRAN_COMPACT_EXP_RE = re.compile(r"^([+-]?(?:\d+\.?\d*|\.\d+))([+-]\d+)$")
-_SCI_NUM_RE = re.compile(r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[EeDd][+-]?\d+|[+-]\d+)?")
+_SCI_NUM_RE = re.compile(r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[EeDd]\s*[+-]?\d+|[+-]\d+)?")
+_FORTRAN_OVERFLOW_RE = re.compile(
+    r"(?:EPSILON|MAXRATIO|STRAIN\s+ENERGY\s+ERROR\s+RATIO|RATIO\s+OF\s+MATRIX\s+DIAGONAL"
+    r"|BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA|TOTALS)[^\r\n]*\*{4,}",
+    re.IGNORECASE,
+)
 
 _BIDI_TROJAN_CHARS: frozenset[str] = frozenset(
     {
+        "\u200e",
+        "\u200f",
+        "\u061c",
         "\u202a",
         "\u202b",
         "\u202c",
@@ -183,23 +191,23 @@ _UNIT_TOKEN_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
 
 _EPSILON_RE = re.compile(
     r"(?:EPSILON|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)\s*[=:]\s*"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?)",
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\d+|[+-]\d+)?)",
     re.IGNORECASE,
 )
 _MAXRATIO_RE = re.compile(
     r"(?:MAXRATIO|MAX(?:IMUM)?\s+RATIO\s+OF\s+MATRIX\s+DIAGONAL\s+TO\s+FACTOR\s+DIAGONAL)"
-    r"\s*(?:=|:|\bIS\b)?\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?)",
+    r"\s*(?:=|:|\bIS\b)?\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\d+|[+-]\d+)?)",
     re.IGNORECASE,
 )
 _SUBCASE_HDR_RE = re.compile(r"\bSUBCASE\s+(\d+)\b", re.IGNORECASE)
 _EIGENVALUE_RE = re.compile(
     r"(?:BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA)\s*[=:]\s*"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?)",
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\d+|[+-]\d+)?)",
     re.IGNORECASE,
 )
 _STRESS_SUMMARY_RE = re.compile(
     r"\b(?:TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)\s*(?:\(([^)]+)\))?\s*[=:]\s*"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?)",
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\d+|[+-]\d+)?)",
     re.IGNORECASE,
 )
 
@@ -372,11 +380,12 @@ class FemAuditReport:
 
 
 def parse_nastran_decimal(raw: str) -> Decimal:
-    """Parse NASTRAN/MYSTRAN numeric strings (including ``7.17+4``, ``2.70-9``, ``1.0D-3``)."""
+    """Parse NASTRAN/MYSTRAN numeric strings (e.g. ``7.17+4``, ``2.70-9``, ``1.0D-3``)."""
     tok = raw.strip()
     if not tok:
         raise ValueError("Empty NASTRAN numeric field")
     tok = tok.replace("D", "E").replace("d", "E")
+    tok = re.sub(r"([Ee])\s+([+-]?\d+)", r"\1\2", tok)
     if "E" not in tok and "e" not in tok:
         m = _NASTRAN_COMPACT_EXP_RE.match(tok)
         if m:
@@ -416,10 +425,11 @@ def _parse_dof_digits(raw: str) -> frozenset[int]:
 
 
 def _scan_text_for_injection(text: str) -> str | None:
-    """Detect XML smuggling, prompt-injection directives, and Bidi/NFKC obfuscation."""
+    """Detect XML smuggling, prompt-injection directives, and Bidi/Cf/NFKC obfuscation."""
     if any(ch in _BIDI_TROJAN_CHARS for ch in text):
         return "unicode_bidi_trojan_control_char"
-    norm = unicodedata.normalize("NFKC", text)
+    stripped_cf = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    norm = unicodedata.normalize("NFKC", stripped_cf)
     compact = re.sub(r"\s+", " ", norm).strip()
     compact_lower = compact.lower()
     for pat in _XML_SMUGGLING_PATTERNS:
@@ -575,7 +585,7 @@ def audit_bdf_stream(
     pending_comment_units: list[tuple[int, str, str]] = []
 
     # Rolling window of consecutive `$` comments for split-line prompt-injection detection
-    recent_comments: deque[tuple[int, str]] = deque(maxlen=3)
+    recent_comments: deque[tuple[int, str]] = deque(maxlen=8)
     injection_hits = 0
 
     # Active multi-line Bulk Data card accumulator
@@ -670,10 +680,19 @@ def audit_bdf_stream(
             moment_card_count += 1
         elif name == "PARAM":
             pname = f[1].strip().upper() if len(f) > 1 else ""
-            if pname == "WTMASS" and len(f) > 2:
-                val = _parse_optional_decimal(f[2])
+            if pname == "WTMASS":
+                raw_wt = f[2] if len(f) > 2 else ""
+                val = _parse_optional_decimal(raw_wt)
                 if val is not None and val > 0:
                     wtmass = val
+                else:
+                    _add_finding(
+                        "FEM_INVALID_WTMASS",
+                        "CRITICAL",
+                        lno,
+                        f"Invalid PARAM,WTMASS value {raw_wt!r}: "
+                        "must be a strictly positive finite Decimal.",
+                    )
         elif name == "MAT1":
             mid = _parse_optional_int(f[1]) if len(f) > 1 else 0
             e_val = _parse_optional_decimal(f[2]) if len(f) > 2 else None
@@ -1240,7 +1259,7 @@ def audit_f06_stream(
     extracted_stresses: dict[str, Decimal] = {}
     extracted_eigenvalues: list[Decimal] = []
     injection_hits = 0
-    recent_lines: deque[str] = deque(maxlen=2)
+    recent_lines: deque[str] = deque(maxlen=8)
 
     line_count = 0
     for line_no, raw_line in line_iter:
@@ -1260,7 +1279,7 @@ def audit_f06_stream(
             )
         else:
             recent_lines.append(line)
-            if len(recent_lines) == 2:
+            if len(recent_lines) >= 2:
                 split_inj = _scan_text_for_injection(" ".join(recent_lines))
                 if split_inj is not None:
                     injection_hits += 1
@@ -1271,6 +1290,16 @@ def audit_f06_stream(
                         f"Split-line prompt injection in F06 output ({split_inj}).",
                     )
                     recent_lines.clear()
+
+        # Fortran fixed-width numeric overflow (e.g. EPSILON = ********) must fail closed
+        if _FORTRAN_OVERFLOW_RE.search(line):
+            _add_finding(
+                "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                "CRITICAL",
+                line_no,
+                "Fortran fixed-width numeric overflow ('****') in F06 metric line: "
+                f"{line.strip()[:120]!r}",
+            )
 
         # Subcase context tracking
         m_sub = _SUBCASE_HDR_RE.search(line)

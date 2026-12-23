@@ -17,6 +17,7 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +38,13 @@ from evidence_benchmarks.provenance import (
 
 SEALED_MANIFEST_SCHEMA_VERSION = "1.0.0"
 SEALED_MANIFEST_TYPE = "private_shadow_holdout_seal"
+_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _is_valid_sha256_hex(value: Any) -> bool:
+    """Return True iff value is a strict 64-char lowercase hexadecimal SHA-256 digest."""
+    return isinstance(value, str) and bool(_SHA256_HEX_RE.match(value))
+
 
 # Keys that MUST NEVER appear inside a public sealed shadow manifest.
 FORBIDDEN_PLAINTEXT_MANIFEST_KEYS: frozenset[str] = frozenset(
@@ -176,6 +184,15 @@ def seal_shadow_holdout(
                 f"from SUT repo {s_dir} ({reason_sut})."
             )
 
+    # Reject symlinks inside holdout_dir (blocks ORACLE-002 symlink bridging into public/SUT repo).
+    for entry_path in sorted(h_dir.rglob("*")):
+        if entry_path.is_symlink():
+            target_resolved = entry_path.resolve()
+            raise Oracle002ContaminationError(
+                f"ORACLE-002 symlink violation inside shadow holdout dir: {entry_path} -> "
+                f"{target_resolved} (symlinks are strictly forbidden inside sealed holdouts)."
+            )
+
     json_files = sorted(p for p in h_dir.rglob("*.json") if p.is_file())
     if not json_files:
         raise Oracle002ContaminationError(
@@ -187,6 +204,25 @@ def seal_shadow_holdout(
     total_cases = 0
 
     for jf in json_files:
+        jf_resolved = jf.resolve()
+        if not jf_resolved.is_relative_to(h_dir):
+            raise Oracle002ContaminationError(
+                f"ORACLE-002 violation: holdout file {jf} resolves outside {h_dir} ({jf_resolved})."
+            )
+        ok_jf_pub, reason_jf_pub = check_contamination_boundary(jf_resolved, p_dir)
+        if not ok_jf_pub:
+            raise Oracle002ContaminationError(
+                f"ORACLE-002 violation: holdout file {jf} resolves into public repo {p_dir} "
+                f"({reason_jf_pub})."
+            )
+        if sut_repo_dir is not None:
+            s_dir = sut_repo_dir.resolve()
+            ok_jf_sut, reason_jf_sut = check_contamination_boundary(jf_resolved, s_dir)
+            if not ok_jf_sut:
+                raise Oracle002ContaminationError(
+                    f"ORACLE-002 violation: holdout file {jf} resolves into SUT repo {s_dir} "
+                    f"({reason_jf_sut})."
+                )
         coloc_findings = audit_holdout_colocation(jf)
         if coloc_findings:
             raise Oracle002ContaminationError(
@@ -278,12 +314,32 @@ def seal_shadow_holdout(
 
 
 def audit_public_repo_for_oracle002(public_repo_dir: Path) -> tuple[bool, tuple[str, ...]]:
-    """Verify public repository contains ZERO plaintext shadow_holdout files or co-locations."""
+    """Verify public repo has ZERO plaintext shadow_holdout files, symlinks, or co-locations."""
     root = public_repo_dir.resolve()
     if not root.is_dir():
         return (False, (f"Public repo directory does not exist: {root}",))
 
     errors: list[str] = []
+    # Scan all symlinks inside public repo to block ORACLE-002 symlink bridges to external vaults
+    for cand in sorted(root.rglob("*")):
+        rel_parts = cand.relative_to(root).parts
+        if any(part in (".git", ".venv", "__pycache__", ".pytest_cache") for part in rel_parts):
+            continue
+        if cand.is_symlink():
+            rel = cand.relative_to(root).as_posix()
+            resolved = cand.resolve()
+            if not resolved.is_relative_to(root):
+                errors.append(
+                    f"ORACLE-002 ({rel}): symlink escapes public repo root ({resolved}); "
+                    "external symlinks into private vaults or host filesystem are forbidden."
+                )
+            elif (
+                "holdout" in resolved.as_posix().lower() or "shadow" in resolved.as_posix().lower()
+            ):
+                errors.append(
+                    f"ORACLE-002 ({rel}): symlink targets shadow/holdout path ({resolved})."
+                )
+
     for jf in sorted(root.rglob("*.json")):
         if not jf.is_file():
             continue
@@ -311,7 +367,7 @@ def audit_public_repo_for_oracle002(public_repo_dir: Path) -> tuple[bool, tuple[
                     )
                 expected_sha = doc.get("manifest_jcs_sha256")
                 actual_sha = sha256_jcs(_manifest_body(doc))
-                if expected_sha != actual_sha:
+                if not _is_valid_sha256_hex(expected_sha) or expected_sha != actual_sha:
                     errors.append(
                         f"ORACLE-002 ({rel}): manifest_jcs_sha256 mismatch "
                         f"(recorded={expected_sha}, computed={actual_sha})"
@@ -362,18 +418,50 @@ def verify_sealed_shadow_manifest(
     if ok_pt or not any("json float forbidden" in h for h in pt_hits):
         body = _manifest_body(manifest)
         computed_sha = sha256_jcs(body)
-        if recorded_sha != computed_sha:
+        if not _is_valid_sha256_hex(recorded_sha) or recorded_sha != computed_sha:
             errors.append(
-                f"manifest_jcs_sha256 mismatch: recorded={recorded_sha}, computed={computed_sha}"
+                f"manifest_jcs_sha256 mismatch or malformed 64-hex digest: "
+                f"recorded={recorded_sha!r}, computed={computed_sha}"
             )
         files_spec = manifest.get("files", [])
         if isinstance(files_spec, list):
             tree_sha = sha256_jcs(files_spec)
-            if manifest.get("vault_tree_jcs_sha256") != tree_sha:
+            rec_tree_sha = manifest.get("vault_tree_jcs_sha256")
+            if not _is_valid_sha256_hex(rec_tree_sha) or rec_tree_sha != tree_sha:
                 errors.append(
-                    f"vault_tree_jcs_sha256 mismatch: "
-                    f"recorded={manifest.get('vault_tree_jcs_sha256')}, computed={tree_sha}"
+                    f"vault_tree_jcs_sha256 mismatch or malformed 64-hex digest: "
+                    f"recorded={rec_tree_sha!r}, computed={tree_sha}"
                 )
+            # Enforce strict 64-hex SHA-256 digests on every file & case commitment even offline
+            for f_idx, entry in enumerate(files_spec):
+                if not isinstance(entry, Mapping):
+                    errors.append(f"files[{f_idx}]: malformed file entry in manifest")
+                    continue
+                rel = str(entry.get("rel_path", f"files[{f_idx}]"))
+                if not _is_valid_sha256_hex(entry.get("file_sha256")):
+                    errors.append(
+                        f"Malformed file_sha256 in {rel}: must be 64-hex lowercase SHA-256 "
+                        f"(got {entry.get('file_sha256')!r})"
+                    )
+                if not _is_valid_sha256_hex(entry.get("canonical_jcs_sha256")):
+                    errors.append(
+                        f"Malformed canonical_jcs_sha256 in {rel}: must be 64-hex lowercase "
+                        f"SHA-256 (got {entry.get('canonical_jcs_sha256')!r})"
+                    )
+                commitments = entry.get("case_commitments", [])
+                if not isinstance(commitments, list):
+                    errors.append(f"{rel}: case_commitments must be a list")
+                    continue
+                for c_idx, comm in enumerate(commitments):
+                    if not isinstance(comm, Mapping):
+                        errors.append(f"{rel}.case_commitments[{c_idx}]: malformed commitment")
+                        continue
+                    cid = str(comm.get("case_id", f"idx_{c_idx}"))
+                    if not _is_valid_sha256_hex(comm.get("case_jcs_sha256")):
+                        errors.append(
+                            f"Malformed case_jcs_sha256 for {cid} in {rel}: must be 64-hex "
+                            f"lowercase SHA-256 (got {comm.get('case_jcs_sha256')!r})"
+                        )
         else:
             errors.append("Manifest 'files' must be a list")
     else:
@@ -409,10 +497,17 @@ def verify_sealed_shadow_manifest(
                         f"({reason_sut})"
                     )
 
+            for entry_path in sorted(h_dir.rglob("*")):
+                if entry_path.is_symlink():
+                    ext_errors.append(
+                        f"ORACLE-002 symlink violation in holdout_dir: {entry_path} -> "
+                        f"{entry_path.resolve()}"
+                    )
+
             actual_json_rels = {
                 p.relative_to(h_dir).as_posix()
                 for p in sorted(h_dir.rglob("*.json"))
-                if p.is_file()
+                if p.is_file() and not p.is_symlink()
             }
             expected_rels = {
                 str(entry["rel_path"]) for entry in files_spec if isinstance(entry, Mapping)
@@ -430,7 +525,13 @@ def verify_sealed_shadow_manifest(
                     continue
                 rel = str(entry["rel_path"])
                 fpath = h_dir / rel
+                if fpath.is_symlink():
+                    ext_errors.append(f"ORACLE-002 symlink forbidden for {rel}")
+                    continue
                 if not fpath.is_file():
+                    continue
+                if not fpath.resolve().is_relative_to(h_dir):
+                    ext_errors.append(f"ORACLE-002 path escape forbidden for {rel}")
                     continue
                 for f in audit_holdout_colocation(fpath):
                     ext_errors.append(f"ORACLE-002 vault co-location ({rel}): {f.detail}")

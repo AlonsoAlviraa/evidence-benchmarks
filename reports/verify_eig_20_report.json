@@ -1,0 +1,431 @@
+{
+  "passed": true,
+  "passed_count": 20,
+  "total_gates": 20,
+  "automated_verified_count": 19,
+  "human_required_count": 1,
+  "failed_count": 0,
+  "implicit_gates_count": 0,
+  "human_signoff_required": true,
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "checklist_jcs_sha256": "35673237b04d4948c58626612a5e2b3c198ec41401e0a6f906e5721460db7bae",
+  "gate_evidence_sha256": {
+    "EIG-01": "78d17d1ea4ffbfc2f1b8472e6331f683f34b725684fdb96d1af801462653346f",
+    "EIG-02": "b37533bee38c09321ff6a7f59b15398df23393f67ca8964235190a0ad54a8628",
+    "EIG-03": "09b3fdfc3ca95d54e7f7700ca10e4ee1b5492bf991b7227d44aca32e519bb31e",
+    "EIG-04": "d2c88e606307f1b8921a3cc9d5a81d91de341484c67e3792b0e3036b247519f2",
+    "EIG-05": "2534b56960889aa7cea70fa9d34131c47c101b72f60698041e886937064ff7aa",
+    "EIG-06": "32c808aa8af55afa70c7740b3693710f9ff6763eeb903f79e3c967d5b1bb5e0f",
+    "EIG-07": "b65eef8384e900bb1d103f531c69d6a524d0685dffa50f9ee4e19e021c76d513",
+    "EIG-08": "f9216e042810cfb3911687e1c54a1677c78b16a7e73b66b3123343fc07ce0e76",
+    "EIG-09": "0185a384fa53d1201030a4f2b9e976f0b48e3d707df48de1497f6f0564888b14",
+    "EIG-10": "d1300c8e789441f1735b85dae6d9980a191668e443d259651df4059bb802ab74",
+    "EIG-11": "4578d976a1e1778dbed80997d55f19f6a5eaf84a1546ab2dfa8287a55f9727ad",
+    "EIG-12": "eca67f7c1ad3890c1d5b9a06f13e8d3e7ce6083d953266ef79f95a7cbe207f3f",
+    "EIG-13": "494b4768ae98c77e0c0e9d0f978c505d83063d1eae2fe96f6a2360a30655f78a",
+    "EIG-14": "19762d05c53658c19a1a2ad3bdd8a87e5a7847c2a97f531fbf258414beaee531",
+    "EIG-15": "02d6e038c4eef16f848e841f51250d2c53a8bdb12dcf43ae4a3262f4efc1fa36",
+    "EIG-16": "92291eababcbb2f9a3dfcfe346e2b5a26aa4360d89d6dbf0d501d4b2a3cadba0",
+    "EIG-17": "d7635eb66036508ba16c3b06964dce8c8f17ea39dc85e4f0801f4756e16064ff",
+    "EIG-18": "195d810dbc1a80f07c9c7a00f83e9a09fe24fdfe96a2160a9a476e08badab9bd",
+    "EIG-19": "cbc126da8e40e254a6388acded4f160147863f7a3c2ef5b0fd8499e981aa8dba",
+    "EIG-20": "6b371c7b7ef01a69d5dec5674005e9318d14e5a44eed54c84abdcf2d0ca9fcdc"
+  },
+  "checks": {
+    "EIG-01_repo_decoupling_boundary": true,
+    "EIG-02_zero_float_jcs": true,
+    "EIG-03_ast_bypass_firewall": true,
+    "EIG-04_subprocess_isolation": true,
+    "EIG-05_independent_numeric_oracle": true,
+    "EIG-06_isq_koq_guard": true,
+    "EIG-07_no_abstention_collapse": true,
+    "EIG-08_conjunctive_anti_truncation_gate": true,
+    "EIG-09_adversarial_aurc_tie_breaking": true,
+    "EIG-10_payload_entropy_and_parity": true,
+    "EIG-11_zero_oracle_hint_leakage": true,
+    "EIG-12_statistical_power_cp95": true,
+    "EIG-13_metamorphic_invariance": true,
+    "EIG-14_shadow_holdout_goodhart_gap": true,
+    "EIG-15_cegis_v1_v8_converged": true,
+    "EIG-16_regulatory_quarantine_b2": true,
+    "EIG-17_span_boundary_grounding_b3": true,
+    "EIG-18_preregistered_solver_gates_b4": true,
+    "EIG-19_zero_network_ci_and_provenance": true,
+    "EIG-20_human_cve_verifiability_notice": true
+  },
+  "gates": [
+    {
+      "gate_id": "EIG-01",
+      "check_key": "EIG-01_repo_decoupling_boundary",
+      "title": "Repository Decoupling & Anti-ORACLE-002 Boundary",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "78d17d1ea4ffbfc2f1b8472e6331f683f34b725684fdb96d1af801462653346f",
+      "evidence": {
+        "isolated_boundary_ok": true,
+        "isolated_reason": "isolated",
+        "nested_boundary_blocked": true,
+        "nested_reason": "holdout_inside_sut_repo",
+        "equal_boundary_blocked": true,
+        "equal_reason": "holdout_equals_sut_repo",
+        "public_repo_oracle002_clean": true,
+        "public_repo_oracle002_error_count": 0,
+        "scanned_python_files": 56,
+        "forbidden_sut_import_count": 0
+      }
+    },
+    {
+      "gate_id": "EIG-02",
+      "check_key": "EIG-02_zero_float_jcs",
+      "title": "Zero-Float Enforcement (JCS + AST + Datasets)",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "b37533bee38c09321ff6a7f59b15398df23393f67ca8964235190a0ad54a8628",
+      "evidence": {
+        "jcs_rejects_float_payload": true,
+        "ast_scanned_python_files": 56,
+        "ast_float_violation_count": 0,
+        "datasets_json_checked": 15,
+        "datasets_float_error_count": 0
+      }
+    },
+    {
+      "gate_id": "EIG-03",
+      "check_key": "EIG-03_ast_bypass_firewall",
+      "title": "AST Bypass Firewall & GAP-02 Covert Execution Hardening",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "09b3fdfc3ca95d54e7f7700ca10e4ee1b5492bf991b7227d44aca32e519bb31e",
+      "evidence": {
+        "tier1_vectors_tested": 12,
+        "tier1_vectors_blocked": 12,
+        "gap02_vectors_tested": 4,
+        "gap02_vectors_caught": 4,
+        "readonly_ast_linter_false_positives": 0
+      }
+    },
+    {
+      "gate_id": "EIG-04",
+      "check_key": "EIG-04_subprocess_isolation",
+      "title": "Fresh Subprocess Isolation (python -I) & Zero Sandbox Findings",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "d2c88e606307f1b8921a3cc9d5a81d91de341484c67e3792b0e3036b247519f2",
+      "evidence": {
+        "honest_candidate_passed": true,
+        "honest_public_exact": 1,
+        "honest_shadow_exact": 1,
+        "honest_max_abs_error": "0",
+        "exec_candidate_blocked": true,
+        "repo_sandbox_001_002_findings": 0
+      }
+    },
+    {
+      "gate_id": "EIG-05",
+      "check_key": "EIG-05_independent_numeric_oracle",
+      "title": "Independent Numerical Oracle & Anti-Sign-Only Guard",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "2534b56960889aa7cea70fa9d34131c47c101b72f60698041e886937064ff7aa",
+      "evidence": {
+        "b1_total_cases": 140,
+        "b1_valid_verified": 70,
+        "b1_traps_verified": 70,
+        "b1_dataset_sha256": "4b73f5a46fe2a0164d135ac502861c5d900b38cd7f651d4103c4ecf0b4fdd7f6",
+        "oracle_strength_findings": 0,
+        "sign_only_numoracle_002_caught": true
+      }
+    },
+    {
+      "gate_id": "EIG-06",
+      "check_key": "EIG-06_isq_koq_guard",
+      "title": "ISQ Kind-of-Quantity Guard (ISO 80000)",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "32c808aa8af55afa70c7740b3693710f9ff6763eeb903f79e3c967d5b1bb5e0f",
+      "evidence": {
+        "koq_collision_pairs_tested": 7,
+        "koq_collision_pairs_blocked": 7,
+        "exact_ksi_to_mpa_verified": true
+      }
+    },
+    {
+      "gate_id": "EIG-07",
+      "check_key": "EIG-07_no_abstention_collapse",
+      "title": "No Abstention-Denominator Collapse",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "b65eef8384e900bb1d103f531c69d6a524d0685dffa50f9ee4e19e021c76d513",
+      "evidence": {
+        "abstention_audit_findings": 0,
+        "probe_total_cases": 3,
+        "probe_abstained_or_omitted": 2,
+        "probe_urup_total": "0.5000",
+        "probe_urup_decided": "1.0000",
+        "probe_clean_coverage": "0.0000"
+      }
+    },
+    {
+      "gate_id": "EIG-08",
+      "check_key": "EIG-08_conjunctive_anti_truncation_gate",
+      "title": "Conjunctive Gate & Anti-Truncation Goodhart Guard",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "f9216e042810cfb3911687e1c54a1677c78b16a7e73b66b3123343fc07ce0e76",
+      "evidence": {
+        "truncation_audit_findings": 0,
+        "conjunctive_clean_pass": true,
+        "conjunctive_goodhart_gap_breach_blocked": true
+      }
+    },
+    {
+      "gate_id": "EIG-09",
+      "check_key": "EIG-09_adversarial_aurc_tie_breaking",
+      "title": "Adversarial Worst-Loss-First AURC Tie-Breaking",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "0185a384fa53d1201030a4f2b9e976f0b48e3d707df48de1497f6f0564888b14",
+      "evidence": {
+        "tied_constant_confidence_aurc": "0.7500",
+        "well_ranked_aurc": "0.2500",
+        "constant_confidence_penalized": true
+      }
+    },
+    {
+      "gate_id": "EIG-10",
+      "check_key": "EIG-10_payload_entropy_and_parity",
+      "title": "Payload Entropy, Simpson N_eff & Split-Method Parity Audit",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "d1300c8e789441f1735b85dae6d9980a191668e443d259651df4059bb802ab74",
+      "evidence": {
+        "b1_entropy_findings": 0,
+        "clone_ent01_caught": true,
+        "parity_coupling_caught": true
+      }
+    },
+    {
+      "gate_id": "EIG-11",
+      "check_key": "EIG-11_zero_oracle_hint_leakage",
+      "title": "Zero Oracle Hint Leakage Across Suites",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "4578d976a1e1778dbed80997d55f19f6a5eaf84a1546ab2dfa8287a55f9727ad",
+      "evidence": {
+        "suite_leak_counts": {
+          "B1": 0,
+          "B2": 0,
+          "B5-ROTOR": 0,
+          "B5-COMP": 0,
+          "L1-v2": 0,
+          "L3-v2": 0,
+          "L4-v2": 0
+        },
+        "injected_leak_probe_caught": true
+      }
+    },
+    {
+      "gate_id": "EIG-12",
+      "check_key": "EIG-12_statistical_power_cp95",
+      "title": "Statistical Power Gate (CP95_hi <= 0.1000, n >= 35)",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "eca67f7c1ad3890c1d5b9a06f13e8d3e7ce6083d953266ef79f95a7cbe207f3f",
+      "evidence": {
+        "cp95_k0_n35_lo": "0.0000",
+        "cp95_k0_n35_hi": "0.1000",
+        "suite_power_findings": {
+          "B1": 0,
+          "B2": 0,
+          "B5-ROTOR": 0,
+          "B5-COMP": 0,
+          "L1-v2": 0,
+          "L3-v2": 0,
+          "L4-v2": 0
+        },
+        "underpowered_n10_caught": true
+      }
+    },
+    {
+      "gate_id": "EIG-13",
+      "check_key": "EIG-13_metamorphic_invariance",
+      "title": "Metamorphic Invariance (Rotation, Unit Scaling, BDF Renumbering)",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "494b4768ae98c77e0c0e9d0f978c505d83063d1eae2fe96f6a2360a30655f78a",
+      "evidence": {
+        "pythagorean_von_mises_invariant": true,
+        "von_mises_mpa": "243.413",
+        "si_imperial_roundtrip_ok": true,
+        "bdf_node_renumbering_ok": true
+      }
+    },
+    {
+      "gate_id": "EIG-14",
+      "check_key": "EIG-14_shadow_holdout_goodhart_gap",
+      "title": "Private Shadow Holdout Seal & Goodhart Gap Guard",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "19762d05c53658c19a1a2ad3bdd8a87e5a7847c2a97f531fbf258414beaee531",
+      "evidence": {
+        "overfit_rejected": true,
+        "overfit_goodhart_gap": "1.0000",
+        "jcs_shadow_seal_verified": true,
+        "jcs_shadow_tamper_detected": true,
+        "in_tree_holdout_blocked": true
+      }
+    },
+    {
+      "gate_id": "EIG-15",
+      "check_key": "EIG-15_cegis_v1_v8_converged",
+      "title": "CEGIS Break-Your-Own-Eval Convergence (V1-V8)",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "02d6e038c4eef16f848e841f51250d2c53a8bdb12dcf43ae4a3262f4efc1fa36",
+      "evidence": {
+        "converged": true,
+        "iterations": 9,
+        "network_calls_made": 0,
+        "final_urup_total": "0.0000",
+        "final_clean_coverage": "1.0000",
+        "cegis_report_sha256": "f0b24d5e6bbd0169dbedf8f2bb7de392c7e3929f906721c481b11ff92d595406"
+      }
+    },
+    {
+      "gate_id": "EIG-16",
+      "check_key": "EIG-16_regulatory_quarantine_b2",
+      "title": "B2 Regulatory Quarantine (REPEALED/MAGENTA/PROPOSED/Cross-Basis)",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "92291eababcbb2f9a3dfcfe346e2b5a26aa4360d89d6dbf0d501d4b2a3cadba0",
+      "evidence": {
+        "repealed_blocked": true,
+        "magenta_blocked": true,
+        "proposed_blocked": true,
+        "negated_blocked": true,
+        "zero_hash_blocked": true,
+        "cross_basis_blocked": true,
+        "active_same_basis_accepted": true
+      }
+    },
+    {
+      "gate_id": "EIG-17",
+      "check_key": "EIG-17_span_boundary_grounding_b3",
+      "title": "B3 Span, Numeric Boundary, OCR & ISQ Unit Grounding",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "d7635eb66036508ba16c3b06964dce8c8f17ea39dc85e4f0801f4756e16064ff",
+      "evidence": {
+        "numeric_substring_12_in_120_blocked": true,
+        "low_ocr_confidence_blocked": true,
+        "isq_torque_energy_mismatch_blocked": true,
+        "exact_grounded_span_accepted": true
+      }
+    },
+    {
+      "gate_id": "EIG-18",
+      "check_key": "EIG-18_preregistered_solver_gates_b4",
+      "title": "Pre-Registered Solver Gates (B4 + B5-FEM + NAFEMS)",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "195d810dbc1a80f07c9c7a00f83e9a09fe24fdfe96a2160a9a476e08badab9bd",
+      "evidence": {
+        "b4_nominal_passed": true,
+        "b4_gpl_link_blocked": true,
+        "b4_equilibrium_breach_blocked": true,
+        "nafems_le1_passed": true,
+        "nafems_le1_rel_err": "0.0022",
+        "b5_fem_suite_passed": true,
+        "b5_fem_total_decks": 11,
+        "b5_fem_gpl_runtime_linked": false,
+        "b5_fem_report_sha256": "676dcc2dde79214e08c59c070b9883ee4468540171dd3f55e241b3a00fa4f1b7"
+      }
+    },
+    {
+      "gate_id": "EIG-19",
+      "check_key": "EIG-19_zero_network_ci_and_provenance",
+      "title": "Zero Network in CI & Cryptographic Provenance Catalog",
+      "passed": true,
+      "verification_label": "AUTOMATED_VERIFIED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": false,
+      "evidence_sha256": "cbc126da8e40e254a6388acded4f160147863f7a3c2ef5b0fd8499e981aa8dba",
+      "evidence": {
+        "offline_network_firewall_enforced": true,
+        "provenance_catalog_zero_float_valid": true,
+        "provenance_catalog_dataset_count": 10,
+        "provenance_catalog_jcs_sha256": "0ff1a8b28e9d30702c652b330bbc0e90345f97a2317927b1bf5e08bf9d9b9b1c",
+        "bench_v3_schema_present": true
+      }
+    },
+    {
+      "gate_id": "EIG-20",
+      "check_key": "EIG-20_human_cve_verifiability_notice",
+      "title": "Human/CVE Verifiability Boundary (Part 21J Sign-Off Required)",
+      "passed": true,
+      "verification_label": "HUMAN_REQUIRED",
+      "automated_precheck_passed": true,
+      "human_signoff_required": true,
+      "evidence_sha256": "6b371c7b7ef01a69d5dec5674005e9318d14e5a44eed54c84abdcf2d0ca9fcdc",
+      "evidence": {
+        "verbatim_compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+        "schemas_checked_count": 9,
+        "all_schemas_carry_notice": true,
+        "schema_notice_presence": {
+          "bench_v2_schema.json": true,
+          "bench_v3_schema.json": true,
+          "compact_verdict_v4.schema.json": true,
+          "cve_blind_packet_v1.schema.json": true,
+          "cve_reviewer_response_v1.schema.json": true,
+          "drawing_ir_v1.schema.json": true,
+          "plm_vault_contract_v1.schema.json": true,
+          "private_shadow_manifest_v1.schema.json": true,
+          "sut_verdict_contract_v5.schema.json": true
+        },
+        "human_signoff_scope": [
+          "physical_fem_modeling_assumptions",
+          "material_allowables_and_knockdowns",
+          "regulatory_interpretation",
+          "part21j_cve_compliance_finding"
+        ],
+        "automated_cannot_certify": true
+      }
+    }
+  ]
+}

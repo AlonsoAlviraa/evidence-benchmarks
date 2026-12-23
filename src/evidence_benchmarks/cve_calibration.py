@@ -86,6 +86,13 @@ H0_FORBIDDEN_EXACT_KEYS: frozenset[str] = frozenset(
 H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "chain_of_thought",
     "reasoning_trace",
+    "reasoning_steps",
+    "author_reasoning",
+    "scratchpad",
+    "internal_thought",
+    "hidden_thought",
+    "cot_summary",
+    "cot_trace",
     "sut_verdict",
     "sut_gate_action",
     "author_cot",
@@ -553,15 +560,21 @@ def load_reviewer_submissions(
         if sub.reviewer_id in seen_reviewers:
             raise CveCalibrationSchemaError(f"Duplicate reviewer_id={sub.reviewer_id!r}")
         seen_reviewers.add(sub.reviewer_id)
-        if (
-            expected_packet_sha256 is not None
-            and sub.blind_packet_jcs_sha256
-            and sub.blind_packet_jcs_sha256 != expected_packet_sha256
-        ):
-            raise CveCalibrationSchemaError(
-                f"{p.name}: blind_packet_jcs_sha256 mismatch "
-                f"({sub.blind_packet_jcs_sha256} != {expected_packet_sha256})"
-            )
+        if expected_packet_sha256 is not None:
+            if not re.fullmatch(r"[0-9a-f]{64}", expected_packet_sha256):
+                raise CveCalibrationSchemaError(
+                    f"expected_packet_sha256 must be a 64-hex lowercase SHA-256 digest; "
+                    f"got {expected_packet_sha256!r}"
+                )
+            if (
+                not isinstance(sub.blind_packet_jcs_sha256, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", sub.blind_packet_jcs_sha256)
+                or sub.blind_packet_jcs_sha256 != expected_packet_sha256
+            ):
+                raise CveCalibrationSchemaError(
+                    f"{p.name}: blind_packet_jcs_sha256 missing, malformed, or mismatch "
+                    f"({sub.blind_packet_jcs_sha256!r} != {expected_packet_sha256!r})"
+                )
         ids = {r.case_id for r in sub.reviews}
         if ref_case_ids is None:
             ref_case_ids = ids

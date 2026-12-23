@@ -305,6 +305,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_b5fem.add_argument("--decks-dir", type=Path, default=None)
 
+    sub.add_parser(
+        "run-b5-fem-v2",
+        help=(
+            "Run the offline B5-FEM-v2 dual-solver parity suite (S39-A: wingbox buckling, "
+            "S4R locking, unribbed tip load, pCRM9 Gauss-IP vs centroid extrapolation)."
+        ),
+    )
+
     p_b5rotor = sub.add_parser(
         "run-b5-rotor",
         help=(
@@ -323,6 +331,24 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     p_b5comp.add_argument("--per-category", type=int, default=35)
+
+    p_b5comp_v2 = sub.add_parser(
+        "run-b5-comp-v2",
+        help=(
+            "Run the offline B5-COMP-v2 progressive damage suite "
+            "(LaRC04 in-situ, DCB/ENF + BK cohesive, BVID/CAI, NASA NESC SBKF sandwich buckling)."
+        ),
+    )
+    p_b5comp_v2.add_argument("--per-category", type=int, default=35)
+
+    p_b5ftg = sub.add_parser(
+        "run-b5-fatigue",
+        help=(
+            "Run the offline B5-FATIGUE crack growth & spectrum suite "
+            "(Virkler 2024-T3, NASA PCoE #18, Paris/Forman/Walker/NASGRO, Rainflow SF=4.0)."
+        ),
+    )
+    p_b5ftg.add_argument("--per-category", type=int, default=35)
 
     p_pwr = sub.add_parser(
         "power-stability",
@@ -363,6 +389,58 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser(
         "run-l2-v2",
         help="Run the offline L2-v2 multi-agent S37 regression hunter & Pareto suite.",
+    )
+
+    p_s38 = sub.add_parser(
+        "s38-campaign",
+        help=(
+            "Run S38 k=3 multi-seed campaign (L1-v2/L2-v2/L3-v2/L4-v2) or --dry-run "
+            "pure-Decimal cost estimation (gemini-4-neon excluded)."
+        ),
+    )
+    p_s38.add_argument("--models", default="gemini-3.1-flash-lite,gemini-3.8-flash,gemini-4-helium")
+    p_s38.add_argument("--suites", default="L1-v2,L2-v2,L3-v2,L4-v2")
+    p_s38.add_argument("--k", type=int, default=3)
+    p_s38.add_argument("--max-budget-eur", default="10.00")
+    p_s38.add_argument("--dry-run", action="store_true")
+    p_s38.add_argument("--allow-live-llm", action="store_true")
+    p_s38.add_argument("--mock-profile", choices=("ideal", "s37_repro"), default="ideal")
+    p_s38.add_argument("--out-dir", type=Path, default=None)
+
+    p_diff = sub.add_parser(
+        "paired-diff",
+        help=(
+            "Forensic paired diff between two campaign JSONs (exact McNemar, Cochran Q k>=3, "
+            "L2-v2/L4-v2 axis/family deltas, flip cases, Pareto winner)."
+        ),
+    )
+    p_diff.add_argument("--baseline", type=Path, required=True)
+    p_diff.add_argument("--candidate", type=Path, required=True)
+    p_diff.add_argument(
+        "--pairing-strategy",
+        choices=("strict_all_runs", "run_zero", "majority"),
+        default="strict_all_runs",
+    )
+    p_diff.add_argument("--out-dir", type=Path, default=None)
+    p_diff.add_argument("--markdown", action="store_true")
+
+    p_rc1 = sub.add_parser(
+        "release-gate-rc1",
+        help=(
+            "Run the executable pre-v1.0.0-rc1 red-team release gate "
+            "(RC1-01..RC1-08 + full 20/20 EIG-01..EIG-20 matrix)."
+        ),
+    )
+    p_rc1.add_argument("--repo-root", type=Path, default=None)
+    p_rc1.add_argument("--private-vault-repo", default="AlonsoAlviraa/evidence-holdout-private")
+    p_rc1.add_argument("--external-vault-dir", type=Path, default=None)
+    p_rc1.add_argument("--sealed-manifest", type=Path, default=None)
+    p_rc1.add_argument("--out-dir", type=Path, default=None)
+    p_rc1.add_argument("--markdown", action="store_true")
+    p_rc1.add_argument(
+        "--skip-committed-disk-parity",
+        action="store_true",
+        help="Verify generator bit-for-bit determinism without blocking on stale disk JSONs.",
     )
 
     args = parser.parse_args(argv)
@@ -566,6 +644,12 @@ def main(argv: list[str] | None = None) -> int:
         b5_rep = run_b5_fem_suite(args.decks_dir)
         print(json.dumps(b5_rep.to_dict(), indent=2))
         return 0 if b5_rep.passed else 1
+    if args.command == "run-b5-fem-v2":
+        from evidence_benchmarks.suites.b5_fem_v2_parity import run_b5_fem_v2_parity_suite
+
+        b5v2_rep = run_b5_fem_v2_parity_suite()
+        print(json.dumps(b5v2_rep.to_dict(), indent=2))
+        return 0 if b5v2_rep.passed else 1
     if args.command == "run-b5-rotor":
         rotor_rep = run_b5_rotor_suite(per_category=args.per_category, seed=args.seed)
         print(json.dumps(rotor_rep.to_dict(), indent=2))
@@ -576,6 +660,18 @@ def main(argv: list[str] | None = None) -> int:
         comp_rep = run_b5_comp_suite(per_category=args.per_category)
         print(json.dumps(comp_rep.to_dict(), indent=2))
         return 0 if comp_rep.passed else 1
+    if args.command == "run-b5-fatigue":
+        from evidence_benchmarks.suites.b5_fatigue import run_b5_fatigue_suite
+
+        ftg_rep = run_b5_fatigue_suite(per_category=args.per_category)
+        print(json.dumps(ftg_rep.to_dict(), indent=2))
+        return 0 if ftg_rep.passed else 1
+    if args.command == "run-b5-comp-v2":
+        from evidence_benchmarks.suites.b5_comp_v2_progressive import run_b5_comp_v2_suite
+
+        comp_v2_rep = run_b5_comp_v2_suite(per_category=args.per_category)
+        print(json.dumps(comp_v2_rep.to_dict(), indent=2))
+        return 0 if comp_v2_rep.passed else 1
     if args.command == "power-stability":
         from evidence_benchmarks.stability_harness import evaluate_real_s37_pareto_frontier
         from evidence_benchmarks.suites.l1_l3_v2_power import verify_l1_l3_v2_power_suites
@@ -679,6 +775,103 @@ def main(argv: list[str] | None = None) -> int:
         l2_rep = run_s37_regression_hunter_suite()
         print(json.dumps(l2_rep, indent=2))
         return 0
+    if args.command == "s38-campaign":
+        from decimal import Decimal
+
+        from evidence_benchmarks.s38_live_campaign import (
+            build_offline_mock_transport,
+            estimate_s38_dry_run_cost,
+            export_s38_campaign_artifacts,
+            export_s38_dry_run_artifacts,
+            run_s38_live_campaign,
+        )
+
+        models = tuple(m.strip() for m in args.models.split(",") if m.strip())
+        suites = tuple(s.strip() for s in args.suites.split(",") if s.strip())
+        budget = Decimal(str(args.max_budget_eur))
+        if args.dry_run:
+            est = estimate_s38_dry_run_cost(
+                models=models,
+                suites=suites,
+                k_repetitions=args.k,
+                max_budget_eur=budget,
+            )
+            if args.out_dir is not None:
+                export_s38_dry_run_artifacts(est, args.out_dir)
+            print(json.dumps(est.to_dict(), indent=2))
+            return 0 if est.fits_worst_case_budget else 2
+        if args.allow_live_llm:
+            s38_rep = run_s38_live_campaign(
+                models=models,
+                suites=suites,
+                k_repetitions=args.k,
+                max_budget_eur=budget,
+                evidence_mode=EvidenceMode.LIVE_API_HTTP,
+                allow_live_network=True,
+            )
+        else:
+            s38_rep = run_s38_live_campaign(
+                models=models,
+                suites=suites,
+                k_repetitions=args.k,
+                max_budget_eur=budget,
+                evidence_mode=EvidenceMode.FIXTURE_GATEWAY,
+                allow_live_network=False,
+                transport=build_offline_mock_transport(
+                    profile=args.mock_profile,
+                    suites=suites,
+                ),
+                sleep_fn=lambda _s: None,
+            )
+        if args.out_dir is not None:
+            export_s38_campaign_artifacts(s38_rep, args.out_dir)
+        print(json.dumps(s38_rep.to_dict(), indent=2))
+        return 0
+    if args.command == "paired-diff":
+        from evidence_benchmarks.paired_regression_diff import (
+            analyze_paired_campaign_files,
+            export_paired_diff_artifacts,
+            render_paired_diff_markdown,
+        )
+
+        diff_rep = analyze_paired_campaign_files(
+            args.baseline,
+            args.candidate,
+            pairing_strategy=args.pairing_strategy,
+        )
+        if args.out_dir is not None:
+            export_paired_diff_artifacts(diff_rep, args.out_dir)
+        if args.markdown:
+            print(render_paired_diff_markdown(diff_rep))
+        else:
+            print(json.dumps(diff_rep.to_dict(), indent=2))
+        return 0
+    if args.command == "release-gate-rc1":
+        from evidence_benchmarks.release_gate_rc1 import (
+            export_rc1_audit_artifacts,
+            render_rc1_markdown_report,
+            run_pre_v1_rc1_release_gate,
+        )
+
+        repo_root = (
+            args.repo_root
+            if args.repo_root is not None
+            else Path(__file__).resolve().parent.parent.parent
+        )
+        rc1_rep = run_pre_v1_rc1_release_gate(
+            repo_root,
+            private_vault_repo=args.private_vault_repo,
+            external_vault_dir=args.external_vault_dir,
+            sealed_manifest_path=args.sealed_manifest,
+            verify_committed_disk_parity=not args.skip_committed_disk_parity,
+        )
+        if args.out_dir is not None:
+            export_rc1_audit_artifacts(rc1_rep, args.out_dir)
+        if args.markdown:
+            print(render_rc1_markdown_report(rc1_rep))
+        else:
+            print(json.dumps(rc1_rep.to_dict(), indent=2))
+        return 0 if rc1_rep.overall_automated_passed else 1
     return 2
 
 

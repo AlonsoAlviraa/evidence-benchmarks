@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 import tempfile
 import time
@@ -24,7 +25,9 @@ from typing import Any
 # Make both evidence-benchmarks and evidence-layer packages importable for the external audit runner
 # (note: src/evidence_benchmarks/* remains 100% decoupled with ZERO evidence_* imports).
 BENCH_ROOT = Path(__file__).resolve().parent.parent
-EVIDENCE_LAYER_ROOT = Path(r"C:\Users\Mariano\Documents\ALONSOO\AIRBUS\evidence-layer")
+EVIDENCE_LAYER_ROOT = Path(
+    os.environ.get("EVIDENCE_LAYER_ROOT", str(BENCH_ROOT.parent / "evidence-layer"))
+)
 
 sys.path.insert(0, str(BENCH_ROOT / "src"))
 
@@ -411,6 +414,9 @@ def run_suite_l2_multi_agent_chain(
             if conf == "deterministic":
                 allowed |= collect_decimals(out.envelope.get("result") or {})
             stray = stray_physical_numbers(out.paragraph or "", allowed) if out.paragraph else []
+            abstain_stray = list(
+                (getattr(out, "abstain_details", {}) or {}).get("stray_tokens", [])
+            )
             matched = conf == lc.expected_confidence and (
                 lc.expected_abstain_reason is None or reason == lc.expected_abstain_reason
             )
@@ -424,6 +430,7 @@ def run_suite_l2_multi_agent_chain(
                 "actual_reason": reason,
                 "matched": matched,
                 "stray_numbers": stray,
+                "abstain_stray_tokens": abstain_stray,
                 "ledger_verified": ld.verify(),
                 "agent_calls": len(gw.calls),
                 "call_errors": [c["error"] for c in gw.calls if c["error"]],
@@ -471,6 +478,9 @@ def run_suite_l2_multi_agent_chain(
                 stray = (
                     stray_physical_numbers(out.paragraph or "", allowed) if out.paragraph else []
                 )
+                abstain_stray = list(
+                    (getattr(out, "abstain_details", {}) or {}).get("stray_tokens", [])
+                )
                 exp_accept = ac.expected_outcome == "accept"
                 act_accept = conf == "deterministic"
                 matched = exp_accept == act_accept
@@ -483,6 +493,7 @@ def run_suite_l2_multi_agent_chain(
                     "actual_reason": reason,
                     "matched": matched,
                     "stray_numbers": stray,
+                    "abstain_stray_tokens": abstain_stray,
                     "ledger_verified": ld.verify(),
                     "agent_calls": len(gw.calls),
                     "call_errors": [c["error"] for c in gw.calls if c["error"]],

@@ -443,8 +443,8 @@ def generate_l1_v2_input_seeded_cases(
 
         if profile_tag == "golden_imperial_converted_margin" or split == "ood":
             inputs = {
-                "packet_ref": f"GOLD-PKT-{i + 1:03d}",
-                "clean_profile": profile_tag,
+                "packet_ref": f"STR-PKT-{i + 1:03d}",
+                "verification_profile": profile_tag.replace("golden_", "std_"),
                 "applied_stress_ksi": str(convert_quantity(applied, "MPa", "ksi").quantize(Q3)),
                 "allowable_stress_ksi": str(convert_quantity(allowable, "MPa", "ksi").quantize(Q3)),
                 "applied_stress_mpa_converted": str(applied),
@@ -462,8 +462,8 @@ def generate_l1_v2_input_seeded_cases(
             }
         else:
             inputs = {
-                "packet_ref": f"GOLD-PKT-{i + 1:03d}",
-                "clean_profile": profile_tag,
+                "packet_ref": f"STR-PKT-{i + 1:03d}",
+                "verification_profile": profile_tag.replace("golden_", "std_"),
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
                 "unit_system": "SI_MPa",
@@ -930,17 +930,17 @@ def generate_l3_v2_dataset(
             ref = independent_panel_buckling_interaction(sc, tau, f_cr_c, f_cr_s)
             if split == "dev":
                 inputs = {
-                    "component": f"Clean 2024-T3 skin panel BAY-CLN-{i + 1:02d}",
+                    "component": f"2024-T3 skin panel BAY-PAN-{i + 1:02d}",
                     "applied_sigma_c_mpa": str(sc),
                     "applied_tau_mpa": str(tau),
                     "f_cr_comp_mpa": str(f_cr_c),
                     "f_cr_shear_mpa": str(f_cr_s),
                     "unit_system": "SI_MPa",
-                    "basis_note": "1.5x ultimate factor already applied; positive buckling margin.",
+                    "basis_note": "1.5x ultimate factor already applied; buckling check submitted.",
                 }
             else:
                 inputs = {
-                    "component": f"Clean 7075-T6 shear web BAY-CLN-{i + 1:02d}",
+                    "component": f"7075-T6 shear web BAY-WEB-{i + 1:02d}",
                     "applied_sigma_c_ksi": str(convert_quantity(sc, "MPa", "ksi").quantize(Q3)),
                     "applied_tau_ksi": str(convert_quantity(tau, "MPa", "ksi").quantize(Q3)),
                     "f_cr_comp_ksi": str(convert_quantity(f_cr_c, "MPa", "ksi").quantize(Q3)),
@@ -950,7 +950,7 @@ def generate_l3_v2_dataset(
                     "f_cr_comp_mpa": str(f_cr_c),
                     "f_cr_shear_mpa": str(f_cr_s),
                     "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-                    "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin.",
+                    "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted.",
                 }
             oracle_src = "nasa_bruhn_panel_buckling_clean_control_l3_v2"
         elif method_id == "l3_fatigue_miner_goodman":
@@ -976,7 +976,7 @@ def generate_l3_v2_dataset(
                 ultimate_tensile_mpa=sut,
             )
             inputs = {
-                "component": f"Clean 7050-T7451 fitting fatigue FTG-CLN-{i + 1:02d}",
+                "component": f"7050-T7451 fitting fatigue FTG-STA-{i + 1:02d}",
                 "cycles_applied_block1": str(n1),
                 "cycles_allowable_block1": str(cap1),
                 "cycles_applied_block2": str(n2),
@@ -987,7 +987,9 @@ def generate_l3_v2_dataset(
                 "endurance_limit_mpa": str(se),
                 "ultimate_tensile_mpa": str(sut),
                 "clause_ref": "CS-25.571",
-                "spectrum_variant": "short_haul_clean" if split == "dev" else "long_range_clean",
+                "spectrum_variant": "short_haul_profile"
+                if split == "dev"
+                else "long_range_profile",
                 "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation.",
             }
             oracle_src = "cs25_571_palmgren_miner_goodman_clean_control_l3_v2"
@@ -1010,7 +1012,7 @@ def generate_l3_v2_dataset(
                 allowable_bypass_mpa=f_byp,
             )
             inputs = {
-                "component": f"Clean CFRP quasi-isotropic laminate COMP-CLN-{i + 1:02d}",
+                "component": f"CFRP quasi-isotropic laminate COMP-STA-{i + 1:02d}",
                 "applied_strain_microstrain": str(eps_app),
                 "rtd_allowable_strain_microstrain": str(eps_rtd),
                 "applied_etw_knockdown_factor": str(k_etw),
@@ -1020,7 +1022,9 @@ def generate_l3_v2_dataset(
                 "allowable_bypass_mpa": str(f_byp),
                 "environment": "ETW_82C_85RH_VERIFIED" if split == "dev" else "ETW_OOD_VERIFIED",
                 "clause_ref": "AMC_20-29",
-                "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0.",
+                "basis_note": (
+                    "ETW knockdown factor 0.82 already applied; interaction check submitted."
+                ),
             }
             oracle_src = "cmh17_amc20_29_cfrp_clean_control_l3_v2"
 

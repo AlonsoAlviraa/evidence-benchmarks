@@ -1,0 +1,3 @@
+# This tool assists a human reviewer. It does not determine compliance.
+d48d8018d03f2b2bf0ea0e5f4591ab57318173294a56cd0fa146c141053f44f5  release_gate_rc1_report.json
+1da2b845b30bb09e3cb050bcf86645e29e8b7e4c58f31a84e662b629a7a22121  release_gate_rc1_summary.md

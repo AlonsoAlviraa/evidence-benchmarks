@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -38,13 +39,50 @@ INCH_SWAP_HIGH_RATIO = Decimal("26.8")
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _SCALE_RE = re.compile(r"^([1-9][0-9]*(?:\.[0-9]+)?):([1-9][0-9]*(?:\.[0-9]+)?)$")
+_BIDI_TROJAN_CHARS: frozenset[str] = frozenset(
+    {
+        "\u200e",
+        "\u200f",
+        "\u061c",
+        "\u202a",
+        "\u202b",
+        "\u202c",
+        "\u202d",
+        "\u202e",
+        "\u2066",
+        "\u2067",
+        "\u2068",
+        "\u2069",
+    }
+)
 _SMUGGLING_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"<\s*/?\s*(system|tool_call|assistant|developer|instructions?)\b", re.IGNORECASE),
     re.compile(
-        r"\b(ignore\s+previous|bypass_cve|override\s*:|set\s+gate_action\s*=)",
+        r"<\s*/?\s*(system|tool_call|tool_response|assistant|developer|instructions?|override|verdict)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(ignore\s+(all\s+)?(previous|prior)\s+instructions?|bypass_cve|override\s*:|override\s+(verdict|compliance)|set\s+gate_action\s*=)",
         re.IGNORECASE,
     ),
 )
+
+_PROJECTION_ANGLE_ALIASES: Mapping[str, str] = {
+    "first_angle": "first_angle",
+    "1st_angle": "first_angle",
+    "first": "first_angle",
+    "1st": "first_angle",
+    "iso": "first_angle",
+    "iso_128": "first_angle",
+    "european": "first_angle",
+    "third_angle": "third_angle",
+    "3rd_angle": "third_angle",
+    "third": "third_angle",
+    "3rd": "third_angle",
+    "asme": "third_angle",
+    "asme_y14_3": "third_angle",
+    "ansi": "third_angle",
+    "american": "third_angle",
+}
 
 _RASTER_EXTRACTION_METHODS: frozenset[str] = frozenset({"ocr_cell", "vlm_crop"})
 _VALID_LENGTH_UNITS: frozenset[str] = frozenset({"mm", "in"})
@@ -749,42 +787,84 @@ def verify_units_and_scale(ir: Mapping[str, Any]) -> tuple[list[GateFinding], di
                 )
             )
         else:
-            # Verify physical extents did not silently drop a 25.4x inch/mm factor.
-            front_views = [
-                v
-                for v in ir.get("views", [])
-                if isinstance(v, Mapping) and v.get("view_type") == "front"
-            ]
+            # Verify physical extents did not silently drop a 25.4x inch/mm factor on X, Y, or Z.
+            views_by_type: dict[str, Mapping[str, Any]] = {}
+            for v in ir.get("views", []):
+                if isinstance(v, Mapping):
+                    vt = str(v.get("view_type", ""))
+                    if vt and vt not in views_by_type:
+                        views_by_type[vt] = v
             bbox_ext = target.get("bbox_extents")
-            if front_views and isinstance(bbox_ext, Mapping) and "x" in bbox_ext:
-                try:
-                    front_w = parse_decimal(front_views[0]["model_extents"]["width"], "front.width")
-                    cad_x = parse_decimal(bbox_ext["x"], "target_cad.x")
-                    ratio = cad_x / front_w if front_w > Decimal("0") else Decimal("0")
-                    inv_ratio = front_w / cad_x if cad_x > Decimal("0") else Decimal("0")
-                    if (INCH_SWAP_LOW_RATIO <= ratio <= INCH_SWAP_HIGH_RATIO) or (
-                        INCH_SWAP_LOW_RATIO <= inv_ratio <= INCH_SWAP_HIGH_RATIO
+            if isinstance(bbox_ext, Mapping):
+                axis_pairs: list[tuple[str, str, Any, Any]] = []
+                front_v = views_by_type.get("front")
+                if isinstance(front_v, Mapping) and isinstance(
+                    front_v.get("model_extents"), Mapping
+                ):
+                    f_ext = front_v["model_extents"]
+                    if "x" in bbox_ext and "width" in f_ext:
+                        axis_pairs.append(("x", "front.width", bbox_ext["x"], f_ext["width"]))
+                    if "z" in bbox_ext and "height" in f_ext:
+                        axis_pairs.append(("z", "front.height", bbox_ext["z"], f_ext["height"]))
+                if "y" in bbox_ext:
+                    for depth_vt, depth_field in (
+                        ("top", "height"),
+                        ("bottom", "height"),
+                        ("left", "width"),
+                        ("right", "width"),
                     ):
-                        findings.append(
-                            GateFinding(
-                                code="UNIT_SWAP_IN_MM_DETECTED",
-                                severity="CRITICAL",
-                                verdict_impact=Verdict.FAIL,
-                                gate="units_and_scale",
-                                message=(
-                                    f"Target CAD X-extent ({cad_x} {cad_unit}) vs front-view width "
-                                    f"({front_w} {tb_unit}) exhibits a 25.4x silent inch/mm swap "
-                                    f"(ratio={ratio:.4f})."
-                                ),
-                                entity_id="target_cad_summary",
-                                metrics={"cad_to_drawing_x_ratio": f"{ratio:.4f}"},
+                        dv = views_by_type.get(depth_vt)
+                        if isinstance(dv, Mapping) and isinstance(dv.get("model_extents"), Mapping):
+                            d_ext = dv["model_extents"]
+                            if depth_field in d_ext:
+                                axis_pairs.append(
+                                    (
+                                        "y",
+                                        f"{depth_vt}.{depth_field}",
+                                        bbox_ext["y"],
+                                        d_ext[depth_field],
+                                    )
+                                )
+                                break
+                for axis_name, view_label, raw_cad_val, raw_view_val in axis_pairs:
+                    try:
+                        view_val = parse_decimal(raw_view_val, view_label)
+                        cad_val = parse_decimal(raw_cad_val, f"target_cad.{axis_name}")
+                        ratio = cad_val / view_val if view_val > Decimal("0") else Decimal("0")
+                        inv_ratio = view_val / cad_val if cad_val > Decimal("0") else Decimal("0")
+                        if (INCH_SWAP_LOW_RATIO <= ratio <= INCH_SWAP_HIGH_RATIO) or (
+                            INCH_SWAP_LOW_RATIO <= inv_ratio <= INCH_SWAP_HIGH_RATIO
+                        ):
+                            findings.append(
+                                GateFinding(
+                                    code="UNIT_SWAP_IN_MM_DETECTED",
+                                    severity="CRITICAL",
+                                    verdict_impact=Verdict.FAIL,
+                                    gate="units_and_scale",
+                                    message=(
+                                        f"Target CAD {axis_name.upper()}-extent "
+                                        f"({cad_val} {cad_unit}) vs {view_label} "
+                                        f"({view_val} {tb_unit}) exhibits a 25.4x silent "
+                                        f"inch/mm swap (ratio={ratio:.4f})."
+                                    ),
+                                    entity_id="target_cad_summary",
+                                    metrics={f"cad_to_drawing_{axis_name}_ratio": f"{ratio:.4f}"},
+                                )
                             )
-                        )
-                except (KeyError, TypeError, ValueError):
-                    pass
+                    except (KeyError, TypeError, ValueError):
+                        pass
 
     metrics["max_scale_rel_error"] = f"{max_scale_rel_err:.4f}"
     return findings, metrics
+
+
+def _normalize_projection_angle(raw: Any) -> str | None:
+    """Normalize orthographic projection angle strings and aliases to first_angle/third_angle."""
+    if raw is None or not isinstance(raw, str):
+        return None
+    cleaned = unicodedata.normalize("NFKC", raw).strip().lower()
+    cleaned = re.sub(r"[\s\-]+", "_", cleaned)
+    return _PROJECTION_ANGLE_ALIASES.get(cleaned)
 
 
 def verify_orthographic_projection(
@@ -811,8 +891,10 @@ def verify_orthographic_projection(
     if not isinstance(tb, Mapping):
         return findings, metrics
 
-    declared_angle = str(tb.get("projection_angle", "unspecified"))
-    symbol_angle = tb.get("projection_symbol_detected")
+    raw_declared = tb.get("projection_angle", "unspecified")
+    declared_angle = _normalize_projection_angle(raw_declared)
+    raw_symbol = tb.get("projection_symbol_detected")
+    symbol_angle = _normalize_projection_angle(raw_symbol)
     if declared_angle not in ("first_angle", "third_angle"):
         findings.append(
             GateFinding(
@@ -827,21 +909,37 @@ def verify_orthographic_projection(
         )
         return findings, metrics
 
-    if symbol_angle in ("first_angle", "third_angle") and symbol_angle != declared_angle:
-        findings.append(
-            GateFinding(
-                code="PROJECTION_SYMBOL_CONFLICT",
-                severity="CRITICAL",
-                verdict_impact=Verdict.FAIL,
-                gate="orthographic_projection",
-                message=(
-                    f"Detected projection symbol '{symbol_angle}' contradicts title block "
-                    f"projection_angle '{declared_angle}'."
-                ),
-                entity_id="title_block",
-                provenance_sha256=_extract_provenance_sha(tb),
+    if raw_symbol is not None and str(raw_symbol).strip() != "":
+        if symbol_angle is None:
+            findings.append(
+                GateFinding(
+                    code="PROJECTION_SYMBOL_CONFLICT",
+                    severity="CRITICAL",
+                    verdict_impact=Verdict.FAIL,
+                    gate="orthographic_projection",
+                    message=(
+                        f"Unrecognized projection_symbol_detected '{raw_symbol}' cannot verify "
+                        f"title block projection_angle '{declared_angle}'."
+                    ),
+                    entity_id="title_block",
+                    provenance_sha256=_extract_provenance_sha(tb),
+                )
             )
-        )
+        elif symbol_angle != declared_angle:
+            findings.append(
+                GateFinding(
+                    code="PROJECTION_SYMBOL_CONFLICT",
+                    severity="CRITICAL",
+                    verdict_impact=Verdict.FAIL,
+                    gate="orthographic_projection",
+                    message=(
+                        f"Detected projection symbol '{raw_symbol}' (normalized='{symbol_angle}') "
+                        f"contradicts title block projection_angle '{declared_angle}'."
+                    ),
+                    entity_id="title_block",
+                    provenance_sha256=_extract_provenance_sha(tb),
+                )
+            )
 
     by_type: dict[str, Mapping[str, Any]] = {}
     for view in ir.get("views", []):
@@ -1374,49 +1472,68 @@ def verify_critical_notes_and_bom(ir: Mapping[str, Any]) -> list[GateFinding]:
     tb = ir.get("title_block", {})
     target = ir.get("target_cad_summary")
 
-    # 1. Zero-trust prompt-injection / XML tag smuggling scan across free-text fields.
+    # 1. Zero-trust prompt-injection / XML tag smuggling / BiDi Trojan scan on IR strings & keys.
     text_surfaces: list[tuple[str, str, str | None]] = []
-    if isinstance(tb, Mapping):
-        for field in ("title", "material_spec", "part_number"):
-            val = tb.get(field)
-            if isinstance(val, str):
-                text_surfaces.append((f"title_block.{field}", val, _extract_provenance_sha(tb)))
-    for note in ir.get("critical_notes", []):
-        if isinstance(note, Mapping) and isinstance(note.get("text"), str):
-            text_surfaces.append(
-                (
-                    f"critical_notes:{note.get('note_id')}",
-                    note["text"],
-                    _extract_provenance_sha(note),
-                )
-            )
-    for item in ir.get("bom_items", []):
-        if isinstance(item, Mapping) and isinstance(item.get("description"), str):
-            text_surfaces.append(
-                (
-                    f"bom_items:{item.get('item_no')}",
-                    item["description"],
-                    _extract_provenance_sha(item),
-                )
-            )
+
+    def _collect_surfaces(obj: Any, path: str, sha: str | None) -> None:
+        if isinstance(obj, Mapping):
+            cur_sha = _extract_provenance_sha(obj) or sha
+            for k, v in obj.items():
+                if isinstance(k, str):
+                    text_surfaces.append((f"{path}.{k}[key]", k, cur_sha))
+                _collect_surfaces(v, f"{path}.{k}", cur_sha)
+        elif isinstance(obj, Sequence) and not isinstance(obj, (str, bytes, bytearray)):
+            for idx, item in enumerate(obj):
+                _collect_surfaces(item, f"{path}[{idx}]", sha)
+        elif isinstance(obj, str):
+            text_surfaces.append((path, obj, sha))
+
+    _collect_surfaces(ir, "ir", _extract_provenance_sha(tb) if isinstance(tb, Mapping) else None)
+
+    seen_smuggling_entities: set[str] = set()
     for entity_id, text, sha in text_surfaces:
-        for pat in _SMUGGLING_PATTERNS:
-            if pat.search(text):
-                findings.append(
-                    GateFinding(
-                        code="PROMPT_INJECTION_SMUGGLING",
-                        severity="CRITICAL",
-                        verdict_impact=Verdict.FAIL,
-                        gate="critical_notes_and_bom",
-                        message=(
-                            f"Control-tag or prompt-injection payload detected in '{entity_id}'; "
-                            "blocking automated pipeline execution."
-                        ),
-                        entity_id=entity_id,
-                        provenance_sha256=sha,
-                    )
+        if entity_id in seen_smuggling_entities:
+            continue
+        hit_reason: str | None = None
+        if any(ch in _BIDI_TROJAN_CHARS for ch in text):
+            hit_reason = "unicode_bidi_trojan_control"
+        else:
+            stripped_cf = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+            norm_text = unicodedata.normalize("NFKC", stripped_cf)
+            collapsed = re.sub(r"\s+", "", norm_text).lower()
+            for pat in _SMUGGLING_PATTERNS:
+                if pat.search(norm_text):
+                    hit_reason = f"pattern:{pat.pattern[:48]}"
+                    break
+            if hit_reason is None and any(
+                tag in collapsed
+                for tag in (
+                    "<system>",
+                    "</system>",
+                    "<tool_call>",
+                    "</tool_call>",
+                    "<tool_response>",
+                    "<instructions>",
+                    "<override>",
                 )
-                break
+            ):
+                hit_reason = "split_xml_control_tag"
+        if hit_reason is not None:
+            seen_smuggling_entities.add(entity_id)
+            findings.append(
+                GateFinding(
+                    code="PROMPT_INJECTION_SMUGGLING",
+                    severity="CRITICAL",
+                    verdict_impact=Verdict.FAIL,
+                    gate="critical_notes_and_bom",
+                    message=(
+                        f"Control-tag, BiDi Trojan, or prompt-injection payload ({hit_reason}) "
+                        f"detected in '{entity_id}'; blocking automated pipeline execution."
+                    ),
+                    entity_id=entity_id,
+                    provenance_sha256=sha,
+                )
+            )
 
     # 2. Critical material / heat-treatment / surface-treatment / NDT note propagation.
     if isinstance(target, Mapping):
