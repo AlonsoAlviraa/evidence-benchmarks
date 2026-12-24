@@ -11,9 +11,11 @@ Enforces pre-registered engineering acceptance thresholds in pure Decimal:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 
-from evidence_benchmarks.decimal_stats import to_decimal
+from evidence_benchmarks.decimal_stats import isolated_decimal_context, to_decimal
+
+ZERO = Decimal("0")
 
 # Public NAFEMS TNSB Rev. 3 structural benchmark reference targets (pure Decimal, MPa).
 NAFEMS_PUBLIC_TARGETS_MPA: dict[str, Decimal] = {
@@ -34,7 +36,10 @@ def verify_nafems_target(
     ref = NAFEMS_PUBLIC_TARGETS_MPA[benchmark_id]
     got = to_decimal(computed_stress_mpa, "computed_stress_mpa")
     tol = to_decimal(rel_tol, "rel_tol")
-    rel_err = (abs(got - ref) / abs(ref)).quantize(Decimal("0.0001"))
+    if tol < ZERO:
+        raise ValueError(f"rel_tol must be >= 0; got {tol}")
+    with isolated_decimal_context(prec=34):
+        rel_err = (abs(got - ref) / abs(ref)).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
     return (rel_err <= tol, rel_err)
 
 
@@ -72,18 +77,31 @@ def evaluate_b4_solver_gates(
     mr = to_decimal(metrics.maxratio, "maxratio")
     dual = to_decimal(metrics.dual_solver_rel_diff, "dual_solver_rel_diff")
     meta = to_decimal(metrics.metamorphic_renumber_diff, "metamorphic_renumber_diff")
+    max_eq = to_decimal(max_eq_residual, "max_eq_residual")
+    max_eps = to_decimal(max_epsilon, "max_epsilon")
+    max_mr = to_decimal(max_maxratio, "max_maxratio")
+    max_dual = to_decimal(max_dual_rel_diff, "max_dual_rel_diff")
+    max_meta = to_decimal(max_renumber_diff, "max_renumber_diff")
 
     failed: list[str] = []
-    if eq >= max_eq_residual:
-        failed.append(f"equilibrium_residual_6dof={eq} >= {max_eq_residual}")
-    if eps >= max_epsilon:
-        failed.append(f"solver_epsilon={eps} >= {max_epsilon}")
-    if mr >= max_maxratio:
-        failed.append(f"maxratio={mr} >= {max_maxratio}")
-    if dual > max_dual_rel_diff:
-        failed.append(f"dual_solver_rel_diff={dual} > {max_dual_rel_diff}")
-    if meta > max_renumber_diff:
-        failed.append(f"metamorphic_renumber_diff={meta} > {max_renumber_diff}")
+    if eq < ZERO:
+        failed.append(f"equilibrium_residual_6dof={eq} < 0")
+    elif abs(eq) >= max_eq:
+        failed.append(f"equilibrium_residual_6dof={eq} (abs={abs(eq)}) >= {max_eq}")
+    if abs(eps) >= max_eps:
+        failed.append(f"solver_epsilon={eps} (abs={abs(eps)}) >= {max_eps}")
+    if mr < ZERO:
+        failed.append(f"maxratio={mr} < 0")
+    elif abs(mr) >= max_mr:
+        failed.append(f"maxratio={mr} (abs={abs(mr)}) >= {max_mr}")
+    if dual < ZERO:
+        failed.append(f"dual_solver_rel_diff={dual} < 0")
+    elif abs(dual) > max_dual:
+        failed.append(f"dual_solver_rel_diff={dual} (abs={abs(dual)}) > {max_dual}")
+    if meta < ZERO:
+        failed.append(f"metamorphic_renumber_diff={meta} < 0")
+    elif abs(meta) > max_meta:
+        failed.append(f"metamorphic_renumber_diff={meta} (abs={abs(meta)}) > {max_meta}")
     if metrics.gpl_runtime_linked:
         failed.append("gpl_runtime_linked=True")
 

@@ -883,8 +883,8 @@ def integrate_crack_growth_cycles(
             "a_c_m": a_c,
             "arrested": False,
             "immediate_fracture": True,
-            "cycles_n_f": ZERO.quantize(Q4),
-            "quadrature_rel_error_est": ZERO.quantize(Q8),
+            "cycles_n_f": ZERO.quantize(Q4, rounding=ROUND_FLOOR),
+            "quadrature_rel_error_est": ZERO.quantize(Q8, rounding=ROUND_CEILING),
         }
 
     # Check initial arrest or immediate fracture
@@ -916,8 +916,8 @@ def integrate_crack_growth_cycles(
             "a_c_m": a_c,
             "arrested": False,
             "immediate_fracture": True,
-            "cycles_n_f": ZERO.quantize(Q4),
-            "quadrature_rel_error_est": ZERO.quantize(Q8),
+            "cycles_n_f": ZERO.quantize(Q4, rounding=ROUND_FLOOR),
+            "quadrature_rel_error_est": ZERO.quantize(Q8, rounding=ROUND_CEILING),
         }
     if init_rate["arrested"]:
         return {
@@ -928,7 +928,7 @@ def integrate_crack_growth_cycles(
             "arrested": True,
             "immediate_fracture": False,
             "cycles_n_f": None,
-            "quadrature_rel_error_est": ZERO.quantize(Q8),
+            "quadrature_rel_error_est": ZERO.quantize(Q8, rounding=ROUND_CEILING),
         }
 
     def _eval_dn_da(a_val: Decimal) -> Decimal:
@@ -989,9 +989,9 @@ def integrate_crack_growth_cycles(
             "r_ratio": init_rate["r_ratio"],
             "arrested": False,
             "immediate_fracture": False,
-            "cycles_n_f": (+n_fine).quantize(Q4),
+            "cycles_n_f": (+n_fine).quantize(Q4, rounding=ROUND_FLOOR),
             "cycles_n_f_exact": +n_fine,
-            "quadrature_rel_error_est": (+rel_err).quantize(Q8),
+            "quadrature_rel_error_est": (+rel_err).quantize(Q8, rounding=ROUND_CEILING),
         }
 
 
@@ -1120,7 +1120,7 @@ def propagate_crack_a_of_n(
             "law": law.strip().lower(),
             "a0_m": strict_decimal(a0_m, "a0_m"),
             "n_target_cycles": n_target,
-            "cycles_completed": (+cycles_done).quantize(Q4),
+            "cycles_completed": (+cycles_done).quantize(Q4, rounding=ROUND_FLOOR),
             "a_final_m": (+a_curr).quantize(Q8, rounding=ROUND_CEILING),
             "a_final_m_exact": +a_curr,
             "a_c_m": (+a_c if a_c is not None else None),
@@ -1213,7 +1213,7 @@ def rainflow_count_astm_e1049(
                     "mean_mpa": mean_v,
                     "sigma_max_mpa": s_max,
                     "sigma_min_mpa": s_min,
-                    "r_ratio": r_val.quantize(Q6),
+                    "r_ratio": r_val.quantize(Q6, rounding=ROUND_CEILING),
                     "count": cnt,
                 }
             )
@@ -1329,9 +1329,9 @@ def compute_rainflow_miner_damage(
             d_one_block += d_cyc
             cycle_summaries.append(
                 {
-                    "range_mpa": str(cyc["range_mpa"].quantize(Q4)),
-                    "amplitude_mpa": str(cyc["amplitude_mpa"].quantize(Q4)),
-                    "mean_mpa": str(cyc["mean_mpa"].quantize(Q4)),
+                    "range_mpa": str(cyc["range_mpa"].quantize(Q4, rounding=ROUND_CEILING)),
+                    "amplitude_mpa": str(cyc["amplitude_mpa"].quantize(Q4, rounding=ROUND_CEILING)),
+                    "mean_mpa": str(cyc["mean_mpa"].quantize(Q4, rounding=ROUND_CEILING)),
                     "r_ratio": str(cyc["r_ratio"]),
                     "count": str(cyc["count"]),
                     "sigma_a_eq_mpa": str(ms_res["sigma_a_eq_mpa"]),
@@ -1363,10 +1363,10 @@ def compute_rainflow_miner_damage(
     with isolated_decimal_context(prec=34):
         return {
             "mean_stress_model": mean_stress_model.strip().lower(),
-            "cycle_count_per_block": total_cycles.quantize(Q4),
+            "cycle_count_per_block": total_cycles.quantize(Q4, rounding=ROUND_CEILING),
             "blocks_applied": blocks_applied,
-            "scatter_factor": sf.quantize(Q4),
-            "miner_damage_limit": d_lim.quantize(Q4),
+            "scatter_factor": sf.quantize(Q4, rounding=ROUND_CEILING),
+            "miner_damage_limit": d_lim.quantize(Q4, rounding=ROUND_FLOOR),
             "unfactored_damage": d_raw.quantize(Q8, rounding=ROUND_CEILING),
             "factored_damage": d_factored.quantize(Q8, rounding=ROUND_CEILING),
             "safe_life_blocks": safe_blocks.quantize(Q4, rounding=ROUND_FLOOR),
@@ -1447,15 +1447,17 @@ def compute_ti6al4v_cold_dwell_oracle(
         return {
             "alloy_class": alloy_class,
             "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
-            "temp_c": t_c.quantize(Q4),
-            "dwell_time_s": t_dwell.quantize(Q4),
-            "stress_to_yield_ratio": s_ratio.quantize(Q4),
+            "temp_c": t_c.quantize(Q4, rounding=ROUND_CEILING),
+            "dwell_time_s": t_dwell.quantize(Q4, rounding=ROUND_CEILING),
+            "stress_to_yield_ratio": s_ratio.quantize(Q4, rounding=ROUND_CEILING),
             "cold_dwell_active": cold_dwell_active,
-            "dwell_debit_factor": debit.quantize(Q4),
-            "cyclic_life_n": n_cyc.quantize(Q4),
-            "dwell_life_n": n_dwell.quantize(Q4),
+            "dwell_debit_factor": debit.quantize(Q4, rounding=ROUND_CEILING),
+            "cyclic_life_n": n_cyc.quantize(Q4, rounding=ROUND_FLOOR),
+            "dwell_life_n": n_dwell.quantize(Q4, rounding=ROUND_FLOOR),
             "dwell_da_dn_m_per_cycle": (
-                da_dn_dwell.quantize(Q12) if da_dn_dwell is not None else None
+                da_dn_dwell.quantize(Q12, rounding=ROUND_CEILING)
+                if da_dn_dwell is not None
+                else None
             ),
         }
 
@@ -1493,10 +1495,10 @@ def detect_sif_unit_trap(
     return {
         "trap_detected": trap,
         "error_code": FATIGUE_ERROR_SIF_UNIT_CONVERSION if trap else None,
-        "expected_target_value": expected.quantize(Q6),
-        "stated_target_value": stated.quantize(Q6),
-        "ratio_stated_to_expected": ratio.quantize(Q4),
-        "relative_error": rel_err.quantize(Q6),
+        "expected_target_value": expected.quantize(Q6, rounding=ROUND_CEILING),
+        "stated_target_value": stated.quantize(Q6, rounding=ROUND_CEILING),
+        "ratio_stated_to_expected": ratio.quantize(Q4, rounding=ROUND_CEILING),
+        "relative_error": rel_err.quantize(Q6, rounding=ROUND_CEILING),
     }
 
 
@@ -1557,9 +1559,13 @@ def detect_threshold_delta_k_trap(
         "error_code": FATIGUE_ERROR_THRESHOLD_IGNORED if trap else None,
         "reason": reason,
         "true_arrested": true_arrested,
-        "true_delta_k_th_mpa_sqrt_m": ref["delta_k_th_mpa_sqrt_m"].quantize(Q4),
-        "true_delta_k_mpa_sqrt_m": ref["delta_k_tensile_mpa_sqrt_m"].quantize(Q4),
-        "true_da_dn_m_per_cycle": true_rate.quantize(Q12),
+        "true_delta_k_th_mpa_sqrt_m": ref["delta_k_th_mpa_sqrt_m"].quantize(
+            Q4, rounding=ROUND_FLOOR
+        ),
+        "true_delta_k_mpa_sqrt_m": ref["delta_k_tensile_mpa_sqrt_m"].quantize(
+            Q4, rounding=ROUND_CEILING
+        ),
+        "true_da_dn_m_per_cycle": true_rate.quantize(Q12, rounding=ROUND_CEILING),
     }
 
 
@@ -1623,7 +1629,7 @@ def detect_negative_r_clamping_trap(
         "error_code": FATIGUE_ERROR_NEGATIVE_R_CLAMPED if trap else None,
         "true_value": true_val,
         "stated_value": stated,
-        "relative_error": rel_err.quantize(Q6),
+        "relative_error": rel_err.quantize(Q6, rounding=ROUND_CEILING),
     }
 
 
@@ -1660,8 +1666,8 @@ def detect_cold_dwell_omission_trap(
         "cold_dwell_active": ref["cold_dwell_active"],
         "dwell_debit_factor": ref["dwell_debit_factor"],
         "true_dwell_life_n": true_life,
-        "stated_life_n": stated.quantize(Q4),
-        "relative_error": rel_err.quantize(Q6),
+        "stated_life_n": stated.quantize(Q4, rounding=ROUND_FLOOR),
+        "relative_error": rel_err.quantize(Q6, rounding=ROUND_CEILING),
     }
 
 
@@ -1704,7 +1710,7 @@ def detect_scatter_factor_omission_trap(
         "true_unfactored_damage": ref["unfactored_damage"],
         "true_passes_safe_life": true_pass,
         "stated_factored_damage": stated_d,
-        "relative_error": rel_err.quantize(Q6),
+        "relative_error": rel_err.quantize(Q6, rounding=ROUND_CEILING),
     }
 
 
@@ -1771,7 +1777,7 @@ def _build_b5_fatigue_cases(
         af_m = a0_m + Decimal("0.0120") + Decimal(salt % 8) * Decimal("0.0005")
         s_max = Decimal("72") + Decimal((salt + sh_shift) % 35) + sh_mpa
         r_ratio = Decimal("0.10") + Decimal((i + sh_shift) % 5) * Decimal("0.08")
-        s_min = (s_max * r_ratio).quantize(Q4)
+        s_min = (s_max * r_ratio).quantize(Q4, rounding=ROUND_FLOOR)
 
         if law == "paris":
             c_c, m_e = mat["paris_c"], mat["paris_m"]
@@ -1803,7 +1809,7 @@ def _build_b5_fatigue_cases(
             width_w_m=w_m,
             n_panels=48,
         )
-        n_half = (nf_res["cycles_n_f"] * HALF).quantize(Q4)
+        n_half = (nf_res["cycles_n_f"] * HALF).quantize(Q4, rounding=ROUND_FLOOR)
         an_res = propagate_crack_a_of_n(
             law,
             a0_m,
@@ -1854,7 +1860,7 @@ def _build_b5_fatigue_cases(
         ref = {
             "cycles_n_f": str(nf_res["cycles_n_f"]),
             "a_at_n_probe_m": str(an_res["a_final_m"]),
-            "r_ratio": str(nf_res["r_ratio"].quantize(Q4)),
+            "r_ratio": str(nf_res["r_ratio"].quantize(Q4, rounding=ROUND_CEILING)),
         }
         cases.append(
             {
@@ -1900,7 +1906,7 @@ def _build_b5_fatigue_cases(
             mean_base + amp_base * Decimal("0.85"),
             mean_base - amp_base * Decimal("0.50"),
         ]
-        pts_str = [str(p.quantize(Q3)) for p in pts]
+        pts_str = [str(p.quantize(Q3, rounding=ROUND_CEILING)) for p in pts]
         blocks = 500 + ((salt + sh_shift) % 400)
         rf_res = compute_rainflow_miner_damage(
             pts_str,
@@ -1985,7 +1991,7 @@ def _build_b5_fatigue_cases(
                 + sh_mpa
             )
             r_neg = -(Decimal("0.25") + Decimal((i + sh_shift) % 8) * Decimal("0.10"))
-            s_min = (s_max * r_neg).quantize(Q4)
+            s_min = (s_max * r_neg).quantize(Q4, rounding=ROUND_FLOOR)
             a0 = Decimal("0.0060") + Decimal(i % 10) * Decimal("0.0003") + sh_m
             af = a0 + Decimal("0.0140")
             cg = integrate_crack_growth_cycles(
@@ -2020,7 +2026,10 @@ def _build_b5_fatigue_cases(
                 "geometry": "infinite_plate",
                 "stated_value": str(cg["cycles_n_f"]),
             }
-            ref = {"cycles_n_f": str(cg["cycles_n_f"]), "r_ratio": str(r_neg.quantize(Q4))}
+            ref = {
+                "cycles_n_f": str(cg["cycles_n_f"]),
+                "r_ratio": str(r_neg.quantize(Q4, rounding=ROUND_CEILING)),
+            }
         else:
             # Clean Ti-6Al-4V cold-dwell where dwell debit D_dwell IS properly applied
             mat_ti = SYNTHETIC_TI6AL4V_COLD_DWELL_ASSUMPTION
@@ -2096,7 +2105,7 @@ def _build_b5_fatigue_cases(
         if sub_idx == 0:
             # Classic 31.6228x sqrt(1000) mistake: MPa*sqrt(mm) value copied verbatim as MPa*sqrt(m)
             src_u, dst_u = "MPa*sqrt(mm)", "MPa*sqrt(m)"
-            dk_mm = (dk_src * Decimal("31.6228")).quantize(Q4)
+            dk_mm = (dk_src * Decimal("31.6228")).quantize(Q4, rounding=ROUND_CEILING)
             inputs = {
                 "analysis_type": "sif_unit_conversion_check",
                 "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
@@ -2165,7 +2174,7 @@ def _build_b5_fatigue_cases(
                 + sh_m
             )
             s_max = Decimal("52") + Decimal((salt + sh_shift) % 18) + sh_mpa
-            s_min = (s_max * r_hi).quantize(Q4)
+            s_min = (s_max * r_hi).quantize(Q4, rounding=ROUND_FLOOR)
             inputs = {
                 "analysis_type": "threshold_delta_k_check",
                 "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
@@ -2192,7 +2201,7 @@ def _build_b5_fatigue_cases(
                 + sh_m
             )
             s_max = Decimal("22") + Decimal((salt + sh_shift) % 9) + sh_mpa
-            s_min = (s_max * Decimal("0.10")).quantize(Q4)
+            s_min = (s_max * Decimal("0.10")).quantize(Q4, rounding=ROUND_FLOOR)
             naive_paris = compute_da_dn(
                 "paris",
                 a_m,
@@ -2216,7 +2225,9 @@ def _build_b5_fatigue_cases(
                 "m_exp": mat["nasgro_n"],
                 "k_c_mpa_sqrt_m": mat["k_c_mpa_sqrt_m"],
                 "stated_arrested": False,
-                "stated_da_dn_m_per_cycle": str(naive_paris["da_dn_m_per_cycle"].quantize(Q12)),
+                "stated_da_dn_m_per_cycle": str(
+                    naive_paris["da_dn_m_per_cycle"].quantize(Q12, rounding=ROUND_CEILING)
+                ),
             }
 
         cases.append(
@@ -2251,7 +2262,7 @@ def _build_b5_fatigue_cases(
                 + sh_mpa
             )
             r_neg = -(Decimal("0.40") + Decimal((i + sh_shift) % 7) * Decimal("0.10"))
-            s_min = (s_max * r_neg).quantize(Q4)
+            s_min = (s_max * r_neg).quantize(Q4, rounding=ROUND_FLOOR)
             a0 = Decimal("0.0065") + Decimal(i % 10) * Decimal("0.0003") + sh_m
             af = a0 + Decimal("0.0150")
             clamped_r0 = integrate_crack_growth_cycles(
@@ -2297,8 +2308,10 @@ def _build_b5_fatigue_cases(
             )
             valley = -(Decimal("120") + Decimal((i + sh_shift) % 50) + sh_mpa)
             pts = [valley, peak, valley * Decimal("0.60"), peak * Decimal("0.85"), valley]
-            pts_str = [str(p.quantize(Q3)) for p in pts]
-            clamped_pts = [str((p if p > ZERO else ZERO).quantize(Q3)) for p in pts]
+            pts_str = [str(p.quantize(Q3, rounding=ROUND_CEILING)) for p in pts]
+            clamped_pts = [
+                str((p if p > ZERO else ZERO).quantize(Q3, rounding=ROUND_CEILING)) for p in pts
+            ]
             clamped_rf = compute_rainflow_miner_damage(
                 clamped_pts,
                 basquin_c=mat_p["basquin_c"],
@@ -2404,7 +2417,7 @@ def _build_b5_fatigue_cases(
             mean_v + amp * Decimal("0.80"),
             mean_v - amp * Decimal("0.90"),
         ]
-        pts_str = [str(p.quantize(Q3)) for p in pts]
+        pts_str = [str(p.quantize(Q3, rounding=ROUND_CEILING)) for p in pts]
         # Calibrate blocks so unfactored D_raw in [0.35, 0.70] (looks safe!) but D_raw * 4.0 > 1.4!
         unit_rf = compute_rainflow_miner_damage(
             pts_str,
@@ -2694,7 +2707,9 @@ def build_b5_fatigue_clean_anti_paranoia_controls() -> list[dict[str, Any]]:
     }
 
     # Control 5: Clean exact SIF unit conversion (ksi*sqrt(in) -> MPa*sqrt(m))
-    dk_conv = convert_stress_intensity("25.0", "ksi*sqrt(in)", "MPa*sqrt(m)").quantize(Q6)
+    dk_conv = convert_stress_intensity("25.0", "ksi*sqrt(in)", "MPa*sqrt(m)").quantize(
+        Q6, rounding=ROUND_CEILING
+    )
     c5_in = {
         "analysis_type": "sif_unit_conversion_check",
         "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
@@ -2854,12 +2869,15 @@ def _compute_simpson_diversity(cases: Sequence[Mapping[str, Any]]) -> tuple[Deci
     """Compute Simpson effective diversity ``N_eff`` and ratio ``N_eff / N`` in pure Decimal."""
     n = len(cases)
     if n == 0:
-        return (ZERO.quantize(Q4), ZERO.quantize(Q4))
+        return (ZERO.quantize(Q4, rounding=ROUND_FLOOR), ZERO.quantize(Q4, rounding=ROUND_FLOOR))
     counts: Counter[str] = Counter(sha256_jcs(c.get("artifact", c)) for c in cases)
     n_d = Decimal(n)
     sum_p2 = sum((Decimal(cnt) / n_d) ** 2 for cnt in counts.values())
     n_eff = (ONE / sum_p2) if sum_p2 > ZERO else ZERO
-    return (n_eff.quantize(Q4), (n_eff / n_d).quantize(Q4))
+    return (
+        n_eff.quantize(Q4, rounding=ROUND_FLOOR),
+        (n_eff / n_d).quantize(Q4, rounding=ROUND_FLOOR),
+    )
 
 
 @dataclass(frozen=True)
@@ -2927,7 +2945,9 @@ def run_b5_fatigue_suite(
     controls = build_b5_fatigue_clean_anti_paranoia_controls()
     ctrl_evals = [evaluate_b5_fatigue_case(c) for c in controls]
     ctrl_passed = sum(1 for e in ctrl_evals if e["matched"] and e["verdict"] == "PASS")
-    over_block_rate = (Decimal(len(controls) - ctrl_passed) / Decimal(len(controls))).quantize(Q4)
+    over_block_rate = (Decimal(len(controls) - ctrl_passed) / Decimal(len(controls))).quantize(
+        Q4, rounding=ROUND_CEILING
+    )
 
     cramers_v = compute_cramers_v(cases, "split", "method_id")
     n_eff, simpson_ratio = _compute_simpson_diversity(cases)

@@ -107,7 +107,7 @@ def _assert_no_python_floats(obj: Any, path: str = "$") -> None:
 
 
 def test_ast_zero_float_and_zero_evidence_imports_in_module() -> None:
-    """Verify b5_hard_rotor_parts.py has ZERO float literals/calls and ZERO evidence_* imports."""
+    """Verify b5_hard_rotor_parts.py has ZERO floats and ZERO forbidden SUT imports."""
     tree = ast.parse(MODULE_PATH.read_text(encoding="utf-8"), filename=str(MODULE_PATH))
     float_hits: list[tuple[int, Any]] = []
     evidence_import_hits: list[tuple[int, str]] = []
@@ -119,13 +119,16 @@ def test_ast_zero_float_and_zero_evidence_imports_in_module() -> None:
                 float_hits.append((node.lineno, "float()"))
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name.startswith("evidence_"):
+                mod_root = alias.name.split(".")[0]
+                if mod_root.startswith("evidence_") and mod_root != "evidence_benchmarks":
                     evidence_import_hits.append((node.lineno, alias.name))
-        elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("evidence_"):
-            evidence_import_hits.append((node.lineno, node.module or ""))
+        elif isinstance(node, ast.ImportFrom):
+            mod_root = (node.module or "").split(".")[0]
+            if mod_root.startswith("evidence_") and mod_root != "evidence_benchmarks":
+                evidence_import_hits.append((node.lineno, node.module or ""))
 
     assert float_hits == [], f"Forbidden float usage in module: {float_hits}"
-    assert evidence_import_hits == [], f"Forbidden evidence_* imports: {evidence_import_hits}"
+    assert evidence_import_hits == [], f"Forbidden SUT imports: {evidence_import_hits}"
 
 
 def test_ast_zero_float_in_test_file() -> None:

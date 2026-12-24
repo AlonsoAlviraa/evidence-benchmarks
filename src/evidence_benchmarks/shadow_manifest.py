@@ -315,6 +315,35 @@ def seal_shadow_holdout(
     return manifest
 
 
+def _contains_key_recursive(obj: Any, target_lower: str) -> bool:
+    """Return True if any nested mapping contains a key matching ``target_lower``."""
+    if isinstance(obj, Mapping):
+        for k, v in obj.items():
+            if str(k).lower() == target_lower or _contains_key_recursive(v, target_lower):
+                return True
+    elif isinstance(obj, (list, tuple)):
+        return any(_contains_key_recursive(item, target_lower) for item in obj)
+    return False
+
+
+def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> bool:
+    """Allow JSON Schema skip strictly for pure schemas under ``schemas/``."""
+    if len(rel_parts) < 2 or rel_parts[0] != "schemas":
+        return False
+    if not isinstance(doc, Mapping):
+        return False
+    schema_uri = doc.get("$schema")
+    if not isinstance(schema_uri, str) or not (
+        schema_uri.startswith("https://json-schema.org/")
+        or schema_uri.startswith("http://json-schema.org/")
+    ):
+        return False
+    if _contains_key_recursive(doc, "cases"):
+        return False
+    ok_pt, _ = verify_public_manifest_is_plaintext_free(doc)
+    return ok_pt
+
+
 def audit_public_repo_for_oracle002(public_repo_dir: Path) -> tuple[bool, tuple[str, ...]]:
     """Verify public repo has ZERO plaintext shadow_holdout files, symlinks, or co-locations."""
     root = public_repo_dir.resolve()
@@ -374,8 +403,8 @@ def audit_public_repo_for_oracle002(public_repo_dir: Path) -> tuple[bool, tuple[
                         f"ORACLE-002 ({rel}): manifest_jcs_sha256 mismatch "
                         f"(recorded={expected_sha}, computed={actual_sha})"
                     )
-            elif isinstance(doc, Mapping) and "$schema" in doc:
-                # JSON Schema definition file (e.g. schemas/private_shadow_manifest_v1.schema.json)
+            elif _is_pure_json_schema_definition(doc, jf.relative_to(root).parts):
+                # Pure JSON Schema definition under schemas/ with zero cases/plaintext keys
                 continue
             else:
                 errors.append(

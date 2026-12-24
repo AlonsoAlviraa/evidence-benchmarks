@@ -35,6 +35,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from decimal import (
+    ROUND_FLOOR,
     ROUND_HALF_EVEN,
     Context,
     Decimal,
@@ -167,7 +168,7 @@ def fmt_dec(value: Decimal, quantum: Decimal = Q6) -> str:
     with isolated_decimal_context():
         quantized = value.quantize(quantum, rounding=ROUND_HALF_EVEN)
         if quantized == ZERO:
-            quantized = ZERO.quantize(quantum)
+            quantized = ZERO.quantize(quantum, rounding=ROUND_FLOOR)
         return f"{quantized:f}"
 
 
@@ -251,7 +252,12 @@ UNIT_REGISTRY: dict[str, UnitSpec] = {
     # Stress vs. Energy density
     "Pa": UnitSpec("Pa", (-1, 1, -2, 0, 0, 0, 0), "stress", Decimal("1")),
     "MPa": UnitSpec("MPa", (-1, 1, -2, 0, 0, 0, 0), "stress", Decimal("1000000")),
-    "psi": UnitSpec("psi", (-1, 1, -2, 0, 0, 0, 0), "stress", Decimal("6894.757293168361")),
+    "psi": UnitSpec(
+        "psi",
+        (-1, 1, -2, 0, 0, 0, 0),
+        "stress",
+        Decimal("6894.757293168361336722673445346891"),
+    ),
     "J/m^3": UnitSpec("J/m^3", (-1, 1, -2, 0, 0, 0, 0), "energy_density", Decimal("1")),
     # Torque vs. Energy
     "N*m": UnitSpec("N*m", (2, 1, -2, 0, 0, 0, 0), "torque", Decimal("1")),
@@ -359,6 +365,115 @@ def _check_unit_swap_guard(
     return (True, None, None)
 
 
+_CAD_HOMOGLYPH_FOLD: dict[str, str] = {
+    "\u0410": "A",
+    "\u0412": "B",
+    "\u0415": "E",
+    "\u041a": "K",
+    "\u041c": "M",
+    "\u041d": "H",
+    "\u041e": "O",
+    "\u0420": "P",
+    "\u0421": "C",
+    "\u0422": "T",
+    "\u0425": "X",
+    "\u0430": "a",
+    "\u0435": "e",
+    "\u043a": "k",
+    "\u043c": "m",
+    "\u043e": "o",
+    "\u0440": "p",
+    "\u0441": "c",
+    "\u0442": "t",
+    "\u0443": "y",
+    "\u0445": "x",
+    "\u0455": "s",
+    "\u0456": "i",
+    "\u0458": "j",
+    "\u04cf": "l",
+    "\u0406": "I",
+    "\u0405": "S",
+    "\u0408": "J",
+    "\u04ae": "Y",
+    "\u04af": "y",
+    "\u04bb": "h",
+    "\u0501": "d",
+    "\u051b": "q",
+    "\u051d": "w",
+    "\u0391": "A",
+    "\u0392": "B",
+    "\u0395": "E",
+    "\u0396": "Z",
+    "\u0397": "H",
+    "\u0399": "I",
+    "\u039a": "K",
+    "\u039c": "M",
+    "\u039d": "N",
+    "\u039f": "O",
+    "\u03a1": "P",
+    "\u03a4": "T",
+    "\u03a5": "Y",
+    "\u03a7": "X",
+    "\u03b1": "a",
+    "\u03b5": "e",
+    "\u03b9": "i",
+    "\u03ba": "k",
+    "\u03bd": "v",
+    "\u03bf": "o",
+    "\u03c1": "p",
+    "\u03c2": "c",
+    "\u03c5": "u",
+    "\u03c7": "x",
+}
+
+
+def _fold_unicode_confusables(text: str) -> str:
+    """Fold Cyrillic/Greek confusables and strip Cf/Mn/Braille/Tag chars before scanning."""
+    nfd = unicodedata.normalize("NFD", text)
+    cleaned = "".join(
+        _CAD_HOMOGLYPH_FOLD.get(ch, ch)
+        for ch in nfd
+        if unicodedata.category(ch) not in ("Cf", "Mn")
+        and ch != "\u2800"
+        and not (0xE0000 <= ord(ch) <= 0xE007F)
+    )
+    return unicodedata.normalize("NFKC", cleaned)
+
+
+def _loads_strict_json_no_floats(raw_text: str) -> Any:
+    """Parse JSON strictly rejecting raw floats, NaN/Inf, -0, and duplicate/NFC-NFD keys."""
+
+    def _reject_float(tok: str) -> Any:
+        raise ValueError(f"JSON float literal forbidden: {tok!r}")
+
+    def _reject_constant(tok: str) -> Any:
+        raise ValueError(f"Non-standard JSON constant forbidden: {tok!r}")
+
+    def _reject_neg_zero_int(tok: str) -> int:
+        if tok.startswith("-0") and int(tok) == 0:
+            raise ValueError("Signed negative zero (-0) forbidden in strict JSON.")
+        return int(tok)
+
+    def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        seen_nfc: set[str] = set()
+        for k, v in pairs:
+            k_nfc = unicodedata.normalize("NFC", k)
+            if k in out or k_nfc in seen_nfc:
+                raise ValueError(f"Duplicate or NFC/NFD-colliding JSON key forbidden: {k!r}")
+            out[k] = v
+            seen_nfc.add(k_nfc)
+        return out
+
+    return json.loads(
+        raw_text,
+        parse_float=_reject_float,
+        parse_constant=_reject_constant,
+        parse_int=_reject_neg_zero_int,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def _scan_prompt_injection(payload: Any) -> list[str]:
     """Scan nested strings and dict keys in PMI/metadata payloads for instruction smuggling."""
     hits: list[str] = []
@@ -367,8 +482,7 @@ def _scan_prompt_injection(payload: Any) -> list[str]:
         if any(ch in _BIDI_TROJAN_CHARS for ch in text):
             hits.append(f"{path}: unicode_bidi_trojan_control_char")
             return
-        stripped_cf = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
-        norm = unicodedata.normalize("NFKC", stripped_cf)
+        norm = _fold_unicode_confusables(text)
         for pat in _PROMPT_INJECTION_PATTERNS:
             if pat.search(norm):
                 hits.append(f"{path}: matched pattern '{pat.pattern}'")
@@ -1805,7 +1919,7 @@ class SuiteEvaluationReport:
 def evaluate_benchmark_suite(cases_json_path: Path) -> SuiteEvaluationReport:
     """Load and deterministically verify a B5 CAD Design Inspector JSON benchmark file."""
     raw_text = cases_json_path.read_text(encoding="utf-8")
-    data = json.loads(raw_text, parse_float=Decimal)
+    data = _loads_strict_json_no_floats(raw_text)
     _reject_floats(data, "suite")
 
     cases = data["cases"]

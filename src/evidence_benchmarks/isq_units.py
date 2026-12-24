@@ -18,7 +18,7 @@ from decimal import Decimal
 from evidence_benchmarks.decimal_stats import to_decimal
 
 # SI base exponent tuple: (L, M, T, I, Theta, N, J)
-SIDim = tuple[int, int, int, int, int, int, int]
+SIDim = tuple[int | Decimal, int, int, int, int, int, int]
 
 
 @dataclass(frozen=True)
@@ -45,6 +45,12 @@ UNIT_REGISTRY: dict[str, UnitSpec] = {
     # Mass
     "kg": UnitSpec("kg", (0, 1, 0, 0, 0, 0, 0), "mass", Decimal("1")),
     "lbm": UnitSpec("lbm", (0, 1, 0, 0, 0, 0, 0), "mass", Decimal("0.45359237")),
+    "slug": UnitSpec(
+        "slug",
+        (0, 1, 0, 0, 0, 0, 0),
+        "mass",
+        Decimal("14.593902937206364829396325456"),
+    ),
     # Force
     "N": UnitSpec("N", (1, 1, -2, 0, 0, 0, 0), "force", Decimal("1")),
     "kN": UnitSpec("kN", (1, 1, -2, 0, 0, 0, 0), "force", Decimal("1000")),
@@ -93,6 +99,31 @@ UNIT_REGISTRY: dict[str, UnitSpec] = {
     "g_limit": UnitSpec("g_limit", (0, 0, 0, 0, 0, 0, 0), "load_factor_limit", Decimal("1")),
     "g_ultimate": UnitSpec(
         "g_ultimate", (0, 0, 0, 0, 0, 0, 0), "load_factor_ultimate", Decimal("1")
+    ),
+    # Stress intensity factor / fracture toughness (L^-1/2 M^1 T^-2)
+    "Pa*sqrt(m)": UnitSpec(
+        "Pa*sqrt(m)",
+        (Decimal("-0.5"), 1, -2, 0, 0, 0, 0),
+        "stress_intensity_factor",
+        Decimal("1"),
+    ),
+    "MPa*sqrt(m)": UnitSpec(
+        "MPa*sqrt(m)",
+        (Decimal("-0.5"), 1, -2, 0, 0, 0, 0),
+        "stress_intensity_factor",
+        Decimal("1000000"),
+    ),
+    "MPa*sqrt(mm)": UnitSpec(
+        "MPa*sqrt(mm)",
+        (Decimal("-0.5"), 1, -2, 0, 0, 0, 0),
+        "stress_intensity_factor",
+        Decimal("31622.776601683793319988935444327"),
+    ),
+    "ksi*sqrt(in)": UnitSpec(
+        "ksi*sqrt(in)",
+        (Decimal("-0.5"), 1, -2, 0, 0, 0, 0),
+        "stress_intensity_factor",
+        Decimal("1098843.4941087548012129690726796"),
     ),
 }
 

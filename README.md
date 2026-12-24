@@ -2,7 +2,7 @@
 
 > **Compliance Notice:** This tool assists a human reviewer. It does not determine compliance.
 
-Independent, **anti-Goodhart**, pure-`Decimal` benchmark repository built in parallel with `evidence-layer` to eliminate `generator == checker` circularity, expose specification gaming / reward hacking, and enforce unhackable evaluation oracles across structural mechanics, FEM, composites, rotorcraft/eVTOL, CAD/B-Rep design inspection, 2D-to-3D drawing IR verification, PLM semantic vaults, CVE human calibration, and multi-agent / red-team suites (`B1`–`B5`, `L1`–`L4`).
+Independent, **anti-Goodhart**, pure-`Decimal` benchmark repository built in parallel with `evidence-layer` to eliminate `generator == checker` circularity, expose specification gaming / reward hacking, and enforce unhackable evaluation oracles across structural mechanics, FEM, composites, rotorcraft/eVTOL, CAD/B-Rep design inspection, 2D-to-3D drawing IR verification, PLM semantic vaults, CVE human calibration, and multi-agent / red-team suites (`B1`–`B5`, `L1`–`L6`).
 
 ## Why a Parallel Repository?
 
@@ -42,9 +42,11 @@ ebench audit-repo src
 - `ebench verify-eig` — Run all 20 programmatic `EIG-01..EIG-20` Eval Integrity Gates.
 - `ebench audit-repo <dir>` — Read-only static AST + holdout co-location audit (`SANDBOX-001`, hardened GAP-02 `SANDBOX-002`, `NUMORACLE-002`, `ORACLE-002`).
 - `ebench replay-audit` — Deterministic offline replay of Run 2 BUG-11 autopsy and L1–L4 regression probes.
-- `ebench run-b5-fem` / `ebench audit-fem <bdf> [--f06 <f06>]` — Run B5-FEM mini-deck suite or audit an arbitrary NASTRAN/MYSTRAN `.bdf`/`.f06` pair.
-- `ebench run-b5-comp` / `ebench run-b5-rotor` / `ebench run-b5-industrial` — Run B5 composite, rotorcraft/eVTOL, or industrial aerospace suites.
+- `ebench run-b5-fem` / `ebench run-b5-fem-v2` / `ebench audit-fem <bdf> [--f06 <f06>]` — Run B5-FEM mini-deck / dual-solver parity suites or audit an arbitrary NASTRAN/MYSTRAN `.bdf`/`.f06` pair.
+- `ebench run-b5-comp` / `ebench run-b5-comp-v2` / `ebench run-b5-fatigue` / `ebench run-b5-rotor` / `ebench run-b5-industrial` — Run B5 composite, progressive damage, fatigue, rotorcraft/eVTOL, or industrial aerospace suites.
 - `ebench run-l2-v2` / `ebench run-l4-v2` — Run L2-v2 multi-agent S37 regression hunter or L4-v2 adversarial red-team suite.
+- `ebench s38-campaign` / `ebench paired-diff` — Run S38 `k=3` multi-seed campaigns (`--dry-run` cost estimation) or forensic paired campaign diffs.
+- `ebench release-gate-rc1` — Run the executable pre-`v1.0.0-rc1` red-team release gate (`RC1-01..RC1-08` + `EIG-01..EIG-20`).
 - `ebench power-stability` / `ebench export-power-v2` — Run L1-v2/L3-v2 statistical power verification and S37 Pareto frontier export.
 - `ebench cve-calibrate` — Evaluate `R >= 2` blind human CVE responses (`H=0`, pure `Decimal` $P_o$ / Cohen's $\kappa$ / Gwet's $AC_1$ / URUP).
 - `ebench seal-shadow` / `ebench verify-shadow` — Seal or verify external `shadow_holdout` vaults via RFC-8785 JCS SHA-256 manifests.
@@ -53,7 +55,7 @@ ebench audit-repo src
 ## Structure
 
 - `src/evidence_benchmarks/` — Core pure-`Decimal` engine (`cli.py`, `decimal_stats.py`, `isq_units.py`, `provenance.py`, `integrity_auditor.py`, `cegis_redteam.py`, `oracle_contract.py`, `live_external_audit.py`, `stability_harness.py`, `fem_f06_auditor.py`, `cve_calibration.py`, `shadow_manifest.py`, `cad_design_inspector.py`, `drawing_ir_verifier.py`, `plm_semantic_vault.py`, `adapters/sut_protocol.py`, `suites/*`).
-- `schemas/` — `bench_v2_schema.json`, `bench_v3_schema.json` (Draft 2020-12 with `anyOf` `reference_outputs` fix and `L4-v2` support), `compact_verdict_v4.schema.json`, `sut_verdict_contract_v5.schema.json`, `shadow_holdout_manifest_v1.schema.json`, `cad_design_inspector_v1.schema.json`, `drawing_ir_v1.schema.json`, and `plm_vault_v1.schema.json`.
+- `schemas/` — `bench_v2_schema.json`, `bench_v3_schema.json` (Draft 2020-12 with `anyOf` `reference_outputs` fix and `L4-v2`/`L5`/`L6` support), `compact_verdict_v4.schema.json`, `sut_verdict_contract_v5.schema.json`, `cve_blind_packet_v1.schema.json`, `cve_reviewer_response_v1.schema.json`, `drawing_ir_v1.schema.json`, `plm_vault_contract_v1.schema.json`, and `private_shadow_manifest_v1.schema.json`.
 - `datasets/` — Provenance catalogs (`provenance_catalog.json`, `provenance_catalog_industrial_v1.json`, `provenance_catalog_b5_rotor_v1.json` — with MYSTRAN verified `MIT`), `b5_fem_decks/` (11 SHA-256-sealed mini-decks), `b5_cad_design_inspector_probes.json`, `b5_design_inspector_cases.json`, `b5_2d_to_3d_ir_probes.json`, `plm_vault_synthetic_40.json`, `l2_v2_multi_agent_manifest.json`, `l4_v2_adversarial_manifest_v3.json`, and `power_stability_v2/`.
 - `cve_calibration_kit/` — Blind `n=24` CVE dossier, packet, templates, sealed reference key, and calibration protocol.
 - `docs/` — Architectural ADRs, B5 industrial/FEM/composite/rotorcraft specs, clean-room CAD/drawing/PLM design docs, and L2-v2/L4-v2/power-stability specs.

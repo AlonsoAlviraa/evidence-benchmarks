@@ -117,12 +117,12 @@ Q6 = Decimal("0.000001")
 HUNDRED = Decimal("100")
 
 
-def _q4(val: Decimal) -> Decimal:
-    return val.quantize(Q4)
+def _q4(val: Decimal, rounding: str = ROUND_FLOOR) -> Decimal:
+    return val.quantize(Q4, rounding=rounding)
 
 
-def _q6(val: Decimal) -> Decimal:
-    return val.quantize(Q6)
+def _q6(val: Decimal, rounding: str = ROUND_CEILING) -> Decimal:
+    return val.quantize(Q6, rounding=rounding)
 
 
 def _validate_strict_int(value: int, name: str, *, minimum: int = 0) -> int:
@@ -696,7 +696,7 @@ def estimate_s38_dry_run_cost(
             grand_wc_usd = _q6(grand_wc_usd + m_wc_usd)
             grand_wc_eur = _q6(grand_wc_eur + m_wc_eur)
 
-        margin_eur = _q6(budget_d - grand_wc_eur)
+        margin_eur = _q6(budget_d - grand_wc_eur, rounding=ROUND_FLOOR)
 
     excluded_enforced = tuple(sorted(POLICY_EXCLUDED_MODELS))
     digest_body = {
@@ -1106,7 +1106,10 @@ def _build_model_operating_point(
 
     with isolated_decimal_context(prec=40):
         eur_per_100 = (
-            _q4((model_spent_eur * HUNDRED) / Decimal(model_live_case_calls))
+            _q4(
+                (model_spent_eur * HUNDRED) / Decimal(model_live_case_calls),
+                rounding=ROUND_CEILING,
+            )
             if model_live_case_calls > 0
             else Decimal("0.0000")
         )

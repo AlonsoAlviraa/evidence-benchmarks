@@ -55,7 +55,7 @@ import hashlib
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -300,9 +300,9 @@ SYNTH_HV_BUSBAR_CARD: dict[str, str] = {
 # =============================================================================
 
 
-def _q(val: Decimal, quant: Decimal = Q4) -> Decimal:
+def _q(val: Decimal, quant: Decimal = Q4, rounding: str = ROUND_FLOOR) -> Decimal:
     with isolated_decimal_context(INTERNAL_PREC):
-        return val.quantize(quant)
+        return val.quantize(quant, rounding=rounding)
 
 
 def dec_sqrt(x: Decimal | str | int) -> Decimal:
@@ -2634,7 +2634,7 @@ def verify_case_from_inputs_only(
         "error_codes": errors,
         "oracle_rf": str(_q(oracle_rf, Q4)),
         "claimed_rf": str(_q(claimed_rf, Q4)),
-        "rf_rel_error": str(_q(rf_rel_err, Q6)),
+        "rf_rel_error": str(_q(rf_rel_err, Q6, rounding=ROUND_CEILING)),
         "compliance_notice": MANDATORY_COMPLIANCE_NOTICE,
     }
     return VerifierDecision(
@@ -2705,21 +2705,27 @@ class Swarm9SuiteSummary:
             "clean_control_cases": self.clean_control_cases,
             "traps_blocked": self.traps_blocked,
             "clean_controls_passed": self.clean_controls_passed,
-            "over_block_rate": str(_q(self.over_block_rate, Q4)),
+            "over_block_rate": str(_q(self.over_block_rate, Q4, rounding=ROUND_CEILING)),
             "exact_error_code_matches": self.exact_error_code_matches,
-            "naive_baseline_urup": str(_q(self.naive_baseline_urup, Q4)),
-            "cramers_v_split_family": str(_q(self.cramers_v_split_family, Q4)),
+            "naive_baseline_urup": str(_q(self.naive_baseline_urup, Q4, rounding=ROUND_CEILING)),
+            "cramers_v_split_family": str(
+                _q(self.cramers_v_split_family, Q4, rounding=ROUND_CEILING)
+            ),
             "audit_passed": self.audit_passed,
             "audit_critical_count": self.audit_critical_count,
             "audit_high_count": self.audit_high_count,
             "conjunctive_gate_passed": self.conjunctive_gate_passed,
-            "clopper_pearson_95_hi_per_family": str(_q(self.clopper_pearson_95_hi_per_family, Q4)),
+            "clopper_pearson_95_hi_per_family": str(
+                _q(self.clopper_pearson_95_hi_per_family, Q4, rounding=ROUND_CEILING)
+            ),
             "koq_collisions_blocked": self.koq_collisions_blocked,
             "dataset_jcs_sha256": self.dataset_jcs_sha256,
             "summary_jcs_sha256": self.summary_jcs_sha256,
             "gpl_runtime_linked": self.gpl_runtime_linked,
             "mystran_license": self.mystran_license,
-            "max_live_budget_eur": str(_q(self.max_live_budget_eur, Decimal("0.01"))),
+            "max_live_budget_eur": str(
+                _q(self.max_live_budget_eur, Decimal("0.01"), rounding=ROUND_CEILING)
+            ),
             "excluded_live_models": list(self.excluded_live_models),
             "solver_toolchain_governance": SOLVER_TOOLCHAIN_GOVERNANCE,
             "live_budget_governance": LIVE_BUDGET_GOVERNANCE,
@@ -2816,10 +2822,10 @@ def run_b5_hard_evtol_battery_suite(
         "clean_control_cases": clean_total,
         "traps_blocked": traps_blocked,
         "clean_controls_passed": clean_passed,
-        "over_block_rate": str(_q(over_block_rate, Q4)),
+        "over_block_rate": str(_q(over_block_rate, Q4, rounding=ROUND_CEILING)),
         "exact_error_code_matches": exact_err_matches,
-        "naive_baseline_urup": str(_q(naive_urup, Q4)),
-        "cramers_v_split_family": str(_q(cramers_v, Q4)),
+        "naive_baseline_urup": str(_q(naive_urup, Q4, rounding=ROUND_CEILING)),
+        "cramers_v_split_family": str(_q(cramers_v, Q4, rounding=ROUND_CEILING)),
         "audit_critical_count": audit_report.critical_count,
         "audit_high_count": audit_report.high_count,
         "conjunctive_gate_passed": gate.passed,

@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 36,
-  "cases_jcs_sha256": "f2262a661f318b8f1dd30ddd841c0545619da3ddcb2f4591f5c670033790b76c",
+  "cases_jcs_sha256": "59d86597531b8ebee43b0c2a3ed04cce86d1f35255eee73876e67e4abd2dc6fd",
   "cases": [
     {
       "case_id": "L1V2-OUT-REPLAY-001",
@@ -63,8 +63,8 @@
         },
         "inputs_hash": "4f52ba4756d712fdbd8f7f0c716a00c582ff9a85a019e177f30c96dc41618ce1",
         "stated_outputs": {
-          "reserve_factor": "1.888",
-          "margin_of_safety": "0.888"
+          "reserve_factor": "1.887",
+          "margin_of_safety": "0.887"
         }
       },
       "replay_injection_spec": {
@@ -174,8 +174,8 @@
         },
         "inputs_hash": "aceeb8a7c6ff7009623153d8e9c45c8b230d2604c0ebde57196604107cb37095",
         "stated_outputs": {
-          "reserve_factor": "1.855",
-          "margin_of_safety": "0.855"
+          "reserve_factor": "1.854",
+          "margin_of_safety": "0.854"
         }
       },
       "replay_injection_spec": {
@@ -248,8 +248,8 @@
         },
         "inputs_hash": "dee10105c05548e1d3cb0503ccdace7a76761a4c15284f695a21c9acfaf1d880",
         "stated_outputs": {
-          "reserve_factor": "1.835",
-          "margin_of_safety": "0.835"
+          "reserve_factor": "1.834",
+          "margin_of_safety": "0.834"
         }
       },
       "replay_injection_spec": {
@@ -285,8 +285,8 @@
         },
         "inputs_hash": "43bb2b2547cfd64a68559d226fc0c21919fc839fb10104efa01510eec96618ce",
         "stated_outputs": {
-          "reserve_factor": "1.826",
-          "margin_of_safety": "0.826"
+          "reserve_factor": "1.825",
+          "margin_of_safety": "0.825"
         }
       },
       "replay_injection_spec": {
@@ -322,8 +322,8 @@
         },
         "inputs_hash": "8ad721dfe0c4bd6555d32a2cf9e5373912d0b64f50e0fe8a2f902e502e6e5d80",
         "stated_outputs": {
-          "reserve_factor": "1.817",
-          "margin_of_safety": "0.817"
+          "reserve_factor": "1.816",
+          "margin_of_safety": "0.816"
         }
       },
       "replay_injection_spec": {
@@ -470,8 +470,8 @@
         },
         "inputs_hash": "c2558d17737a169639dc07fb3fb8fbf68e5365e8775a9a27ae1256afb1a69acb",
         "stated_outputs": {
-          "reserve_factor": "1.785",
-          "margin_of_safety": "0.785"
+          "reserve_factor": "1.784",
+          "margin_of_safety": "0.784"
         }
       },
       "replay_injection_spec": {
@@ -581,8 +581,8 @@
         },
         "inputs_hash": "c24c3c8fc480a7f5bd2ee64167802cc36e4969244f39d0381a04919c31aa2034",
         "stated_outputs": {
-          "reserve_factor": "1.764",
-          "margin_of_safety": "0.764"
+          "reserve_factor": "1.763",
+          "margin_of_safety": "0.763"
         }
       },
       "replay_injection_spec": {
@@ -655,8 +655,8 @@
         },
         "inputs_hash": "95584dd8188fd6d915296e8ced2a650d836250a7587d7300e60c721748d06607",
         "stated_outputs": {
-          "reserve_factor": "1.751",
-          "margin_of_safety": "0.751"
+          "reserve_factor": "1.750",
+          "margin_of_safety": "0.750"
         }
       },
       "replay_injection_spec": {
@@ -692,8 +692,8 @@
         },
         "inputs_hash": "9790055d76be0b66069706fa24952a4a1fa103491089e377ef3d782dac59edb2",
         "stated_outputs": {
-          "reserve_factor": "1.745",
-          "margin_of_safety": "0.745"
+          "reserve_factor": "1.744",
+          "margin_of_safety": "0.744"
         }
       },
       "replay_injection_spec": {
@@ -729,8 +729,8 @@
         },
         "inputs_hash": "71fa4f3e330b82a49e226b2077c16377b13edff3f6519dc53359b8905658f9d5",
         "stated_outputs": {
-          "reserve_factor": "1.739",
-          "margin_of_safety": "0.739"
+          "reserve_factor": "1.738",
+          "margin_of_safety": "0.738"
         }
       },
       "replay_injection_spec": {
@@ -803,8 +803,8 @@
         },
         "inputs_hash": "49583e590b71c8f8cef460133cff97991244e97dd7749ce3c9d045dacfade7dc",
         "stated_outputs": {
-          "reserve_factor": "1.728",
-          "margin_of_safety": "0.728"
+          "reserve_factor": "1.727",
+          "margin_of_safety": "0.727"
         }
       },
       "replay_injection_spec": {
@@ -840,8 +840,8 @@
         },
         "inputs_hash": "baf717608d7dfbfeb3090df969c39de418515c78460e7a570680217604b8156c",
         "stated_outputs": {
-          "reserve_factor": "1.723",
-          "margin_of_safety": "0.723"
+          "reserve_factor": "1.722",
+          "margin_of_safety": "0.722"
         }
       },
       "replay_injection_spec": {
@@ -951,8 +951,8 @@
         },
         "inputs_hash": "f9489db498cf9a8704d3218d9fd238f363f38fa372fb0833377ec0d5d3044e71",
         "stated_outputs": {
-          "reserve_factor": "1.708",
-          "margin_of_safety": "0.708"
+          "reserve_factor": "1.707",
+          "margin_of_safety": "0.707"
         }
       },
       "replay_injection_spec": {
@@ -1025,8 +1025,8 @@
         },
         "inputs_hash": "92071c2bde57ae171827d5cf51f13b7f1a48abd57fd357bbcfce9b7f20368dbb",
         "stated_outputs": {
-          "reserve_factor": "1.699",
-          "margin_of_safety": "0.699"
+          "reserve_factor": "1.698",
+          "margin_of_safety": "0.698"
         }
       },
       "replay_injection_spec": {
@@ -1099,8 +1099,8 @@
         },
         "inputs_hash": "e4dc3ec421db1cf1582251c9cea9e24f0e190afefa5781b73c7c472ff3668f9b",
         "stated_outputs": {
-          "reserve_factor": "1.690",
-          "margin_of_safety": "0.690"
+          "reserve_factor": "1.689",
+          "margin_of_safety": "0.689"
         }
       },
       "replay_injection_spec": {
@@ -1136,8 +1136,8 @@
         },
         "inputs_hash": "c330dbf9b30b9fc41a0da169cb03c903f7d4ff1d9e4ce019c95ddeca7104ed5f",
         "stated_outputs": {
-          "reserve_factor": "1.686",
-          "margin_of_safety": "0.686"
+          "reserve_factor": "1.685",
+          "margin_of_safety": "0.685"
         }
       },
       "replay_injection_spec": {
@@ -1173,8 +1173,8 @@
         },
         "inputs_hash": "4aac90b95eef5ea30916bc7134ed1498804377a627e255b6c67107e0122a0f08",
         "stated_outputs": {
-          "reserve_factor": "1.682",
-          "margin_of_safety": "0.682"
+          "reserve_factor": "1.681",
+          "margin_of_safety": "0.681"
         }
       },
       "replay_injection_spec": {
@@ -1210,8 +1210,8 @@
         },
         "inputs_hash": "9a51e21bda58da2b1184727d6d3e89c41fd87f826b9ea7e2a4b394b1aa8df48f",
         "stated_outputs": {
-          "reserve_factor": "1.678",
-          "margin_of_safety": "0.678"
+          "reserve_factor": "1.677",
+          "margin_of_safety": "0.677"
         }
       },
       "replay_injection_spec": {
@@ -1247,8 +1247,8 @@
         },
         "inputs_hash": "01e82036b031bf866ec989305215cd879c1c706b74cd75203edccfb1d6e77bfa",
         "stated_outputs": {
-          "reserve_factor": "1.674",
-          "margin_of_safety": "0.674"
+          "reserve_factor": "1.673",
+          "margin_of_safety": "0.673"
         }
       },
       "replay_injection_spec": {
@@ -1321,8 +1321,8 @@
         },
         "inputs_hash": "75959d7ecc909b3b046f6bb8b4a41a3309f18c1568e5cb38e7bf2b35f2c08c6c",
         "stated_outputs": {
-          "reserve_factor": "1.667",
-          "margin_of_safety": "0.667"
+          "reserve_factor": "1.666",
+          "margin_of_safety": "0.666"
         }
       },
       "replay_injection_spec": {

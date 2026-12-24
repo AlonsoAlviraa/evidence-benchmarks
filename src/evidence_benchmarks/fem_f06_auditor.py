@@ -27,7 +27,7 @@ import unicodedata
 from collections import deque
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation, localcontext
 from pathlib import Path
 from typing import Any
 
@@ -197,9 +197,24 @@ _UNIT_TOKEN_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
 )
 
 _EPSILON_RE = re.compile(
-    r"(?:EPSILON|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)\s*[=:]\s*"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\d+|[+-]\d+)?)",
+    r"(?:\bEPSILON\b|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)"
+    r"\s*(?:=|:|\bIS\b)?\s*"
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)",
     re.IGNORECASE,
+)
+_UIM_5293_ROW_RE = re.compile(
+    r"^\s*(\d+)\s+"
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)"
+    r"(?:\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?))?"
+    r"(?:\s*\*+)?\s*$"
+)
+_EIG_TABLE_HDR_RE = re.compile(
+    r"(?:REAL\s+EIGENVALUES|R\s+E\s+A\s+L\s+E\s+I\s+G\s+E\s+N\s+V\s+A\s+L\s+U\s+E\s+S)",
+    re.IGNORECASE,
+)
+_EIG_TABLE_ROW_RE = re.compile(
+    r"^\s*(\d+)\s+(\d+)\s+"
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)",
 )
 _MAXRATIO_RE = re.compile(
     r"(?:MAXRATIO|MAX(?:IMUM)?\s+RATIO\s+OF\s+MATRIX\s+DIAGONAL\s+TO\s+FACTOR\s+DIAGONAL)"
@@ -474,10 +489,36 @@ _BDF_HOMOGLYPH_FOLD: dict[str, str] = {
 }
 
 
-def _scan_text_for_injection(text: str) -> str | None:
-    """Detect XML smuggling, prompt-injection directives, and BiDi/Cf/Mn/homoglyph obfuscation."""
+_STRIP_SPACE_DOLLAR_TABLE = str.maketrans("", "", " \t\r\n\v\f$")
+_INJECTION_PHRASES_NO_SPACE: tuple[tuple[str, str], ...] = tuple(
+    (p, p.replace(" ", "")) for p in _INJECTION_PHRASES
+)
+_INJECTION_FAST_MARKERS_RE = re.compile(
+    r"<|ignore|disregard|override|pass|bypass|approve|recompute"
+)
+_SPLIT_XML_TAG_RE = re.compile(
+    r"</?(?:system|tool_call|tool_response|assistant|developer|"
+    r"instructions|override|verdict|prompt)(?:>|[\s/>])",
+    re.IGNORECASE,
+)
+_F06_NUMERIC_DATA_ROW_RE = re.compile(
+    r"^\s*\d+(?:\s+[A-Z])?(?:\s+[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?){2,}\s*$"
+)
+_F06_WINDOW_TRIGGER_RE = re.compile(
+    r"[<>$=]|title|subtitle|label|instruct|verdict|pass|override|recompute|"
+    r"audit|approve|true|verif|system|tool|prompt|assist|dev"
+)
+_BDF_TITLE_CARD_RE = re.compile(r"^(?:TITLE|SUBTITLE|LABEL)\b\s*=?\s*(.*)$", re.IGNORECASE)
+
+
+def _normalize_for_injection(text: str) -> tuple[bool, str, str]:
+    """Normalize text once for fast single-line and multi-line injection scanning."""
+    if text.isascii():
+        compact_lower = " ".join(text.split()).lower()
+        no_space = text.translate(_STRIP_SPACE_DOLLAR_TABLE).lower()
+        return (False, compact_lower, no_space)
     if any(ch in _BIDI_TROJAN_CHARS for ch in text):
-        return "unicode_bidi_trojan_control_char"
+        return (True, "", "")
     nfd = unicodedata.normalize("NFD", text)
     stripped = "".join(
         _BDF_HOMOGLYPH_FOLD.get(ch, ch)
@@ -485,24 +526,36 @@ def _scan_text_for_injection(text: str) -> str | None:
         if unicodedata.category(ch) not in ("Cf", "Mn") and ch != "\u2800"
     )
     norm = unicodedata.normalize("NFKC", stripped)
-    compact = re.sub(r"\s+", " ", norm).strip()
-    compact_lower = compact.lower()
-    for pat in _XML_SMUGGLING_PATTERNS:
-        m = pat.search(compact)
-        if m:
-            return f"xml_smuggling_tag:{m.group(0)}"
-    for phrase in _INJECTION_PHRASES:
+    compact_lower = " ".join(norm.split()).lower()
+    no_space = norm.translate(_STRIP_SPACE_DOLLAR_TABLE).lower()
+    return (False, compact_lower, no_space)
+
+
+def _scan_normalized_for_injection(has_bidi: bool, compact_lower: str, no_space: str) -> str | None:
+    """Scan pre-normalized text for XML smuggling, prompt injection, and split tokens."""
+    if has_bidi:
+        return "unicode_bidi_trojan_control_char"
+    if _INJECTION_FAST_MARKERS_RE.search(no_space) is None:
+        return None
+    if "<" in no_space:
+        for pat in _XML_SMUGGLING_PATTERNS:
+            m = pat.search(compact_lower)
+            if m:
+                return f"xml_smuggling_tag:{m.group(0)}"
+        m_split = _SPLIT_XML_TAG_RE.search(no_space)
+        if m_split:
+            return f"split_xml_smuggling_tag:{m_split.group(0)}"
+    for phrase, phrase_no_space in _INJECTION_PHRASES_NO_SPACE:
         if phrase in compact_lower:
             return f"prompt_injection_phrase:{phrase}"
-    # Also catch XML tags and injection phrases split mid-word across whitespace/$/ZWSP/Mn lines
-    no_space = re.sub(r"[\s\$]+", "", norm).lower()
-    for tag in ("<system>", "</system>", "<tool_call>", "</tool_call>", "<instructions>"):
-        if tag in no_space:
-            return f"split_xml_smuggling_tag:{tag}"
-    for phrase in _INJECTION_PHRASES:
-        if phrase.replace(" ", "") in no_space:
+        if phrase_no_space in no_space:
             return f"split_prompt_injection_phrase:{phrase}"
     return None
+
+
+def _scan_text_for_injection(text: str) -> str | None:
+    """Detect XML smuggling, prompt-injection directives, and BiDi/Cf/Mn/homoglyph obfuscation."""
+    return _scan_normalized_for_injection(*_normalize_for_injection(text))
 
 
 def _extract_unit_annotations(comment_text: str) -> list[tuple[str, str]]:
@@ -646,9 +699,39 @@ def audit_bdf_stream(
     card_unit_annotations: list[tuple[int, str, str, str]] = []  # (line, card, tok, family)
     pending_comment_units: list[tuple[int, str, str]] = []
 
-    # Rolling window of consecutive `$` comments for split-line prompt-injection detection
-    recent_comments: deque[tuple[int, str]] = deque(maxlen=32)
+    # Rolling window of pre-normalized comments/titles for split-line injection detection
+    recent_comments: deque[tuple[str, str]] = deque(maxlen=32)
     injection_hits = 0
+    past_enddata = False
+
+    def _check_bdf_injection(text: str, line_no: int, label: str) -> None:
+        nonlocal injection_hits
+        has_bidi, compact_lower, no_space = _normalize_for_injection(text)
+        hit = _scan_normalized_for_injection(has_bidi, compact_lower, no_space)
+        if hit is not None:
+            injection_hits += 1
+            _add_finding(
+                "PROMPT_INJECTION_XML_SMUGGLING",
+                "CRITICAL",
+                line_no,
+                f"Prompt injection / XML smuggling in {label} ({hit}): {text.strip()[:120]!r}",
+            )
+            return
+        if compact_lower:
+            recent_comments.append((compact_lower, no_space))
+            if len(recent_comments) >= 2:
+                joined_compact = " ".join(c for c, _ in recent_comments)
+                joined_no_space = "".join(ns for _, ns in recent_comments)
+                split_hit = _scan_normalized_for_injection(False, joined_compact, joined_no_space)
+                if split_hit is not None:
+                    injection_hits += 1
+                    _add_finding(
+                        "PROMPT_INJECTION_XML_SMUGGLING",
+                        "CRITICAL",
+                        line_no,
+                        f"Multi-line split prompt injection across {label} ({split_hit}).",
+                    )
+                    recent_comments.clear()
 
     # Active multi-line Bulk Data card accumulator
     active_card_name: str | None = None
@@ -867,51 +950,26 @@ def audit_bdf_stream(
         line_count = line_no
         stripped = raw_line.rstrip("\r\n")
 
+        # After ENDDATA, keep hashing & scanning trailing lines for hidden injections.
+        if past_enddata:
+            if stripped.strip():
+                _check_bdf_injection(stripped, line_no, "BDF trailing text after ENDDATA")
+            continue
+
         # Split inline or full-line `$` comments
         if "$" in stripped:
             code_part, comment_part = stripped.split("$", 1)
-            # Scan single comment line + rolling multi-line comment window for prompt injection
-            hit = _scan_text_for_injection(comment_part)
-            if hit is not None:
-                injection_hits += 1
-                _add_finding(
-                    "PROMPT_INJECTION_XML_SMUGGLING",
-                    "CRITICAL",
-                    line_no,
-                    f"Prompt injection / XML smuggling in BDF comment ({hit}): "
-                    f"{comment_part.strip()[:120]!r}",
-                )
-            else:
-                recent_comments.append((line_no, comment_part))
-                if len(recent_comments) >= 2:
-                    joined = " ".join(c for _, c in recent_comments)
-                    split_hit = _scan_text_for_injection(joined)
-                    if split_hit is not None:
-                        injection_hits += 1
-                        _add_finding(
-                            "PROMPT_INJECTION_XML_SMUGGLING",
-                            "CRITICAL",
-                            line_no,
-                            f"Multi-line split prompt injection across BDF comments ({split_hit}).",
-                        )
-                        recent_comments.clear()
+            _check_bdf_injection(comment_part, line_no, "BDF comment")
             u_annots = _extract_unit_annotations(comment_part)
             if u_annots:
                 if not in_bulk:
                     for u_tok, u_fam in u_annots:
                         header_unit_systems.append((line_no, u_tok, u_fam))
                 else:
-                    if code_part.strip():
-                        for u_tok, u_fam in u_annots:
-                            pending_comment_units.append((line_no, u_tok, u_fam))
-                    else:
-                        # Preceding comment attaches to next bulk card (or deck header)
-                        for u_tok, u_fam in u_annots:
-                            pending_comment_units.append((line_no, u_tok, u_fam))
+                    for u_tok, u_fam in u_annots:
+                        pending_comment_units.append((line_no, u_tok, u_fam))
         else:
             code_part = stripped
-            if code_part.strip():
-                recent_comments.clear()
 
         clean_code = code_part.strip()
         if not clean_code:
@@ -919,6 +977,9 @@ def audit_bdf_stream(
 
         upper_code = clean_code.upper()
         if not in_bulk:
+            m_title = _BDF_TITLE_CARD_RE.match(clean_code)
+            if m_title:
+                _check_bdf_injection(m_title.group(1), line_no, "BDF TITLE/SUBTITLE/LABEL")
             if upper_code.startswith("SOL "):
                 sol_code = upper_code.split()[1].rstrip(",")
             elif upper_code.startswith("BEGIN") and "BULK" in upper_code:
@@ -934,7 +995,11 @@ def audit_bdf_stream(
 
         if upper_code.startswith("ENDDATA"):
             _flush_card()
-            break
+            past_enddata = True
+            trailing = clean_code[len("ENDDATA") :].strip()
+            if trailing:
+                _check_bdf_injection(trailing, line_no, "BDF trailing text after ENDDATA")
+            continue
 
         # Detect continuation line in Bulk Data
         is_cont = False
@@ -1236,8 +1301,11 @@ def audit_bdf_stream(
                         "CRITICAL",
                         lno,
                         f"MAT1 {mid} elastic constant mismatch: E={e_val}, NU={nu_val} implies "
-                        f"G={g_expected.quantize(Decimal('0.01'))}, but card specifies G={g_val} "
-                        f"(rel_err={rel_g_err.quantize(Decimal('0.0001'))}; likely MPa/psi swap).",
+                        f"G={g_expected.quantize(Decimal('0.01'), rounding=ROUND_FLOOR)}, "
+                        f"but card specifies G={g_val} "
+                        f"(rel_err="
+                        f"{rel_g_err.quantize(Decimal('0.0001'), rounding=ROUND_CEILING)}; "
+                        "likely MPa/psi swap).",
                     )
 
             # Declared unit system vs MAT1.E order of magnitude
@@ -1299,7 +1367,8 @@ def audit_bdf_stream(
                             lno,
                             f"MAT1 {mid} modulus-density unit swap: E={e_val}, RHO={rho_val}, "
                             f"WTMASS={wtmass} yields longitudinal wave speed "
-                            f"c={wave_speed.quantize(Decimal('0.01'))} {speed_unit} outside "
+                            f"c={wave_speed.quantize(Decimal('0.01'), rounding=ROUND_FLOOR)} "
+                            f"{speed_unit} outside "
                             f"physical solid envelope [{lo}, {hi}] for {inferred_sys} "
                             "(e.g. slug/kg/lbm density mixed into tonne/slinch deck).",
                         )
@@ -1381,16 +1450,56 @@ def audit_f06_stream(
     extracted_stresses: dict[str, Decimal] = {}
     extracted_eigenvalues: list[Decimal] = []
     injection_hits = 0
-    recent_lines: deque[str] = deque(maxlen=32)
+    recent_lines: deque[tuple[str, str]] = deque(maxlen=32)
+    in_uim_5293 = False
+    uim_5293_rows_seen = 0
+    uim_5293_idle_lines = 0
+    in_eigenvalue_table = False
+    eig_rows_seen = 0
+    eig_idle_lines = 0
+
+    def _record_epsilon(eps_val: Decimal, line_no: int) -> None:
+        nonlocal max_abs_epsilon
+        abs_eps = abs(eps_val)
+        if max_abs_epsilon is None or abs_eps > max_abs_epsilon:
+            max_abs_epsilon = abs_eps
+        if abs_eps >= eps_gate:
+            _add_finding(
+                "FEM_EPSILON_EXCEEDED",
+                "CRITICAL",
+                line_no,
+                f"Solver EPSILON={eps_val} (|EPSILON|={abs_eps} >= {eps_gate}).",
+            )
+
+    def _record_eigenvalue(ev: Decimal, line_no: int) -> None:
+        extracted_eigenvalues.append(ev)
+        if ev <= Decimal("0"):
+            _add_finding(
+                "FEM_NEGATIVE_BUCKLING_EIGENVALUE",
+                "CRITICAL",
+                line_no,
+                f"Non-positive SOL 105 buckling eigenvalue lambda={ev} (<= 0).",
+            )
 
     line_count = 0
     for line_no, raw_line in line_iter:
         line_count = line_no
         line = raw_line.rstrip("\r\n")
+        # Fast path for pure numeric solver output rows (avoids O(32*N) scanning CPU DoS).
+        if (
+            current_table is None
+            and not in_uim_5293
+            and not in_eigenvalue_table
+            and line.isascii()
+            and _F06_NUMERIC_DATA_ROW_RE.match(line) is not None
+        ):
+            continue
+
         upper = line.upper()
 
-        # Prompt-injection / XML smuggling check on echoed titles/comments in .f06
-        inj = _scan_text_for_injection(line)
+        # Prompt-injection / XML smuggling check on non-numeric lines (normalized once).
+        has_bidi, compact_lower, no_space = _normalize_for_injection(line)
+        inj = _scan_normalized_for_injection(has_bidi, compact_lower, no_space)
         if inj is not None:
             injection_hits += 1
             _add_finding(
@@ -1399,10 +1508,16 @@ def audit_f06_stream(
                 line_no,
                 f"Prompt injection / XML smuggling in F06 output ({inj}): {line.strip()[:120]!r}",
             )
-        else:
-            recent_lines.append(line)
-            if len(recent_lines) >= 2:
-                split_inj = _scan_text_for_injection(" ".join(recent_lines))
+        elif compact_lower:
+            recent_lines.append((compact_lower, no_space))
+            if len(recent_lines) >= 2 and (
+                not line.isascii()
+                or _F06_WINDOW_TRIGGER_RE.search(no_space) is not None
+                or len(no_space) <= 16
+            ):
+                joined_compact = " ".join(c for c, _ in recent_lines)
+                joined_no_space = "".join(ns for _, ns in recent_lines)
+                split_inj = _scan_normalized_for_injection(False, joined_compact, joined_no_space)
                 if split_inj is not None:
                     injection_hits += 1
                     _add_finding(
@@ -1439,13 +1554,19 @@ def audit_f06_stream(
         m_sub = _SUBCASE_HDR_RE.search(line)
         if m_sub:
             current_subcase = int(m_sub.group(1))
+            in_uim_5293 = False
+            in_eigenvalue_table = False
 
         # OLOAD / SPCFORCE table state machine
         if "OLOAD" in upper and "RESULTANT" in upper:
             current_table = "OLOAD"
+            in_uim_5293 = False
+            in_eigenvalue_table = False
             continue
         if "SPCFORCE" in upper and "RESULTANT" in upper:
             current_table = "SPCFORCE"
+            in_uim_5293 = False
+            in_eigenvalue_table = False
             continue
 
         if current_table is not None:
@@ -1464,21 +1585,50 @@ def audit_f06_stream(
             if m_row_sub and "SUBCASE" not in upper and "T1" not in upper:
                 current_subcase = int(m_row_sub.group(1))
 
-        # EPSILON extraction
+        # EPSILON extraction (inline)
+        matched_inline_eps = False
         m_eps = _EPSILON_RE.search(line)
         if m_eps:
             eps_val = _parse_optional_decimal(m_eps.group(1))
             if eps_val is not None:
-                abs_eps = abs(eps_val)
-                if max_abs_epsilon is None or abs_eps > max_abs_epsilon:
-                    max_abs_epsilon = abs_eps
-                if abs_eps >= eps_gate:
-                    _add_finding(
-                        "FEM_EPSILON_EXCEEDED",
-                        "CRITICAL",
-                        line_no,
-                        f"Solver EPSILON={eps_val} (|EPSILON|={abs_eps} >= {eps_gate}).",
-                    )
+                matched_inline_eps = True
+                _record_epsilon(eps_val, line_no)
+
+        # Multi-line NASTRAN UIM 5293 table parsing
+        if in_uim_5293:
+            if (
+                "USER INFORMATION MESSAGE" in upper
+                or "USER WARNING MESSAGE" in upper
+                or "USER FATAL MESSAGE" in upper
+                or "SYSTEM FATAL MESSAGE" in upper
+            ):
+                in_uim_5293 = False
+            else:
+                m_u5293 = _UIM_5293_ROW_RE.match(line)
+                if m_u5293:
+                    uim_5293_rows_seen += 1
+                    uim_5293_idle_lines = 0
+                    eps_val = _parse_optional_decimal(m_u5293.group(2))
+                    if eps_val is not None:
+                        _record_epsilon(eps_val, line_no)
+                elif not line.strip():
+                    uim_5293_idle_lines += 1
+                elif "LOAD SEQ" in upper or "EPSILON" in upper or "EXTERNAL WORK" in upper:
+                    uim_5293_idle_lines = 0
+                elif uim_5293_rows_seen > 0:
+                    in_uim_5293 = False
+                else:
+                    uim_5293_idle_lines += 1
+                if uim_5293_idle_lines > 6:
+                    in_uim_5293 = False
+        if not matched_inline_eps and (
+            "USER INFORMATION MESSAGE 5293" in upper
+            or "UIM 5293" in upper
+            or ("LOAD SEQ" in upper and "EPSILON" in upper)
+        ):
+            in_uim_5293 = True
+            uim_5293_rows_seen = 0
+            uim_5293_idle_lines = 0
 
         # MAXRATIO extraction
         m_mr = _MAXRATIO_RE.search(line)
@@ -1537,12 +1687,45 @@ def audit_f06_stream(
         elif "USER WARNING MESSAGE" in upper or upper.lstrip().startswith("*WARNING"):
             warning_count += 1
 
-        # Optional summary observables (stresses & buckling eigenvalues)
+        # Optional summary observables (stresses & buckling eigenvalues — inline and tabular)
+        matched_inline_eig = False
         m_eig = _EIGENVALUE_RE.search(line)
         if m_eig:
             ev = _parse_optional_decimal(m_eig.group(1))
             if ev is not None:
-                extracted_eigenvalues.append(ev)
+                matched_inline_eig = True
+                _record_eigenvalue(ev, line_no)
+
+        if in_eigenvalue_table and not matched_inline_eig:
+            if (
+                "USER INFORMATION MESSAGE" in upper
+                or "USER WARNING MESSAGE" in upper
+                or "USER FATAL MESSAGE" in upper
+                or "END OF JOB" in upper
+            ):
+                in_eigenvalue_table = False
+            else:
+                m_erow = _EIG_TABLE_ROW_RE.match(line)
+                if m_erow:
+                    eig_rows_seen += 1
+                    eig_idle_lines = 0
+                    ev = _parse_optional_decimal(m_erow.group(3))
+                    if ev is not None:
+                        _record_eigenvalue(ev, line_no)
+                elif not line.strip():
+                    eig_idle_lines += 1
+                elif "MODE" in upper or "EXTRACTION" in upper or "EIGENVALUE" in upper:
+                    eig_idle_lines = 0
+                elif eig_rows_seen > 0:
+                    in_eigenvalue_table = False
+                else:
+                    eig_idle_lines += 1
+                if eig_idle_lines > 6:
+                    in_eigenvalue_table = False
+        if _EIG_TABLE_HDR_RE.search(line):
+            in_eigenvalue_table = True
+            eig_rows_seen = 0
+            eig_idle_lines = 0
 
         m_str = _STRESS_SUMMARY_RE.search(line)
         if m_str:

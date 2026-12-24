@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -92,10 +92,10 @@ def independent_panel_buckling_interaction(
         ms = rf - Decimal("1")
         q = Decimal("0.001")
         return {
-            "r_comp": r_c.quantize(q),
-            "r_shear": r_s.quantize(q),
-            "reserve_factor": rf.quantize(q),
-            "margin_of_safety": ms.quantize(q),
+            "r_comp": r_c.quantize(q, rounding=ROUND_CEILING),
+            "r_shear": r_s.quantize(q, rounding=ROUND_CEILING),
+            "reserve_factor": rf.quantize(q, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(q, rounding=ROUND_FLOOR),
         }
 
 

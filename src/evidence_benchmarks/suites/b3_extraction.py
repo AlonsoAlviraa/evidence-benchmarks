@@ -11,8 +11,34 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from evidence_benchmarks.isq_units import check_isq_compatibility
+
+_COMPLETE_NUMBER_RE = re.compile(
+    r"(?<![A-Za-z0-9_.+-])"
+    r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?"
+    r"(?![0-9]|\.[0-9]|[eE][+-]?\d)"
+)
+
+
+def _parse_finite_decimal(raw: Any) -> Decimal | None:
+    """Strictly parse a finite Decimal from str/Decimal/int, rejecting bool/float/empty/NaN/Inf."""
+    if isinstance(raw, (bool, float)):
+        return None
+    if isinstance(raw, Decimal):
+        return raw if raw.is_finite() else None
+    if not isinstance(raw, (str, int)):
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    try:
+        val = Decimal(text)
+    except InvalidOperation:
+        return None
+    return val if val.is_finite() else None
 
 
 @dataclass(frozen=True)
@@ -35,18 +61,35 @@ def verify_extracted_field(
     min_ocr_confidence: str = "0.95",
 ) -> ExtractionCheckResult:
     """Verify an extracted numeric field against its source span, OCR gate, and ISQ unit."""
-    from decimal import Decimal
-
-    if Decimal(ocr_confidence) < Decimal(min_ocr_confidence):
+    ocr_conf = _parse_finite_decimal(ocr_confidence)
+    min_ocr = _parse_finite_decimal(min_ocr_confidence)
+    if (
+        ocr_conf is None
+        or min_ocr is None
+        or ocr_conf < Decimal("0")
+        or ocr_conf > Decimal("1")
+        or min_ocr < Decimal("0")
+        or min_ocr > Decimal("1")
+    ):
+        return ExtractionCheckResult(False, "UNREADABLE_CELL_HOLD:invalid_ocr_confidence")
+    if ocr_conf < min_ocr:
         return ExtractionCheckResult(False, "UNREADABLE_CELL_HOLD:low_ocr_confidence")
     if span_start < 0 or span_end > len(document_text) or span_start >= span_end:
         return ExtractionCheckResult(False, "invalid_span_bounds")
     if document_text[span_start:span_end] != quoted_text:
         return ExtractionCheckResult(False, "span_text_mismatch")
 
-    # Standalone numeric boundary check (must not match digits inside a longer number).
-    num_pat = re.compile(rf"(?<![0-9.]){re.escape(extracted_value)}(?![0-9.])")
-    if not num_pat.search(quoted_text):
+    target_val = _parse_finite_decimal(extracted_value)
+    if target_val is None:
+        return ExtractionCheckResult(False, "invalid_extracted_value")
+
+    # Complete signed/scientific numeric token comparison as exact Decimal.
+    span_vals = [
+        parsed
+        for match in _COMPLETE_NUMBER_RE.finditer(quoted_text)
+        if (parsed := _parse_finite_decimal(match.group(0))) is not None
+    ]
+    if not any(tok == target_val for tok in span_vals):
         return ExtractionCheckResult(False, "value_not_standalone_in_span")
 
     unit_chk = check_isq_compatibility(extracted_unit, expected_unit)

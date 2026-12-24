@@ -29,7 +29,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -60,6 +60,12 @@ H0_FORBIDDEN_EXACT_KEYS: frozenset[str] = frozenset(
     {
         "cot",
         "author_cot",
+        "author_rationale",
+        "author_thoughts",
+        "author_scratchpad",
+        "author_explanation",
+        "model_rationale",
+        "sut_rationale",
         "chain_of_thought",
         "reasoning_trace",
         "reasoning_chain",
@@ -88,6 +94,9 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "reasoning_trace",
     "reasoning_steps",
     "author_reasoning",
+    "author_rationale",
+    "author_thought",
+    "author_explanation",
     "scratchpad",
     "internal_thought",
     "hidden_thought",
@@ -98,6 +107,24 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "author_cot",
     "thought_process",
     "internal_monologue",
+)
+
+_H0_VALUE_COT_TAG_RE = re.compile(
+    r"<\s*/?\s*(?:thought|thinking|think|scratchpad|cot|chain_of_thought|reasoning|"
+    r"reasoning_trace|internal_monologue|author_cot|author_rationale|hidden_thought)"
+    r"\b[^>]*>",
+    re.IGNORECASE,
+)
+_H0_VALUE_COT_PHRASE_RE = re.compile(
+    r"\b(?:chain[\s_-]+of[\s_-]+thought|author[\s_-]+cot|author[\s_-]+reasoning|"
+    r"author[\s_-]+rationale|reasoning[\s_-]+trace|internal[\s_-]+monologue|"
+    r"hidden[\s_-]+thought|sut[\s_-]+verdict|sut[\s_-]+gate[\s_-]+action|"
+    r"model[\s_-]+verdict|llm[\s_-]+verdict|agent[\s_-]+verdict)\b",
+    re.IGNORECASE,
+)
+_H0_VALUE_ORACLE_RE = re.compile(
+    r"\b(?:expected_verdict|oracle_answer|gold_label|ground_truth)\s*[:=]",
+    re.IGNORECASE,
 )
 
 BLIND_ORACLE_FORBIDDEN_EXACT_KEYS: frozenset[str] = frozenset(
@@ -245,15 +272,22 @@ def load_json_file_no_floats(path: Path) -> Any:
     return loads_json_no_floats(path.read_text(encoding="utf-8"))
 
 
-def _normalize_key(raw: str) -> str:
-    # Decompose NFD first so combining marks (Mn) and variation selectors are stripped alongside Cf
+def _fold_h0_text(raw: str) -> str:
+    """Fold Cyrillic/Greek confusables and strip Cf/Mn/Braille/Tag chars for H=0 scanning."""
     nfd = unicodedata.normalize("NFD", raw)
     cleaned = "".join(
         _H0_HOMOGLYPH_FOLD.get(ch, ch)
         for ch in nfd
-        if unicodedata.category(ch) not in ("Cf", "Mn") and ch != "\u2800"
+        if unicodedata.category(ch) not in ("Cf", "Mn")
+        and ch != "\u2800"
+        and not (0xE0000 <= ord(ch) <= 0xE007F)
     )
-    nfkc = unicodedata.normalize("NFKC", cleaned).strip().lower()
+    return unicodedata.normalize("NFKC", cleaned)
+
+
+def _normalize_key(raw: str) -> str:
+    # Decompose NFD first so combining marks (Mn) and variation selectors are stripped alongside Cf
+    nfkc = _fold_h0_text(raw).strip().lower()
     return _KEY_NORM_RE.sub("_", nfkc).strip("_")
 
 
@@ -266,6 +300,15 @@ def _scan_h0_violations(
 ) -> None:
     if isinstance(obj, float):
         violations.append(f"{path}: python float forbidden ({obj!r})")
+        return
+    if isinstance(obj, str):
+        folded = _fold_h0_text(obj)
+        if _H0_VALUE_COT_TAG_RE.search(folded):
+            violations.append(f"{path}: H=0 forbidden CoT/thought XML tag exposed in value")
+        elif _H0_VALUE_COT_PHRASE_RE.search(folded):
+            violations.append(f"{path}: H=0 forbidden CoT/SUT disclosure phrase exposed in value")
+        elif forbid_oracle_keys and _H0_VALUE_ORACLE_RE.search(folded):
+            violations.append(f"{path}: oracle/ground-truth assignment exposed in blind value")
         return
     if isinstance(obj, Mapping):
         for raw_k, val in obj.items():
@@ -309,6 +352,11 @@ class H0BlindingAudit:
     passed: bool
     violations: tuple[str, ...]
     payload_jcs_sha256: str
+
+    @property
+    def clean(self) -> bool:
+        """Alias for ``passed``."""
+        return self.passed
 
 
 def audit_h0_blinding(
@@ -1018,7 +1066,7 @@ def evaluate_cve_calibration(
                 case_id=cid,
                 expected=ref.expected,
                 predicted=_gate_to_predicted(c_gate),
-                confidence=mean_conf.quantize(Decimal("0.0001")),
+                confidence=mean_conf.quantize(Decimal("0.0001"), rounding=ROUND_CEILING),
                 split="cve_calibration",
                 seed_mode=SeedMode.INPUT_SEEDED,
             )

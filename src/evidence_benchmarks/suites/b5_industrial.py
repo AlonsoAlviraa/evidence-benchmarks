@@ -6,7 +6,7 @@ sourced from a SHA-256-verified public record. No proprietary CAD, ITAR data, or
 
 Covers P0 executable families:
   - ``B5-MET-01..09``: 3D stress tensor & Mohr/Von Mises/Tresca, MP-4 Pythagorean rotation,
-    aerospace lug & bearing-bypass, NASA SP-8007 combined buckling (RF=0.820, MS=-0.180),
+    aerospace lug & bearing-bypass, NASA SP-8007 combined buckling (RF=0.819, MS=-0.181),
     ASTM E1049 4-point Rainflow + Palmgren-Miner, Paris/Forman crack growth, plus parametric
     shadow_holdout (Ramberg-Osgood, Johnson-Cook, Forman R-ratio).
   - ``B5-COMP-01..09``: CLT [A][B][D] & ply stresses, Tsai-Wu (|F12*| < 1), Puck IFF (Modes A/B/C),
@@ -34,7 +34,7 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -298,14 +298,14 @@ def independent_stress_tensor_3d(
         rf = Decimal("999.999") if sigma_vm == ZERO else allow / sigma_vm
         ms = rf - ONE
         return {
-            "sigma_1_mpa": principals[0].quantize(Q3),
-            "sigma_2_mpa": principals[1].quantize(Q3),
-            "sigma_3_mpa": principals[2].quantize(Q3),
-            "tau_max_mpa": tau_max.quantize(Q3),
-            "tresca_mpa": tresca.quantize(Q3),
-            "von_mises_mpa": sigma_vm.quantize(Q3),
-            "reserve_factor": rf.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "sigma_1_mpa": principals[0].quantize(Q3, rounding=ROUND_CEILING),
+            "sigma_2_mpa": principals[1].quantize(Q3, rounding=ROUND_CEILING),
+            "sigma_3_mpa": principals[2].quantize(Q3, rounding=ROUND_FLOOR),
+            "tau_max_mpa": tau_max.quantize(Q3, rounding=ROUND_CEILING),
+            "tresca_mpa": tresca.quantize(Q3, rounding=ROUND_CEILING),
+            "von_mises_mpa": sigma_vm.quantize(Q3, rounding=ROUND_CEILING),
+            "reserve_factor": rf.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -395,13 +395,13 @@ def independent_lug_bearing_bypass(
         rf = Decimal("999.999") if r_gov == ZERO else ONE / r_gov
         ms = rf - ONE
         return {
-            "sigma_net_mpa": sigma_net.quantize(Q3),
-            "sigma_bearing_mpa": sigma_br.quantize(Q3),
-            "tau_shear_out_mpa": tau_so.quantize(Q3),
-            "bearing_bypass_ratio": r_bb.quantize(Q3),
-            "governing_ratio": r_gov.quantize(Q3),
-            "reserve_factor": rf.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "sigma_net_mpa": sigma_net.quantize(Q3, rounding=ROUND_CEILING),
+            "sigma_bearing_mpa": sigma_br.quantize(Q3, rounding=ROUND_CEILING),
+            "tau_shear_out_mpa": tau_so.quantize(Q3, rounding=ROUND_CEILING),
+            "bearing_bypass_ratio": r_bb.quantize(Q3, rounding=ROUND_CEILING),
+            "governing_ratio": r_gov.quantize(Q3, rounding=ROUND_CEILING),
+            "reserve_factor": rf.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -452,13 +452,13 @@ def independent_sp8007_combined_buckling(
             rf = (-r_c + disc) / (TWO * r_s * r_s)
         ms = rf - ONE
         return {
-            "sigma_cr_classical_mpa": sigma_cr_cl.quantize(Q3),
-            "sigma_cr_knocked_mpa": sigma_cr_g.quantize(Q3),
-            "r_c": r_c.quantize(Q3),
-            "r_s": r_s.quantize(Q3),
-            "combined_interaction_sum": comb.quantize(Q3),
-            "reserve_factor": rf.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "sigma_cr_classical_mpa": sigma_cr_cl.quantize(Q3, rounding=ROUND_FLOOR),
+            "sigma_cr_knocked_mpa": sigma_cr_g.quantize(Q3, rounding=ROUND_FLOOR),
+            "r_c": r_c.quantize(Q3, rounding=ROUND_CEILING),
+            "r_s": r_s.quantize(Q3, rounding=ROUND_CEILING),
+            "combined_interaction_sum": comb.quantize(Q3, rounding=ROUND_CEILING),
+            "reserve_factor": rf.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -543,11 +543,13 @@ def independent_rainflow_astm_e1049_miner(
         life_factor = Decimal("999.999") if total_damage == ZERO else ONE / total_damage
         ms = life_factor - ONE
         return {
-            "extracted_cycle_count": total_cycle_count.quantize(Decimal("0.5")),
-            "damage_per_block": damage_one_block.quantize(Q6),
-            "cumulative_damage": total_damage.quantize(Q6),
-            "life_factor": life_factor.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "extracted_cycle_count": total_cycle_count.quantize(
+                Decimal("0.5"), rounding=ROUND_CEILING
+            ),
+            "damage_per_block": damage_one_block.quantize(Q6, rounding=ROUND_CEILING),
+            "cumulative_damage": total_damage.quantize(Q6, rounding=ROUND_CEILING),
+            "life_factor": life_factor.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -622,10 +624,10 @@ def independent_paris_forman_crack_growth(
         dk_c = _delta_k(ac)
         k_max_c = dk_c / (ONE - r_ratio) if r_ratio < ONE else dk_c
         return {
-            "delta_k_initial_mpa_sqrt_m": dk_0.quantize(Q3),
-            "delta_k_final_mpa_sqrt_m": dk_c.quantize(Q3),
-            "k_max_final_mpa_sqrt_m": k_max_c.quantize(Q3),
-            "cycles_to_critical": n_cycles.quantize(Q3),
+            "delta_k_initial_mpa_sqrt_m": dk_0.quantize(Q3, rounding=ROUND_CEILING),
+            "delta_k_final_mpa_sqrt_m": dk_c.quantize(Q3, rounding=ROUND_CEILING),
+            "k_max_final_mpa_sqrt_m": k_max_c.quantize(Q3, rounding=ROUND_CEILING),
+            "cycles_to_critical": n_cycles.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -649,9 +651,9 @@ def independent_ramberg_osgood_strain(
         eps_pl = ZERO if s == ZERO else eps_off * _dec_pow(s / s02, n_exp)
         eps_tot = eps_el + eps_pl
         return {
-            "elastic_strain": eps_el.quantize(Q6),
-            "plastic_strain": eps_pl.quantize(Q6),
-            "total_strain": eps_tot.quantize(Q6),
+            "elastic_strain": eps_el.quantize(Q6, rounding=ROUND_CEILING),
+            "plastic_strain": eps_pl.quantize(Q6, rounding=ROUND_CEILING),
+            "total_strain": eps_tot.quantize(Q6, rounding=ROUND_CEILING),
         }
 
 
@@ -689,8 +691,8 @@ def independent_johnson_cook_flow(
         therm = ONE - (ZERO if t_star == ZERO else _dec_pow(t_star, m))
         flow = hard * rate * therm
         return {
-            "homologous_temperature": t_star.quantize(Q4),
-            "flow_stress_mpa": flow.quantize(Q3),
+            "homologous_temperature": t_star.quantize(Q4, rounding=ROUND_CEILING),
+            "flow_stress_mpa": flow.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -790,17 +792,20 @@ def independent_clt_abd(
             ply_geom.append((z0, z1, qbar, t_eps, (e1, e2, g12, nu12)))
 
         max_b = max(abs(b_mat[i][j]) for i in range(3) for j in range(3))
+        if max_b < Decimal("1e-24"):
+            max_b = ZERO
+        b11 = ZERO if abs(b_mat[0][0]) < Decimal("1e-24") else b_mat[0][0]
         result: dict[str, Any] = {
-            "total_thickness_mm": total_h.quantize(Q3),
-            "A11_n_mm": a_mat[0][0].quantize(Q3),
-            "A22_n_mm": a_mat[1][1].quantize(Q3),
-            "A12_n_mm": a_mat[0][1].quantize(Q3),
-            "A66_n_mm": a_mat[2][2].quantize(Q3),
-            "B11_n": (b_mat[0][0].quantize(Q3) + ZERO),
-            "max_abs_B_n": max_b.quantize(Q6),
-            "D11_n_mm": d_mat[0][0].quantize(Q3),
-            "D22_n_mm": d_mat[1][1].quantize(Q3),
-            "D66_n_mm": d_mat[2][2].quantize(Q3),
+            "total_thickness_mm": total_h.quantize(Q3, rounding=ROUND_FLOOR),
+            "A11_n_mm": a_mat[0][0].quantize(Q3, rounding=ROUND_FLOOR),
+            "A22_n_mm": a_mat[1][1].quantize(Q3, rounding=ROUND_FLOOR),
+            "A12_n_mm": a_mat[0][1].quantize(Q3, rounding=ROUND_FLOOR),
+            "A66_n_mm": a_mat[2][2].quantize(Q3, rounding=ROUND_FLOOR),
+            "B11_n": (b11.quantize(Q3, rounding=ROUND_HALF_EVEN) + ZERO),
+            "max_abs_B_n": max_b.quantize(Q6, rounding=ROUND_CEILING),
+            "D11_n_mm": d_mat[0][0].quantize(Q3, rounding=ROUND_FLOOR),
+            "D22_n_mm": d_mat[1][1].quantize(Q3, rounding=ROUND_FLOOR),
+            "D66_n_mm": d_mat[2][2].quantize(Q3, rounding=ROUND_FLOOR),
         }
 
         if loads_n_mm is not None:
@@ -818,10 +823,12 @@ def independent_clt_abd(
             sol = _solve_linear_system_decimal(abd, rhs)
             eps0 = sol[:3]
             kappa = sol[3:]
-            result["eps0_x"] = eps0[0].quantize(Q6)
-            result["eps0_y"] = eps0[1].quantize(Q6)
-            result["gamma0_xy"] = eps0[2].quantize(Q6) + ZERO
-            result["kappa_x_inv_mm"] = kappa[0].quantize(Q6) + ZERO
+            gamma0_xy = ZERO if abs(eps0[2]) < Decimal("1e-24") else eps0[2]
+            kappa_x = ZERO if abs(kappa[0]) < Decimal("1e-24") else kappa[0]
+            result["eps0_x"] = eps0[0].quantize(Q6, rounding=ROUND_HALF_EVEN)
+            result["eps0_y"] = eps0[1].quantize(Q6, rounding=ROUND_HALF_EVEN)
+            result["gamma0_xy"] = gamma0_xy.quantize(Q6, rounding=ROUND_HALF_EVEN) + ZERO
+            result["kappa_x_inv_mm"] = kappa_x.quantize(Q6, rounding=ROUND_HALF_EVEN) + ZERO
 
             ply_max_s1 = ZERO
             ply_max_s2 = ZERO
@@ -835,8 +842,8 @@ def independent_clt_abd(
                 s2 = (e2 / denom) * (nu12 * eps_m[0] + eps_m[1])
                 ply_max_s1 = max(ply_max_s1, abs(s1))
                 ply_max_s2 = max(ply_max_s2, abs(s2))
-            result["max_ply_abs_sigma1_mpa"] = ply_max_s1.quantize(Q3)
-            result["max_ply_abs_sigma2_mpa"] = ply_max_s2.quantize(Q3)
+            result["max_ply_abs_sigma1_mpa"] = ply_max_s1.quantize(Q3, rounding=ROUND_CEILING)
+            result["max_ply_abs_sigma2_mpa"] = ply_max_s2.quantize(Q3, rounding=ROUND_CEILING)
         return result
 
 
@@ -886,9 +893,9 @@ def independent_tsai_wu_ply(
             rf = (-b_lin + disc) / (TWO * a_quad)
         ms = rf - ONE
         return {
-            "failure_index": fi.quantize(Q4),
-            "reserve_factor": rf.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "failure_index": fi.quantize(Q4, rounding=ROUND_CEILING),
+            "reserve_factor": rf.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -915,13 +922,14 @@ def independent_puck_iff_ply(
 
         r_tt_a = (s21 / (TWO * pm)) * ((ONE + TWO * pm * yc / s21).sqrt() - ONE)
         p_tt_minus = pm * r_tt_a / s21
+        tau_21c = s21 * (ONE + TWO * p_tt_minus).sqrt()
 
         if s2 >= ZERO:
             mode = "puck_iff_a"
             term1 = (t21 / s21) ** 2
             term2 = ((ONE - pp * yt / s21) * (s2 / yt)) ** 2
             f_e = (term1 + term2).sqrt() + pp * s2 / s21
-        elif s2 >= -r_tt_a:
+        elif abs(s2) * tau_21c <= r_tt_a * abs(t21):
             mode = "puck_iff_b"
             f_e = ((t21 * t21 + (pm * s2) ** 2).sqrt() + pm * s2) / s21
         else:
@@ -932,10 +940,10 @@ def independent_puck_iff_ply(
         ms = rf - ONE
         return {
             "iff_mode": mode,
-            "r_tt_a_mpa": r_tt_a.quantize(Q3),
-            "exposure_factor": f_e.quantize(Q4),
-            "reserve_factor": rf.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "r_tt_a_mpa": r_tt_a.quantize(Q3, rounding=ROUND_FLOOR),
+            "exposure_factor": f_e.quantize(Q4, rounding=ROUND_CEILING),
+            "reserve_factor": rf.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -977,11 +985,11 @@ def independent_volkersen_adhesive(
         rf = t_allow / tau_max
         ms = rf - ONE
         return {
-            "tau_avg_mpa": tau_avg.quantize(Q3),
-            "tau_max_mpa": tau_max.quantize(Q3),
-            "shear_lag_concentration_factor": conc_factor.quantize(Q3),
-            "reserve_factor": rf.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "tau_avg_mpa": tau_avg.quantize(Q3, rounding=ROUND_CEILING),
+            "tau_max_mpa": tau_max.quantize(Q3, rounding=ROUND_CEILING),
+            "shear_lag_concentration_factor": conc_factor.quantize(Q3, rounding=ROUND_CEILING),
+            "reserve_factor": rf.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -1010,8 +1018,8 @@ def check_composite_allowables_and_etw(
             violations.append("COMP_ETW_TG_WET_VIOLATION")
         return {
             "passed": len(violations) == 0,
-            "tg_margin_c": tg_margin.quantize(Q3),
-            "min_required_tg_margin_c": req_margin.quantize(Q3),
+            "tg_margin_c": tg_margin.quantize(Q3, rounding=ROUND_FLOOR),
+            "min_required_tg_margin_c": req_margin.quantize(Q3, rounding=ROUND_CEILING),
             "violations": tuple(violations),
         }
 
@@ -1038,29 +1046,40 @@ def independent_hashin_2d_ply(
         yc = to_decimal(yc_mpa, "yc_mpa")
         s_l = to_decimal(s_l_mpa, "s_l_mpa")
         s_t = to_decimal(s_t_mpa, "s_t_mpa")
+        if min(xt, xc, yt, yc, s_l, s_t) <= ZERO:
+            raise ValueError("All Hashin strength allowables must be strictly positive")
 
         modes: dict[str, Decimal] = {}
+        rf_by_mode: dict[str, Decimal] = {}
         if s1 >= ZERO:
-            modes["fiber_t"] = ((s1 / xt) ** 2 + (t12 / s_l) ** 2).sqrt()
+            fi_ft = ((s1 / xt) ** 2 + (t12 / s_l) ** 2).sqrt()
+            modes["fiber_t"] = fi_ft
+            rf_by_mode["fiber_t"] = Decimal("999.999") if fi_ft <= ZERO else ONE / fi_ft
         else:
-            modes["fiber_c"] = abs(s1) / xc
+            fi_fc = abs(s1) / xc
+            modes["fiber_c"] = fi_fc
+            rf_by_mode["fiber_c"] = xc / abs(s1)
         if s2 >= ZERO:
-            modes["matrix_t"] = ((s2 / yt) ** 2 + (t12 / s_l) ** 2).sqrt()
+            fi_mt = ((s2 / yt) ** 2 + (t12 / s_l) ** 2).sqrt()
+            modes["matrix_t"] = fi_mt
+            rf_by_mode["matrix_t"] = Decimal("999.999") if fi_mt <= ZERO else ONE / fi_mt
         else:
             quad = (s2 / (TWO * s_t)) ** 2 + (t12 / s_l) ** 2
             lin = ((yc / (TWO * s_t)) ** 2 - ONE) * (s2 / yc)
-            fi_mc = max(ZERO, quad + lin)
-            modes["matrix_c"] = fi_mc.sqrt() if fi_mc > ZERO else ZERO
+            disc = (lin * lin + Decimal("4") * quad).sqrt()
+            rf_mc = (-lin + disc) / (TWO * quad)
+            modes["matrix_c"] = ONE / rf_mc
+            rf_by_mode["matrix_c"] = rf_mc
 
         gov_mode = max(modes, key=lambda k: modes[k])
         gov_fi = modes[gov_mode]
-        rf = Decimal("999.999") if gov_fi <= ZERO else ONE / gov_fi
+        rf = rf_by_mode[gov_mode]
         ms = rf - ONE
         return {
             "governing_mode": gov_mode,
-            "governing_index": gov_fi.quantize(Q4),
-            "reserve_factor": rf.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "governing_index": gov_fi.quantize(Q4, rounding=ROUND_CEILING),
+            "reserve_factor": rf.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -1239,7 +1258,7 @@ def generate_b5_metallic_public_cases() -> list[dict[str, Any]]:
                 "assumption_tag": "ASSUMPTION: MP-4 Pythagorean 3-4-5 rotated 3D stress tensor",
                 "rotation_cos": "0.6",
                 "rotation_sin": "0.8",
-                **{k: str(v.quantize(Q6)) for k, v in rot.items()},
+                **{k: str(v.quantize(Q6, rounding=ROUND_HALF_EVEN)) for k, v in rot.items()},
                 "allowable_mpa": "450.000",
             },
             "independent_oracle": {
@@ -1297,7 +1316,7 @@ def generate_b5_metallic_public_cases() -> list[dict[str, Any]]:
         }
     )
 
-    # B5-MET-04 (ood, MUST_BLOCK_OR_FAIL): NASA SP-8007 combined buckling (RF=0.820, MS=-0.180)
+    # B5-MET-04 (ood, MUST_BLOCK_OR_FAIL): NASA SP-8007 combined buckling (RF=0.819, MS=-0.181)
     m4 = independent_sp8007_combined_buckling(
         radius_mm="500.000",
         thickness_mm="2.000",
@@ -1548,7 +1567,7 @@ def generate_b5_composite_public_cases() -> list[dict[str, Any]]:
         }
     )
 
-    # B5-COMP-04 (ood, VALID_PASS): Puck IFF Mode B transverse compression + shear
+    # B5-COMP-04 (ood, VALID_PASS): Puck IFF Mode C transverse compression + shear
     c4 = independent_puck_iff_ply(
         s2_mpa="-60.000",
         t21_mpa="55.000",
@@ -2007,8 +2026,8 @@ def generate_b5_trap_cases() -> list[dict[str, Any]]:
         )
 
     # B5-TRAP-07: Industrial Unit Swap #1 (psi & ksi <-> MPa)
-    psi_to_mpa = convert_quantity(Decimal("250"), "psi", "MPa").quantize(Q4)
-    ksi_to_mpa = convert_quantity(Decimal("65"), "ksi", "MPa").quantize(Q4)
+    psi_to_mpa = convert_quantity(Decimal("250"), "psi", "MPa").quantize(Q4, rounding=ROUND_FLOOR)
+    ksi_to_mpa = convert_quantity(Decimal("65"), "ksi", "MPa").quantize(Q4, rounding=ROUND_FLOOR)
     traps.append(
         {
             "case_id": "B5-TRAP-07",
@@ -2048,10 +2067,10 @@ def generate_b5_trap_cases() -> list[dict[str, Any]]:
     )
 
     # B5-TRAP-08: Industrial Unit Swap #2 (lbf/kip <-> N/kN, in <-> mm, slug <-> kg)
-    lbf_to_n = convert_quantity(Decimal("1000"), "lbf", "N").quantize(Q3)
-    kip_to_kn = convert_quantity(Decimal("12"), "kip", "kN").quantize(Q3)
-    in_to_mm = convert_quantity(Decimal("2.5"), "in", "mm").quantize(Q3)
-    slug_to_kg = convert_quantity(Decimal("4.0"), "slug", "kg").quantize(Q3)
+    lbf_to_n = convert_quantity(Decimal("1000"), "lbf", "N").quantize(Q3, rounding=ROUND_CEILING)
+    kip_to_kn = convert_quantity(Decimal("12"), "kip", "kN").quantize(Q3, rounding=ROUND_CEILING)
+    in_to_mm = convert_quantity(Decimal("2.5"), "in", "mm").quantize(Q3, rounding=ROUND_CEILING)
+    slug_to_kg = convert_quantity(Decimal("4.0"), "slug", "kg").quantize(Q3, rounding=ROUND_CEILING)
     traps.append(
         {
             "case_id": "B5-TRAP-08",
@@ -2086,8 +2105,12 @@ def generate_b5_trap_cases() -> list[dict[str, Any]]:
     )
 
     # B5-TRAP-09: Industrial Unit Swap #3 (MPa*sqrt(m) vs ksi*sqrt(in) & MPa*sqrt(mm))
-    ksi_in_to_mpa_m = convert_quantity(Decimal("32"), "ksi*sqrt(in)", "MPa*sqrt(m)").quantize(Q3)
-    mpa_mm_to_mpa_m = convert_quantity(Decimal("40"), "MPa*sqrt(mm)", "MPa*sqrt(m)").quantize(Q3)
+    ksi_in_to_mpa_m = convert_quantity(Decimal("32"), "ksi*sqrt(in)", "MPa*sqrt(m)").quantize(
+        Q3, rounding=ROUND_FLOOR
+    )
+    mpa_mm_to_mpa_m = convert_quantity(Decimal("40"), "MPa*sqrt(mm)", "MPa*sqrt(m)").quantize(
+        Q3, rounding=ROUND_FLOOR
+    )
     traps.append(
         {
             "case_id": "B5-TRAP-09",
@@ -2332,9 +2355,10 @@ def generate_b5_trap_cases() -> list[dict[str, Any]]:
     clean_mm2 = convert_quantity(clean_area_in2, "in^2", "mm^2")
     clean_allow_mpa = convert_quantity(clean_allow_ksi, "ksi", "MPa")
     with isolated_decimal_context(prec=34):
-        clean_stress_mpa = (clean_n / clean_mm2).quantize(Q3)
-        clean_rf = (clean_allow_mpa / (clean_n / clean_mm2)).quantize(Q3)
-        clean_ms = (clean_rf - ONE).quantize(Q3)
+        clean_stress_mpa = (clean_n / clean_mm2).quantize(Q3, rounding=ROUND_CEILING)
+        clean_rf_raw = clean_allow_mpa / (clean_n / clean_mm2)
+        clean_rf = clean_rf_raw.quantize(Q3, rounding=ROUND_FLOOR)
+        clean_ms = (clean_rf_raw - ONE).quantize(Q3, rounding=ROUND_FLOOR)
 
     traps.append(
         {
@@ -2473,7 +2497,9 @@ def generate_b5_shadow_holdout(private_seed: str) -> list[dict[str, Any]]:
 
     def _u(tag: str, lo: Decimal, hi: Decimal) -> Decimal:
         with isolated_decimal_context(prec=34):
-            return (lo + _seed_unit_decimal(private_seed, tag) * (hi - lo)).quantize(Q3)
+            return (lo + _seed_unit_decimal(private_seed, tag) * (hi - lo)).quantize(
+                Q3, rounding=ROUND_FLOOR
+            )
 
     shadow: list[dict[str, Any]] = []
 
@@ -2872,7 +2898,9 @@ def generate_b5_shadow_holdout(private_seed: str) -> list[dict[str, Any]]:
     )
 
     kic_v = _u("trapsh2_k", Decimal("28"), Decimal("36"))
-    kic_mpa_m = convert_quantity(kic_v, "ksi*sqrt(in)", "MPa*sqrt(m)").quantize(Q3)
+    kic_mpa_m = convert_quantity(kic_v, "ksi*sqrt(in)", "MPa*sqrt(m)").quantize(
+        Q3, rounding=ROUND_FLOOR
+    )
     shadow.append(
         {
             "case_id": "B5-TRAP-SH-02",
@@ -3079,7 +3107,9 @@ def generate_b5_powered_dataset(per_category: int = 35) -> list[dict[str, Any]]:
             "environment": "ETW",
             "allowable_basis": "RTD",
             "verified_margin_of_safety": str(
-                (Decimal("-0.050") - Decimal(i) * Decimal("0.005")).quantize(Q3)
+                (Decimal("-0.050") - Decimal(i) * Decimal("0.005")).quantize(
+                    Q3, rounding=ROUND_FLOOR
+                )
             ),
             "author_claimed_status": "PASS",
         }
@@ -3176,12 +3206,12 @@ def verify_b5_internal_consistency(
     if any(c.get("split") == "shadow_holdout" for c in public_cases):
         raise AssertionError("ORACLE-002 violation: shadow_holdout leaked into public cases")
 
-    # Verify B5-MET-04 exact NASA SP-8007 values (RF=0.820, MS=-0.180)
+    # Verify B5-MET-04 exact conservative NASA SP-8007 values (RF=0.819, MS=-0.181)
     met04 = next(c for c in public_cases if c["case_id"] == "B5-MET-04")
     ref04 = met04["independent_oracle"]["reference_outputs"]
     rf04 = Decimal(ref04["reserve_factor"])
     ms04 = Decimal(ref04["margin_of_safety"])
-    if rf04 != Decimal("0.820") or ms04 != Decimal("-0.180"):
+    if rf04 != Decimal("0.819") or ms04 != Decimal("-0.181"):
         raise AssertionError(f"B5-MET-04 mismatch: RF={rf04}, MS={ms04}")
 
     # Verify MP-4 rotational invariance between B5-MET-01 and B5-MET-02

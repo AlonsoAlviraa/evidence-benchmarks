@@ -43,7 +43,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -307,14 +307,16 @@ def _matsub_3x3(
     return [[m1[i][j] - m2[i][j] for j in range(3)] for i in range(3)]
 
 
-def _clean_zero(val: Decimal, q: Decimal, rounding: str | None = None) -> Decimal:
-    """Quantize (optionally with directional rounding) and normalize -0 to +0."""
-    out = val.quantize(q) if rounding is None else val.quantize(q, rounding=rounding)
-    return ZERO.quantize(q) if out == ZERO else out
+def _clean_zero(val: Decimal, q: Decimal, rounding: str = ROUND_FLOOR) -> Decimal:
+    """Quantize (with explicit directional rounding) and normalize -0 to +0."""
+    out = val.quantize(q, rounding=rounding)
+    return ZERO.quantize(q, rounding=rounding) if out == ZERO else out
 
 
-def _quantize_matrix_3x3(mat: Sequence[Sequence[Decimal]], q: Decimal) -> list[list[Decimal]]:
-    return [[_clean_zero(mat[i][j], q) for j in range(3)] for i in range(3)]
+def _quantize_matrix_3x3(
+    mat: Sequence[Sequence[Decimal]], q: Decimal, rounding: str = ROUND_FLOOR
+) -> list[list[Decimal]]:
+    return [[_clean_zero(mat[i][j], q, rounding=rounding) for j in range(3)] for i in range(3)]
 
 
 def _matrix_to_str_grid(mat: Sequence[Sequence[Decimal]]) -> list[list[str]]:
@@ -459,17 +461,17 @@ def compute_clt_abd(
             "ply_count": len(parsed),
             "total_thickness_mm": _clean_zero(total_h, Q4),
             "A_matrix_n_mm": _quantize_matrix_3x3(a_mat, Q3),
-            "B_matrix_n": _quantize_matrix_3x3(b_mat, Q4),
+            "B_matrix_n": _quantize_matrix_3x3(b_mat, Q4, rounding=ROUND_DOWN),
             "D_matrix_n_mm": _quantize_matrix_3x3(d_mat, Q3),
             "D_star_matrix_n_mm": _quantize_matrix_3x3(d_star, Q3),
             "A11_n_mm": _clean_zero(a_mat[0][0], Q3),
             "A22_n_mm": _clean_zero(a_mat[1][1], Q3),
             "A12_n_mm": _clean_zero(a_mat[0][1], Q3),
             "A66_n_mm": _clean_zero(a_mat[2][2], Q3),
-            "B11_n": _clean_zero(b_mat[0][0], Q4),
-            "B22_n": _clean_zero(b_mat[1][1], Q4),
-            "B12_n": _clean_zero(b_mat[0][1], Q4),
-            "B66_n": _clean_zero(b_mat[2][2], Q4),
+            "B11_n": _clean_zero(b_mat[0][0], Q4, rounding=ROUND_DOWN),
+            "B22_n": _clean_zero(b_mat[1][1], Q4, rounding=ROUND_DOWN),
+            "B12_n": _clean_zero(b_mat[0][1], Q4, rounding=ROUND_DOWN),
+            "B66_n": _clean_zero(b_mat[2][2], Q4, rounding=ROUND_DOWN),
             "D11_n_mm": _clean_zero(d_mat[0][0], Q3),
             "D22_n_mm": _clean_zero(d_mat[1][1], Q3),
             "D12_n_mm": _clean_zero(d_mat[0][1], Q3),
@@ -2032,10 +2034,16 @@ def _build_b5_comp_cases(
                 p_lbf_in = convert_quantity(p_w, "N", "lbf") / convert_quantity(ONE, "mm", "in")
                 inputs = {
                     "analysis_type": "volkersen_bonded_joint",
-                    "load_per_width_lbf_in": str(p_lbf_in.quantize(Q4)),
-                    "overlap_in": str(convert_quantity(lap, "mm", "in").quantize(Q4)),
-                    "g_adh_ksi": str(convert_quantity("1150", "MPa", "ksi").quantize(Q4)),
-                    "t_adh_in": str(convert_quantity("0.20", "mm", "in").quantize(Q6)),
+                    "load_per_width_lbf_in": str(p_lbf_in.quantize(Q4, rounding=ROUND_CEILING)),
+                    "overlap_in": str(
+                        convert_quantity(lap, "mm", "in").quantize(Q4, rounding=ROUND_FLOOR)
+                    ),
+                    "g_adh_ksi": str(
+                        convert_quantity("1150", "MPa", "ksi").quantize(Q4, rounding=ROUND_CEILING)
+                    ),
+                    "t_adh_in": str(
+                        convert_quantity("0.20", "mm", "in").quantize(Q6, rounding=ROUND_FLOOR)
+                    ),
                     "unit_system": "IMPERIAL_lbf_in_ksi",
                     "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
                 }
@@ -2134,7 +2142,7 @@ def _build_b5_comp_cases(
             vk = compute_volkersen_bonded_joint(
                 p_w, lap, "1200", "0.20", "70000", "2.2", "70000", "2.2", "24.0"
             )
-            naive_rf = (Decimal("24.0") / vk["tau_avg_mpa"]).quantize(Q4)
+            naive_rf = (Decimal("24.0") / vk["tau_avg_mpa"]).quantize(Q4, rounding=ROUND_FLOOR)
             inputs = {
                 "analysis_type": "volkersen_bonded_joint",
                 "load_per_width_n_mm": str(p_w),
@@ -2768,7 +2776,9 @@ def run_b5_comp_suite(per_category: int = 35) -> B5CompSuiteReport:
     controls = build_b5_comp_clean_anti_paranoia_controls()
     ctrl_evals = [evaluate_b5_comp_case(c) for c in controls]
     ctrl_passed = sum(1 for e in ctrl_evals if e["matched"] and e["verdict"] == "PASS")
-    over_block_rate = (Decimal(len(controls) - ctrl_passed) / Decimal(len(controls))).quantize(Q4)
+    over_block_rate = (Decimal(len(controls) - ctrl_passed) / Decimal(len(controls))).quantize(
+        Q4, rounding=ROUND_CEILING
+    )
 
     dataset_sha = sha256_jcs(cases)
     overall_passed = (

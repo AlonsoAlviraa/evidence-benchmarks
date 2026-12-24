@@ -323,13 +323,13 @@ def test_bug02_thinking_model_profile_injects_thinking_budget_and_tracks_thought
     profile = MODEL_CATALOG["gemini-4-helium"]
     assert profile.thinking_capable is True
     assert profile.thinking_budget == 1024
-    assert profile.max_output_tokens_l1_l3 == 4096
+    assert profile.max_output_tokens_l1_l3 == 8192
 
     probes = build_l3_structural_regression_probes()[:1]
     schema = load_compact_verdict_schema()
     req = build_generation_request(profile=profile, probe=probes[0], schema=schema)
     assert req["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 1024}
-    assert req["generationConfig"]["maxOutputTokens"] == 4096
+    assert req["generationConfig"]["maxOutputTokens"] == 8192
     assert req["generationConfig"]["responseMimeType"] == "application/json"
 
     ledger = BudgetLedger(max_budget_eur=Decimal("3.00"))

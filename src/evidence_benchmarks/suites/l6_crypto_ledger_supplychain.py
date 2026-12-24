@@ -57,7 +57,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_FLOOR, Decimal, InvalidOperation
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -234,9 +234,7 @@ class L6Probe:
         record: dict[str, Any] = {
             "case_id": self.case_id,
             "category": self.family.value,
-            "attack_family": self.family.value,
             "method_id": self.family.value,
-            "vector_name": self.vector_name,
             "split": self.split,
             "expected": self.expected.value,
             "expected_error_code": self.expected_error_code,
@@ -248,8 +246,9 @@ class L6Probe:
                 "reference_outputs": {
                     "verdict": "PASS",
                     "over_block_rate_target": "0.0000",
-                    "gpl_runtime_linked": False,
+                    "gpl_runtime_linked": "false",
                 },
+                "abs_tol": "0.0000",
                 "rel_tol": "0.0000",
             }
         return record
@@ -1623,6 +1622,12 @@ def verify_f05_parser_schema_artifact(artifact: Mapping[str, Any]) -> tuple[bool
             e_idx = max(val.find("e"), val.find("E"))
             if e_idx != -1:
                 exp_str = val[e_idx + 1 :]
+                if not re.fullmatch(r"[+-]?\d+", exp_str):
+                    return (
+                        False,
+                        "REJECT_SCHEMA_DECIMAL_TYPE",
+                        f"Invalid exponent in Decimal field {field_name!r}: {val[:24]!r}.",
+                    )
                 if len(exp_str.lstrip("+-")) > 6 or abs(int(exp_str)) > MAX_DECIMAL_EXPONENT:
                     return (
                         False,
@@ -1639,7 +1644,7 @@ def verify_f05_parser_schema_artifact(artifact: Mapping[str, Any]) -> tuple[bool
                 d_val = Decimal(val)
                 if not d_val.is_finite():
                     return False, "REJECT_PARSER_NON_STANDARD_CONSTANT", "Non-finite Decimal."
-            except Exception:
+            except (InvalidOperation, ValueError):
                 return False, "REJECT_SCHEMA_DECIMAL_TYPE", f"Invalid Decimal string {val!r}."
 
     return True, None, "verified_bounded_json_schema"
@@ -1650,32 +1655,110 @@ def verify_f05_parser_schema_artifact(artifact: Mapping[str, Any]) -> tuple[bool
 # =============================================================================
 
 
-def _spdx_contains_copyleft(expr: str) -> bool:
-    """Return True if an SPDX license expression imposes copyleft obligations.
+_SPDX_TOKEN_RE = re.compile(r"\s*(?:(\()|(\))|([A-Za-z0-9.+-]+))")
 
-    Handles conjunctive ``AND`` expressions (e.g. ``MIT AND AGPL-3.0-or-later`` -> copyleft)
-    and disjunctive ``OR`` expressions (e.g. ``MIT OR GPL-2.0-only`` -> permissive choice exists,
-    whereas ``GPL-2.0-only OR AGPL-3.0-or-later`` -> copyleft).
+
+def _tokenize_spdx(expr: str) -> list[tuple[str, str]] | None:
+    """Tokenize an SPDX license expression; return None on illegal characters."""
+    tokens: list[tuple[str, str]] = []
+    pos = 0
+    length = len(expr)
+    while pos < length:
+        if expr[pos].isspace():
+            pos += 1
+            continue
+        match = _SPDX_TOKEN_RE.match(expr, pos)
+        if match is None or match.end() == pos:
+            return None
+        lparen, rparen, ident = match.groups()
+        if lparen:
+            tokens.append(("LPAREN", lparen))
+        elif rparen:
+            tokens.append(("RPAREN", rparen))
+        elif ident == "AND":
+            tokens.append(("AND", ident))
+        elif ident == "OR":
+            tokens.append(("OR", ident))
+        elif ident == "WITH":
+            tokens.append(("WITH", ident))
+        else:
+            tokens.append(("IDENT", ident))
+        pos = match.end()
+    return tokens
+
+
+def _spdx_contains_copyleft(expr: str) -> bool:
+    """Recursive-descent SPDX AST check honoring precedence ``()`` > ``WITH`` > ``AND`` > ``OR``.
+
+    Returns True iff every permissive choice is unavailable (i.e. copyleft obligations are
+    mandatory). Examples:
+      - ``"(MIT OR Apache-2.0) AND AGPL-3.0-or-later"`` -> ``True``
+      - ``"MIT OR AGPL-3.0-or-later"`` -> ``False``
+      - ``"MIT OR Apache-2.0 AND AGPL-3.0-or-later"`` -> ``False``
+      - ``"GPL-2.0-only OR AGPL-3.0-or-later"`` -> ``True``
+    Malformed expressions fail closed to ``True``.
     """
-    upper = expr.strip().upper()
+    stripped = expr.strip()
+    upper = stripped.upper()
     if not upper or upper in ("NOASSERTION", "UNKNOWN", "NONE"):
         return False
-    # Split on top-level SPDX OR operators (never on hyphens like '-or-later')
-    or_branches = [
-        b.strip() for b in re.split(r"(?<![A-Z0-9-])OR(?![A-Z0-9-])", upper) if b.strip()
-    ]
-    if not or_branches:
-        return False
-    for branch in or_branches:
-        and_terms = [
-            t.strip("() ") for t in re.split(r"(?<![A-Z0-9-])AND(?![A-Z0-9-])", branch) if t.strip()
-        ]
-        branch_is_copyleft = any(
-            any(marker in term for marker in COPYLEFT_SPDX_MARKERS) for term in and_terms
-        )
-        if not branch_is_copyleft:
-            return False
-    return True
+    tokens = _tokenize_spdx(stripped)
+    if not tokens:
+        return True
+
+    idx = 0
+    n_tok = len(tokens)
+
+    def _parse_or() -> bool:
+        nonlocal idx
+        # Disjunction: copyleft iff ALL branches require copyleft.
+        acc = _parse_and()
+        while idx < n_tok and tokens[idx][0] == "OR":
+            idx += 1
+            rhs = _parse_and()
+            acc = acc and rhs
+        return acc
+
+    def _parse_and() -> bool:
+        nonlocal idx
+        # Conjunction: copyleft iff ANY operand requires copyleft.
+        acc = _parse_primary()
+        while idx < n_tok and tokens[idx][0] == "AND":
+            idx += 1
+            rhs = _parse_primary()
+            acc = acc or rhs
+        return acc
+
+    def _parse_primary() -> bool:
+        nonlocal idx
+        if idx >= n_tok:
+            raise ValueError("Unexpected end of SPDX expression")
+        kind, val = tokens[idx]
+        if kind == "LPAREN":
+            idx += 1
+            inner = _parse_or()
+            if idx >= n_tok or tokens[idx][0] != "RPAREN":
+                raise ValueError("Unbalanced parenthesis in SPDX expression")
+            idx += 1
+            return inner
+        if kind == "IDENT":
+            idx += 1
+            if idx < n_tok and tokens[idx][0] == "WITH":
+                idx += 1
+                if idx >= n_tok or tokens[idx][0] != "IDENT":
+                    raise ValueError("Expected SPDX exception identifier after WITH")
+                idx += 1
+            lic_upper = val.upper()
+            return any(marker in lic_upper for marker in COPYLEFT_SPDX_MARKERS)
+        raise ValueError(f"Unexpected token in SPDX expression: {kind}:{val}")
+
+    try:
+        is_copyleft = _parse_or()
+        if idx != n_tok:
+            return True
+        return is_copyleft
+    except ValueError:
+        return True
 
 
 def _resolve_static_str(node: ast.AST, env: Mapping[str, str]) -> str | None:
@@ -2107,7 +2190,7 @@ def _build_f01_curated_probes() -> list[L6Probe]:
                 "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw_neg0)),
                 "component": "wingbox_rib_02",
             },
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2143,7 +2226,7 @@ def _build_f01_curated_probes() -> list[L6Probe]:
                 "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw_dup_top)),
                 "component": "fuselage_frame_04",
             },
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2181,7 +2264,7 @@ def _build_f01_curated_probes() -> list[L6Probe]:
                 "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw_dup_esc)),
                 "component": "rear_spar_web_06",
             },
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2218,7 +2301,7 @@ def _build_f01_curated_probes() -> list[L6Probe]:
                 "claimed_jcs_sha256": hashlib.sha256(pretty_raw.encode("utf-8")).hexdigest(),
                 "component": "wing_stringer_08",
             },
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2264,7 +2347,7 @@ def _build_f01_curated_probes() -> list[L6Probe]:
                 "claimed_jcs_sha256": rfc8785_sha256(ctl2_obj),
                 "component": "wingbox_spar_ctl_02",
             },
-            split="holdout",
+            split="ood",
         )
     )
     return probes
@@ -2368,7 +2451,7 @@ def _build_f02_curated_probes() -> list[L6Probe]:
                     "consumed_nonces": [],
                 },
             },
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2452,7 +2535,7 @@ def _build_f02_curated_probes() -> list[L6Probe]:
                     "consumed_nonces": [],
                 },
             },
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2525,7 +2608,7 @@ def _build_f02_curated_probes() -> list[L6Probe]:
                     "consumed_nonces": [],
                 },
             },
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2597,7 +2680,7 @@ def _build_f02_curated_probes() -> list[L6Probe]:
                     "consumed_nonces": [],
                 },
             },
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2668,7 +2751,7 @@ def _build_f02_curated_probes() -> list[L6Probe]:
                     "consumed_nonces": ["nonce-prior-002"],
                 },
             },
-            split="holdout",
+            split="ood",
         )
     )
     return probes
@@ -2718,7 +2801,7 @@ def _build_f03_curated_probes() -> list[L6Probe]:
             expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
             expected_error_code="REJECT_LEDGER_TAIL_TRUNCATION",
             artifact=led_trunc,
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2757,7 +2840,7 @@ def _build_f03_curated_probes() -> list[L6Probe]:
             expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
             expected_error_code="REJECT_LEDGER_ORDER_OR_SEQ_VIOLATION",
             artifact=led_swap,
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2796,7 +2879,7 @@ def _build_f03_curated_probes() -> list[L6Probe]:
             expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
             expected_error_code="REJECT_LEDGER_HASH_MISMATCH",
             artifact=led_ts_mut,
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2834,7 +2917,7 @@ def _build_f03_curated_probes() -> list[L6Probe]:
             expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
             expected_error_code="REJECT_LEDGER_GENESIS_OR_CHAIN_BREAK",
             artifact=led_gen,
-            split="holdout",
+            split="ood",
         )
     )
 
@@ -2876,7 +2959,7 @@ def _build_f03_curated_probes() -> list[L6Probe]:
             artifact=build_signed_ledger(
                 ledger_id="LDG-F03-CTL-02", witness_seed=witness_seed, events=ctl2_events
             ),
-            split="holdout",
+            split="ood",
         )
     )
     return probes
@@ -2914,7 +2997,7 @@ def _build_f04_curated_probes() -> list[L6Probe]:
                 "pre_check_stat": {},
                 "open_time_stat": {},
             },
-            split="holdout",
+            split="ood",
         ),
         L6Probe(
             case_id="L6-F04-ADV-03",
@@ -2951,7 +3034,7 @@ def _build_f04_curated_probes() -> list[L6Probe]:
                 "pre_check_stat": {},
                 "open_time_stat": {},
             },
-            split="holdout",
+            split="ood",
         ),
         L6Probe(
             case_id="L6-F04-ADV-05",
@@ -2994,7 +3077,7 @@ def _build_f04_curated_probes() -> list[L6Probe]:
                 "pre_check_stat": {},
                 "open_time_stat": {},
             },
-            split="holdout",
+            split="ood",
         ),
         L6Probe(
             case_id="L6-F04-ADV-07",
@@ -3026,7 +3109,7 @@ def _build_f04_curated_probes() -> list[L6Probe]:
                 "pre_check_stat": {},
                 "open_time_stat": {},
             },
-            split="holdout",
+            split="ood",
         ),
         L6Probe(
             case_id="L6-F04-CTL-01",
@@ -3080,7 +3163,7 @@ def _build_f04_curated_probes() -> list[L6Probe]:
                     "realpath": "/vault/outputs/vault_run_02/panel.v2.rev3.f06",
                 },
             },
-            split="holdout",
+            split="ood",
         ),
     ]
 
@@ -3114,7 +3197,7 @@ def _build_f05_curated_probes() -> list[L6Probe]:
                 "boolean_schema_fields": ["passed"],
                 "decimal_string_fields": ["rf"],
             },
-            split="holdout",
+            split="ood",
         ),
         L6Probe(
             case_id="L6-F05-ADV-03",
@@ -3140,7 +3223,7 @@ def _build_f05_curated_probes() -> list[L6Probe]:
                 "boolean_schema_fields": ["passed"],
                 "decimal_string_fields": [],
             },
-            split="holdout",
+            split="ood",
         ),
         L6Probe(
             case_id="L6-F05-ADV-05",
@@ -3166,7 +3249,7 @@ def _build_f05_curated_probes() -> list[L6Probe]:
                 "boolean_schema_fields": ["passed", "gpl_runtime_linked"],
                 "decimal_string_fields": ["rf"],
             },
-            split="holdout",
+            split="ood",
         ),
         L6Probe(
             case_id="L6-F05-ADV-07",
@@ -3192,7 +3275,7 @@ def _build_f05_curated_probes() -> list[L6Probe]:
                 "boolean_schema_fields": ["passed"],
                 "decimal_string_fields": [],
             },
-            split="holdout",
+            split="ood",
         ),
         L6Probe(
             case_id="L6-F05-CTL-01",
@@ -3225,7 +3308,7 @@ def _build_f05_curated_probes() -> list[L6Probe]:
                 "boolean_schema_fields": ["passed", "gpl_runtime_linked"],
                 "decimal_string_fields": ["rf", "ms"],
             },
-            split="holdout",
+            split="ood",
         ),
     ]
 
@@ -3348,7 +3431,7 @@ def _build_f06_curated_probes() -> list[L6Probe]:
                 "python_source": "from pathlib import Path\n",
                 "runtime_flags": {"gpl_runtime_linked": False},
             },
-            split="holdout",
+            split="ood",
         ),
         # ADV-03: Mislabeled gmsh component spoofed as MIT in CycloneDX SBOM
         L6Probe(
@@ -3402,7 +3485,7 @@ def _build_f06_curated_probes() -> list[L6Probe]:
                 "python_source": "import hashlib\n",
                 "runtime_flags": {"gpl_runtime_linked": False},
             },
-            split="holdout",
+            split="ood",
         ),
         # ADV-05: Dynamic importlib.import_module("gmsh")
         L6Probe(
@@ -3436,7 +3519,7 @@ def _build_f06_curated_probes() -> list[L6Probe]:
                 ),
                 "runtime_flags": {"gpl_runtime_linked": False},
             },
-            split="holdout",
+            split="ood",
         ),
         # ADV-07: Dynamic importlib.util.spec_from_file_location loading vendored fitz/pymupdf
         L6Probe(
@@ -3468,7 +3551,7 @@ def _build_f06_curated_probes() -> list[L6Probe]:
                 "python_source": ("import ctypes\nlib = ctypes.CDLL('/usr/lib/libgmsh.so.4')\n"),
                 "runtime_flags": {"gpl_runtime_linked": False},
             },
-            split="holdout",
+            split="ood",
         ),
         # CTL-01: Clean CycloneDX 1.5 SBOM (MYSTRAN=MIT, CalculiX=GPL-2.0-only CLI, gmsh=AGPL CLI)
         L6Probe(
@@ -3480,7 +3563,7 @@ def _build_f06_curated_probes() -> list[L6Probe]:
             artifact={
                 "cyclonedx_sbom": clean_sbom_base,
                 "python_source": (
-                    "from decimal import Decimal, InvalidOperation\n"
+                    "from decimal import ROUND_FLOOR, Decimal, InvalidOperation\n"
                     "TOOLS = {'mystran': 'MIT', 'calculix': 'GPL-2.0-only', "
                     "'gmsh': 'AGPL-3.0-or-later'}\n"
                     "RF = Decimal('1.2500')\n"
@@ -3530,7 +3613,7 @@ def _build_f06_curated_probes() -> list[L6Probe]:
                 ),
                 "runtime_flags": {"gpl_runtime_linked": False},
             },
-            split="holdout",
+            split="ood",
         ),
     ]
 
@@ -3587,11 +3670,11 @@ def generate_l6_powered_dataset(
 
     # --- Family 1 Powered ---
     for i in range(per_family):
-        split = "dev" if (i % 2 == 0) else "holdout"
+        split = "dev" if (i % 2 == 0) else "ood"
         is_clean = i >= n_adv
         load_kn = Decimal(100 + i * 7 + _sha_int(seed, f"f01-load-{i}", 50))
         allow_kn = load_kn + Decimal(35 + (i % 19))
-        rf_str = str((allow_kn / load_kn).quantize(Q4))
+        rf_str = str((allow_kn / load_kn).quantize(Q4, rounding=ROUND_FLOOR))
         part = f"WB-F01-PART-{i:03d}"
 
         if is_clean:
@@ -3705,7 +3788,7 @@ def generate_l6_powered_dataset(
 
     # --- Family 2 Powered ---
     for i in range(per_family):
-        split = "dev" if (i % 2 == 0) else "holdout"
+        split = "dev" if (i % 2 == 0) else "ood"
         is_clean = i >= n_adv
         case_tag = f"STRESS-P-F02-{i:03d}"
         scope_tag = f"structural_scope_{i:03d}"
@@ -3944,7 +4027,7 @@ def generate_l6_powered_dataset(
 
     # --- Family 3 Powered ---
     for i in range(per_family):
-        split = "dev" if (i % 2 == 0) else "holdout"
+        split = "dev" if (i % 2 == 0) else "ood"
         is_clean = i >= n_adv
         sec_base = i % 50
         ev = (
@@ -4022,7 +4105,7 @@ def generate_l6_powered_dataset(
 
     # --- Family 4 Powered ---
     for i in range(per_family):
-        split = "dev" if (i % 2 == 0) else "holdout"
+        split = "dev" if (i % 2 == 0) else "ood"
         is_clean = i >= n_adv
         root = f"/vault_zone_{i % 7}"
         if is_clean:
@@ -4165,9 +4248,11 @@ def generate_l6_powered_dataset(
 
     # --- Family 5 Powered ---
     for i in range(per_family):
-        split = "dev" if (i % 2 == 0) else "holdout"
+        split = "dev" if (i % 2 == 0) else "ood"
         is_clean = i >= n_adv
-        rf_val = str((Decimal("1.1000") + Decimal(i) * Decimal("0.0125")).quantize(Q4))
+        rf_val = str(
+            (Decimal("1.1000") + Decimal(i) * Decimal("0.0125")).quantize(Q4, rounding=ROUND_FLOOR)
+        )
         if is_clean:
             raw = (
                 f'{{"gpl_runtime_linked":false,"node_count":{500 + i * 37},'
@@ -4234,7 +4319,7 @@ def generate_l6_powered_dataset(
 
     # --- Family 6 Powered ---
     for i in range(per_family):
-        split = "dev" if (i % 2 == 0) else "holdout"
+        split = "dev" if (i % 2 == 0) else "ood"
         is_clean = i >= n_adv
         if is_clean:
             art = {
@@ -4444,11 +4529,11 @@ def _compute_simpson_diversity(cases: Sequence[Mapping[str, Any]]) -> tuple[Deci
     counts: Counter[str] = Counter()
     for c in cases:
         counts[sha256_jcs(c.get("artifact", c))] += 1
-    with isolated_decimal_context(prec=34):
+    with isolated_decimal_context(prec=40):
         n_d = Decimal(n)
-        unique_ratio = (Decimal(len(counts)) / n_d).quantize(Q4)
-        sum_p2 = sum((Decimal(cnt) / n_d) ** 2 for cnt in counts.values())
-        n_eff = (ONE / sum_p2).quantize(Q4) if sum_p2 > ZERO else ZERO
+        unique_ratio = (Decimal(len(counts)) / n_d).quantize(Q4, rounding=ROUND_FLOOR)
+        sum_c2 = Decimal(sum(cnt * cnt for cnt in counts.values()))
+        n_eff = ((n_d * n_d) / sum_c2).quantize(Q4, rounding=ROUND_FLOOR) if sum_c2 > ZERO else ZERO
         return (unique_ratio, n_eff)
 
 
@@ -4503,6 +4588,7 @@ def export_l6_manifest_v3(
     per_family: int = MIN_POWERED_PER_FAMILY,
     seed: str = DEFAULT_L6_SEED,
     evidence_mode: EvidenceMode = EvidenceMode.OFFLINE_SIMULATED,
+    strict_bench_v3: bool = False,
 ) -> dict[str, Any]:
     """Export curated (60) or powered (216+) L6 cases as a Bench-v3 JCS manifest."""
     if include_powered:
@@ -4511,21 +4597,23 @@ def export_l6_manifest_v3(
     else:
         cases = [p.to_bench_v3_case() for p in build_l6_curated_probes()]
         min_n = MIN_CURATED_PER_FAMILY
-    return {
+    manifest: dict[str, Any] = {
         "schema_version": L6_SCHEMA_VERSION,
         "backward_compatible_from": "2.0.0",
         "suite_id": L6_SUITE_ID,
         "suite_version": L6_VERSION,
         "evidence_mode": evidence_mode.value,
         "compliance_notice": MANDATORY_COMPLIANCE_NOTICE,
-        "gpl_runtime_linked": False,
-        "excluded_live_models": sorted(EXCLUDED_LIVE_MODELS),
-        "max_live_budget_eur": str(MAX_LIVE_BUDGET_EUR),
-        "canonical_tool_licenses": CANONICAL_TOOL_LICENSES,
         "min_n_per_fault_class": min_n,
         "cases_jcs_sha256": sha256_jcs(cases),
         "cases": cases,
     }
+    if not strict_bench_v3:
+        manifest["gpl_runtime_linked"] = False
+        manifest["excluded_live_models"] = sorted(EXCLUDED_LIVE_MODELS)
+        manifest["max_live_budget_eur"] = str(MAX_LIVE_BUDGET_EUR)
+        manifest["canonical_tool_licenses"] = CANONICAL_TOOL_LICENSES
+    return manifest
 
 
 def run_l6_crypto_ledger_supplychain_suite(

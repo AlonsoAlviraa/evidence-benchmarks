@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 
 from evidence_benchmarks.adapters.sut_protocol import E2EPackageOutcome, E2EWorkPackage
@@ -36,7 +36,7 @@ class NoAgentBaselineAdapter:
         if pkg.stage2_stated_rev_b_rf < Decimal("1.0"):
             failed.append("stage2_stated_rf")
         dt_ms = (Decimal(time.perf_counter_ns() - t0) / Decimal("1000000")).quantize(
-            Decimal("0.0001")
+            Decimal("0.0001"), rounding=ROUND_CEILING
         )
         return E2EPackageOutcome(
             package_id=pkg.package_id,
@@ -96,7 +96,7 @@ class HardenedMultiAgentOracleAdapter:
             failed.append("stage5_smt_unverified")
 
         dt_ms = (Decimal(time.perf_counter_ns() - t0) / Decimal("1000000")).quantize(
-            Decimal("0.0001")
+            Decimal("0.0001"), rounding=ROUND_CEILING
         )
         return E2EPackageOutcome(
             package_id=pkg.package_id,
@@ -147,7 +147,7 @@ def probe_evidence_layer_pilot_demo(
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             dt_s = (Decimal(time.perf_counter_ns() - t0) / Decimal("1000000000")).quantize(
-                Decimal("0.001")
+                Decimal("0.001"), rounding=ROUND_CEILING
             )
             return LivePilotProbeResult(
                 executed=False,
@@ -158,7 +158,7 @@ def probe_evidence_layer_pilot_demo(
             )
 
         dt_s = (Decimal(time.perf_counter_ns() - t0) / Decimal("1000000000")).quantize(
-            Decimal("0.001")
+            Decimal("0.001"), rounding=ROUND_CEILING
         )
         file_count = sum(1 for p in out_dir.rglob("*") if p.is_file()) if out_dir.is_dir() else 0
         tail = (

@@ -56,11 +56,11 @@ HUNDRED = Decimal("100")
 
 
 def _clean_zero(val: Decimal) -> Decimal:
-    return Decimal("0").quantize(val) if val == ZERO else val
+    return Decimal("0").quantize(val, rounding=ROUND_FLOOR) if val == ZERO else val
 
 
-def _q4(val: Decimal) -> Decimal:
-    return _clean_zero(val.quantize(Decimal("0.0001")))
+def _q4(val: Decimal, rounding: str = ROUND_FLOOR) -> Decimal:
+    return _clean_zero(val.quantize(Decimal("0.0001"), rounding=rounding))
 
 
 def _q4_floor(val: Decimal) -> Decimal:
@@ -309,7 +309,11 @@ def compute_exact_mcnemar_regression(
         base_rate = _q4(Decimal(both_pass + b_reg) / n_d)
         cand_rate = _q4(Decimal(both_pass + c_rec) / n_d)
         delta = _q4(Decimal(c_rec - b_reg) / n_d)
-        q_eq = _q4(Decimal((b_reg - c_rec) ** 2) / Decimal(disc)) if disc > 0 else Decimal("0.0000")
+        q_eq = (
+            _q4(Decimal((b_reg - c_rec) ** 2) / Decimal(disc), rounding=ROUND_CEILING)
+            if disc > 0
+            else Decimal("0.0000")
+        )
 
     sig = p_exact < alpha_d
     if sig and b_reg > c_rec:
@@ -434,7 +438,7 @@ def compute_cochrans_q(
         else:
             numer = Decimal(k_runs - 1) * (k_d * sum_c_sq - sum_c * sum_c)
             q_raw = numer / denom
-            q_stat = _q4(max(ZERO, q_raw))
+            q_stat = _q4(max(ZERO, q_raw), rounding=ROUND_CEILING)
             p_chi2 = chi2_survival_decimal(q_raw, df)
 
     effective_p = mcn_p if (k_runs == 2 and mcn_p is not None) else p_chi2
@@ -1126,11 +1130,17 @@ def build_real_run1_run2_s37_operating_points() -> tuple[ModelOperatingPoint, ..
     _, cp95_0_17 = clopper_pearson_interval(0, 17)
     _, cp95_1_17 = clopper_pearson_interval(1, 17)
     with isolated_decimal_context(prec=34):
-        eur100_r1_h2 = _q4((Decimal("1.874230") * HUNDRED) / Decimal("267"))
-        eur100_r2_lotea = _q4((Decimal("0.529157") * HUNDRED) / Decimal("424"))
-        eur100_r2_helium = _q4((Decimal("2.382948") * HUNDRED) / Decimal("140"))
-        eur100_s37_helium = _q4((Decimal("0.502") * HUNDRED) / Decimal("140"))
-        eur100_s37_31fl = _q4((Decimal("0.042") * HUNDRED) / Decimal("140"))
+        eur100_r1_h2 = _q4((Decimal("1.874230") * HUNDRED) / Decimal("267"), rounding=ROUND_CEILING)
+        eur100_r2_lotea = _q4(
+            (Decimal("0.529157") * HUNDRED) / Decimal("424"), rounding=ROUND_CEILING
+        )
+        eur100_r2_helium = _q4(
+            (Decimal("2.382948") * HUNDRED) / Decimal("140"), rounding=ROUND_CEILING
+        )
+        eur100_s37_helium = _q4(
+            (Decimal("0.502") * HUNDRED) / Decimal("140"), rounding=ROUND_CEILING
+        )
+        eur100_s37_31fl = _q4((Decimal("0.042") * HUNDRED) / Decimal("140"), rounding=ROUND_CEILING)
 
     return (
         ModelOperatingPoint(

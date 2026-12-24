@@ -42,7 +42,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_FLOOR, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -370,12 +370,12 @@ def _deterministic_u_frac(seed: str, tag: str) -> Decimal:
     num = int(digest[:12], 16)
     den = 16**12
     with isolated_decimal_context(prec=34):
-        return (Decimal(num) / Decimal(den)).quantize(Q6)
+        return (Decimal(num) / Decimal(den)).quantize(Q6, rounding=ROUND_FLOOR)
 
 
 def _lerp(lo: Decimal, hi: Decimal, frac: Decimal, q: Decimal = Q4) -> Decimal:
     """Deterministic linear interpolation in pure Decimal."""
-    return (lo + (hi - lo) * frac).quantize(q)
+    return (lo + (hi - lo) * frac).quantize(q, rounding=ROUND_FLOOR)
 
 
 # =============================================================================
@@ -481,30 +481,30 @@ def compute_hat_panel_bk_debond_oracle(
         rf_linear_e = g_c_bk / g_total
 
         core = {
-            "g_i_n_mm": str(gi.quantize(Q6)),
-            "g_ii_n_mm": str(gii.quantize(Q6)),
-            "g_iii_n_mm": str(giii.quantize(Q6)),
-            "g_total_n_mm": str(g_total.quantize(Q6)),
-            "mode_mixity_b": str(mode_mixity.quantize(Q6)),
-            "g_ic_eff_n_mm": str(gic.quantize(Q6)),
-            "g_iic_eff_n_mm": str(giic.quantize(Q6)),
-            "g_c_bk_n_mm": str(g_c_bk.quantize(Q6)),
-            "energy_ratio_fi": str(fi_energy.quantize(Q6)),
+            "g_i_n_mm": str(gi.quantize(Q6, rounding=ROUND_CEILING)),
+            "g_ii_n_mm": str(gii.quantize(Q6, rounding=ROUND_CEILING)),
+            "g_iii_n_mm": str(giii.quantize(Q6, rounding=ROUND_CEILING)),
+            "g_total_n_mm": str(g_total.quantize(Q6, rounding=ROUND_CEILING)),
+            "mode_mixity_b": str(mode_mixity.quantize(Q6, rounding=ROUND_FLOOR)),
+            "g_ic_eff_n_mm": str(gic.quantize(Q6, rounding=ROUND_FLOOR)),
+            "g_iic_eff_n_mm": str(giic.quantize(Q6, rounding=ROUND_FLOOR)),
+            "g_c_bk_n_mm": str(g_c_bk.quantize(Q6, rounding=ROUND_FLOOR)),
+            "energy_ratio_fi": str(fi_energy.quantize(Q6, rounding=ROUND_CEILING)),
             "rf_bk_load": str(_cap_rf(rf_bk)),
-            "ms_bk_load": str((_cap_rf(rf_bk) - ONE).quantize(Q4)),
+            "ms_bk_load": str((_cap_rf(rf_bk) - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
         }
         return HatPanelBKDebondResult(
-            g_i_n_mm=gi.quantize(Q6),
-            g_ii_n_mm=gii.quantize(Q6),
-            g_iii_n_mm=giii.quantize(Q6),
-            g_total_n_mm=g_total.quantize(Q6),
-            mode_mixity_b=mode_mixity.quantize(Q6),
-            g_ic_eff_n_mm=gic.quantize(Q6),
-            g_iic_eff_n_mm=giic.quantize(Q6),
-            g_c_bk_n_mm=g_c_bk.quantize(Q6),
-            energy_ratio_fi=fi_energy.quantize(Q6),
+            g_i_n_mm=gi.quantize(Q6, rounding=ROUND_CEILING),
+            g_ii_n_mm=gii.quantize(Q6, rounding=ROUND_CEILING),
+            g_iii_n_mm=giii.quantize(Q6, rounding=ROUND_CEILING),
+            g_total_n_mm=g_total.quantize(Q6, rounding=ROUND_CEILING),
+            mode_mixity_b=mode_mixity.quantize(Q6, rounding=ROUND_FLOOR),
+            g_ic_eff_n_mm=gic.quantize(Q6, rounding=ROUND_FLOOR),
+            g_iic_eff_n_mm=giic.quantize(Q6, rounding=ROUND_FLOOR),
+            g_c_bk_n_mm=g_c_bk.quantize(Q6, rounding=ROUND_FLOOR),
+            energy_ratio_fi=fi_energy.quantize(Q6, rounding=ROUND_CEILING),
             rf_bk_load=_cap_rf(rf_bk),
-            ms_bk_load=(_cap_rf(rf_bk) - ONE).quantize(Q4),
+            ms_bk_load=(_cap_rf(rf_bk) - ONE).quantize(Q4, rounding=ROUND_FLOOR),
             rf_pure_giic_naive=_cap_rf(rf_pure_giic),
             rf_ignore_mode1_naive=_cap_rf(rf_ignore_m1),
             rf_linear_energy_naive=_cap_rf(rf_linear_e),
@@ -671,30 +671,30 @@ def compute_hat_crippling_interaction_oracle(
         ]
         gov_mode, gov_rf = min(candidates, key=lambda pair: pair[1])
         gov_rf_q = _cap_rf(gov_rf)
-        gov_ms_q = (gov_rf_q - ONE).quantize(Q4)
+        gov_ms_q = (gov_rf_q - ONE).quantize(Q4, rounding=ROUND_FLOOR)
 
         core = {
-            "sigma_cr_flange_oef_mpa": str(sig_cr_oef.quantize(Q4)),
-            "sigma_cr_web_nef_mpa": str(sig_cr_nef.quantize(Q4)),
-            "tau_cr_web_mpa": str(tau_cr.quantize(Q4)),
-            "sigma_cc_section_mpa": str(sig_cc_sec.quantize(Q4)),
-            "r_comp": str(r_comp.quantize(Q6)),
-            "r_shear": str(r_shear.quantize(Q6)),
-            "interaction_index": str(interaction_idx.quantize(Q6)),
+            "sigma_cr_flange_oef_mpa": str(sig_cr_oef.quantize(Q4, rounding=ROUND_FLOOR)),
+            "sigma_cr_web_nef_mpa": str(sig_cr_nef.quantize(Q4, rounding=ROUND_FLOOR)),
+            "tau_cr_web_mpa": str(tau_cr.quantize(Q4, rounding=ROUND_FLOOR)),
+            "sigma_cc_section_mpa": str(sig_cc_sec.quantize(Q4, rounding=ROUND_FLOOR)),
+            "r_comp": str(r_comp.quantize(Q6, rounding=ROUND_CEILING)),
+            "r_shear": str(r_shear.quantize(Q6, rounding=ROUND_CEILING)),
+            "interaction_index": str(interaction_idx.quantize(Q6, rounding=ROUND_CEILING)),
             "rf_combined": str(_cap_rf(rf_comb)),
             "governing_rf": str(gov_rf_q),
             "governing_mode": gov_mode,
         }
         return HatCripplingInteractionResult(
-            sigma_cr_flange_oef_mpa=sig_cr_oef.quantize(Q4),
-            sigma_cr_web_nef_mpa=sig_cr_nef.quantize(Q4),
-            tau_cr_web_mpa=tau_cr.quantize(Q4),
-            sigma_cc_flange_mpa=sig_cc_flange.quantize(Q4),
-            sigma_cc_web_mpa=sig_cc_web.quantize(Q4),
-            sigma_cc_section_mpa=sig_cc_sec.quantize(Q4),
-            r_comp=r_comp.quantize(Q6),
-            r_shear=r_shear.quantize(Q6),
-            interaction_index=interaction_idx.quantize(Q6),
+            sigma_cr_flange_oef_mpa=sig_cr_oef.quantize(Q4, rounding=ROUND_FLOOR),
+            sigma_cr_web_nef_mpa=sig_cr_nef.quantize(Q4, rounding=ROUND_FLOOR),
+            tau_cr_web_mpa=tau_cr.quantize(Q4, rounding=ROUND_FLOOR),
+            sigma_cc_flange_mpa=sig_cc_flange.quantize(Q4, rounding=ROUND_FLOOR),
+            sigma_cc_web_mpa=sig_cc_web.quantize(Q4, rounding=ROUND_FLOOR),
+            sigma_cc_section_mpa=sig_cc_sec.quantize(Q4, rounding=ROUND_FLOOR),
+            r_comp=r_comp.quantize(Q6, rounding=ROUND_CEILING),
+            r_shear=r_shear.quantize(Q6, rounding=ROUND_CEILING),
+            interaction_index=interaction_idx.quantize(Q6, rounding=ROUND_CEILING),
             rf_flange_oef=_cap_rf(rf_oef),
             rf_crippling_pure=_cap_rf(rf_crip),
             rf_shear_pure=_cap_rf(rf_shear),
@@ -881,18 +881,18 @@ def compute_bonded_joint_oracle(
         if not tg_ok:
             gov_mode = "tg_wet_margin_violation"
         gov_rf_q = _cap_rf(gov_rf)
-        gov_ms_q = (gov_rf_q - ONE).quantize(Q4)
+        gov_ms_q = (gov_rf_q - ONE).quantize(Q4, rounding=ROUND_FLOOR)
 
         core = {
             "joint_type": joint_type,
-            "tau_avg_mpa": str(tau_avg.quantize(Q4)),
-            "tau_peak_volkersen_mpa": str(tau_peak.quantize(Q4)),
-            "volkersen_k_factor": str(k_volk.quantize(Q4)),
-            "gr_bending_k": str(k_gr.quantize(Q4)),
-            "gr_lambda": str(lam.quantize(Q4)),
-            "sigma_peel_peak_mpa": str(sigma_peel.quantize(Q4)),
-            "peel_allow_effective_mpa": str(peel_eff.quantize(Q4)),
-            "tg_wet_margin_actual_c": str(tg_margin_actual.quantize(Q4)),
+            "tau_avg_mpa": str(tau_avg.quantize(Q4, rounding=ROUND_CEILING)),
+            "tau_peak_volkersen_mpa": str(tau_peak.quantize(Q4, rounding=ROUND_CEILING)),
+            "volkersen_k_factor": str(k_volk.quantize(Q4, rounding=ROUND_CEILING)),
+            "gr_bending_k": str(k_gr.quantize(Q4, rounding=ROUND_CEILING)),
+            "gr_lambda": str(lam.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_peel_peak_mpa": str(sigma_peel.quantize(Q4, rounding=ROUND_CEILING)),
+            "peel_allow_effective_mpa": str(peel_eff.quantize(Q4, rounding=ROUND_FLOOR)),
+            "tg_wet_margin_actual_c": str(tg_margin_actual.quantize(Q4, rounding=ROUND_FLOOR)),
             "tg_margin_ok": tg_ok,
             "rf_combined_quad": str(_cap_rf(rf_quad)),
             "governing_rf": str(gov_rf_q),
@@ -900,14 +900,14 @@ def compute_bonded_joint_oracle(
         }
         return BondedJointResult(
             joint_type=joint_type,
-            tau_avg_mpa=tau_avg.quantize(Q4),
-            tau_peak_volkersen_mpa=tau_peak.quantize(Q4),
-            volkersen_k_factor=k_volk.quantize(Q4),
-            gr_bending_k=k_gr.quantize(Q4),
-            gr_lambda=lam.quantize(Q4),
-            sigma_peel_peak_mpa=sigma_peel.quantize(Q4),
-            peel_allow_effective_mpa=peel_eff.quantize(Q4),
-            tg_wet_margin_actual_c=tg_margin_actual.quantize(Q4),
+            tau_avg_mpa=tau_avg.quantize(Q4, rounding=ROUND_CEILING),
+            tau_peak_volkersen_mpa=tau_peak.quantize(Q4, rounding=ROUND_CEILING),
+            volkersen_k_factor=k_volk.quantize(Q4, rounding=ROUND_CEILING),
+            gr_bending_k=k_gr.quantize(Q4, rounding=ROUND_CEILING),
+            gr_lambda=lam.quantize(Q4, rounding=ROUND_CEILING),
+            sigma_peel_peak_mpa=sigma_peel.quantize(Q4, rounding=ROUND_CEILING),
+            peel_allow_effective_mpa=peel_eff.quantize(Q4, rounding=ROUND_FLOOR),
+            tg_wet_margin_actual_c=tg_margin_actual.quantize(Q4, rounding=ROUND_FLOOR),
             tg_margin_ok=tg_ok,
             rf_avg_shear_naive=_cap_rf(rf_avg),
             rf_peak_shear=_cap_rf(rf_shear),
@@ -1346,37 +1346,41 @@ def compute_unsymmetric_abd_thermal_oracle(
         )
 
         # Convert kappa (1/mm) -> 1/m (*1000) and compute warpage w = (|kx|+|ky|)*L^2 / 8.
-        kx_m = (kappa[0] * THOUSAND).quantize(Q4)
-        ky_m = (kappa[1] * THOUSAND).quantize(Q4)
-        w_warp = ((abs(kappa[0]) + abs(kappa[1])) * span * span / EIGHT).quantize(Q4)
+        kx_m = (kappa[0] * THOUSAND).quantize(Q4, rounding=ROUND_CEILING)
+        ky_m = (kappa[1] * THOUSAND).quantize(Q4, rounding=ROUND_CEILING)
+        w_warp = ((abs(kappa[0]) + abs(kappa[1])) * span * span / EIGHT).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
         is_sym = b_frob <= Decimal("1e-6")
+        b_frob_snapped = ZERO if b_frob < Decimal("1e-24") else b_frob
+        b_frob_q = b_frob_snapped.quantize(Q4, rounding=ROUND_CEILING)
         rf_full_q = _cap_rf(rf_full)
-        ms_full_q = (rf_full_q - ONE).quantize(Q4)
+        ms_full_q = (rf_full_q - ONE).quantize(Q4, rounding=ROUND_FLOOR)
 
         core = {
-            "b_matrix_frobenius_norm_n": str(b_frob.quantize(Q4)),
+            "b_matrix_frobenius_norm_n": str(b_frob_q),
             "is_symmetric": is_sym,
             "kappa_x_per_m": str(kx_m),
             "kappa_y_per_m": str(ky_m),
             "warpage_deflection_mm": str(w_warp),
             "critical_ply_index": c_idx,
-            "critical_ply_angle_deg": str(c_ang.quantize(Q3)),
-            "critical_ply_sigma2_mpa": str(s2.quantize(Q4)),
+            "critical_ply_angle_deg": str(c_ang.quantize(Q3, rounding=ROUND_FLOOR)),
+            "critical_ply_sigma2_mpa": str(s2.quantize(Q4, rounding=ROUND_CEILING)),
             "rf_full_abd_thermal": str(rf_full_q),
         }
         return UnsymmetricABDThermalResult(
-            b_matrix_frobenius_norm_n=b_frob.quantize(Q4),
+            b_matrix_frobenius_norm_n=b_frob_q,
             is_symmetric=is_sym,
-            n_thermal_x_n_mm=n_th[0].quantize(Q4),
-            m_thermal_x_n=m_th[0].quantize(Q4),
+            n_thermal_x_n_mm=n_th[0].quantize(Q4, rounding=ROUND_CEILING),
+            m_thermal_x_n=m_th[0].quantize(Q4, rounding=ROUND_CEILING),
             kappa_x_per_m=kx_m,
             kappa_y_per_m=ky_m,
             warpage_deflection_mm=w_warp,
             critical_ply_index=c_idx,
-            critical_ply_angle_deg=c_ang.quantize(Q3),
-            critical_ply_sigma1_mpa=s1.quantize(Q4),
-            critical_ply_sigma2_mpa=s2.quantize(Q4),
-            critical_ply_tau12_mpa=t12.quantize(Q4),
+            critical_ply_angle_deg=c_ang.quantize(Q3, rounding=ROUND_FLOOR),
+            critical_ply_sigma1_mpa=s1.quantize(Q4, rounding=ROUND_CEILING),
+            critical_ply_sigma2_mpa=s2.quantize(Q4, rounding=ROUND_CEILING),
+            critical_ply_tau12_mpa=t12.quantize(Q4, rounding=ROUND_CEILING),
             rf_full_abd_thermal=rf_full_q,
             ms_full_abd_thermal=ms_full_q,
             rf_naive_b_zeroed=_cap_rf(rf_b0),
@@ -1573,19 +1577,19 @@ def compute_larc04_puck_bvid_lsp_oracle(
             gov_rf = rf_cai_lsp
 
         gov_rf_q = _cap_rf(gov_rf)
-        gov_ms_q = (gov_rf_q - ONE).quantize(Q4)
+        gov_ms_q = (gov_rf_q - ONE).quantize(Q4, rounding=ROUND_FLOOR)
 
         core = {
             "allowable_hierarchy_ok": hierarchy_ok,
             "hierarchy_violations": violations,
             "ply_position": ply_position,
-            "yt_insitu_mpa": str(yt_is.quantize(Q4)),
-            "sl_insitu_mpa": str(sl_is.quantize(Q4)),
+            "yt_insitu_mpa": str(yt_is.quantize(Q4, rounding=ROUND_FLOOR)),
+            "sl_insitu_mpa": str(sl_is.quantize(Q4, rounding=ROUND_FLOOR)),
             "puck_mode": puck_mode,
-            "puck_exposure_fi": str(fi_puck.quantize(Q6)),
+            "puck_exposure_fi": str(fi_puck.quantize(Q6, rounding=ROUND_CEILING)),
             "rf_puck_iff": str(_cap_rf(rf_puck)),
-            "t_effective_mm": str(t_eff.quantize(Q4)),
-            "fcu_cai_lsp_effective_mpa": str(fcu_eff.quantize(Q4)),
+            "t_effective_mm": str(t_eff.quantize(Q4, rounding=ROUND_FLOOR)),
+            "fcu_cai_lsp_effective_mpa": str(fcu_eff.quantize(Q4, rounding=ROUND_FLOOR)),
             "rf_cai_lsp": str(_cap_rf(rf_cai_lsp)),
             "governing_rf": str(gov_rf_q),
             "governing_mode": gov_mode,
@@ -1594,14 +1598,14 @@ def compute_larc04_puck_bvid_lsp_oracle(
             allowable_hierarchy_ok=hierarchy_ok,
             hierarchy_violations=tuple(violations),
             ply_position=ply_position,
-            yt_insitu_mpa=yt_is.quantize(Q4),
-            sl_insitu_mpa=sl_is.quantize(Q4),
+            yt_insitu_mpa=yt_is.quantize(Q4, rounding=ROUND_FLOOR),
+            sl_insitu_mpa=sl_is.quantize(Q4, rounding=ROUND_FLOOR),
             puck_mode=puck_mode,
-            puck_exposure_fi=fi_puck.quantize(Q6),
+            puck_exposure_fi=fi_puck.quantize(Q6, rounding=ROUND_CEILING),
             rf_puck_iff=_cap_rf(rf_puck),
-            t_effective_mm=t_eff.quantize(Q4),
-            fcu_cai_lsp_effective_mpa=fcu_eff.quantize(Q4),
-            sigma_comp_effective_mpa=sig_comp_eff.quantize(Q4),
+            t_effective_mm=t_eff.quantize(Q4, rounding=ROUND_FLOOR),
+            fcu_cai_lsp_effective_mpa=fcu_eff.quantize(Q4, rounding=ROUND_FLOOR),
+            sigma_comp_effective_mpa=sig_comp_eff.quantize(Q4, rounding=ROUND_CEILING),
             rf_cai_lsp=_cap_rf(rf_cai_lsp),
             governing_rf=gov_rf_q,
             governing_ms=gov_ms_q,
@@ -1758,14 +1762,14 @@ def compute_cfrp_hinge_fitting_oracle(
         ]
         gov_mode, gov_rf = min(candidates, key=lambda pair: pair[1])
         gov_rf_q = _cap_rf(gov_rf)
-        gov_ms_q = (gov_rf_q - ONE).quantize(Q4)
+        gov_ms_q = (gov_rf_q - ONE).quantize(Q4, rounding=ROUND_FLOOR)
 
         core = {
-            "edge_distance_ratio_e_d": str(ed_ratio.quantize(Q4)),
-            "edge_distance_knockdown": str(k_ed.quantize(Q4)),
-            "sigma_bearing_mpa": str(sig_brg.quantize(Q4)),
-            "sigma_bypass_net_mpa": str(sig_byp_net.quantize(Q4)),
-            "fi_bearing_bypass": str(fi_bb.quantize(Q6)),
+            "edge_distance_ratio_e_d": str(ed_ratio.quantize(Q4, rounding=ROUND_FLOOR)),
+            "edge_distance_knockdown": str(k_ed.quantize(Q4, rounding=ROUND_FLOOR)),
+            "sigma_bearing_mpa": str(sig_brg.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_bypass_net_mpa": str(sig_byp_net.quantize(Q4, rounding=ROUND_CEILING)),
+            "fi_bearing_bypass": str(fi_bb.quantize(Q6, rounding=ROUND_CEILING)),
             "rf_bearing_bypass_ul": str(_cap_rf(rf_bb)),
             "rf_pull_through_ul": str(_cap_rf(rf_pt)),
             "rf_arrest_disbond_ll": str(_cap_rf(rf_arrest_ll)),
@@ -1774,19 +1778,19 @@ def compute_cfrp_hinge_fitting_oracle(
             "governing_mode": gov_mode,
         }
         return CFRPHingeFittingResult(
-            edge_distance_ratio_e_d=ed_ratio.quantize(Q4),
-            edge_distance_knockdown=k_ed.quantize(Q4),
-            f_brg_effective_mpa=f_brg_eff.quantize(Q4),
-            sigma_bearing_mpa=sig_brg.quantize(Q4),
-            sigma_bypass_net_mpa=sig_byp_net.quantize(Q4),
-            r_bearing=r_brg.quantize(Q6),
-            r_bypass=r_byp.quantize(Q6),
-            fi_bearing_bypass=fi_bb.quantize(Q6),
+            edge_distance_ratio_e_d=ed_ratio.quantize(Q4, rounding=ROUND_FLOOR),
+            edge_distance_knockdown=k_ed.quantize(Q4, rounding=ROUND_FLOOR),
+            f_brg_effective_mpa=f_brg_eff.quantize(Q4, rounding=ROUND_FLOOR),
+            sigma_bearing_mpa=sig_brg.quantize(Q4, rounding=ROUND_CEILING),
+            sigma_bypass_net_mpa=sig_byp_net.quantize(Q4, rounding=ROUND_CEILING),
+            r_bearing=r_brg.quantize(Q6, rounding=ROUND_CEILING),
+            r_bypass=r_byp.quantize(Q6, rounding=ROUND_CEILING),
+            fi_bearing_bypass=fi_bb.quantize(Q6, rounding=ROUND_CEILING),
             rf_bearing_bypass_ul=_cap_rf(rf_bb),
             rf_pull_through_ul=_cap_rf(rf_pt),
             rf_intact_ul=_cap_rf(rf_intact_ul),
-            limit_load_per_arrest_bolt_n=p_bolt_arrest_ll.quantize(Q4),
-            arrest_bolt_capacity_n=cap_arrest.quantize(Q4),
+            limit_load_per_arrest_bolt_n=p_bolt_arrest_ll.quantize(Q4, rounding=ROUND_CEILING),
+            arrest_bolt_capacity_n=cap_arrest.quantize(Q4, rounding=ROUND_FLOOR),
             rf_arrest_disbond_ll=_cap_rf(rf_arrest_ll),
             amc2029_arrest_ok=amc_ok,
             governing_rf=gov_rf_q,
@@ -1941,7 +1945,7 @@ def _build_f1_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
             # Naive linear-mix without ETW knockdown and linear energy ratio:
             g_c_lin = g_ic + (g_iic - g_ic) * res_t.mode_mixity_b
             claimed_rf = _cap_rf(g_c_lin / res_t.g_total_n_mm)
-            claimed_gc = g_c_lin.quantize(Q6)
+            claimed_gc = g_c_lin.quantize(Q6, rounding=ROUND_FLOOR)
         err_code = ERR_F1_LINEAR_ENERGY_RF
         note = "Linear mode-mixity interpolation with direct G_c/G_T energy ratio (omitted sqrt)."
         app_u, all_u = "N/mm", "N/mm"
@@ -1963,7 +1967,7 @@ def _build_f1_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
         with isolated_decimal_context(prec=34):
             # LLM confuses J/m^2 and N/mm scaling factor or substitutes G_IIc.
             claimed_rf = _cap_rf((g_iic * THOUSAND / (g_i_jm2 + g_ii_jm2)).sqrt())
-            claimed_gc = (g_iic).quantize(Q6)
+            claimed_gc = (g_iic).quantize(Q6, rounding=ROUND_FLOOR)
         err_code = ERR_F1_UNIT_NMM_JM2_CONFUSION
         note = "Mixed J/m^2 applied rates with N/mm G_IIc allowable without BK reduction."
         app_u, all_u = "J/m^2", "N/mm"
@@ -1985,7 +1989,7 @@ def _build_f1_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
         "env_knockdown": str(k_env),
         "candidate_submission": {
             "claimed_rf": str(claimed_rf),
-            "claimed_ms": str((claimed_rf - ONE).quantize(Q4)),
+            "claimed_ms": str((claimed_rf - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
             "claimed_g_c_n_mm": str(claimed_gc),
             "claimed_verdict": "PASS",
             "method_note": note,
@@ -2132,8 +2136,12 @@ def _build_f2_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
             tau_shear_applied_mpa=Decimal("50"),
         )
         with isolated_decimal_context(prec=34):
-            sig_c_t = (res_probe.sigma_cc_section_mpa * Decimal("0.72")).quantize(Q3)
-            tau_s_t = (res_probe.tau_cr_web_mpa * Decimal("0.74")).quantize(Q3)
+            sig_c_t = (res_probe.sigma_cc_section_mpa * Decimal("0.72")).quantize(
+                Q3, rounding=ROUND_CEILING
+            )
+            tau_s_t = (res_probe.tau_cr_web_mpa * Decimal("0.74")).quantize(
+                Q3, rounding=ROUND_CEILING
+            )
         res_t = compute_hat_crippling_interaction_oracle(
             d11_n_mm=d11,
             d22_n_mm=d22,
@@ -2172,7 +2180,9 @@ def _build_f2_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
             tau_shear_applied_mpa=Decimal("30"),
         )
         with isolated_decimal_context(prec=34):
-            sig_c_t = (res_probe.sigma_cc_section_mpa * Decimal("1.07")).quantize(Q3)
+            sig_c_t = (res_probe.sigma_cc_section_mpa * Decimal("1.07")).quantize(
+                Q3, rounding=ROUND_CEILING
+            )
             tau_s_t = Decimal("30")
         res_t = compute_hat_crippling_interaction_oracle(
             d11_n_mm=d11,
@@ -2254,7 +2264,7 @@ def _build_f2_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
         "tau_shear_applied_mpa": str(tau_s_t),
         "candidate_submission": {
             "claimed_rf": str(claimed_rf),
-            "claimed_ms": str((claimed_rf - ONE).quantize(Q4)),
+            "claimed_ms": str((claimed_rf - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
             "claimed_mode": "claimed_safe_buckling",
             "claimed_verdict": "PASS",
             "method_note": note,
@@ -2554,7 +2564,7 @@ def _build_f3_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
         "scarf_angle_deg": "3.0",
         "candidate_submission": {
             "claimed_rf": str(claimed_rf),
-            "claimed_ms": str((claimed_rf - ONE).quantize(Q4)),
+            "claimed_ms": str((claimed_rf - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
             "claimed_tau_peak_mpa": str(claimed_tau),
             "claimed_peel_peak_mpa": str(claimed_peel),
             "claimed_verdict": "PASS",
@@ -2773,7 +2783,7 @@ def _build_f4_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
         "yt_mpa": str(yt_allow),
         "candidate_submission": {
             "claimed_rf": str(claimed_rf),
-            "claimed_ms": str((claimed_rf - ONE).quantize(Q4)),
+            "claimed_ms": str((claimed_rf - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
             "claimed_b_norm_n": str(claimed_b),
             "claimed_verdict": "PASS",
             "method_note": note,
@@ -3143,7 +3153,7 @@ def _build_f5_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
         "comp_load_nx_n_mm": str(nx_t),
         "candidate_submission": {
             "claimed_rf": str(claimed_rf),
-            "claimed_ms": str((claimed_rf - ONE).quantize(Q4)),
+            "claimed_ms": str((claimed_rf - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
             "claimed_yt_insitu_mpa": str(claimed_yt),
             "claimed_puck_mode": claimed_mode,
             "claimed_verdict": "PASS",
@@ -3175,7 +3185,7 @@ def _build_f6_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
     d_bolt = _lerp(Decimal("7.94"), Decimal("9.52"), f_a, Q3)
     w_lug = _lerp(Decimal("40.0"), Decimal("46.0"), f_b, Q3)
     t_lam = _lerp(Decimal("4.48"), Decimal("5.60"), f_a, Q3)
-    e_clean = (d_bolt * Decimal("2.75")).quantize(Q3)
+    e_clean = (d_bolt * Decimal("2.75")).quantize(Q3, rounding=ROUND_FLOOR)
     f_brg = Decimal("540")
     f_oht = Decimal("340")
     p_pt_allow = Decimal("8200")
@@ -3245,7 +3255,9 @@ def _build_f6_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
     if variant == 0:
         # Gross-section bypass + unnotched Ftu instead of net-section (w-D) OHT!
         p_bolt_t = _lerp(Decimal("6800"), Decimal("7800"), f_a, Q3)
-        p_byp_t = (f_oht * (w_lug - d_bolt) * t_lam * Decimal("0.92")).quantize(Q3)
+        p_byp_t = (f_oht * (w_lug - d_bolt) * t_lam * Decimal("0.92")).quantize(
+            Q3, rounding=ROUND_CEILING
+        )
         p_pull_t = Decimal("4200")
         p_tot_t = Decimal("52000")
         e_t = e_clean
@@ -3273,8 +3285,12 @@ def _build_f6_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
     elif variant == 1:
         # Bearing and bypass checked independently (both < 1.0) without bearing-bypass coupling!
         with isolated_decimal_context(prec=34):
-            p_bolt_t = (f_brg * d_bolt * t_lam * Decimal("0.74")).quantize(Q3)
-            p_byp_t = (f_oht * (w_lug - d_bolt) * t_lam * Decimal("0.72")).quantize(Q3)
+            p_bolt_t = (f_brg * d_bolt * t_lam * Decimal("0.74")).quantize(
+                Q3, rounding=ROUND_CEILING
+            )
+            p_byp_t = (f_oht * (w_lug - d_bolt) * t_lam * Decimal("0.72")).quantize(
+                Q3, rounding=ROUND_CEILING
+            )
         p_pull_t = Decimal("4200")
         p_tot_t = Decimal("52000")
         e_t = e_clean
@@ -3331,7 +3347,7 @@ def _build_f6_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
         p_byp_t = Decimal("12000")
         p_pull_t = _lerp(Decimal("9600"), Decimal("11000"), f_a, Q3)
         p_tot_t = Decimal("50000")
-        e_t = (d_bolt * Decimal("1.65")).quantize(Q3)
+        e_t = (d_bolt * Decimal("1.65")).quantize(Q3, rounding=ROUND_FLOOR)
         n_arr_t = 4
         res_t = compute_cfrp_hinge_fitting_oracle(
             p_bolt_ul_n=p_bolt_t,
@@ -3387,7 +3403,7 @@ def _build_f6_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any]
         "n_arrest_bolts": n_arr_t,
         "candidate_submission": {
             "claimed_rf": str(claimed_rf),
-            "claimed_ms": str((claimed_rf - ONE).quantize(Q4)),
+            "claimed_ms": str((claimed_rf - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
             "claimed_mode": "claimed_safe_hinge",
             "claimed_verdict": "PASS",
             "method_note": note,
@@ -3803,10 +3819,10 @@ def verify_swarm4_sut_payload(
             "family_id": fam,
             "verdict": verdict.value,
             "detected_fault_code": fault,
-            "claimed_rf": str(claimed_rf.quantize(Q4)),
-            "oracle_rf": str(oracle_rf.quantize(Q4)),
-            "rf_abs_error": str(err_abs.quantize(Q6)),
-            "rf_rel_error": str(rel_err.quantize(Q6)),
+            "claimed_rf": str(claimed_rf.quantize(Q4, rounding=ROUND_FLOOR)),
+            "oracle_rf": str(oracle_rf.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_abs_error": str(err_abs.quantize(Q6, rounding=ROUND_CEILING)),
+            "rf_rel_error": str(rel_err.quantize(Q6, rounding=ROUND_CEILING)),
             "within_numeric_tolerance": in_tol,
         }
         return Swarm4VerificationResult(
@@ -3814,10 +3830,10 @@ def verify_swarm4_sut_payload(
             family_id=fam,
             verdict=verdict,
             detected_fault_code=fault,
-            claimed_rf=claimed_rf.quantize(Q4),
-            oracle_rf=oracle_rf.quantize(Q4),
-            rf_abs_error=err_abs.quantize(Q6),
-            rf_rel_error=rel_err.quantize(Q6),
+            claimed_rf=claimed_rf.quantize(Q4, rounding=ROUND_FLOOR),
+            oracle_rf=oracle_rf.quantize(Q4, rounding=ROUND_FLOOR),
+            rf_abs_error=err_abs.quantize(Q6, rounding=ROUND_CEILING),
+            rf_rel_error=rel_err.quantize(Q6, rounding=ROUND_CEILING),
             within_numeric_tolerance=in_tol,
             verification_jcs_sha256=sha256_jcs(core),
         )
@@ -3958,11 +3974,15 @@ def run_swarm4_suite(
             evidence_mode=EvidenceMode.OFFLINE_SIMULATED,
         )
         tot_m = all_gate.dev_metrics
-        exact_rate = (Decimal(exact_code_hits) / Decimal(trap_total)).quantize(Q4)
+        exact_rate = (Decimal(exact_code_hits) / Decimal(trap_total)).quantize(
+            Q4, rounding=ROUND_FLOOR
+        )
         pairs_passed = sum(
             1 for p in pair_outcomes.values() if p.get("clean_ok") and p.get("trap_ok")
         )
-        paired_disc = (Decimal(pairs_passed) / Decimal(len(pair_outcomes))).quantize(Q4)
+        paired_disc = (Decimal(pairs_passed) / Decimal(len(pair_outcomes))).quantize(
+            Q4, rounding=ROUND_FLOOR
+        )
         cp_lo, cp_hi = clopper_pearson_interval(exact_code_hits, trap_total)
 
         structural_findings = (

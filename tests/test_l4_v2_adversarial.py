@@ -194,12 +194,12 @@ def test_f04_industrial_unit_conversions_and_all_6_iso_80000_koq() -> None:
     assert convert_industrial_unit(Decimal("32.5"), "ksi*sqrt(in)", "MPa*sqrt(m)") == Decimal(
         "35.7124"
     )
-    # 250 lbf*s = 1112.0554 N*s
-    assert convert_industrial_unit(Decimal("250.0"), "lbf*s", "N*s") == Decimal("1112.0554")
+    # 250 lbf*s = 1112.055403815125 N*s -> conservative ROUND_CEILING = 1112.0555 N*s
+    assert convert_industrial_unit(Decimal("250.0"), "lbf*s", "N*s") == Decimal("1112.0555")
     # 12.5 slug = 182.4238 kg
     assert convert_industrial_unit(Decimal("12.5"), "slug", "kg") == Decimal("182.4238")
-    # 180 lb*ft = 244.0472 N*m
-    assert convert_industrial_unit(Decimal("180.0"), "lb*ft", "N*m") == Decimal("244.0472")
+    # 180 lb*ft = 244.047230699652072 N*m -> conservative ROUND_CEILING = 244.0473 N*m
+    assert convert_industrial_unit(Decimal("180.0"), "lb*ft", "N*m") == Decimal("244.0473")
 
     # Reject float inputs strictly
     with pytest.raises(TypeError, match="float"):

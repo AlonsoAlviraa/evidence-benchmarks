@@ -152,19 +152,29 @@ def generate_b1_dataset(per_category: int = 35) -> list[dict[str, Any]]:
             # Metamorphic OOD: express forces in lbf and area in in^2 (exact NIST SP 811)
             inputs = {
                 "shear_force_lbf": str(
-                    convert_quantity(shear_n, "N", "lbf").quantize(Decimal("0.001"))
+                    convert_quantity(shear_n, "N", "lbf").quantize(
+                        Decimal("0.001"), rounding=ROUND_CEILING
+                    )
                 ),
                 "tensile_force_lbf": str(
-                    convert_quantity(tensile_n, "N", "lbf").quantize(Decimal("0.001"))
+                    convert_quantity(tensile_n, "N", "lbf").quantize(
+                        Decimal("0.001"), rounding=ROUND_CEILING
+                    )
                 ),
                 "area_in2": str(
-                    convert_quantity(area_mm2, "mm^2", "in^2").quantize(Decimal("0.000001"))
+                    convert_quantity(area_mm2, "mm^2", "in^2").quantize(
+                        Decimal("0.000001"), rounding=ROUND_FLOOR
+                    )
                 ),
                 "shear_allowable_ksi": str(
-                    convert_quantity(f_su, "MPa", "ksi").quantize(Decimal("0.001"))
+                    convert_quantity(f_su, "MPa", "ksi").quantize(
+                        Decimal("0.001"), rounding=ROUND_FLOOR
+                    )
                 ),
                 "tensile_allowable_ksi": str(
-                    convert_quantity(f_tu, "MPa", "ksi").quantize(Decimal("0.001"))
+                    convert_quantity(f_tu, "MPa", "ksi").quantize(
+                        Decimal("0.001"), rounding=ROUND_FLOOR
+                    )
                 ),
                 "unit_system": "IMPERIAL_lbf_in_ksi",
             }
@@ -286,7 +296,9 @@ def generate_b1_dataset(per_category: int = 35) -> list[dict[str, Any]]:
     for i in range(per_category):
         split = "dev" if i % 2 == 0 else "ood"
         limit_load_n = Decimal(28000 + i * 350)
-        ultimate_load_n = (limit_load_n * Decimal("1.5")).quantize(Decimal("0.001"))
+        ultimate_load_n = (limit_load_n * Decimal("1.5")).quantize(
+            Decimal("0.001"), rounding=ROUND_CEILING
+        )
         area_mm2 = Decimal("100.0")
         f_tu = Decimal("400.0")
         ref_ult = independent_bolt_interaction(Decimal("0"), ultimate_load_n, area_mm2, f_tu, f_tu)

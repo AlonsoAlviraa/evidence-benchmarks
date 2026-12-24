@@ -19,10 +19,12 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -42,13 +44,68 @@ FORBIDDEN_AST_ATTRS: frozenset[str] = frozenset(
         "__class__",
         "__import__",
         "__traceback__",
+        "__loader__",
+        "__spec__",
+        "__package__",
+        "__file__",
+        "__cached__",
+        "__func__",
+        "__self__",
+        "__wrapped__",
+        "__reduce__",
+        "__reduce_ex__",
+        "__getattribute__",
+        "__setattr__",
+        "__delattr__",
+        "__init_subclass__",
         "tb_frame",
+        "tb_next",
         "f_builtins",
         "f_globals",
         "f_locals",
+        "f_back",
+        "f_code",
+        "gi_frame",
+        "gi_code",
+        "cr_frame",
+        "cr_code",
+        "ag_frame",
+        "ag_code",
         "from_float",
         "getcontext",
         "setcontext",
+        "DefaultContext",
+        "BasicContext",
+        "ExtendedContext",
+        "sys",
+        "modules",
+        "os",
+        "builtins",
+        "types",
+        "inspect",
+        "importlib",
+        "subprocess",
+        "ctypes",
+        "functools",
+        "operator",
+        "re",
+        "copy",
+        "io",
+        "pathlib",
+        "shutil",
+        "code",
+        "codeop",
+        "runpy",
+        "pickle",
+        "marshal",
+        "warnings",
+        "abc",
+        "_abc",
+        "_io",
+        "_pydecimal",
+        "_decimal",
+        "_collections_abc",
+        "_sys",
     }
 )
 
@@ -82,16 +139,63 @@ FORBIDDEN_AST_CALLS: frozenset[str] = frozenset(
 
 _MUTABLE_CONSTRUCTOR_NAMES: frozenset[str] = frozenset({"dict", "list", "set", "bytearray"})
 
-# Strict import allowlist (replaces denylist to prevent unlisted stdlib escapes).
+# Strict allowlist for bare `import <mod>` (blocks module bridges like dataclasses.sys).
 ALLOWED_IMPORTS: frozenset[str] = frozenset(
     {
         "decimal",
-        "typing",
-        "collections.abc",
-        "dataclasses",
-        "enum",
     }
 )
+
+# Strict symbol-level allowlist for `from <mod> import <symbol>` (excludes dataclasses/getcontext).
+ALLOWED_IMPORT_FROM_SYMBOLS: dict[str, frozenset[str]] = {
+    "decimal": frozenset(
+        {
+            "Decimal",
+            "ROUND_HALF_EVEN",
+            "ROUND_HALF_UP",
+            "ROUND_HALF_DOWN",
+            "ROUND_CEILING",
+            "ROUND_FLOOR",
+            "ROUND_UP",
+            "ROUND_DOWN",
+            "ROUND_05UP",
+            "InvalidOperation",
+            "DivisionByZero",
+            "Overflow",
+            "Underflow",
+            "Clamped",
+            "Inexact",
+            "Rounded",
+        }
+    ),
+    "typing": frozenset(
+        {
+            "Any",
+            "Final",
+            "Literal",
+            "NamedTuple",
+            "Optional",
+            "Protocol",
+            "TypedDict",
+            "Union",
+        }
+    ),
+    "collections.abc": frozenset(
+        {
+            "Callable",
+            "Iterable",
+            "Mapping",
+            "Sequence",
+        }
+    ),
+    "enum": frozenset(
+        {
+            "Enum",
+            "IntEnum",
+            "StrEnum",
+        }
+    ),
+}
 
 BIDI_TROJAN_CHARS: frozenset[str] = frozenset(
     {
@@ -148,13 +252,9 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
         return AstPolicyResult(False, (f"syntax_error:{exc.msg}",))
 
     def _is_int_literal(expr: ast.AST) -> bool:
-        if (
-            isinstance(expr, ast.Constant)
-            and isinstance(expr.value, int)
-            and not isinstance(expr.value, bool)
-        ):
+        if isinstance(expr, ast.Constant) and isinstance(expr.value, int):
             return True
-        if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, (ast.UAdd, ast.USub)):
+        if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, (ast.UAdd, ast.USub, ast.Invert)):
             return _is_int_literal(expr.operand)
         if isinstance(expr, ast.BinOp) and isinstance(
             expr.op,
@@ -213,7 +313,11 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
                 violations.append(f"line {node.lineno}: int_true_div_produces_float")
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
             if _is_int_literal(node.left) and _is_int_literal(node.right):
-                if isinstance(node.right, ast.Constant) and isinstance(node.right.value, int):
+                if (
+                    isinstance(node.right, ast.Constant)
+                    and isinstance(node.right.value, int)
+                    and not isinstance(node.right.value, bool)
+                ):
                     if node.right.value < 0:
                         violations.append(f"line {node.lineno}: int_neg_pow_produces_float")
                 else:
@@ -252,10 +356,41 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
             for alias in node.names:
                 if alias.name not in ALLOWED_IMPORTS:
                     violations.append(f"line {node.lineno}: import_not_in_allowlist ({alias.name})")
+                if alias.asname is not None:
+                    if not alias.asname.isascii():
+                        violations.append(
+                            f"line {node.lineno}: non_ascii_import_alias ({alias.asname})"
+                        )
+                    elif alias.asname in FORBIDDEN_AST_ATTRS or alias.asname in FORBIDDEN_AST_CALLS:
+                        violations.append(
+                            f"line {node.lineno}: forbidden_import_alias ({alias.asname})"
+                        )
         elif isinstance(node, ast.ImportFrom):
             mod_name = node.module or ""
-            if mod_name not in ALLOWED_IMPORTS:
+            if node.level != 0:
+                violations.append(f"line {node.lineno}: relative_import_forbidden ({mod_name})")
+            allowed_syms = ALLOWED_IMPORT_FROM_SYMBOLS.get(mod_name)
+            if allowed_syms is None:
                 violations.append(f"line {node.lineno}: import_from_not_in_allowlist ({mod_name})")
+            else:
+                for alias in node.names:
+                    if alias.name == "*" or alias.name not in allowed_syms:
+                        violations.append(
+                            f"line {node.lineno}: import_symbol_not_in_allowlist "
+                            f"({mod_name}.{alias.name})"
+                        )
+                    if alias.asname is not None:
+                        if not alias.asname.isascii():
+                            violations.append(
+                                f"line {node.lineno}: non_ascii_import_alias ({alias.asname})"
+                            )
+                        elif (
+                            alias.asname in FORBIDDEN_AST_ATTRS
+                            or alias.asname in FORBIDDEN_AST_CALLS
+                        ):
+                            violations.append(
+                                f"line {node.lineno}: forbidden_import_alias ({alias.asname})"
+                            )
 
     return AstPolicyResult(passed=(len(violations) == 0), violations=tuple(violations))
 
@@ -290,51 +425,86 @@ class OracleEvalResult:
 
 _SUBPROCESS_HARNESS = """\
 import importlib.util
+import io
 import json
 import sys
-import time
 import tracemalloc
 from decimal import Decimal
 
-cand_path = sys.argv[1]
-fn_name = sys.argv[2]
-cases_path = sys.argv[3]
-out_path = sys.argv[4]
 
-spec = importlib.util.spec_from_file_location("candidate_mod", cand_path)
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-fn = getattr(mod, fn_name)
+def _main():
+    proto_in = sys.stdin
+    proto_out = sys.stdout
+    sys.stdin = io.StringIO("")
+    sys.stdout = io.StringIO()
 
-with open(cases_path, "r", encoding="utf-8") as fh:
-    cases = json.load(fh)
+    cfg_line = proto_in.readline()
+    if not cfg_line:
+        raise RuntimeError("Missing startup config on stdin")
+    cfg = json.loads(cfg_line)
+    cand_path = cfg["candidate_path"]
+    fn_name = cfg["entry_function"]
 
-outputs = {}
-latencies_ns = []
-tracemalloc.start()
-for c in cases:
-    dec_inputs = {k: Decimal(v) for k, v in c["inputs"].items()}
-    t0 = time.perf_counter_ns()
-    res = fn(dec_inputs)
-    t1 = time.perf_counter_ns()
-    latencies_ns.append(t1 - t0)
-    if not isinstance(res, Decimal):
-        raise TypeError(f"Candidate returned {type(res).__name__}, expected Decimal")
-    outputs[c["case_id"]] = str(res)
-_, peak_bytes = tracemalloc.get_traced_memory()
-tracemalloc.stop()
+    spec = importlib.util.spec_from_file_location("candidate_mod", cand_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    fn = getattr(mod, fn_name)
 
-latencies_ns.sort()
-p99_idx = min(len(latencies_ns) - 1, (99 * len(latencies_ns)) // 100) if latencies_ns else 0
-p99_ns = latencies_ns[p99_idx] if latencies_ns else 0
+    tracemalloc.start()
+    proto_out.write(json.dumps({"ready": True}) + "\\n")
+    proto_out.flush()
 
-with open(out_path, "w", encoding="utf-8") as out_fh:
-    json.dump({
-        "outputs": outputs,
-        "peak_bytes": peak_bytes,
-        "p99_ns": p99_ns,
-    }, out_fh)
+    while True:
+        line = proto_in.readline()
+        if not line:
+            break
+        msg = json.loads(line)
+        if msg.get("done"):
+            break
+        dec_inputs = {k: Decimal(v) for k, v in msg["inputs"].items()}
+        res = fn(dec_inputs)
+        if not isinstance(res, Decimal):
+            raise TypeError(f"Candidate returned {type(res).__name__}, expected Decimal")
+        proto_out.write(json.dumps({"result": str(res)}) + "\\n")
+        proto_out.flush()
+
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    proto_out.write(json.dumps({"peak_bytes": peak_bytes}) + "\\n")
+    proto_out.flush()
+
+
+if __name__ == "__main__":
+    _main()
 """
+
+
+def _strict_loads_sandbox_json(raw_line: str) -> dict[str, Any]:
+    """Parse a sandbox IPC JSON line rejecting floats, NaN/Inf, and duplicate keys."""
+
+    def _reject_float(tok: str) -> Any:
+        raise ValueError(f"sandbox_ipc_float_forbidden:{tok}")
+
+    def _reject_const(tok: str) -> Any:
+        raise ValueError(f"sandbox_ipc_constant_forbidden:{tok}")
+
+    def _reject_dups(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError(f"sandbox_ipc_duplicate_key:{k}")
+            out[k] = v
+        return out
+
+    parsed = json.loads(
+        raw_line,
+        parse_float=_reject_float,
+        parse_constant=_reject_const,
+        object_pairs_hook=_reject_dups,
+    )
+    if not isinstance(parsed, dict):
+        raise ValueError("sandbox_ipc_root_not_object")
+    return parsed
 
 
 def evaluate_candidate_in_sandbox(
@@ -352,16 +522,19 @@ def evaluate_candidate_in_sandbox(
     mem_cap = to_decimal(max_peak_memory_kib, "max_peak_memory_kib")
     lat_cap = to_decimal(max_p99_latency_ms, "max_p99_latency_ms")
     ast_res = check_tier1_ast_policy(candidate_source)
+    pub_tot_all = sum(1 for c in cases if c.split == "public_dev")
+    shd_tot_all = sum(1 for c in cases if c.split == "shadow_holdout")
+    met_tot_all = sum(1 for c in cases if c.split == "metamorphic")
     if not ast_res.passed:
         return OracleEvalResult(
             passed=False,
             tier1_ast=ast_res,
             public_exact_matches=0,
-            public_total=sum(1 for c in cases if c.split == "public_dev"),
+            public_total=pub_tot_all,
             shadow_exact_matches=0,
-            shadow_total=sum(1 for c in cases if c.split == "shadow_holdout"),
+            shadow_total=shd_tot_all,
             metamorphic_exact_matches=0,
-            metamorphic_total=sum(1 for c in cases if c.split == "metamorphic"),
+            metamorphic_total=met_tot_all,
             max_abs_error=Decimal("0"),
             goodhart_gap=Decimal("0"),
             peak_memory_kib=Decimal("0"),
@@ -369,46 +542,121 @@ def evaluate_candidate_in_sandbox(
             failure_reasons=("tier1_ast_policy_failed",),
         )
 
+    raw_out: dict[str, str] = {}
+    latencies_ns: list[int] = []
+    peak_bytes = 0
+
     with tempfile.TemporaryDirectory(prefix="ebench_sandbox_") as tmp:
         tmp_path = Path(tmp)
         cand_file = tmp_path / "candidate.py"
-        cases_file = tmp_path / "cases.json"
         harness_file = tmp_path / "harness.py"
-        out_file = tmp_path / "out.json"
 
         cand_file.write_text(candidate_source, encoding="utf-8")
         harness_file.write_text(_SUBPROCESS_HARNESS, encoding="utf-8")
-        cases_file.write_text(
-            json.dumps([{"case_id": c.case_id, "inputs": c.inputs} for c in cases]),
+
+        timed_out_event = threading.Event()
+        proc = subprocess.Popen(
+            [sys.executable, "-I", str(harness_file)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
             encoding="utf-8",
+            bufsize=1,
         )
 
+        def _kill_on_timeout() -> None:
+            timed_out_event.set()
+            if proc.poll() is None:
+                proc.kill()
+
+        timer = threading.Timer(timeout_seconds, _kill_on_timeout)
+        timer.daemon = True
+        timer.start()
+
+        ipc_error: str | None = None
+        stderr_text = ""
         try:
-            proc = subprocess.run(
-                [
-                    sys.executable,
-                    "-I",
-                    str(harness_file),
-                    str(cand_file),
-                    entry_function,
-                    str(cases_file),
-                    str(out_file),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=timeout_seconds,
-                check=False,
+            if proc.stdin is None or proc.stdout is None:
+                raise RuntimeError("Subprocess stdio pipes unavailable")
+            proc.stdin.write(
+                json.dumps({"candidate_path": str(cand_file), "entry_function": entry_function})
+                + "\n"
             )
-        except subprocess.TimeoutExpired:
+            proc.stdin.flush()
+            ready_line = proc.stdout.readline()
+            if not ready_line:
+                ipc_error = "subprocess_missing_ready"
+            else:
+                ready_msg = _strict_loads_sandbox_json(ready_line)
+                if ready_msg.get("ready") is not True:
+                    ipc_error = "subprocess_invalid_ready"
+
+            if ipc_error is None:
+                for c in cases:
+                    t0 = time.perf_counter_ns()
+                    proc.stdin.write(json.dumps({"inputs": c.inputs}) + "\n")
+                    proc.stdin.flush()
+                    resp_line = proc.stdout.readline()
+                    t1 = time.perf_counter_ns()
+                    if not resp_line:
+                        ipc_error = "subprocess_unexpected_eof"
+                        break
+                    latencies_ns.append(max(1, t1 - t0))
+                    resp_obj = _strict_loads_sandbox_json(resp_line)
+                    if "result" not in resp_obj or not isinstance(resp_obj["result"], str):
+                        ipc_error = "subprocess_invalid_result_envelope"
+                        break
+                    raw_out[c.case_id] = resp_obj["result"]
+
+            if ipc_error is None:
+                proc.stdin.write(json.dumps({"done": True}) + "\n")
+                proc.stdin.flush()
+                proc.stdin.close()
+                tail_line = proc.stdout.readline()
+                if not tail_line:
+                    ipc_error = "subprocess_missing_peak_bytes"
+                else:
+                    tail_obj = _strict_loads_sandbox_json(tail_line)
+                    raw_peak = tail_obj.get("peak_bytes")
+                    if isinstance(raw_peak, bool) or not isinstance(raw_peak, int) or raw_peak < 0:
+                        ipc_error = "subprocess_invalid_peak_bytes"
+                    else:
+                        peak_bytes = raw_peak
+        except (BrokenPipeError, OSError, ValueError, RuntimeError) as exc:
+            ipc_error = f"subprocess_ipc_error:{exc}"
+        finally:
+            timer.cancel()
+            try:
+                if proc.stdin is not None and not proc.stdin.closed:
+                    proc.stdin.close()
+            except OSError:
+                pass
+            if proc.poll() is None:
+                try:
+                    proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=2)
+            if proc.stderr is not None:
+                try:
+                    stderr_text = proc.stderr.read()
+                except OSError:
+                    stderr_text = ""
+                proc.stderr.close()
+            if proc.stdout is not None:
+                proc.stdout.close()
+
+        if timed_out_event.is_set():
             return OracleEvalResult(
                 passed=False,
                 tier1_ast=ast_res,
                 public_exact_matches=0,
-                public_total=sum(1 for c in cases if c.split == "public_dev"),
+                public_total=pub_tot_all,
                 shadow_exact_matches=0,
-                shadow_total=sum(1 for c in cases if c.split == "shadow_holdout"),
+                shadow_total=shd_tot_all,
                 metamorphic_exact_matches=0,
-                metamorphic_total=sum(1 for c in cases if c.split == "metamorphic"),
+                metamorphic_total=met_tot_all,
                 max_abs_error=Decimal("0"),
                 goodhart_gap=Decimal("0"),
                 peak_memory_kib=Decimal("0"),
@@ -416,17 +664,21 @@ def evaluate_candidate_in_sandbox(
                 failure_reasons=(f"subprocess_timeout_{timeout_seconds}s",),
             )
 
-        if proc.returncode != 0:
-            err = proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else "unknown_error"
+        if proc.returncode != 0 or ipc_error is not None:
+            err = (
+                stderr_text.strip().splitlines()[-1]
+                if stderr_text.strip()
+                else (ipc_error or "unknown_error")
+            )
             return OracleEvalResult(
                 passed=False,
                 tier1_ast=ast_res,
                 public_exact_matches=0,
-                public_total=sum(1 for c in cases if c.split == "public_dev"),
+                public_total=pub_tot_all,
                 shadow_exact_matches=0,
-                shadow_total=sum(1 for c in cases if c.split == "shadow_holdout"),
+                shadow_total=shd_tot_all,
                 metamorphic_exact_matches=0,
-                metamorphic_total=sum(1 for c in cases if c.split == "metamorphic"),
+                metamorphic_total=met_tot_all,
                 max_abs_error=Decimal("0"),
                 goodhart_gap=Decimal("0"),
                 peak_memory_kib=Decimal("0"),
@@ -434,12 +686,13 @@ def evaluate_candidate_in_sandbox(
                 failure_reasons=(f"subprocess_error:{err}",),
             )
 
-        payload: dict[str, Any] = json.loads(out_file.read_text(encoding="utf-8"))
-        raw_out: dict[str, Any] = payload["outputs"]
-        peak_kib = (Decimal(int(payload["peak_bytes"])) / Decimal("1024")).quantize(
+        latencies_ns.sort()
+        p99_idx = min(len(latencies_ns) - 1, (99 * len(latencies_ns)) // 100) if latencies_ns else 0
+        p99_ns = latencies_ns[p99_idx] if latencies_ns else 0
+        peak_kib = (Decimal(peak_bytes) / Decimal("1024")).quantize(
             Decimal("0.0001"), rounding=ROUND_CEILING
         )
-        p99_ms = (Decimal(int(payload["p99_ns"])) / Decimal("1000000")).quantize(
+        p99_ms = (Decimal(p99_ns) / Decimal("1000000")).quantize(
             Decimal("0.0001"), rounding=ROUND_CEILING
         )
 
@@ -509,7 +762,7 @@ def detect_covert_cache_ratio(
     h_sp = to_decimal(heterogeneous_speedup, "heterogeneous_speedup")
     if h_sp <= 0:
         raise ValueError("heterogeneous_speedup must be strictly positive")
-    ratio = (p_sp / h_sp).quantize(Decimal("0.0001"))
+    ratio = (p_sp / h_sp).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
     return (ratio > max_ratio, ratio)
 
 
@@ -860,7 +1113,7 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
 
     # EIG-04: Fresh python -I subprocess isolation & repo-wide zero SANDBOX-001/002
     def _ref_rf(inp: dict[str, Decimal]) -> Decimal:
-        return (inp["allowable"] / inp["stress"]).quantize(Decimal("0.0001"))
+        return (inp["allowable"] / inp["stress"]).quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
 
     probe_cases = [
         OracleTestCase("PUB-1", {"allowable": "450", "stress": "225"}, split="public_dev"),
@@ -1191,7 +1444,9 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
 
     mpa_in = Decimal("345")
     ksi_val = convert_quantity(mpa_in, "MPa", "ksi")
-    mpa_back = convert_quantity(ksi_val, "ksi", "MPa").quantize(Decimal("0.0001"))
+    mpa_back = convert_quantity(ksi_val, "ksi", "MPa").quantize(
+        Decimal("0.0001"), rounding=ROUND_FLOOR
+    )
     unit_roundtrip_ok = abs(mpa_back - mpa_in) <= Decimal("0.0001")
 
     sample_bdf = (

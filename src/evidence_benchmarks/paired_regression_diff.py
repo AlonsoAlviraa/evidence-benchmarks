@@ -26,9 +26,10 @@ import argparse
 import json
 import math
 import sys
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -82,12 +83,12 @@ Q6 = Decimal("0.000001")
 HUNDRED = Decimal("100")
 
 
-def _q4(val: Decimal) -> Decimal:
-    return val.quantize(Q4)
+def _q4(val: Decimal, rounding: str = ROUND_FLOOR) -> Decimal:
+    return val.quantize(Q4, rounding=rounding)
 
 
-def _q6(val: Decimal) -> Decimal:
-    return val.quantize(Q6)
+def _q6(val: Decimal, rounding: str = ROUND_CEILING) -> Decimal:
+    return val.quantize(Q6, rounding=rounding)
 
 
 def _exact_mcnemar_one_sided_regression_p(b_reg: int, c_rec: int) -> Decimal:
@@ -112,12 +113,39 @@ def _canonical_axis_family_index() -> dict[str, tuple[str, str]]:
 
 
 def load_campaign_json_no_floats(path: Path) -> dict[str, Any]:
-    """Load a campaign JSON file strictly rejecting IEEE-754 floats."""
+    """Load a campaign JSON file rejecting floats, NaN/Inf, -0, and duplicate/NFC-NFD keys."""
 
     def _reject_float(raw: str) -> Any:
         raise ValueError(f"Zero-float invariant violated in {path.name}: float literal {raw!r}")
 
-    parsed = json.loads(path.read_text(encoding="utf-8"), parse_float=_reject_float)
+    def _reject_constant(raw: str) -> Any:
+        raise ValueError(f"Non-standard JSON constant forbidden in {path.name}: {raw!r}")
+
+    def _reject_neg_zero_int(raw: str) -> int:
+        if raw.startswith("-0") and int(raw) == 0:
+            raise ValueError(f"Negative zero (-0) forbidden in {path.name}")
+        return int(raw)
+
+    def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        seen_nfc: set[str] = set()
+        for k, v in pairs:
+            k_nfc = unicodedata.normalize("NFC", k)
+            if k in out or k_nfc in seen_nfc:
+                raise ValueError(
+                    f"Duplicate or NFC/NFD-colliding JSON key forbidden in {path.name}: {k!r}"
+                )
+            out[k] = v
+            seen_nfc.add(k_nfc)
+        return out
+
+    parsed = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_float=_reject_float,
+        parse_constant=_reject_constant,
+        parse_int=_reject_neg_zero_int,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
     if not isinstance(parsed, dict):
         raise ValueError(f"Campaign JSON root in {path} must be an object")
     return parsed
@@ -766,7 +794,7 @@ def _build_candidate_operating_points(
 
         with isolated_decimal_context(prec=40):
             eur_100 = (
-                _q4((total_cost * HUNDRED) / Decimal(len(m_traces)))
+                _q4((total_cost * HUNDRED) / Decimal(len(m_traces)), rounding=ROUND_CEILING)
                 if m_traces
                 else Decimal("0.0000")
             )

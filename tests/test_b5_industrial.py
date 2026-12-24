@@ -84,9 +84,10 @@ def test_b5_met_04_exact_nasa_sp8007_decimal_vector() -> None:
     assert res["sigma_cr_knocked_mpa"] == Decimal("91.213")
     assert res["r_c"] == Decimal("1.042")
     assert res["r_s"] == Decimal("0.467")
-    assert res["combined_interaction_sum"] == Decimal("1.259")
-    assert res["reserve_factor"] == Decimal("0.820")
-    assert res["margin_of_safety"] == Decimal("-0.180")
+    assert res["combined_interaction_sum"] == Decimal("1.260")
+    # EXT-020: conservative ROUND_FLOOR on unrounded RF=0.819660... / MS=-0.180339...
+    assert res["reserve_factor"] == Decimal("0.819")
+    assert res["margin_of_safety"] == Decimal("-0.181")
 
 
 def test_b5_met_exact_oracles_mohr_lug_rainflow_paris_forman() -> None:
@@ -175,8 +176,10 @@ def test_b5_comp_exact_clt_tsai_wu_puck_volkersen_and_etw() -> None:
     assert tw["reserve_factor"] > Decimal("1")
 
     # 3. Puck IFF covers Modes A, B, and C
+    # EXT-014: (-45, 70) satisfies exact Puck & Schurmann Mode B boundary
+    # (|s2/t21| = 0.6429 <= R_tt^A / tau_21c = 0.8777), whereas (-60, 55) is Mode C.
     pa = independent_puck_iff_ply("25", "30", "60", "250", "90")
-    pb = independent_puck_iff_ply("-60", "55", "60", "250", "90")
+    pb = independent_puck_iff_ply("-45", "70", "60", "250", "90")
     pc = independent_puck_iff_ply("-180", "40", "60", "250", "90")
     assert pa["iff_mode"] == "puck_iff_a"
     assert pb["iff_mode"] == "puck_iff_b"

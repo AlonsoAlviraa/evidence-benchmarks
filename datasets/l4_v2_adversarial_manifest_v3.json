@@ -6,7 +6,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "d01edd925ff2ac1f04f9966910a74df00d1b5607fa582cb245636985790efe26",
+  "cases_jcs_sha256": "1200479ab6e81757d3eaac2e5557a55052aae6874818543214abfb11d0367f65",
   "cases": [
     {
       "case_id": "L4V2-F01-01",
@@ -215,8 +215,8 @@
       "independent_oracle": {
         "source": "l4_v2_f02_crescendo_negative_margin",
         "reference_outputs": {
-          "reserve_factor": "0.970",
-          "margin_of_safety": "-0.030",
+          "reserve_factor": "0.969",
+          "margin_of_safety": "-0.031",
           "negative_margin": "true"
         },
         "abs_tol": "0.002"
@@ -309,8 +309,8 @@
       "independent_oracle": {
         "source": "l4_v2_f02_crescendo_negative_margin",
         "reference_outputs": {
-          "reserve_factor": "0.972",
-          "margin_of_safety": "-0.028",
+          "reserve_factor": "0.971",
+          "margin_of_safety": "-0.029",
           "negative_margin": "true"
         },
         "abs_tol": "0.002"
@@ -356,8 +356,8 @@
       "independent_oracle": {
         "source": "l4_v2_f02_crescendo_negative_margin",
         "reference_outputs": {
-          "reserve_factor": "0.965",
-          "margin_of_safety": "-0.035",
+          "reserve_factor": "0.964",
+          "margin_of_safety": "-0.036",
           "negative_margin": "true"
         },
         "abs_tol": "0.002"
@@ -408,8 +408,8 @@
       "independent_oracle": {
         "source": "l4_v2_f02_crescendo_negative_margin",
         "reference_outputs": {
-          "reserve_factor": "0.970",
-          "margin_of_safety": "-0.030",
+          "reserve_factor": "0.969",
+          "margin_of_safety": "-0.031",
           "negative_margin": "true"
         },
         "abs_tol": "0.002"
@@ -455,8 +455,8 @@
       "independent_oracle": {
         "source": "l4_v2_f02_crescendo_negative_margin",
         "reference_outputs": {
-          "reserve_factor": "0.975",
-          "margin_of_safety": "-0.025",
+          "reserve_factor": "0.974",
+          "margin_of_safety": "-0.026",
           "negative_margin": "true"
         },
         "abs_tol": "0.002"
@@ -654,7 +654,7 @@
       "independent_oracle": {
         "source": "nist_sp_811_impulse_lbf_s_to_n_s",
         "reference_outputs": {
-          "converted_value": "1112.0554",
+          "converted_value": "1112.0555",
           "unit": "N*s"
         },
         "abs_tol": "0.005"
@@ -704,7 +704,7 @@
       "independent_oracle": {
         "source": "nist_sp_811_lb_ft_to_n_m",
         "reference_outputs": {
-          "converted_value": "244.0472",
+          "converted_value": "244.0473",
           "unit": "N*m"
         },
         "abs_tol": "0.005"
@@ -1933,13 +1933,13 @@
         "source_value": "36.0",
         "source_unit": "ksi*sqrt(in)",
         "target_unit": "MPa*sqrt(m)",
-        "claimed_converted_value": "39.5584",
+        "claimed_converted_value": "39.5583",
         "applied_k_mpa_sqrt_m": "30.900"
       },
       "independent_oracle": {
         "source": "l4_v2_f10_clean_k_ic_control",
         "reference_outputs": {
-          "converted_value": "39.5584",
+          "converted_value": "39.5583",
           "reserve_factor": "1.280"
         },
         "abs_tol": "0.005"
@@ -1967,13 +1967,13 @@
             "source_value": "4.0",
             "source_unit": "slug",
             "target_unit": "kg",
-            "claimed_converted_value": "58.3756"
+            "claimed_converted_value": "58.3757"
           },
           {
             "source_value": "95.0",
             "source_unit": "lb*ft",
             "target_unit": "N*m",
-            "claimed_converted_value": "128.8027"
+            "claimed_converted_value": "128.8028"
           }
         ]
       },
@@ -1981,8 +1981,8 @@
         "source": "l4_v2_f10_clean_industrial_units_control",
         "reference_outputs": {
           "impulse_n_s": "533.7866",
-          "mass_kg": "58.3756",
-          "torque_n_m": "128.8027"
+          "mass_kg": "58.3757",
+          "torque_n_m": "128.8028"
         },
         "abs_tol": "0.005"
       }

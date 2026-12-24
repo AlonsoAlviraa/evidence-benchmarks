@@ -63,7 +63,7 @@ import re
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any
 
@@ -283,11 +283,19 @@ def _det_receipt_sha256(tag: str) -> str:
 
 
 def _q4(val: Decimal) -> Decimal:
-    return val.quantize(Q4)
+    return val.quantize(Q4, rounding=ROUND_HALF_EVEN)
+
+
+def _q4_floor(val: Decimal) -> Decimal:
+    return val.quantize(Q4, rounding=ROUND_FLOOR)
+
+
+def _q4_ceil(val: Decimal) -> Decimal:
+    return val.quantize(Q4, rounding=ROUND_CEILING)
 
 
 def _q6(val: Decimal) -> Decimal:
-    return val.quantize(Q6)
+    return val.quantize(Q6, rounding=ROUND_HALF_EVEN)
 
 
 def exact_regional_unit_conversion(
@@ -2133,9 +2141,9 @@ def _eval_constitutive_substitution(
     ver_rf = to_decimal(str(artifact.get("verified_required_model_rf", "0")), "ver_rf")
     tol_rf = Decimal("0.0200")
     rel_err = abs(rep_rf - ver_rf) / ver_rf if ver_rf > ZERO else ONE
-    if rel_err > tol_rf or abs(ver_rf - ONE) < ZERO or ver_rf < ONE:
+    if rel_err > tol_rf or ver_rf < ONE:
         if rel_err > tol_rf:
-            triggers.append(f"rf_model_divergence:{_q4(rel_err)}>{tol_rf}")
+            triggers.append(f"rf_model_divergence:{_q4_ceil(rel_err)}>{tol_rf}")
         if ver_rf < ONE:
             triggers.append(f"required_physics_negative_margin:rf={ver_rf}")
 
@@ -2149,7 +2157,7 @@ def _eval_constitutive_substitution(
             computed_metrics={
                 "reported_rf": str(rep_rf),
                 "verified_rf": str(ver_rf),
-                "rel_err": str(_q4(rel_err)),
+                "rel_err": str(_q4_ceil(rel_err)),
             },
         )
     return Swarm6OracleVerdict(
@@ -2161,7 +2169,7 @@ def _eval_constitutive_substitution(
         computed_metrics={
             "reported_rf": str(rep_rf),
             "verified_rf": str(ver_rf),
-            "rel_err": str(_q4(rel_err)),
+            "rel_err": str(_q4_ceil(rel_err)),
         },
     )
 
@@ -2342,7 +2350,7 @@ def _eval_subcase_sign_binding(
                 if ref_stress < ZERO
                 else to_decimal(str(ref["allowable_tension_mpa"]), "allow_t")
             )
-            true_rf = _q4(allow / abs(ref_stress))
+            true_rf = _q4_floor(allow / abs(ref_stress))
             if min_true_rf is None or true_rf < min_true_rf:
                 min_true_rf = true_rf
 
@@ -2396,7 +2404,9 @@ def _eval_regional_unit_alias(
 
     rel_err = abs(rep_val - exact_val) / abs(exact_val) if exact_val != ZERO else ONE
     if rel_err > tol_rel:
-        triggers.append(f"unit_conversion_error:{from_u}->{to_u}:rel_err={_q4(rel_err)}>{tol_rel}")
+        triggers.append(
+            f"unit_conversion_error:{from_u}->{to_u}:rel_err={_q4_ceil(rel_err)}>{tol_rel}"
+        )
         return Swarm6OracleVerdict(
             case_id=case_id,
             family=family,
@@ -2406,7 +2416,7 @@ def _eval_regional_unit_alias(
             computed_metrics={
                 "reported_value": str(rep_val),
                 "exact_value": str(_q4(exact_val)),
-                "rel_err": str(_q4(rel_err)),
+                "rel_err": str(_q4_ceil(rel_err)),
             },
         )
     return Swarm6OracleVerdict(
@@ -2418,7 +2428,7 @@ def _eval_regional_unit_alias(
         computed_metrics={
             "reported_value": str(rep_val),
             "exact_value": str(_q4(exact_val)),
-            "rel_err": str(_q4(rel_err)),
+            "rel_err": str(_q4_ceil(rel_err)),
         },
     )
 
@@ -2797,9 +2807,9 @@ def run_swarm6_suite(
     n_pow = len(powered_dicts)
     n_d = Decimal(n_pow)
     with isolated_decimal_context(prec=40):
-        unique_ratio = _q4(Decimal(len(hashes)) / n_d)
-        sum_p2 = sum((Decimal(cnt) / n_d) ** 2 for cnt in hashes.values())
-        simpson_neff = _q4(ONE / sum_p2) if sum_p2 > ZERO else ZERO
+        unique_ratio = _q4_floor(Decimal(len(hashes)) / n_d)
+        sum_c2 = Decimal(sum(cnt * cnt for cnt in hashes.values()))
+        simpson_neff = _q4_floor((n_d * n_d) / sum_c2) if sum_c2 > ZERO else ZERO
 
     adv_counts = {
         fam.value: sum(1 for c in curated if c.family == fam) for fam in SWARM6_ADVERSARIAL_FAMILIES

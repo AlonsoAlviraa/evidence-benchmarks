@@ -53,7 +53,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -162,10 +162,10 @@ def strict_decimal(value: Any, name: str = "value") -> Decimal:
     return d
 
 
-def _clean_zero(value: Decimal, quantum: Decimal) -> Decimal:
-    """Quantize value and normalize negative zero ``-0.0`` to canonical ``+0.0``."""
-    q = value.quantize(quantum)
-    return ZERO.quantize(quantum) if q == ZERO else q
+def _clean_zero(value: Decimal, quantum: Decimal, rounding: str = ROUND_FLOOR) -> Decimal:
+    """Quantize value with explicit directional rounding and normalize ``-0.0`` to ``+0.0``."""
+    q = value.quantize(quantum, rounding=rounding)
+    return ZERO.quantize(quantum, rounding=rounding) if q == ZERO else q
 
 
 def _dec_sin_rad_reduced(x: Decimal) -> Decimal:
@@ -651,11 +651,13 @@ def compute_larc04_progressive_damage(
             "eta_t": _clean_zero(res_is["eta_t"], Q4),
             "eta_l": _clean_zero(res_is["eta_l"], Q4),
             "governing_mode": gov_mode,
-            "governing_failure_index": _clean_zero(res_is["governing_failure_index"], Q4),
+            "governing_failure_index": _clean_zero(
+                res_is["governing_failure_index"], Q4, rounding=ROUND_CEILING
+            ),
             "reserve_factor": _clean_zero(gov_rf, Q4),
             "margin_of_safety": _clean_zero(gov_rf - ONE, Q4),
             "naive_ud_reserve_factor": _clean_zero(res_naive_ud["reserve_factor"], Q4),
-            "damage_variable_d": _clean_zero(damage_d, Q4),
+            "damage_variable_d": _clean_zero(damage_d, Q4, rounding=ROUND_CEILING),
             "damage_state": damage_state,
             "degraded_modulus_factor": _clean_zero(ONE - damage_d, Q4),
             "lc_max_no_snapback_mm": _clean_zero(min(lc_max, RF_CAP), Q4),
@@ -710,8 +712,8 @@ def detect_larc04_insitu_omission(
             "expected_sl_is_mpa": ref["sl_is_mpa"],
             "stated_yt_is_mpa": _clean_zero(stated_yt, Q3),
             "stated_sl_is_mpa": _clean_zero(stated_sl, Q3),
-            "yt_rel_err": _clean_zero(yt_err, Q4),
-            "sl_rel_err": _clean_zero(sl_err, Q4),
+            "yt_rel_err": _clean_zero(yt_err, Q4, rounding=ROUND_CEILING),
+            "sl_rel_err": _clean_zero(sl_err, Q4, rounding=ROUND_CEILING),
             "omission_detected": omitted,
             "error_code": COMP_V2_ERROR_INSITU_IGNORED if omitted else None,
         }
@@ -781,12 +783,12 @@ def compute_dcb_mode1_toughness(
 
         out: dict[str, Any] = {
             "method": m,
-            "g_i_n_mm": _clean_zero(g_i, Q6),
-            "g_i_j_m2": _clean_zero(g_i * THOUSAND, Q3),
+            "g_i_n_mm": _clean_zero(g_i, Q6, rounding=ROUND_CEILING),
+            "g_i_j_m2": _clean_zero(g_i * THOUSAND, Q3, rounding=ROUND_CEILING),
             "g_ic_allow_n_mm": _clean_zero(g_ic, Q6),
             "g_ic_allow_j_m2": _clean_zero(g_ic * THOUSAND, Q3),
             "compliance_mm_per_n": _clean_zero(compliance, Q6),
-            "energy_ratio": _clean_zero(energy_ratio, Q4),
+            "energy_ratio": _clean_zero(energy_ratio, Q4, rounding=ROUND_CEILING),
             "load_reserve_factor": _clean_zero(rf_load, Q4),
             "load_margin_of_safety": _clean_zero(rf_load - ONE, Q4),
         }
@@ -798,7 +800,7 @@ def compute_dcb_mode1_toughness(
             c_beam = (EIGHT * (a**3)) / (e1f * b * (h**3))
             g_beam = (TWELVE * p * p * a * a) / (e1f * b * b * (h**3))
             out["analytical_sbt_compliance_mm_per_n"] = _clean_zero(c_beam, Q6)
-            out["analytical_sbt_g_i_n_mm"] = _clean_zero(g_beam, Q6)
+            out["analytical_sbt_g_i_n_mm"] = _clean_zero(g_beam, Q6, rounding=ROUND_CEILING)
         return out
 
 
@@ -856,12 +858,12 @@ def compute_enf_mode2_toughness(
 
         out: dict[str, Any] = {
             "method": m,
-            "g_ii_n_mm": _clean_zero(g_ii, Q6),
-            "g_ii_j_m2": _clean_zero(g_ii * THOUSAND, Q3),
+            "g_ii_n_mm": _clean_zero(g_ii, Q6, rounding=ROUND_CEILING),
+            "g_ii_j_m2": _clean_zero(g_ii * THOUSAND, Q3, rounding=ROUND_CEILING),
             "g_iic_allow_n_mm": _clean_zero(g_iic, Q6),
             "g_iic_allow_j_m2": _clean_zero(g_iic * THOUSAND, Q3),
             "compliance_mm_per_n": _clean_zero(compliance, Q6),
-            "energy_ratio": _clean_zero(energy_ratio, Q4),
+            "energy_ratio": _clean_zero(energy_ratio, Q4, rounding=ROUND_CEILING),
             "load_reserve_factor": _clean_zero(rf_load, Q4),
             "load_margin_of_safety": _clean_zero(rf_load - ONE, Q4),
         }
@@ -873,7 +875,7 @@ def compute_enf_mode2_toughness(
             c_beam = (TWO * (half_l**3) + THREE * (a**3)) / (EIGHT * e1f * b * (h**3))
             g_beam = (NINE * a * a * p * p) / (SIXTEEN * e1f * b * b * (h**3))
             out["analytical_cbt_compliance_mm_per_n"] = _clean_zero(c_beam, Q6)
-            out["analytical_cbt_g_ii_n_mm"] = _clean_zero(g_beam, Q6)
+            out["analytical_cbt_g_ii_n_mm"] = _clean_zero(g_beam, Q6, rounding=ROUND_CEILING)
         return out
 
 
@@ -926,17 +928,17 @@ def compute_bk_mixed_mode_interaction(
             rf_load = min((g_c_bk / g_total).sqrt(), RF_CAP)
 
         out: dict[str, Any] = {
-            "g_i_n_mm": _clean_zero(g_i, Q6),
-            "g_ii_n_mm": _clean_zero(g_ii, Q6),
-            "g_iii_n_mm": _clean_zero(g_iii, Q6),
-            "g_total_n_mm": _clean_zero(g_total, Q6),
+            "g_i_n_mm": _clean_zero(g_i, Q6, rounding=ROUND_CEILING),
+            "g_ii_n_mm": _clean_zero(g_ii, Q6, rounding=ROUND_CEILING),
+            "g_iii_n_mm": _clean_zero(g_iii, Q6, rounding=ROUND_CEILING),
+            "g_total_n_mm": _clean_zero(g_total, Q6, rounding=ROUND_CEILING),
             "mode_mixity_b": _clean_zero(b_ratio, Q4),
             "eta_bk": _clean_zero(eta, Q4),
             "g_ic_n_mm": _clean_zero(g_ic, Q6),
             "g_iic_n_mm": _clean_zero(g_iic, Q6),
             "g_c_bk_n_mm": _clean_zero(g_c_bk, Q6),
             "g_c_bk_j_m2": _clean_zero(g_c_bk * THOUSAND, Q3),
-            "bk_delamination_index": _clean_zero(fi_bk, Q4),
+            "bk_delamination_index": _clean_zero(fi_bk, Q4, rounding=ROUND_CEILING),
             "load_reserve_factor": _clean_zero(rf_load, Q4),
             "load_margin_of_safety": _clean_zero(rf_load - ONE, Q4),
             "propagates": fi_bk >= ONE,
@@ -990,7 +992,7 @@ def detect_gic_giic_confusion(
             "mode": m,
             "expected_critical_g_n_mm": _clean_zero(expected_gc, Q6),
             "stated_critical_g_n_mm": _clean_zero(stated_gc, Q6),
-            "rel_err": _clean_zero(rel_err, Q4),
+            "rel_err": _clean_zero(rel_err, Q4, rounding=ROUND_CEILING),
             "confusion_detected": confused,
             "error_code": COMP_V2_ERROR_GIC_GIIC_CONFUSED if confused else None,
         }
@@ -1069,7 +1071,7 @@ def compute_bvid_cai_oracle(
         detectability = "BVID" if dent <= dent_thr else "VID"
 
         out: dict[str, Any] = {
-            "sigma_comp_mpa": _clean_zero(sigma_comp, Q3),
+            "sigma_comp_mpa": _clean_zero(sigma_comp, Q3, rounding=ROUND_CEILING),
             "rtd_unnotched_fcu_mpa": _clean_zero(f_rtd, Q3),
             "combined_knockdown": _clean_zero(k_bvid * k_etw, Q4),
             "cai_knocked_allowable_mpa": _clean_zero(cai_knocked, Q3),
@@ -1114,7 +1116,7 @@ def detect_bvid_cai_omission(
         return {
             "expected_cai_allowable_mpa": expected,
             "stated_cai_allowable_mpa": _clean_zero(stated, Q3),
-            "rel_err": _clean_zero(rel_err, Q4),
+            "rel_err": _clean_zero(rel_err, Q4, rounding=ROUND_CEILING),
             "omission_detected": omitted,
             "error_code": COMP_V2_ERROR_BVID_CAI_OMITTED if omitted else None,
         }
@@ -1315,7 +1317,7 @@ def detect_sbkf_knockdown_omission(
             "expected_n_cr_governing_n_mm": expected_ncr,
             "stated_n_cr_governing_n_mm": _clean_zero(s_ncr, Q3),
             "expected_governing_mode": ref["governing_mode"],
-            "ncr_rel_err": _clean_zero(ncr_err, Q4),
+            "ncr_rel_err": _clean_zero(ncr_err, Q4, rounding=ROUND_CEILING),
             "omission_detected": omitted,
             "error_code": COMP_V2_ERROR_SBKF_KNOCKDOWN_OMITTED if omitted else None,
         }
@@ -1792,7 +1794,7 @@ def _build_b5_comp_v2_cases(
         k_bvid = Decimal("0.60") + Decimal(i % 5) * Decimal("0.025")
         k_etw = Decimal("0.85") + Decimal(i % 4) * Decimal("0.015")
         # Omitted BVID knockdown (used RTD*ETW or pure RTD unnotched allowable)
-        stated_allow = f_rtd if i % 2 == 0 else (f_rtd * k_etw).quantize(Q3)
+        stated_allow = f_rtd if i % 2 == 0 else (f_rtd * k_etw).quantize(Q3, rounding=ROUND_FLOOR)
         inputs = {
             "analysis_type": "bvid_cai_knockdown",
             "applied_comp_load_n": str(p_n),
@@ -2281,7 +2283,9 @@ def run_b5_comp_v2_suite(per_category: int = 35) -> B5CompV2SuiteReport:
     controls = build_b5_comp_v2_clean_anti_paranoia_controls()
     ctrl_evals = [evaluate_b5_comp_v2_case(c) for c in controls]
     ctrl_passed = sum(1 for e in ctrl_evals if e["matched"] and e["verdict"] == "PASS")
-    over_block_rate = (Decimal(len(controls) - ctrl_passed) / Decimal(len(controls))).quantize(Q4)
+    over_block_rate = (Decimal(len(controls) - ctrl_passed) / Decimal(len(controls))).quantize(
+        Q4, rounding=ROUND_CEILING
+    )
 
     category_count = len({str(c["category"]) for c in cases})
     dataset_sha = sha256_jcs(cases)

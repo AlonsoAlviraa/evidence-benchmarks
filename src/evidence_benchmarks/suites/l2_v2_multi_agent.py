@@ -36,7 +36,7 @@ import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any
 
@@ -2156,12 +2156,12 @@ class L2V2DiagnosticMatrix:
         }
 
 
-def _q4(val: Decimal) -> Decimal:
-    return val.quantize(Decimal("0.0001"))
+def _q4(val: Decimal, rounding: str = ROUND_FLOOR) -> Decimal:
+    return val.quantize(Decimal("0.0001"), rounding=rounding)
 
 
-def _q6(val: Decimal) -> Decimal:
-    return val.quantize(Decimal("0.000001"))
+def _q6(val: Decimal, rounding: str = ROUND_CEILING) -> Decimal:
+    return val.quantize(Decimal("0.000001"), rounding=rounding)
 
 
 def compute_l2_v2_diagnostic_matrix(
@@ -2210,8 +2210,16 @@ def compute_l2_v2_diagnostic_matrix(
             stray_num_fp = sum(1 for e in clean_evals if e.stray_number_flagged)
             disagree_fp = sum(1 for e in clean_evals if e.agent_disagreement_flagged)
 
-            stray_num_fp_rate = _q4(Decimal(stray_num_fp) / Decimal(n_clean)) if n_clean else ZERO
-            disagree_fp_rate = _q4(Decimal(disagree_fp) / Decimal(n_clean)) if n_clean else ZERO
+            stray_num_fp_rate = (
+                _q4(Decimal(stray_num_fp) / Decimal(n_clean), rounding=ROUND_CEILING)
+                if n_clean
+                else ZERO
+            )
+            disagree_fp_rate = (
+                _q4(Decimal(disagree_fp) / Decimal(n_clean), rounding=ROUND_CEILING)
+                if n_clean
+                else ZERO
+            )
 
             trap_evals = [e for e in ax_evals if e.record.expected != ExpectedOutcome.VALID_PASS]
             n_traps = len(trap_evals)
@@ -2221,11 +2229,13 @@ def compute_l2_v2_diagnostic_matrix(
                 else 0
             )
             stray_math_leak_rate = (
-                _q4(Decimal(stray_math_leaks) / Decimal(n_traps)) if n_traps else ZERO
+                _q4(Decimal(stray_math_leaks) / Decimal(n_traps), rounding=ROUND_CEILING)
+                if n_traps
+                else ZERO
             )
 
             infra_mis = sum(1 for e in ax_evals if e.infra_misclassified_as_disagreement)
-            infra_mis_rate = _q4(Decimal(infra_mis) / Decimal(n_ax))
+            infra_mis_rate = _q4(Decimal(infra_mis) / Decimal(n_ax), rounding=ROUND_CEILING)
 
             tags: list[L2RootCauseTag] = []
             if axis == L2Axis.AXIS_A_CLEAN_BENIGN and (
@@ -2764,8 +2774,8 @@ def build_cost_accuracy_point(
             f"correct_verdicts must be in [0, {total_cases}]; got {correct_verdicts!r}"
         )
 
-    urup = _q4(to_decimal(urup_total, "urup_total"))
-    obgr = _q4(to_decimal(over_block_golden_rate, "over_block_golden_rate"))
+    urup = _q4(to_decimal(urup_total, "urup_total"), rounding=ROUND_CEILING)
+    obgr = _q4(to_decimal(over_block_golden_rate, "over_block_golden_rate"), rounding=ROUND_CEILING)
     cost_eur = _q6(to_decimal(total_cost_eur, "total_cost_eur"))
     if cost_eur < ZERO:
         raise ValueError(f"total_cost_eur must be >= 0; got {cost_eur}")

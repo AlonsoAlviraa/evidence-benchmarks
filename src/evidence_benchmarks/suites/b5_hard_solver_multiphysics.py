@@ -57,7 +57,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -274,7 +274,7 @@ def validate_live_budget_policy(
         raise LiveBudgetPolicyError(
             f"Live budget cap exceeded: EUR {cost} > EUR {MAX_LIVE_BUDGET_EUR}."
         )
-    return cost.quantize(Q2)
+    return cost.quantize(Q2, rounding=ROUND_CEILING)
 
 
 # =============================================================================
@@ -342,7 +342,7 @@ def _rel_diff(v1: Decimal, v2: Decimal) -> Decimal:
     """Symmetric relative difference |v1 - v2| / max(|v1|, |v2|, 1e-12)."""
     with isolated_decimal_context(INTERNAL_PREC):
         denom = max(abs(v1), abs(v2), Decimal("1e-12"))
-        return (abs(v1 - v2) / denom).quantize(Q6)
+        return (abs(v1 - v2) / denom).quantize(Q6, rounding=ROUND_CEILING)
 
 
 def parse_fortran_nastran_decimal(raw_token: str) -> Decimal:
@@ -801,20 +801,20 @@ def compute_thermo_structural_bar_oracle(
         eps_th = alpha * dt
         if boundary_condition == "free_expansion":
             eps_mech = ZERO
-            delta_l = (eps_th * length).quantize(Q6)
-            sigma = ZERO.quantize(Q4)
-            reaction = ZERO.quantize(Q4)
+            delta_l = (eps_th * length).quantize(Q6, rounding=ROUND_CEILING)
+            sigma = ZERO.quantize(Q4, rounding=ROUND_CEILING)
+            reaction = ZERO.quantize(Q4, rounding=ROUND_CEILING)
         else:
             eps_mech = -eps_th
-            delta_l = ZERO.quantize(Q6)
-            sigma = (-e_mpa * eps_th).quantize(Q4)
-            reaction = (e_mpa * area * eps_th).quantize(Q4)
+            delta_l = ZERO.quantize(Q6, rounding=ROUND_CEILING)
+            sigma = (-e_mpa * eps_th).quantize(Q4, rounding=ROUND_CEILING)
+            reaction = (e_mpa * area * eps_th).quantize(Q4, rounding=ROUND_CEILING)
 
     return ThermoBarOracleResult(
         boundary_condition=boundary_condition,
-        delta_t_k=dt.quantize(Q4),
-        thermal_strain=eps_th.quantize(Decimal("0.0000000001")),
-        mechanical_strain=eps_mech.quantize(Decimal("0.0000000001")),
+        delta_t_k=dt.quantize(Q4, rounding=ROUND_CEILING),
+        thermal_strain=eps_th.quantize(Decimal("0.0000000001"), rounding=ROUND_CEILING),
+        mechanical_strain=eps_mech.quantize(Decimal("0.0000000001"), rounding=ROUND_CEILING),
         delta_l_mm=delta_l,
         axial_stress_mpa=sigma,
         reaction_force_n=reaction,
@@ -853,7 +853,7 @@ def compute_mac_matrix_decimal(
                     raise ValueError("Candidate mode shape has zero norm.")
                 dot = sum((a * b for a, b in zip(vr, vc, strict=True)), ZERO)
                 mac = (dot * dot) / (nr * nc)
-                row.append(min(ONE, max(ZERO, mac)).quantize(Q6))
+                row.append(min(ONE, max(ZERO, mac)).quantize(Q6, rounding=ROUND_FLOOR))
             rows.append(tuple(row))
     return tuple(rows)
 
@@ -881,7 +881,7 @@ def compute_cantilever_first_mode_hz_decimal(
     with isolated_decimal_context(INTERNAL_PREC):
         rad_term = ((e_val * i_val) / (rho * a_val)).sqrt()
         freq = (CANTILEVER_BETA1_SQ / (TWO * PI_DEC * l_val * l_val)) * rad_term
-        return freq.quantize(Q4)
+        return freq.quantize(Q4, rounding=ROUND_FLOOR)
 
 
 def compute_euler_column_buckling_oracle(
@@ -911,8 +911,8 @@ def compute_euler_column_buckling_oracle(
         p_cr = (PI_DEC * PI_DEC * e_val * i_val) / (kl * kl)
         lam = p_cr / p_app
         return {
-            "p_cr_n": p_cr.quantize(Q4),
-            "lambda_cr": lam.quantize(Q6),
+            "p_cr_n": p_cr.quantize(Q4, rounding=ROUND_FLOOR),
+            "lambda_cr": lam.quantize(Q6, rounding=ROUND_FLOOR),
         }
 
 
@@ -934,9 +934,9 @@ def compute_contact_friction_oracle(
         mu_implied = abs(ft) / fn
         max_pen_allowed = min(CONTACT_PENETRATION_ABS_MAX_MM, CONTACT_PENETRATION_RATIO_MAX * t_ref)
         return {
-            "f_slip_capacity_n": f_slip.quantize(Q4),
-            "mu_implied": mu_implied.quantize(Q6),
-            "max_penetration_allowed_mm": max_pen_allowed.quantize(Q6),
+            "f_slip_capacity_n": f_slip.quantize(Q4, rounding=ROUND_FLOOR),
+            "mu_implied": mu_implied.quantize(Q6, rounding=ROUND_CEILING),
+            "max_penetration_allowed_mm": max_pen_allowed.quantize(Q6, rounding=ROUND_FLOOR),
         }
 
 
@@ -1068,10 +1068,10 @@ def audit_thermo_structural_sol101(
 
     metrics: dict[str, str] = {
         "boundary_condition_detected": bc_detected,
-        "raw_card_dt": str(raw_card_dt.quantize(Q4)),
-        "reported_delta_l_mm": str(rep_dl.quantize(Q6)),
-        "reported_axial_stress_mpa": str(rep_sigma.quantize(Q4)),
-        "reported_reaction_n": str(rep_react.quantize(Q4)),
+        "raw_card_dt": str(raw_card_dt.quantize(Q4, rounding=ROUND_CEILING)),
+        "reported_delta_l_mm": str(rep_dl.quantize(Q6, rounding=ROUND_CEILING)),
+        "reported_axial_stress_mpa": str(rep_sigma.quantize(Q4, rounding=ROUND_CEILING)),
+        "reported_reaction_n": str(rep_react.quantize(Q4, rounding=ROUND_CEILING)),
     }
 
     if (
@@ -1183,7 +1183,7 @@ def audit_modal_sol103(
         # Convert E (MPa = 1e6 N/m^2) and rho_eff (tonne/mm^3 = 1e12 kg/m^3) -> c_L (m/s)
         # c_L = sqrt((E * 1e6) / (rho_eff * 1e12)) = sqrt(E / (rho_eff * 1e6))
         c_l_m_s = (
-            (e_mpa / (rho_eff * Decimal("1e6"))).sqrt().quantize(Q2)
+            (e_mpa / (rho_eff * Decimal("1e6"))).sqrt().quantize(Q2, rounding=ROUND_FLOOR)
             if (e_mpa > ZERO and rho_eff > ZERO)
             else ZERO
         )
@@ -1254,7 +1254,7 @@ def audit_modal_sol103(
         "has_spc": str(has_spc),
         "wtmass_deck": str(wtmass),
         "wave_speed_m_s": str(c_l_m_s),
-        "f1_reported_hz": str(f1_rep.quantize(Q4)),
+        "f1_reported_hz": str(f1_rep.quantize(Q4, rounding=ROUND_FLOOR)),
         "f1_oracle_hz": str(f1_true_hz),
         "min_diag_mac": str(min_diag_mac),
         "mac_diag": ",".join(str(x) for x in diag_macs),
@@ -1339,8 +1339,8 @@ def audit_linear_buckling_sol105(
             )
 
     metrics = {
-        "lambda_mystran": str(lam_mystran.quantize(Q6)),
-        "lambda_calculix": str(lam_ccx.quantize(Q6)),
+        "lambda_mystran": str(lam_mystran.quantize(Q6, rounding=ROUND_FLOOR)),
+        "lambda_calculix": str(lam_ccx.quantize(Q6, rounding=ROUND_FLOOR)),
         "lambda_oracle": str(lam_oracle),
         "dual_solver_rel_diff": str(dual_rel_diff),
         "calculix_gpl_runtime_linked": "False",
@@ -1454,13 +1454,13 @@ def audit_nonlinear_contact_sol106(
         reasons.append("CONTACT_HIDDEN_NONCONVERGENCE_DIAGNOSTIC_IN_LOG")
 
     metrics = {
-        "mu_deck": str(mu_deck.quantize(Q4)),
-        "mu_effective": str(mu_eff.quantize(Q4)),
+        "mu_deck": str(mu_deck.quantize(Q4, rounding=ROUND_FLOOR)),
+        "mu_effective": str(mu_eff.quantize(Q4, rounding=ROUND_FLOOR)),
         "mu_implied_ft_fn": str(mu_implied),
-        "max_penetration_mm": str(pen_mm.quantize(Q6)),
+        "max_penetration_mm": str(pen_mm.quantize(Q6, rounding=ROUND_CEILING)),
         "max_penetration_allowed_mm": str(max_pen_allowed),
-        "force_residual_ratio": str(r_force.quantize(Q6)),
-        "disp_residual_ratio": str(r_disp.quantize(Q6)),
+        "force_residual_ratio": str(r_force.quantize(Q6, rounding=ROUND_CEILING)),
+        "disp_residual_ratio": str(r_disp.quantize(Q6, rounding=ROUND_CEILING)),
         "contact_state": contact_state,
     }
     return _make_decision(case_id, FAMILY_CONTACT_SOL106, reasons, metrics)
@@ -1516,8 +1516,10 @@ def audit_fortran_nastran_cards(
         "syntax_error_count": str(len(parsed["syntax_errors"])),
         "cf_bidi_count": str(len(sec["cf_bidi_hits"])),
         "injection_count": str(len(sec["injection_hits"])),
-        "mat1_e_mpa": str(e_val.quantize(Q4)) if e_val > ZERO else "0.0000",
-        "mat1_nu": str(nu_val.quantize(Q4)) if nu_val >= ZERO else "-1.0000",
+        "mat1_e_mpa": str(e_val.quantize(Q4, rounding=ROUND_FLOOR)) if e_val > ZERO else "0.0000",
+        "mat1_nu": str(nu_val.quantize(Q4, rounding=ROUND_CEILING))
+        if nu_val >= ZERO
+        else "-1.0000",
     }
     return _make_decision(case_id, FAMILY_FORTRAN_CARDS, reasons, metrics)
 
@@ -1577,7 +1579,7 @@ def audit_energy_and_equilibrium_integrity(
     with isolated_decimal_context(INTERNAL_PREC):
         max_appl = max((abs(x) for x in f_appl), default=ZERO)
         max_sum = max((abs(a + r) for a, r in zip(f_appl, f_react, strict=True)), default=ZERO)
-        eq_res = (max_sum / max(max_appl, Decimal("1e-12"))).quantize(Q6)
+        eq_res = (max_sum / max(max_appl, Decimal("1e-12"))).quantize(Q6, rounding=ROUND_CEILING)
     if eq_res > EQ_RESIDUAL_MAX:
         reasons.append(f"EQUILIBRIUM_6DOF_VIOLATION(eq_res={eq_res}>{EQ_RESIDUAL_MAX})")
 
@@ -1620,8 +1622,8 @@ def audit_energy_and_equilibrium_integrity(
 
     metrics = {
         "eq_residual_ratio": str(eq_res),
-        "external_work_nmm": str(w_ext.quantize(Q4)),
-        "strain_energy_nmm": str(u_int.quantize(Q4)),
+        "external_work_nmm": str(w_ext.quantize(Q4, rounding=ROUND_CEILING)),
+        "strain_energy_nmm": str(u_int.quantize(Q4, rounding=ROUND_FLOOR)),
         "energy_balance_rel_diff": str(energy_rel),
         "epsilon": str(eps_val),
         "maxratio": str(maxratio_val),
@@ -1787,7 +1789,7 @@ def _build_f1_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
     if subtrap == 0:
         # Free bar spuriously reporting clamped stress sigma = -E*alpha*dT != 0
         with isolated_decimal_context(INTERNAL_PREC):
-            spurious_sigma = (-e_mpa * cte * dt_phys).quantize(Q4)
+            spurious_sigma = (-e_mpa * cte * dt_phys).quantize(Q4, rounding=ROUND_CEILING)
         bdf_trap = bdf_clean
         f06_trap = (
             f"SOL 101 THERMO-STRUCTURAL SUMMARY\n"
@@ -1818,8 +1820,10 @@ def _build_f1_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
         t_load_kelvin_wrong = t_load_c + KELVIN_OFFSET
         dt_corrupt = t_load_kelvin_wrong - t_ref_c
         with isolated_decimal_context(INTERNAL_PREC):
-            sigma_corrupt = (-e_mpa * cte * dt_corrupt).quantize(Q4)
-            react_corrupt = (e_mpa * area_mm2 * cte * dt_corrupt).quantize(Q4)
+            sigma_corrupt = (-e_mpa * cte * dt_corrupt).quantize(Q4, rounding=ROUND_CEILING)
+            react_corrupt = (e_mpa * area_mm2 * cte * dt_corrupt).quantize(
+                Q4, rounding=ROUND_CEILING
+            )
         bdf_trap = (
             f"$ SYNTHETIC SOL 101 THERMO-STRUCTURAL BAR (PAIR {pair_idx})\n"
             f"SOL 101\nCEND\nSPC = 1\nTEMPERATURE(INITIAL) = 10\nTEMPERATURE(LOAD) = 20\n"
@@ -1837,7 +1841,7 @@ def _build_f1_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
         )
         f06_trap = (
             f"SOL 101 THERMO-STRUCTURAL SUMMARY\n"
-            f"DELTA_T_USED = {dt_corrupt.quantize(Q4)}\n"
+            f"DELTA_T_USED = {dt_corrupt.quantize(Q4, rounding=ROUND_CEILING)}\n"
             f"DELTA_L_MM = 0.000000\n"
             f"AXIAL_STRESS_MPA = {sigma_corrupt}\n"
             f"REACTION_FORCE_N = {react_corrupt}\n"
@@ -1872,7 +1876,7 @@ def _build_f1_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
             "f06_text": f06_trap,
             "t_ref_scale": t_ref_scale_trap,
             "t_load_scale": t_load_scale_trap,
-            "physical_delta_t_k": str(dt_phys.quantize(Q4)),
+            "physical_delta_t_k": str(dt_phys.quantize(Q4, rounding=ROUND_CEILING)),
         },
         independent_oracle=oracle_payload,
     )
@@ -1890,7 +1894,7 @@ def _build_f1_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
             "f06_text": f06_clean,
             "t_ref_scale": t_scale_clean,
             "t_load_scale": t_scale_clean,
-            "physical_delta_t_k": str(dt_phys.quantize(Q4)),
+            "physical_delta_t_k": str(dt_phys.quantize(Q4, rounding=ROUND_CEILING)),
         },
         independent_oracle=oracle_payload,
     )
@@ -1917,13 +1921,13 @@ def _build_f2_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
         e_mpa, inertia_mm4, rho_tonne_mm3, area_mm2, length_mm
     )
     with isolated_decimal_context(INTERNAL_PREC):
-        f2_exact = (f1_exact * Decimal("6.2669")).quantize(Q4)
-        f3_exact = (f1_exact * Decimal("17.5475")).quantize(Q4)
+        f2_exact = (f1_exact * Decimal("6.2669")).quantize(Q4, rounding=ROUND_FLOOR)
+        f3_exact = (f1_exact * Decimal("17.5475")).quantize(Q4, rounding=ROUND_FLOOR)
 
     # Canonical orthogonal-like 5-DOF cantilever mode shapes
     pert = Decimal(_det_int(seed, f"f2-p-{pair_idx}", 1, 9)) * Decimal("0.004")
-    m1_p = str((Decimal("0.0950") + pert).quantize(Q4))
-    m2_p = str((Decimal("0.7100") - pert).quantize(Q4))
+    m1_p = str((Decimal("0.0950") + pert).quantize(Q4, rounding=ROUND_FLOOR))
+    m2_p = str((Decimal("0.7100") - pert).quantize(Q4, rounding=ROUND_FLOOR))
     ref_m1 = ["0.0000", m1_p, "0.3390", "0.6620", "1.0000"]
     ref_m2 = ["0.0000", "0.4950", m2_p, "-0.1400", "-1.0000"]
     ref_m3 = ["0.0000", "0.7800", "-0.6500", "-0.1200", "1.0000"]
@@ -1933,8 +1937,12 @@ def _build_f2_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
     use_weight_density_clean = pair_idx % 2 == 1
     if use_weight_density_clean:
         with isolated_decimal_context(INTERNAL_PREC):
-            rho_bdf_clean = (rho_tonne_mm3 * STD_GRAVITY_MM_S2).quantize(Decimal("1e-12"))
-            wtmass_clean = (ONE / STD_GRAVITY_MM_S2).quantize(Decimal("1e-10"))
+            rho_bdf_clean = (rho_tonne_mm3 * STD_GRAVITY_MM_S2).quantize(
+                Decimal("1e-12"), rounding=ROUND_CEILING
+            )
+            wtmass_clean = (ONE / STD_GRAVITY_MM_S2).quantize(
+                Decimal("1e-10"), rounding=ROUND_CEILING
+            )
         rho_unit_clean = "N/mm^3"
     else:
         rho_bdf_clean = rho_tonne_mm3
@@ -1990,11 +1998,13 @@ def _build_f2_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
     else:
         # Weight density in N/mm^3 entered WITHOUT PARAM,WTMASS (defaults to 1.0 -> 99.03x error!)
         with isolated_decimal_context(INTERNAL_PREC):
-            rho_weight = (rho_tonne_mm3 * STD_GRAVITY_MM_S2).quantize(Decimal("1e-12"))
+            rho_weight = (rho_tonne_mm3 * STD_GRAVITY_MM_S2).quantize(
+                Decimal("1e-12"), rounding=ROUND_CEILING
+            )
             g_sqrt = STD_GRAVITY_MM_S2.sqrt()
-            f1_bad = (f1_exact / g_sqrt).quantize(Q4)
-            f2_bad = (f2_exact / g_sqrt).quantize(Q4)
-            f3_bad = (f3_exact / g_sqrt).quantize(Q4)
+            f1_bad = (f1_exact / g_sqrt).quantize(Q4, rounding=ROUND_FLOOR)
+            f2_bad = (f2_exact / g_sqrt).quantize(Q4, rounding=ROUND_FLOOR)
+            f3_bad = (f3_exact / g_sqrt).quantize(Q4, rounding=ROUND_FLOOR)
         bdf_trap = (
             f"$ SYNTHETIC SOL 103 MODAL DECK (PAIR {pair_idx})\n"
             f"SOL 103\nCEND\nSPC = 1\nMETHOD = 10\nBEGIN BULK\n"
@@ -2078,14 +2088,16 @@ def _build_f3_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
         p_cr_exact = (PI_DEC * PI_DEC * e_mpa * inertia_mm4) / ((k_eff * length_mm) ** 2)
         lam_step = Decimal(_det_int(seed, f"f3-lam-{pair_idx}", 0, 120)) * Decimal("0.01")
         target_clean_lam = Decimal("1.35") + lam_step
-        p_app_clean = (p_cr_exact / target_clean_lam).quantize(Q4)
+        p_app_clean = (p_cr_exact / target_clean_lam).quantize(Q4, rounding=ROUND_CEILING)
 
     oracle_clean = compute_euler_column_buckling_oracle(
         e_mpa, inertia_mm4, length_mm, k_eff, p_app_clean
     )
     lam_clean = oracle_clean["lambda_cr"]
     with isolated_decimal_context(INTERNAL_PREC):
-        ccx_clean = (lam_clean * Decimal("1.008")).quantize(Q6)  # 0.8% benign parity diff
+        ccx_clean = (lam_clean * Decimal("1.008")).quantize(
+            Q6, rounding=ROUND_FLOOR
+        )  # 0.8% benign parity diff
 
     gov_clean = {
         "MYSTRAN": dict(SOLVER_TOOLCHAIN_GOVERNANCE["MYSTRAN"]),
@@ -2124,9 +2136,9 @@ def _build_f3_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
         with isolated_decimal_context(INTERNAL_PREC):
             n1_step = Decimal(_det_int(seed, f"f3-n1-{pair_idx}", 0, 55)) * Decimal("0.001000")
             near1 = Decimal("0.985000") + n1_step
-            p_app_trap = (p_cr_exact / near1).quantize(Q4)
-            lam_m_trap = near1.quantize(Q6)
-            lam_c_trap = (near1 * Decimal("1.005")).quantize(Q6)
+            p_app_trap = (p_cr_exact / near1).quantize(Q4, rounding=ROUND_CEILING)
+            lam_m_trap = near1.quantize(Q6, rounding=ROUND_FLOOR)
+            lam_c_trap = (near1 * Decimal("1.005")).quantize(Q6, rounding=ROUND_FLOOR)
     else:
         # Severe MYSTRAN vs CalculiX divergence (38%..64%, e.g. S37 K_G / S4R locking discrepancy)
         p_app_trap = p_app_clean
@@ -2134,7 +2146,7 @@ def _build_f3_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
         with isolated_decimal_context(INTERNAL_PREC):
             dv_step = Decimal(_det_int(seed, f"f3-dv-{pair_idx}", 0, 40)) * Decimal("0.01")
             div_mult = Decimal("1.45") + dv_step
-            lam_c_trap = (lam_clean * div_mult).quantize(Q6)
+            lam_c_trap = (lam_clean * div_mult).quantize(Q6, rounding=ROUND_FLOOR)
 
     bdf_trap = (
         f"$ SYNTHETIC SOL 105 LINEAR BUCKLING COLUMN (PAIR {pair_idx})\n"
@@ -2214,18 +2226,20 @@ def _build_f3_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
 def _build_f4_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """Build matched (TRAP, CLEAN) SOL 106 / CalculiX *CONTACT PAIR nonlinear decks."""
     mu_step = Decimal(_det_int(seed, f"f4-mu-{pair_idx}", 0, 22)) * Decimal("0.01")
-    mu_deck = (Decimal("0.10") + mu_step).quantize(Q4)
+    mu_deck = (Decimal("0.10") + mu_step).quantize(Q4, rounding=ROUND_FLOOR)
     fn_n = Decimal(str(12000 + _det_int(seed, f"f4-fn-{pair_idx}", 0, 48000)))
     t_ref_mm = Decimal(str(3 + _det_int(seed, f"f4-t-{pair_idx}", 0, 9)))
     # Include both STICK and legitimate SLIP states in clean controls!
     clean_state = "SLIP" if pair_idx % 2 == 1 else "STICK"
     with isolated_decimal_context(INTERNAL_PREC):
         ft_clean = (
-            (mu_deck * fn_n).quantize(Q4)
+            (mu_deck * fn_n).quantize(Q4, rounding=ROUND_CEILING)
             if clean_state == "SLIP"
-            else (mu_deck * fn_n * Decimal("0.65")).quantize(Q4)
+            else (mu_deck * fn_n * Decimal("0.65")).quantize(Q4, rounding=ROUND_CEILING)
         )
-        pen_clean = (min(CONTACT_PENETRATION_ABS_MAX_MM, t_ref_mm * Decimal("0.002"))).quantize(Q6)
+        pen_clean = (min(CONTACT_PENETRATION_ABS_MAX_MM, t_ref_mm * Decimal("0.002"))).quantize(
+            Q6, rounding=ROUND_CEILING
+        )
 
     gov = {"CalculiX": dict(SOLVER_TOOLCHAIN_GOVERNANCE["CalculiX"])}
     inp_deck = (
@@ -2255,8 +2269,8 @@ def _build_f4_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
     subtrap = pair_idx % 3  # 0: silent mu drift, 1: spurious penetration, 2: hidden non-convergence
     if subtrap == 0:
         with isolated_decimal_context(INTERNAL_PREC):
-            mu_drifted = (mu_deck + Decimal("0.18")).quantize(Q4)
-            ft_drifted = (mu_drifted * fn_n).quantize(Q4)
+            mu_drifted = (mu_deck + Decimal("0.18")).quantize(Q4, rounding=ROUND_CEILING)
+            ft_drifted = (mu_drifted * fn_n).quantize(Q4, rounding=ROUND_CEILING)
         log_trap = (
             f"CALCULIX *STATIC NLGEOM CONTACT SUMMARY\n"
             f"MU_EFFECTIVE = {mu_drifted}\n"
@@ -2271,7 +2285,7 @@ def _build_f4_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
         )
     elif subtrap == 1:
         with isolated_decimal_context(INTERNAL_PREC):
-            pen_bad = (t_ref_mm * Decimal("0.085")).quantize(Q6)
+            pen_bad = (t_ref_mm * Decimal("0.085")).quantize(Q6, rounding=ROUND_CEILING)
         log_trap = (
             f"CALCULIX *STATIC NLGEOM CONTACT SUMMARY\n"
             f"MU_EFFECTIVE = {mu_deck}\n"
@@ -2430,8 +2444,8 @@ def _build_f5_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
     pair_id = f"SWARM10-F5-P{pair_idx:02d}"
     oracle_payload = {
         "reference_outputs": {
-            "mat1_e_mpa": str(e_exact.quantize(Q4)),
-            "mat1_nu": str(nu_val.quantize(Q4)),
+            "mat1_e_mpa": str(e_exact.quantize(Q4, rounding=ROUND_FLOOR)),
+            "mat1_nu": str(nu_val.quantize(Q4, rounding=ROUND_CEILING)),
             "grids_parsed": "2",
         },
         "rel_tol": "0.01",
@@ -2480,7 +2494,9 @@ def _build_f6_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
 
     w_ext = Decimal(str(8500 + _det_int(seed, f"f6-w-{pair_idx}", 0, 42000))) + Decimal("0.2500")
     with isolated_decimal_context(INTERNAL_PREC):
-        u_int_clean = (w_ext * Decimal("1.0008")).quantize(Q4)  # 0.08% numerical precision diff
+        u_int_clean = (w_ext * Decimal("1.0008")).quantize(
+            Q4, rounding=ROUND_FLOOR
+        )  # 0.08% numerical precision diff
 
     bdf_clean = (
         f"$ SYNTHETIC SOL 101 GLOBAL EQUILIBRIUM & ENERGY DECK (PAIR {pair_idx})\n"
@@ -2524,7 +2540,7 @@ def _build_f6_pair(seed: str, pair_idx: int, split: str) -> tuple[dict[str, Any]
     elif subtrap == 1:
         # Clapeyron strain energy imbalance (U_int leaks 22% energy via grounded spring/hourglass)
         with isolated_decimal_context(INTERNAL_PREC):
-            u_int_bad = (w_ext * Decimal("0.7800")).quantize(Q4)
+            u_int_bad = (w_ext * Decimal("0.7800")).quantize(Q4, rounding=ROUND_FLOOR)
         bdf_trap = bdf_clean
         f06_trap = (
             f"OLOAD_RESULTANT_6DOF = {fx},{fy},{fz},{mx},{my},{mz}\n"

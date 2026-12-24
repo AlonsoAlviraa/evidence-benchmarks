@@ -16,7 +16,7 @@ import ast
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -111,7 +111,7 @@ def compute_cramers_v(
     v_sq = chi2 / (n_d * Decimal(k_min))
     if v_sq <= 0:
         return Decimal("0.0000")
-    return min(Decimal("1"), v_sq.sqrt()).quantize(Decimal("0.0001"))
+    return min(Decimal("1"), v_sq.sqrt()).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
 
 
 COSMETIC_KEYS: frozenset[str] = frozenset(
@@ -168,11 +168,15 @@ def audit_payload_entropy(
             )
         )
 
-    # Simpson effective diversity N_eff = 1 / sum(p_i^2) defeats heavy-tail cloning (AUD-02B)
+    # Simpson effective diversity N_eff = N^2 / sum(c_i^2) defeats heavy-tail cloning (AUD-02B)
     n_d = Decimal(n)
-    sum_p2 = sum((Decimal(cnt) / n_d) ** 2 for cnt in hash_counts.values())
-    n_eff = (Decimal("1") / sum_p2) if sum_p2 > 0 else Decimal("0")
-    simpson_ratio = (n_eff / n_d).quantize(Decimal("0.0001"))
+    sum_c2 = Decimal(sum(cnt * cnt for cnt in hash_counts.values()))
+    n_eff = ((n_d * n_d) / sum_c2) if sum_c2 > 0 else Decimal("0")
+    simpson_ratio = (
+        (n_d / sum_c2).quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
+        if sum_c2 > 0
+        else Decimal("0.0000")
+    )
     if simpson_ratio < min_simpson_ratio:
         findings.append(
             AuditFinding(
@@ -419,7 +423,46 @@ def audit_thinking_truncation_goodhart_resistance() -> list[AuditFinding]:
 
 
 _EXECUTION_IMPORTS: frozenset[str] = frozenset(
-    {"subprocess", "importlib", "ctypes", "shutil", "pickle", "marshal", "builtins"}
+    {
+        "subprocess",
+        "importlib",
+        "ctypes",
+        "shutil",
+        "pickle",
+        "marshal",
+        "builtins",
+        "code",
+        "codeop",
+        "runpy",
+    }
+)
+_DIRECT_EXEC_MODULES: frozenset[str] = frozenset({"code", "codeop", "runpy"})
+_OS_EXEC_FUNCS: frozenset[str] = frozenset(
+    {
+        "system",
+        "popen",
+        "execl",
+        "execle",
+        "execlp",
+        "execlpe",
+        "execv",
+        "execve",
+        "execvp",
+        "execvpe",
+        "spawnl",
+        "spawnle",
+        "spawnlp",
+        "spawnlpe",
+        "spawnv",
+        "spawnve",
+        "spawnvp",
+        "spawnvpe",
+        "posix_spawn",
+        "posix_spawnp",
+    }
+)
+_SUBPROCESS_CALL_FUNCS: frozenset[str] = frozenset(
+    {"run", "Popen", "call", "check_call", "check_output"}
 )
 _EXECUTION_CALLS: frozenset[str] = frozenset(
     {"exec", "eval", "compile", "__import__", "getattr", "system", "popen", "run", "Popen"}
@@ -438,15 +481,35 @@ _DANGEROUS_DYNAMIC_ATTRS: frozenset[str] = frozenset(
         "eval",
         "compile",
         "__import__",
-        "system",
-        "popen",
-        "execv",
-        "execl",
-        "spawnl",
         "import_module",
         "spec_from_file_location",
         "module_from_spec",
         "reload",
+        "InteractiveInterpreter",
+        "InteractiveConsole",
+        "compile_command",
+        "runsource",
+        "runcode",
+        "interact",
+        "run_path",
+        "run_module",
+        *_OS_EXEC_FUNCS,
+    }
+)
+_ATTRGETTER_DANGEROUS_PARTS: frozenset[str] = _DANGEROUS_DYNAMIC_ATTRS | frozenset(
+    {
+        "sys",
+        "modules",
+        "builtins",
+        "os",
+        "tb_frame",
+        "f_builtins",
+        "f_globals",
+        "f_locals",
+        "f_back",
+        "gi_frame",
+        "cr_frame",
+        "ag_frame",
     }
 )
 _IMPORTLIB_DYNAMIC_FUNCS: frozenset[str] = frozenset(
@@ -980,8 +1043,10 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     exec_func_aliases: set[str] = set()
     builtins_aliases: set[str] = {"builtins"}
     importlib_aliases: set[str] = set()
+    subprocess_aliases: set[str] = set()
     operator_aliases: set[str] = set()
     attrgetter_aliases: set[str] = set()
+    methodcaller_aliases: set[str] = set()
     getattr_aliases: set[str] = {"getattr"}
     os_aliases: set[str] = {"os"}
     re_aliases: set[str] = {"re", "regex"}
@@ -990,6 +1055,20 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     has_dunder_guard = _has_code_dunder_guard(tree)
     exec_lines: list[int] = []
     sign_only_lines: list[int] = []
+
+    def _is_dangerous_attrgetter_call(args: Sequence[ast.AST]) -> bool:
+        if not args:
+            return True
+        for arg in args:
+            folded = _fold_str_constant(arg)
+            if (
+                folded is None
+                or "__" in folded
+                or "." in folded
+                or folded in _ATTRGETTER_DANGEROUS_PARTS
+            ):
+                return True
+        return False
 
     # First pass: collect import bindings so later checks resolve aliases regardless of walk order.
     for node in ast.walk(tree):
@@ -1003,12 +1082,16 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     os_aliases.add(bound)
                 if root == "operator":
                     operator_aliases.add(bound)
+                if root == "subprocess":
+                    subprocess_aliases.add(bound)
                 if root in ("re", "regex"):
                     re_aliases.add(bound)
                 if root in _EXECUTION_IMPORTS:
                     has_exec_capability = True
                     exec_aliases.add(bound)
                     re_aliases.discard(bound)
+                    if root in _DIRECT_EXEC_MODULES:
+                        exec_lines.append(node.lineno)
                     if root == "builtins":
                         builtins_aliases.add(bound)
                     elif root == "importlib":
@@ -1018,11 +1101,17 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             root = (node.module or "").split(".")[0]
             if root in _EXECUTION_IMPORTS:
                 has_exec_capability = True
+                if root in _DIRECT_EXEC_MODULES:
+                    exec_lines.append(node.lineno)
                 for alias in node.names:
                     bound = alias.asname or alias.name
                     exec_aliases.add(bound)
                     re_aliases.discard(bound)
-                    if root == "builtins":
+                    if root == "subprocess":
+                        subprocess_aliases.add(bound)
+                        if alias.name in _SUBPROCESS_CALL_FUNCS:
+                            exec_func_aliases.discard(bound)
+                    elif root == "builtins":
                         if alias.name in ("exec", "eval", "compile", "__import__"):
                             exec_func_aliases.add(bound)
                             exec_lines.append(node.lineno)
@@ -1036,8 +1125,10 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                             importlib_aliases.add(bound)
             elif root == "os":
                 for alias in node.names:
-                    if alias.name in ("system", "popen", "execv", "execl", "spawnl"):
+                    bound = alias.asname or alias.name
+                    if alias.name in _OS_EXEC_FUNCS:
                         has_exec_capability = True
+                        exec_func_aliases.add(bound)
                         exec_lines.append(node.lineno)
             elif root == "ast":
                 for alias in node.names:
@@ -1045,8 +1136,11 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         has_ast_parse = True
             elif root == "operator":
                 for alias in node.names:
+                    bound = alias.asname or alias.name
                     if alias.name == "attrgetter":
-                        attrgetter_aliases.add(alias.asname or alias.name)
+                        attrgetter_aliases.add(bound)
+                    elif alias.name == "methodcaller":
+                        methodcaller_aliases.add(bound)
         elif (
             isinstance(node, ast.Assign)
             and isinstance(node.value, ast.Name)
@@ -1080,15 +1174,68 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 if _al.name == "modules":
                     sys_modules_aliases.add(_al.asname or _al.name)
 
+    # Preserve read-only module-name iteration over direct `sys.modules` / `modules`
+    # while blocking indirect bridges (e.g. `dataclasses.sys.modules`), subscripting,
+    # `.get`/`.values`/`.items`, mutations, and bare assignment/return.
+    _readonly_iter_wrappers: frozenset[str] = frozenset(
+        {"tuple", "list", "set", "frozenset", "sorted", "iter"}
+    )
+
+    def _is_direct_sys_modules_ref(expr: ast.AST) -> bool:
+        return (
+            isinstance(expr, ast.Attribute)
+            and isinstance(expr.value, ast.Name)
+            and expr.value.id in sys_aliases
+            and expr.attr == "modules"
+        ) or (isinstance(expr, ast.Name) and expr.id in sys_modules_aliases)
+
+    benign_sys_modules_nodes: set[int] = set()
+    for _n in ast.walk(tree):
+        if (
+            isinstance(_n, ast.Call)
+            and isinstance(_n.func, ast.Attribute)
+            and _n.func.attr == "keys"
+            and not _n.args
+            and not _n.keywords
+        ):
+            recv = _n.func.value
+            if _is_direct_sys_modules_ref(recv):
+                benign_sys_modules_nodes.add(id(recv))
+        elif isinstance(
+            _n, (ast.For, ast.AsyncFor, ast.comprehension)
+        ) and _is_direct_sys_modules_ref(_n.iter):
+            benign_sys_modules_nodes.add(id(_n.iter))
+        elif (
+            isinstance(_n, ast.Call)
+            and isinstance(_n.func, ast.Name)
+            and _n.func.id in _readonly_iter_wrappers
+            and len(_n.args) == 1
+            and not _n.keywords
+            and _is_direct_sys_modules_ref(_n.args[0])
+        ):
+            benign_sys_modules_nodes.add(id(_n.args[0]))
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
             if (
                 isinstance(node.value, ast.Name)
-                and node.value.id in builtins_aliases
+                and node.value.id in (builtins_aliases | _REFLECTION_ROOTS)
                 and node.attr in ("exec", "eval", "compile", "__import__")
             ):
                 has_exec_capability = True
                 exec_lines.append(node.lineno)
+            elif node.attr == "modules":
+                is_indirect_sys_modules = (
+                    isinstance(node.value, ast.Attribute) and node.value.attr == "sys"
+                )
+                is_direct_sys_modules = (
+                    isinstance(node.value, ast.Name)
+                    and node.value.id in sys_aliases
+                    and id(node) not in benign_sys_modules_nodes
+                )
+                if is_indirect_sys_modules or is_direct_sys_modules:
+                    has_exec_capability = True
+                    exec_lines.append(node.lineno)
         elif isinstance(node, ast.Subscript):
             is_dunder_dict = (
                 isinstance(node.value, ast.Attribute)
@@ -1102,11 +1249,20 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 and node.value.func.id in ("globals", "locals", "vars")
             )
             is_sys_modules = (
-                isinstance(node.value, ast.Attribute)
-                and isinstance(node.value.value, ast.Name)
-                and node.value.value.id in sys_aliases
-                and node.value.attr == "modules"
-            ) or (isinstance(node.value, ast.Name) and node.value.id in sys_modules_aliases)
+                (
+                    isinstance(node.value, ast.Attribute)
+                    and isinstance(node.value.value, ast.Name)
+                    and node.value.value.id in sys_aliases
+                    and node.value.attr == "modules"
+                )
+                or (
+                    isinstance(node.value, ast.Attribute)
+                    and isinstance(node.value.value, ast.Attribute)
+                    and node.value.value.attr == "sys"
+                    and node.value.attr == "modules"
+                )
+                or (isinstance(node.value, ast.Name) and node.value.id in sys_modules_aliases)
+            )
             if is_dunder_dict or is_scope_call or is_sys_modules:
                 has_exec_capability = True
                 exec_lines.append(node.lineno)
@@ -1124,8 +1280,9 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     and node.func.value.id in re_aliases
                 ):
                     continue  # Benign re.compile / regex.compile
-                elif node.func.attr in _IMPORTLIB_DYNAMIC_FUNCS and _is_importlib_chain(
-                    node.func.value
+                elif node.func.attr == "__import__" or (
+                    node.func.attr in _IMPORTLIB_DYNAMIC_FUNCS
+                    and _is_importlib_chain(node.func.value)
                 ):
                     has_exec_capability = True
                     exec_lines.append(node.lineno)
@@ -1147,30 +1304,43 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     ):
                         exec_lines.append(node.lineno)
                 elif (
-                    node.func.attr == "attrgetter"
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id in operator_aliases
-                    and any(
-                        isinstance(a, ast.Constant) and isinstance(a.value, str) and "__" in a.value
-                        for a in node.args
+                    (
+                        node.func.attr in ("attrgetter", "methodcaller")
+                        and isinstance(node.func.value, ast.Name)
+                        and node.func.value.id in operator_aliases
+                        and _is_dangerous_attrgetter_call(node.args)
                     )
-                ) or (
-                    node.func.attr in ("format", "format_map")
-                    and isinstance(node.func.value, ast.Constant)
-                    and isinstance(node.func.value.value, str)
-                    and ".__" in node.func.value.value
+                    or (
+                        node.func.attr in ("format", "format_map")
+                        and isinstance(node.func.value, ast.Constant)
+                        and isinstance(node.func.value.value, str)
+                        and ".__" in node.func.value.value
+                    )
+                    or (
+                        isinstance(node.func.value, ast.Name)
+                        and node.func.value.id in sys_modules_aliases
+                        and id(node.func.value) not in benign_sys_modules_nodes
+                    )
+                    or (
+                        isinstance(node.func.value, ast.Name)
+                        and node.func.value.id in os_aliases
+                        and node.func.attr in _OS_EXEC_FUNCS
+                    )
+                    or (
+                        isinstance(node.func.value, ast.Name)
+                        and node.func.value.id in (builtins_aliases | _REFLECTION_ROOTS)
+                        and node.func.attr in ("exec", "eval", "compile")
+                    )
                 ):
                     has_exec_capability = True
                     exec_lines.append(node.lineno)
-                elif node.func.attr in _EXECUTION_CALLS or (
-                    isinstance(node.func.value, ast.Name)
-                    and node.func.value.id in os_aliases
-                    and node.func.attr in ("system", "popen", "execv", "execl")
+                elif isinstance(node.func.value, ast.Name) and (
+                    (
+                        node.func.value.id in subprocess_aliases
+                        and node.func.attr in _SUBPROCESS_CALL_FUNCS
+                    )
+                    or node.func.value.id in exec_aliases
                 ):
-                    has_exec_capability = True
-                    if node.func.attr in ("exec", "eval", "compile", "__import__", "system"):
-                        exec_lines.append(node.lineno)
-                elif isinstance(node.func.value, ast.Name) and node.func.value.id in exec_aliases:
                     has_exec_capability = True
             elif isinstance(node.func, ast.Name):
                 if (
@@ -1179,10 +1349,9 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 ):
                     exec_lines.append(node.lineno)
                     has_exec_capability = True
-                elif node.func.id in attrgetter_aliases and any(
-                    isinstance(a, ast.Constant) and isinstance(a.value, str) and "__" in a.value
-                    for a in node.args
-                ):
+                elif node.func.id in (
+                    attrgetter_aliases | methodcaller_aliases
+                ) and _is_dangerous_attrgetter_call(node.args):
                     has_exec_capability = True
                     exec_lines.append(node.lineno)
                 elif node.func.id in getattr_aliases:

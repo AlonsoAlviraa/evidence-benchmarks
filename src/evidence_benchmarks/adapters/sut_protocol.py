@@ -250,12 +250,40 @@ class TriFieldVerdict:
 
     @classmethod
     def from_json(cls, raw_json: str) -> TriFieldVerdict:
-        """Strictly deserialize a JSON string rejecting IEEE-754 floats and BUG-11 bypasses."""
+        """Strictly deserialize JSON rejecting floats, NaN/Inf, -0, duplicate keys & BUG-11."""
 
         def _reject_float(val: str) -> Any:
             raise ValueError(f"Zero-float invariant violated in TriFieldVerdict JSON: {val!r}")
 
-        parsed = json.loads(raw_json, parse_float=_reject_float)
+        def _reject_constant(val: str) -> Any:
+            raise ValueError(f"Non-standard JSON constant forbidden in TriFieldVerdict: {val!r}")
+
+        def _reject_neg_zero_int(val: str) -> int:
+            if val.startswith("-0") and int(val) == 0:
+                raise ValueError("Negative zero (-0) forbidden in TriFieldVerdict JSON")
+            return int(val)
+
+        def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            out: dict[str, Any] = {}
+            seen_nfc: set[str] = set()
+            for k, v in pairs:
+                k_nfc = unicodedata.normalize("NFC", k)
+                if k in out or k_nfc in seen_nfc:
+                    raise ValueError(
+                        f"Duplicate or NFC/NFD-colliding JSON key forbidden in TriFieldVerdict: "
+                        f"{k!r}"
+                    )
+                out[k] = v
+                seen_nfc.add(k_nfc)
+            return out
+
+        parsed = json.loads(
+            raw_json,
+            parse_float=_reject_float,
+            parse_constant=_reject_constant,
+            parse_int=_reject_neg_zero_int,
+            object_pairs_hook=_reject_duplicate_keys,
+        )
         if not isinstance(parsed, Mapping):
             raise ValueError("TriFieldVerdict JSON root must be an object")
         return cls.from_contract_dict(parsed)

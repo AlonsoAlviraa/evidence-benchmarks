@@ -100,7 +100,7 @@ S38_LIVE_SUITES: tuple[str, ...] = ("L1-v2", "L2-v2", "L3-v2", "L4-v2")
 
 
 def _clean_zero(val: Decimal) -> Decimal:
-    return Decimal("0").quantize(val) if val == ZERO else val
+    return Decimal("0").quantize(val, rounding=ROUND_FLOOR) if val == ZERO else val
 
 
 def _q4_ceil(val: Decimal) -> Decimal:
@@ -1031,8 +1031,8 @@ def _policy_token_ceilings(
         return (m13, m4, tb, out13, tb, out4, tb, False)
 
     if spec.token_policy == "s38_legacy_4096":
-        m13 = spec.max_output_tokens_l1_l3 or profile.max_output_tokens_l1_l3
-        m4 = spec.max_output_tokens_l4 or profile.max_output_tokens_l4
+        m13 = spec.max_output_tokens_l1_l3 or 4096
+        m4 = spec.max_output_tokens_l4 or 2048
         tb = (
             spec.thinking_budget
             if spec.thinking_budget is not None
@@ -1263,10 +1263,11 @@ def _build_candidate_schedule_catalog() -> tuple[
         (
             "PLAN_00_NAIVE_4MODEL_FULL_K3_SAFE8192_OVER_CAP",
             "BASELINE_OVER_CAP",
-            "Reference Baseline (Infeasible): All 4 models full 251 x k=3 r=1 (4-helium safe 8192)",
+            "Reference Baseline (Infeasible): All 4 models full 251 x k=3 r=1 (safe 8192)",
             (
-                "Shows exact worst-case cost blow-up (~EUR 104.5+) for naive full 251 x k=3 "
-                "r=1 on gemini-4-helium at safe >=8192 output ceiling alongside all 3 fast tiers."
+                "Shows exact worst-case cost blow-up (~EUR 126.57) for naive full 251 x k=3 "
+                "r=1 on thinking models (gemini-3.8-flash and gemini-4-helium) at safe >=8192 "
+                "output ceiling alongside both non-thinking tiers."
             ),
             (
                 ModelStageSpec(
@@ -1294,11 +1295,11 @@ def _build_candidate_schedule_catalog() -> tuple[
         (
             "PLAN_S1_FAST3_FULL251_K3_R1_ZERO_THINKING_RISK",
             "SINGLE_STAGE_STRATIFIED",
-            "Zero-Thinking-Risk Fast 3-Tier: 3.1-fl + 3.5-fl + 3.8-f full 251 x k=3 r=1",
+            "Fast 3-Tier Safe 8192: 3.1/3.5 251 k=3 r=1 + 3.8-f 251 k=1 -> L2-v2 39 k=3",
             (
-                "Maximizes full-suite pass^3 + Cochran Q + true trap CP95_hi=0.0240 across all 3 "
-                "non-thinking models with full retry resilience (r=1) and zero reasoning-model "
-                "truncation risk strictly under EUR 10.00 (incl. 2% billing_uncertain reserve)."
+                "Delivers full-suite n=251 coverage (CP95_hi_traps=0.0240) across 3.1-fl, 3.5-fl "
+                "(k=3 r=1), and 3.8-f (251 k=1 -> L2-v2 39 k=3 at safe 8192 ceiling) strictly "
+                "under EUR 10.00 (incl. 2% billing_uncertain reserve)."
             ),
             (
                 ModelStageSpec(
@@ -1314,41 +1315,6 @@ def _build_candidate_schedule_catalog() -> tuple[
                     full,
                     stage1_k=3,
                     stage1_max_retries=1,
-                ),
-                ModelStageSpec(
-                    "gemini-3.8-flash", "s38_default_safe", full, stage1_k=3, stage1_max_retries=1
-                ),
-            ),
-        ),
-        (
-            "PLAN_S2_4TIER_SAFE8192_L2_DEEP_PASS3_FORENSIC",
-            "TWO_STAGE_ADAPTIVE",
-            "L2-v2 Deep Forensic (Safe >=8192): ALL 4 models L2-v2 39 x k=3 + fast tiers 251",
-            (
-                "Dedicated L2 multi-agent regression isolation under EUR 10.00 with ZERO BUG-02 "
-                "truncation risk: gemini-4-helium runs FULL L2-v2 (39 live cases) at k=3 (pass^3 + "
-                "Cochran Q) under safe maxOutputTokens=8192; 3.1-fl runs full 251 x k=3 (r=0); "
-                "3.5-fl and 3.8-f run Stage 1 full 251 x k=1 + Stage 2 full L2-v2 confirm k=3."
-            ),
-            (
-                ModelStageSpec(
-                    "gemini-3.1-flash-lite",
-                    "s38_default_safe",
-                    full,
-                    stage1_k=3,
-                    stage1_max_retries=0,
-                ),
-                ModelStageSpec(
-                    "gemini-3.5-flash-lite",
-                    "s38_default_safe",
-                    full,
-                    stage1_k=1,
-                    stage1_max_retries=0,
-                    stage2_confirm_cases_max=39,
-                    stage2_target_k=3,
-                    stage2_max_retries=0,
-                    stage2_includes_full_l2=True,
-                    stage2_l2_confirmed_cases=39,
                 ),
                 ModelStageSpec(
                     "gemini-3.8-flash",
@@ -1361,6 +1327,44 @@ def _build_candidate_schedule_catalog() -> tuple[
                     stage2_max_retries=0,
                     stage2_includes_full_l2=True,
                     stage2_l2_confirmed_cases=39,
+                ),
+            ),
+        ),
+        (
+            "PLAN_S2_4TIER_SAFE8192_L2_DEEP_PASS3_FORENSIC",
+            "TWO_STAGE_ADAPTIVE",
+            "L2-v2 Deep Forensic (Safe >=8192): ALL 4 models L2-v2 39 x k=3 (3.1-fl 135->39)",
+            (
+                "Dedicated L2 multi-agent regression isolation under EUR 10.00 with ZERO BUG-02 "
+                "truncation risk: ALL 4 models evaluate full L2-v2 (39 live cases) at k=3 "
+                "(pass^3 + Cochran Q) under safe maxOutputTokens=8192 on thinking models."
+            ),
+            (
+                ModelStageSpec(
+                    "gemini-3.1-flash-lite",
+                    "s38_default_safe",
+                    {"L1-v2": 36, "L2-v2": 39, "L3-v2": 36, "L4-v2": 24},
+                    stage1_k=1,
+                    stage1_max_retries=0,
+                    stage2_confirm_cases_max=39,
+                    stage2_target_k=3,
+                    stage2_max_retries=0,
+                    stage2_includes_full_l2=True,
+                    stage2_l2_confirmed_cases=39,
+                ),
+                ModelStageSpec(
+                    "gemini-3.5-flash-lite",
+                    "s38_default_safe",
+                    l2_only,
+                    stage1_k=3,
+                    stage1_max_retries=0,
+                ),
+                ModelStageSpec(
+                    "gemini-3.8-flash",
+                    "s38_default_safe",
+                    l2_only,
+                    stage1_k=3,
+                    stage1_max_retries=0,
                 ),
                 ModelStageSpec(
                     "gemini-4-helium", "s38_default_safe", l2_only, stage1_k=3, stage1_max_retries=0
@@ -1370,13 +1374,12 @@ def _build_candidate_schedule_catalog() -> tuple[
         (
             "PLAN_S3_4TIER_2STAGE_SAFE8192_BALANCED_CONFIRM",
             "TWO_STAGE_ADAPTIVE",
-            "2-Stage Adaptive 4-Tier (Safe >=8192): 3.1/3.5/3.8 251 k=3 + 4-helium 57->12 (k=3)",
+            "2-Stage Adaptive 4-Tier (Safe >=8192): 3.1/3.5 251 k=3 + 3.8 100->39 + 4-hel 57->10",
             (
-                "Balanced 4-model Pareto winner (safe >=8192 reasoning ceiling): 3.1-fl, 3.5-fl, "
-                "and 3.8-f run ALL 251 cases at k=3 (r=0, CP95_hi_traps=0.0240, full pass^3 + "
-                "Cochran Q); gemini-4-helium screens full L2-v2 (39) + stratified L1/L3/L4 "
-                "(18 -> 57 cases, 34 traps, CP95_hi_traps=0.1029) at k=1 then confirms up to 12 "
-                "failing/flipping cases at k=3 (+2 runs) under EUR 10 incl. 2% uncertain reserve."
+                "Balanced 4-model Pareto schedule (safe >=8192 reasoning ceiling): 3.1-fl and "
+                "3.5-fl run full 251 x k=3 (r=0); 3.8-f screens 100 cases (L1=20, L2=39, L3=20, "
+                "L4=21) -> confirms full L2-v2 (39) at k=3; 4-helium screens 57 (L1=6, L2=39, "
+                "L3=6, L4=6) -> confirms up to 10 failures at k=3 under EUR 10.00."
             ),
             (
                 ModelStageSpec(
@@ -1394,7 +1397,16 @@ def _build_candidate_schedule_catalog() -> tuple[
                     stage1_max_retries=0,
                 ),
                 ModelStageSpec(
-                    "gemini-3.8-flash", "s38_default_safe", full, stage1_k=3, stage1_max_retries=0
+                    "gemini-3.8-flash",
+                    "s38_default_safe",
+                    {"L1-v2": 20, "L2-v2": 39, "L3-v2": 20, "L4-v2": 21},
+                    stage1_k=1,
+                    stage1_max_retries=0,
+                    stage2_confirm_cases_max=39,
+                    stage2_target_k=3,
+                    stage2_max_retries=0,
+                    stage2_includes_full_l2=True,
+                    stage2_l2_confirmed_cases=39,
                 ),
                 ModelStageSpec(
                     "gemini-4-helium",
@@ -1402,23 +1414,23 @@ def _build_candidate_schedule_catalog() -> tuple[
                     {"L1-v2": 6, "L2-v2": 39, "L3-v2": 6, "L4-v2": 6},
                     stage1_k=1,
                     stage1_max_retries=0,
-                    stage2_confirm_cases_max=12,
+                    stage2_confirm_cases_max=10,
                     stage2_target_k=3,
                     stage2_max_retries=0,
                     stage2_includes_full_l2=False,
-                    stage2_l2_confirmed_cases=12,
+                    stage2_l2_confirmed_cases=10,
                 ),
             ),
         ),
         (
             "PLAN_S4_4TIER_2STAGE_SAFE8192_MAX_FRONTIER_SCREEN",
             "TWO_STAGE_ADAPTIVE",
-            "2-Stage Max Frontier (Safe >=8192): 3.1/3.5 251 k=3 + 3.8 251->48 + 4-helium 85->12",
+            "2-Stage Max Frontier (Safe >=8192): 3.1/3.5 251 k=3 + 3.8 72->12 + 4-hel 85->10",
             (
                 "Maximizes gemini-4-helium breadth at safe >=8192 ceiling under EUR 10.00: "
-                "3.1-fl & 3.5-fl run full 251 x k=3 (r=0); 3.8-f runs 2-stage (251 k=1 -> confirm "
-                "48 cases incl. full L2-v2 at k=3); 4-helium screens 85 stratified (L1=14, "
-                "L2=39, L3=14, L4=18) at k=1 and confirms up to 12 failures at k=3."
+                "3.1-fl & 3.5-fl run full 251 x k=3 (r=0); 3.8-f screens 72 (L1=11, L2=39, "
+                "L3=11, L4=11) -> confirms 12 at k=3; 4-helium screens 85 stratified (L1=14, "
+                "L2=39, L3=14, L4=18) at k=1 -> confirms up to 10 failures at k=3."
             ),
             (
                 ModelStageSpec(
@@ -1438,14 +1450,14 @@ def _build_candidate_schedule_catalog() -> tuple[
                 ModelStageSpec(
                     "gemini-3.8-flash",
                     "s38_default_safe",
-                    full,
+                    {"L1-v2": 11, "L2-v2": 39, "L3-v2": 11, "L4-v2": 11},
                     stage1_k=1,
                     stage1_max_retries=0,
-                    stage2_confirm_cases_max=48,
+                    stage2_confirm_cases_max=12,
                     stage2_target_k=3,
                     stage2_max_retries=0,
-                    stage2_includes_full_l2=True,
-                    stage2_l2_confirmed_cases=39,
+                    stage2_includes_full_l2=False,
+                    stage2_l2_confirmed_cases=12,
                 ),
                 ModelStageSpec(
                     "gemini-4-helium",
@@ -1453,22 +1465,22 @@ def _build_candidate_schedule_catalog() -> tuple[
                     {"L1-v2": 14, "L2-v2": 39, "L3-v2": 14, "L4-v2": 18},
                     stage1_k=1,
                     stage1_max_retries=0,
-                    stage2_confirm_cases_max=12,
+                    stage2_confirm_cases_max=10,
                     stage2_target_k=3,
                     stage2_max_retries=0,
                     stage2_includes_full_l2=False,
-                    stage2_l2_confirmed_cases=12,
+                    stage2_l2_confirmed_cases=10,
                 ),
             ),
         ),
         (
             "PLAN_S5_4TIER_2STAGE_SAFE8192_RESILIENT_R1",
             "TWO_STAGE_ADAPTIVE",
-            "Retry-Resilient 4-Tier (Safe >=8192): 3.1/3.5 251 k=3 r=1 + 3.8->50 + 4-hel L2 39->10",
+            "Retry-Resilient 4-Tier (Safe >=8192): 3.1/3.5 251 k=3 r=1 + 3.8 63->12 + 4-hel 39->10",
             (
-                "Retains BUG-09 retry resilience (r=1) on all Stage-1 fast screens while keeping "
-                "gemini-4-helium at safe >=8192 ceiling over L2-v2 (39 cases k=1 -> confirm 10 "
-                "failures k=3) strictly under EUR 10.00 incl. 2% uncertain reserve."
+                "Retains BUG-09 retry resilience (r=1) on all Stage-1 fast screens (3.1/3.5 full "
+                "251 k=3 r=1; 3.8 stratified 63 k=1 r=1 -> confirm 12 k=3) while keeping "
+                "gemini-4-helium at safe >=8192 over L2-v2 (39 k=1 -> confirm 10 k=3)."
             ),
             (
                 ModelStageSpec(
@@ -1488,14 +1500,14 @@ def _build_candidate_schedule_catalog() -> tuple[
                 ModelStageSpec(
                     "gemini-3.8-flash",
                     "s38_default_safe",
-                    full,
+                    {"L1-v2": 8, "L2-v2": 39, "L3-v2": 8, "L4-v2": 8},
                     stage1_k=1,
                     stage1_max_retries=1,
-                    stage2_confirm_cases_max=50,
+                    stage2_confirm_cases_max=12,
                     stage2_target_k=3,
                     stage2_max_retries=0,
-                    stage2_includes_full_l2=True,
-                    stage2_l2_confirmed_cases=39,
+                    stage2_includes_full_l2=False,
+                    stage2_l2_confirmed_cases=12,
                 ),
                 ModelStageSpec(
                     "gemini-4-helium",
@@ -1514,10 +1526,11 @@ def _build_candidate_schedule_catalog() -> tuple[
         (
             "PLAN_L1_4TIER_LEGACY4096_STRAT84_R0",
             "SINGLE_STAGE_STRATIFIED",
-            "Unmodified Legacy Caps (r=0): 3.1/3.5/3.8 full 251 k=3 + 4-helium strat-84 k=1",
+            "Legacy 4096/2048 Caps (r=0): 3.1/3.5 251 k=3 + 3.8 219 + 4-hel strat-84 k=1",
             (
-                "Zero code changes to s38_live_campaign.py token caps (4096/2048); covers full 251 "
-                "k=3 on all 3 fast tiers plus 84 stratified cases (L1=12, L2=39, L3=12, L4=21) on "
+                "Models unmodified legacy 4096/2048 token caps (double-billed reserve); covers "
+                "full 251 k=3 on non-thinking tiers, 219 cases (L1=56, L2=39, L3=56, L4=68) on "
+                "gemini-3.8-flash, and 84 stratified cases (L1=12, L2=39, L3=12, L4=21) on "
                 "gemini-4-helium. Flagged reasoning_floor_8192_compliant=False."
             ),
             (
@@ -1536,7 +1549,13 @@ def _build_candidate_schedule_catalog() -> tuple[
                     stage1_max_retries=0,
                 ),
                 ModelStageSpec(
-                    "gemini-3.8-flash", "s38_legacy_4096", full, stage1_k=3, stage1_max_retries=0
+                    "gemini-3.8-flash",
+                    "s38_legacy_4096",
+                    {"L1-v2": 56, "L2-v2": 39, "L3-v2": 56, "L4-v2": 68},
+                    stage1_k=1,
+                    stage1_max_retries=0,
+                    max_output_tokens_l1_l3=4096,
+                    max_output_tokens_l4=2048,
                 ),
                 ModelStageSpec(
                     "gemini-4-helium",
@@ -1544,18 +1563,20 @@ def _build_candidate_schedule_catalog() -> tuple[
                     {"L1-v2": 12, "L2-v2": 39, "L3-v2": 12, "L4-v2": 21},
                     stage1_k=1,
                     stage1_max_retries=0,
+                    max_output_tokens_l1_l3=4096,
+                    max_output_tokens_l4=2048,
                 ),
             ),
         ),
         (
             "PLAN_P1_4TIER_2STAGE_PILOT_FULL251_HELIUM_CONFIRM75",
             "TWO_STAGE_ADAPTIVE",
-            "Pilot-Gated 2-Stage Max Power (4-Tier): 3.1/3.5/3.8 251 k=3 r=1 + 4-hel 251->75 k=3",
+            "Pilot-Gated 2-Stage Max Power (4-Tier): 3.1/3.5/3.8 251 k=3 + 4-hel 251->75 k=3",
             (
-                "Pilot-gated compact (non-thinking out=512; 4-helium max_out=1536, tb=1024 -> "
+                "Pilot-gated compact (non-thinking out=512; thinking max_out=1536, tb=1024 -> "
                 "512-token strict JSON headroom above thinking budget): achieves FULL n=251 "
-                "(CP95_hi_traps=0.0240, McNemar power=0.9989) across ALL 4 models, full k=3 r=1 on "
-                "all 3 fast tiers, AND Stage-2 k=3 confirm on L2-v2 (39) + 36 worst traps "
+                "(CP95_hi_traps=0.0240, McNemar power=0.9989) across ALL 4 models, full k=3 on "
+                "3.1/3.5 (r=1) and 3.8 (r=0), AND Stage-2 k=3 confirm on L2-v2 (39) + 36 traps "
                 "on 4-helium under EUR 10.00. Requires live 10-case BUG-02 truncation pilot first."
             ),
             (
@@ -1578,7 +1599,7 @@ def _build_candidate_schedule_catalog() -> tuple[
                     "compact_bounded_pilot",
                     full,
                     stage1_k=3,
-                    stage1_max_retries=1,
+                    stage1_max_retries=0,
                 ),
                 ModelStageSpec(
                     "gemini-4-helium",
@@ -1597,12 +1618,12 @@ def _build_candidate_schedule_catalog() -> tuple[
         (
             "PLAN_P2_4TIER_PILOT_ALL4_FULL251_K3_PASS3",
             "SINGLE_STAGE_STRATIFIED",
-            "Pilot-Gated Full 4-Tier k=3 (r=0): ALL 4 models 251 x k=3 (4-hel out=1280, tb=768)",
+            "Pilot-Gated Full 4-Tier k=3 (r=0): ALL 4 models 251 x k=3 (out=1024, tb=512)",
             (
                 "Pilot-gated schedule achieving 100% full-suite k=3 pass^3 + Cochran Q + "
                 "CP95_hi_traps=0.0240 across ALL 4 allowed models strictly under EUR 10.00 (incl. "
                 "2% uncertain reserve) while keeping 512 tokens of strict JSON headroom above "
-                "tb=768 on gemini-4-helium. Mandatory 10-case BUG-02 pilot before live run."
+                "tb=512 on thinking models. Mandatory 10-case BUG-02 pilot before live run."
             ),
             (
                 ModelStageSpec(
@@ -1625,6 +1646,9 @@ def _build_candidate_schedule_catalog() -> tuple[
                     full,
                     stage1_k=3,
                     stage1_max_retries=0,
+                    max_output_tokens_l1_l3=1024,
+                    max_output_tokens_l4=1024,
+                    thinking_budget=512,
                 ),
                 ModelStageSpec(
                     "gemini-4-helium",
@@ -1632,9 +1656,9 @@ def _build_candidate_schedule_catalog() -> tuple[
                     full,
                     stage1_k=3,
                     stage1_max_retries=0,
-                    max_output_tokens_l1_l3=1280,
-                    max_output_tokens_l4=1280,
-                    thinking_budget=768,
+                    max_output_tokens_l1_l3=1024,
+                    max_output_tokens_l4=1024,
+                    thinking_budget=512,
                 ),
             ),
         ),

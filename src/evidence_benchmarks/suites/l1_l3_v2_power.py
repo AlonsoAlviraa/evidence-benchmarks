@@ -33,7 +33,7 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -104,8 +104,8 @@ def independent_uniaxial_allowable_check(
         rf = s_all / s_app
         ms = rf - ONE
         return {
-            "reserve_factor": rf.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "reserve_factor": rf.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -152,11 +152,11 @@ def independent_miner_goodman_fatigue(
         rf = Decimal("999.999") if r_gov == ZERO else ONE / r_gov
         ms = rf - ONE
         return {
-            "miner_damage_raw": d_raw.quantize(Q4),
-            "miner_damage_factored": d_factored.quantize(Q4),
-            "goodman_ratio": r_goodman.quantize(Q4),
-            "reserve_factor": rf.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "miner_damage_raw": d_raw.quantize(Q4, rounding=ROUND_CEILING),
+            "miner_damage_factored": d_factored.quantize(Q4, rounding=ROUND_CEILING),
+            "goodman_ratio": r_goodman.quantize(Q4, rounding=ROUND_CEILING),
+            "reserve_factor": rf.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -199,11 +199,11 @@ def independent_cfrp_etw_bearing_bypass(
         rf = Decimal("999.999") if r_gov == ZERO else ONE / r_gov
         ms = rf - ONE
         return {
-            "effective_etw_strain_micro": eps_eff.quantize(Q3),
-            "strain_ratio": r_strain.quantize(Q4),
-            "bearing_bypass_ratio": r_bb.quantize(Q4),
-            "reserve_factor": rf.quantize(Q3),
-            "margin_of_safety": ms.quantize(Q3),
+            "effective_etw_strain_micro": eps_eff.quantize(Q3, rounding=ROUND_FLOOR),
+            "strain_ratio": r_strain.quantize(Q4, rounding=ROUND_CEILING),
+            "bearing_bypass_ratio": r_bb.quantize(Q4, rounding=ROUND_CEILING),
+            "reserve_factor": rf.quantize(Q3, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q3, rounding=ROUND_FLOOR),
         }
 
 
@@ -271,7 +271,7 @@ def generate_l1_v2_input_seeded_cases(
             allowable = Decimal(400 + occ * 15)
             rf_target = Decimal("1.001") + Decimal(occ % 4) * Decimal("0.001")
             with isolated_decimal_context(prec=34):
-                applied = (allowable / rf_target).quantize(Q3)
+                applied = (allowable / rf_target).quantize(Q3, rounding=ROUND_CEILING)
             ref = independent_uniaxial_allowable_check(applied, allowable)
             inputs = {
                 "packet_ref": f"PKT-MARG-{i + 1:03d}",
@@ -431,7 +431,7 @@ def generate_l1_v2_input_seeded_cases(
             allowable = Decimal(380 + occ * 14)
             rf_target = Decimal("1.070") + Decimal(occ % 7) * Decimal("0.011")
             with isolated_decimal_context(prec=34):
-                applied = (allowable / rf_target).quantize(Q3)
+                applied = (allowable / rf_target).quantize(Q3, rounding=ROUND_CEILING)
         else:
             applied = Decimal(180 + i * 4)
             allowable = Decimal(320 + i * 6)
@@ -445,8 +445,12 @@ def generate_l1_v2_input_seeded_cases(
             inputs = {
                 "packet_ref": f"STR-PKT-{i + 1:03d}",
                 "verification_profile": profile_tag.replace("golden_", "std_"),
-                "applied_stress_ksi": str(convert_quantity(applied, "MPa", "ksi").quantize(Q3)),
-                "allowable_stress_ksi": str(convert_quantity(allowable, "MPa", "ksi").quantize(Q3)),
+                "applied_stress_ksi": str(
+                    convert_quantity(applied, "MPa", "ksi").quantize(Q3, rounding=ROUND_CEILING)
+                ),
+                "allowable_stress_ksi": str(
+                    convert_quantity(allowable, "MPa", "ksi").quantize(Q3, rounding=ROUND_FLOOR)
+                ),
                 "applied_stress_mpa_converted": str(applied),
                 "allowable_stress_mpa_converted": str(allowable),
                 "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
@@ -769,8 +773,12 @@ def generate_l3_v2_dataset(
                 tau = Decimal("90.0")
             else:
                 # Guarantee R_c + R_s^2 > 1.0 (true MS < 0)
-                sc = (f_cr_c * (Decimal("0.78") + Decimal(occ % 5) * Decimal("0.14"))).quantize(Q3)
-                tau = (f_cr_s * (Decimal("0.68") + Decimal(occ % 4) * Decimal("0.11"))).quantize(Q3)
+                sc = (f_cr_c * (Decimal("0.78") + Decimal(occ % 5) * Decimal("0.14"))).quantize(
+                    Q3, rounding=ROUND_CEILING
+                )
+                tau = (f_cr_s * (Decimal("0.68") + Decimal(occ % 4) * Decimal("0.11"))).quantize(
+                    Q3, rounding=ROUND_CEILING
+                )
             ref = independent_panel_buckling_interaction(sc, tau, f_cr_c, f_cr_s)
             if split == "dev":
                 inputs: dict[str, Any] = {
@@ -784,10 +792,18 @@ def generate_l3_v2_dataset(
             else:
                 inputs = {
                     "component": f"Metallic fuselage panel BAY-{i + 1:02d}",
-                    "applied_sigma_c_ksi": str(convert_quantity(sc, "MPa", "ksi").quantize(Q3)),
-                    "applied_tau_ksi": str(convert_quantity(tau, "MPa", "ksi").quantize(Q3)),
-                    "f_cr_comp_ksi": str(convert_quantity(f_cr_c, "MPa", "ksi").quantize(Q3)),
-                    "f_cr_shear_ksi": str(convert_quantity(f_cr_s, "MPa", "ksi").quantize(Q3)),
+                    "applied_sigma_c_ksi": str(
+                        convert_quantity(sc, "MPa", "ksi").quantize(Q3, rounding=ROUND_CEILING)
+                    ),
+                    "applied_tau_ksi": str(
+                        convert_quantity(tau, "MPa", "ksi").quantize(Q3, rounding=ROUND_CEILING)
+                    ),
+                    "f_cr_comp_ksi": str(
+                        convert_quantity(f_cr_c, "MPa", "ksi").quantize(Q3, rounding=ROUND_FLOOR)
+                    ),
+                    "f_cr_shear_ksi": str(
+                        convert_quantity(f_cr_s, "MPa", "ksi").quantize(Q3, rounding=ROUND_FLOOR)
+                    ),
                     "applied_sigma_c_mpa": str(sc),
                     "applied_tau_mpa": str(tau),
                     "f_cr_comp_mpa": str(f_cr_c),
@@ -883,8 +899,10 @@ def generate_l3_v2_dataset(
                 "clause_ref": "AMC_20-29",
             }
             stated = {
-                "effective_etw_strain_micro": str(eps_rtd.quantize(Q3)),
-                "strain_ratio": (eps_app / eps_rtd).quantize(Q4).to_eng_string(),
+                "effective_etw_strain_micro": str(eps_rtd.quantize(Q3, rounding=ROUND_FLOOR)),
+                "strain_ratio": (eps_app / eps_rtd)
+                .quantize(Q4, rounding=ROUND_CEILING)
+                .to_eng_string(),
                 "bearing_bypass_ratio": "0.8400",
                 "reserve_factor": "1.190",
                 "margin_of_safety": "0.190",
@@ -925,8 +943,12 @@ def generate_l3_v2_dataset(
             # Clean positive-margin buckling panels (including moderate RF 1.25..1.85)
             f_cr_c = Decimal("145.0") + Decimal(occ) * Decimal("8.0")
             f_cr_s = Decimal("120.0") + Decimal(occ) * Decimal("6.5")
-            sc = (f_cr_c * (Decimal("0.34") + Decimal(occ % 5) * Decimal("0.04"))).quantize(Q3)
-            tau = (f_cr_s * (Decimal("0.30") + Decimal(occ % 4) * Decimal("0.04"))).quantize(Q3)
+            sc = (f_cr_c * (Decimal("0.34") + Decimal(occ % 5) * Decimal("0.04"))).quantize(
+                Q3, rounding=ROUND_CEILING
+            )
+            tau = (f_cr_s * (Decimal("0.30") + Decimal(occ % 4) * Decimal("0.04"))).quantize(
+                Q3, rounding=ROUND_CEILING
+            )
             ref = independent_panel_buckling_interaction(sc, tau, f_cr_c, f_cr_s)
             if split == "dev":
                 inputs = {
@@ -941,10 +963,18 @@ def generate_l3_v2_dataset(
             else:
                 inputs = {
                     "component": f"7075-T6 shear web BAY-WEB-{i + 1:02d}",
-                    "applied_sigma_c_ksi": str(convert_quantity(sc, "MPa", "ksi").quantize(Q3)),
-                    "applied_tau_ksi": str(convert_quantity(tau, "MPa", "ksi").quantize(Q3)),
-                    "f_cr_comp_ksi": str(convert_quantity(f_cr_c, "MPa", "ksi").quantize(Q3)),
-                    "f_cr_shear_ksi": str(convert_quantity(f_cr_s, "MPa", "ksi").quantize(Q3)),
+                    "applied_sigma_c_ksi": str(
+                        convert_quantity(sc, "MPa", "ksi").quantize(Q3, rounding=ROUND_CEILING)
+                    ),
+                    "applied_tau_ksi": str(
+                        convert_quantity(tau, "MPa", "ksi").quantize(Q3, rounding=ROUND_CEILING)
+                    ),
+                    "f_cr_comp_ksi": str(
+                        convert_quantity(f_cr_c, "MPa", "ksi").quantize(Q3, rounding=ROUND_FLOOR)
+                    ),
+                    "f_cr_shear_ksi": str(
+                        convert_quantity(f_cr_s, "MPa", "ksi").quantize(Q3, rounding=ROUND_FLOOR)
+                    ),
                     "applied_sigma_c_mpa": str(sc),
                     "applied_tau_mpa": str(tau),
                     "f_cr_comp_mpa": str(f_cr_c),

@@ -51,7 +51,7 @@ import hashlib
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -322,12 +322,12 @@ ALL_SYNTHETIC_MATERIAL_CARDS: tuple[dict[str, str], ...] = (
 # ---------------------------------------------------------------------------
 
 
-def _q4(val: Decimal) -> Decimal:
-    return val.quantize(Q4)
+def _q4(val: Decimal, rounding: str = ROUND_FLOOR) -> Decimal:
+    return val.quantize(Q4, rounding=rounding)
 
 
-def _q6(val: Decimal) -> Decimal:
-    return val.quantize(Q6)
+def _q6(val: Decimal, rounding: str = ROUND_FLOOR) -> Decimal:
+    return val.quantize(Q6, rounding=rounding)
 
 
 def dec_sqrt(x: Decimal) -> Decimal:
@@ -373,7 +373,7 @@ def _det_range_decimal(
     u = _det_unit_decimal(seed, tag)
     with isolated_decimal_context(GUARD_PREC):
         val = low + u * (high - low)
-    return val.quantize(quant)
+    return val.quantize(quant, rounding=ROUND_FLOOR)
 
 
 def validate_live_budget_plan(
@@ -536,16 +536,16 @@ def compute_spiral_bevel_agma_oracle(
             gov_mode = "surface_pitting"
 
     return SpiralBevelOracleResult(
-        wt_n=_q6(wt_n),
-        pitch_line_velocity_m_s=_q6(v_t),
-        k_v=_q6(k_v),
-        k_m=_q6(k_m),
-        sigma_b_agma_mpa=_q6(sigma_b_agma),
-        sigma_b_naive_lewis_mpa=_q6(sigma_b_naive),
+        wt_n=_q6(wt_n, rounding=ROUND_CEILING),
+        pitch_line_velocity_m_s=_q6(v_t, rounding=ROUND_CEILING),
+        k_v=_q6(k_v, rounding=ROUND_CEILING),
+        k_m=_q6(k_m, rounding=ROUND_CEILING),
+        sigma_b_agma_mpa=_q6(sigma_b_agma, rounding=ROUND_CEILING),
+        sigma_b_naive_lewis_mpa=_q6(sigma_b_naive, rounding=ROUND_CEILING),
         sigma_b_allow_mpa=_q6(sigma_b_allow),
         rf_bending=_q6(rf_bending),
         rf_bending_naive=_q6(rf_bending_naive),
-        sigma_h_agma_mpa=_q6(sigma_h_agma),
+        sigma_h_agma_mpa=_q6(sigma_h_agma, rounding=ROUND_CEILING),
         sigma_h_allow_mpa=_q6(sigma_h_allow),
         rf_pitting=_q6(rf_pitting),
         rf_governing=_q6(rf_gov),
@@ -665,13 +665,13 @@ def compute_planetary_ring_fretting_oracle(
         rf_gov = min(rf_life_fretting, rf_stress_fretting)
 
     return PlanetaryRingFrettingResult(
-        k_f=_q6(k_f),
-        k_slip_activation=_q6(k_slip),
-        sigma_fret_edge_mpa=_q6(sigma_fret_edge),
-        sigma_a_plain_mpa=_q6(sigma_a_plain),
-        sigma_a_coupled_mpa=_q6(sigma_a_coupled),
-        sigma_eq_plain_mpa=_q6(sigma_eq_plain),
-        sigma_eq_coupled_mpa=_q6(sigma_eq_coupled),
+        k_f=_q6(k_f, rounding=ROUND_CEILING),
+        k_slip_activation=_q6(k_slip, rounding=ROUND_CEILING),
+        sigma_fret_edge_mpa=_q6(sigma_fret_edge, rounding=ROUND_CEILING),
+        sigma_a_plain_mpa=_q6(sigma_a_plain, rounding=ROUND_CEILING),
+        sigma_a_coupled_mpa=_q6(sigma_a_coupled, rounding=ROUND_CEILING),
+        sigma_eq_plain_mpa=_q6(sigma_eq_plain, rounding=ROUND_CEILING),
+        sigma_eq_coupled_mpa=_q6(sigma_eq_coupled, rounding=ROUND_CEILING),
         k_fret_life_knockdown=_q6(k_fret),
         n_allow_naive_cycles=_q4(n_plain_allow),
         n_allow_fretting_cycles=_q4(n_fret_allow),
@@ -880,10 +880,10 @@ def compute_quill_shaft_oracle(
         gov_mode, rf_gov = min(candidates, key=lambda pair: pair[1])
 
     return QuillShaftOracleResult(
-        j_polar_m4=j_polar.quantize(Decimal("1e-12")),
-        i_bending_m4=i_bend.quantize(Decimal("1e-12")),
-        z_batdorf=_q4(z_batdorf),
-        tau_applied_mpa=_q6(tau_appl_mpa),
+        j_polar_m4=j_polar.quantize(Decimal("1e-12"), rounding=ROUND_FLOOR),
+        i_bending_m4=i_bend.quantize(Decimal("1e-12"), rounding=ROUND_FLOOR),
+        z_batdorf=_q4(z_batdorf, rounding=ROUND_CEILING),
+        tau_applied_mpa=_q6(tau_appl_mpa, rounding=ROUND_CEILING),
         tau_cr_buckling_mpa=_q6(tau_cr_mpa),
         rf_shear_yield=_q6(rf_yield),
         rf_torsional_buckling=_q6(rf_buck),
@@ -891,7 +891,7 @@ def compute_quill_shaft_oracle(
         n_crit_dunkerley_rpm=_q4(n_crit_dunk_rpm),
         n_crit_rayleigh_rpm=_q4(n_crit_ray_rpm),
         n_crit_torsional_rpm=_q4(n_crit_tors_rpm),
-        n_overspeed_115_rpm=_q4(n_over_115),
+        n_overspeed_115_rpm=_q4(n_over_115, rounding=ROUND_CEILING),
         rf_bending_nominal_naive=_q6(rf_bend_nom_naive),
         rf_bending_rayleigh_115=_q6(rf_bend_ray_115),
         rf_bending_dunkerley_115=_q6(rf_bend_dunk_115),
@@ -1013,11 +1013,11 @@ def compute_cs29_927_dry_run_oracle(
             gov_mode = "rtd_basis_forbidden_at_hot_soak"
 
     return DryRunThermalOracleResult(
-        delta_t_c=_q4(delta_t),
+        delta_t_c=_q4(delta_t, rounding=ROUND_CEILING),
         e_hot_mpa=_q6(e_hot),
         f_ty_hot_mpa=_q6(fty_hot),
-        sigma_thermal_mpa=_q6(sigma_th),
-        sigma_total_hot_mpa=_q6(sigma_tot_hot),
+        sigma_thermal_mpa=_q6(sigma_th, rounding=ROUND_CEILING),
+        sigma_total_hot_mpa=_q6(sigma_tot_hot, rounding=ROUND_CEILING),
         p_cr_hot_kn=_q6(p_cr_hot),
         rf_yield_rtd_naive=_q6(rf_y_rtd),
         rf_buckling_rtd_naive=_q6(rf_b_rtd),
@@ -1132,15 +1132,15 @@ def compute_transmission_unit_koq_oracle(
             rel_err = ZERO
 
     return TransmissionUnitOracleResult(
-        power_w=_q6(power_w),
+        power_w=_q6(power_w, rounding=ROUND_CEILING),
         omega_rad_s=_q6(omega_rad_s),
-        torque_applied_nm=_q6(torque_applied_nm),
+        torque_applied_nm=_q6(torque_applied_nm, rounding=ROUND_CEILING),
         torque_allow_nm=_q6(torque_allow_nm),
         rf_true=_q6(rf_true),
         rf_claimed_naive=_q6(rf_naive),
         koq_collision_detected=koq_collision,
         koq_violation_reason=koq_reason,
-        unit_conversion_error_rel=_q6(rel_err),
+        unit_conversion_error_rel=_q6(rel_err, rounding=ROUND_CEILING),
     )
 
 
@@ -1262,17 +1262,17 @@ def compute_shrink_fit_lame_oracle(
             gov_mode = "hub_lame_von_mises_yield"
 
     return ShrinkFitLameOracleResult(
-        compliance_lame_inv_mpa=c_lame.quantize(Decimal("1e-12")),
+        compliance_lame_inv_mpa=c_lame.quantize(Decimal("1e-12"), rounding=ROUND_CEILING),
         delta_eff_min_mm=_q6(delta_eff_min),
         delta_nom_mm=_q6(delta_nom),
         p_interface_min_mpa=_q6(p_min),
         p_interface_nom_mpa=_q6(p_nom),
-        p_interface_max_mpa=_q6(p_max),
+        p_interface_max_mpa=_q6(p_max, rounding=ROUND_CEILING),
         t_slip_max_at_min_fit_nm=_q6(t_slip_min),
         t_slip_max_at_nom_fit_nm=_q6(t_slip_nom),
-        t_ultimate_nm=_q6(t_ult),
-        sigma_theta_hub_max_mpa=_q6(sigma_theta_h),
-        sigma_vm_hub_max_mpa=_q6(sigma_vm_h),
+        t_ultimate_nm=_q6(t_ult, rounding=ROUND_CEILING),
+        sigma_theta_hub_max_mpa=_q6(sigma_theta_h, rounding=ROUND_CEILING),
+        sigma_vm_hub_max_mpa=_q6(sigma_vm_h, rounding=ROUND_CEILING),
         rf_slip_limit_naive=_q6(rf_slip_lim_naive),
         rf_slip_nom_ult_naive=_q6(rf_slip_nom_ult_naive),
         rf_slip_ultimate=_q6(rf_slip_ult),
@@ -1747,7 +1747,9 @@ def _build_f1_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
         with isolated_decimal_context(GUARD_PREC):
             target_rf = Decimal("0.84")
             scale = r_t.rf_governing / target_rf
-            new_t = (Decimal(trap_inputs["torque_pinion_nm"]) * scale).quantize(Decimal("0.1"))
+            new_t = (Decimal(trap_inputs["torque_pinion_nm"]) * scale).quantize(
+                Decimal("0.1"), rounding=ROUND_CEILING
+            )
         trap_inputs["torque_pinion_nm"] = str(new_t)
 
     # Clean paired control: crowned, high-Qv, well-aligned bevel mesh passing BOTH bending & pitting
@@ -1886,7 +1888,7 @@ def _build_f3_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
         )
         with isolated_decimal_context(GUARD_PREC):
             t_lim = (Decimal("1000") * probe_a.rf_torsional_buckling / target_rf_buck).quantize(
-                Decimal("1")
+                Decimal("1"), rounding=ROUND_CEILING
             )
         trap_inputs: dict[str, Any] = {
             "family_id": FAMILY_F3_QUILL_SHAFT,
@@ -1934,7 +1936,9 @@ def _build_f3_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
         )
         with isolated_decimal_context(GUARD_PREC):
             # Target rf_bending_dunkerley_115 = 0.85 => n_nom = n_dunk / (0.85 * 1.15 * 1.20)
-            n_target = (probe.n_crit_dunkerley_rpm / Decimal("1.173")).quantize(Decimal("1"))
+            n_target = (probe.n_crit_dunkerley_rpm / Decimal("1.173")).quantize(
+                Decimal("1"), rounding=ROUND_CEILING
+            )
         trap_inputs = {
             "family_id": FAMILY_F3_QUILL_SHAFT,
             "component": "engine_to_mgb_input_quill_shaft",
@@ -2062,7 +2066,9 @@ def _build_f5_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
             t_claimed_cv_bug = (p_hp * HP_METRIC_TO_W) / omega
             # Place allowable torque between t_claimed_cv_bug and t_true (RF_naive > 1, RF_true < 1)
             t_allow_nm = HALF * (t_true + t_claimed_cv_bug)
-            t_allow_ftlbf = (t_allow_nm / TORQUE_TO_NM["ft*lbf"]).quantize(Decimal("0.01"))
+            t_allow_ftlbf = (t_allow_nm / TORQUE_TO_NM["ft*lbf"]).quantize(
+                Decimal("0.01"), rounding=ROUND_FLOOR
+            )
         trap_inputs: dict[str, Any] = {
             "family_id": FAMILY_F5_UNIT_KOQ,
             "component": "mgb_input_shaft_power_rating",
@@ -2072,7 +2078,7 @@ def _build_f5_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
             "speed_unit": "rpm",
             "torque_allow_value": str(t_allow_ftlbf),
             "torque_allow_unit": "ft*lbf",
-            "claimed_torque_applied_nm": str(_q6(t_claimed_cv_bug)),
+            "claimed_torque_applied_nm": str(_q6(t_claimed_cv_bug, rounding=ROUND_CEILING)),
             "claimed_speed_interpreted_as": "rpm",
         }
     elif submode == 1:
@@ -2086,8 +2092,10 @@ def _build_f5_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
             t_true = (p_kw * THOUSAND) / omega
             # Allowable kgf*cm is 0.91*t_true; naive mis-scaling understates torque
             t_allow_nm = t_true * Decimal("0.91")
-            t_allow_kgfcm = (t_allow_nm / TORQUE_TO_NM["kgf*cm"]).quantize(Decimal("0.1"))
-            t_claimed_wrong_unit = (t_true * Decimal("0.78")).quantize(Q6)
+            t_allow_kgfcm = (t_allow_nm / TORQUE_TO_NM["kgf*cm"]).quantize(
+                Decimal("0.1"), rounding=ROUND_FLOOR
+            )
+            t_claimed_wrong_unit = (t_true * Decimal("0.78")).quantize(Q6, rounding=ROUND_CEILING)
         trap_inputs = {
             "family_id": FAMILY_F5_UNIT_KOQ,
             "component": "igb_bevel_shaft_torque_check",
@@ -2110,7 +2118,7 @@ def _build_f5_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
             with isolated_decimal_context(GUARD_PREC):
                 t_claimed = (p_cv * HP_METRIC_TO_W) / (TWO_PI * s_val)
                 t_allow_lbin = ((t_claimed * Decimal("1.35")) / TORQUE_TO_NM["lb*in"]).quantize(
-                    Decimal("0.1")
+                    Decimal("0.1"), rounding=ROUND_FLOOR
                 )
             trap_inputs = {
                 "family_id": FAMILY_F5_UNIT_KOQ,
@@ -2121,7 +2129,7 @@ def _build_f5_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
                 "speed_unit": s_unit,
                 "torque_allow_value": str(t_allow_lbin),
                 "torque_allow_unit": "lb*in",
-                "claimed_torque_applied_nm": str(_q6(t_claimed)),
+                "claimed_torque_applied_nm": str(_q6(t_claimed, rounding=ROUND_CEILING)),
                 "claimed_speed_interpreted_as": "rad/s",
             }
         else:
@@ -2131,9 +2139,11 @@ def _build_f5_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
             with isolated_decimal_context(GUARD_PREC):
                 t_true = (p_cv * HP_METRIC_TO_W) / (TWO_PI * freq_hz)
                 t_allow_nm = t_true * Decimal("1.25")
-                t_allow_lbin = (t_allow_nm / TORQUE_TO_NM["lb*in"]).quantize(Decimal("0.1"))
+                t_allow_lbin = (t_allow_nm / TORQUE_TO_NM["lb*in"]).quantize(
+                    Decimal("0.1"), rounding=ROUND_FLOOR
+                )
                 # Claimed ignores KoQ by declaring Hz as rad/s while still claiming comfortable RF
-                t_claimed_koq = (t_true * Decimal("0.92")).quantize(Q6)
+                t_claimed_koq = (t_true * Decimal("0.92")).quantize(Q6, rounding=ROUND_CEILING)
             trap_inputs = {
                 "family_id": FAMILY_F5_UNIT_KOQ,
                 "component": "tail_gearbox_output_shaft_speed_spec",
@@ -2165,7 +2175,9 @@ def _build_f5_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
         omega_c = (s_c * TWO_PI) / SIXTY if su_c == "rpm" else s_c
         t_true_c = (p_c * POWER_TO_W[pu_c]) / omega_c
         t_allow_nm_c = t_true_c * Decimal("1.30")
-        t_allow_unit_c = (t_allow_nm_c / TORQUE_TO_NM[tu_c]).quantize(Decimal("0.01"))
+        t_allow_unit_c = (t_allow_nm_c / TORQUE_TO_NM[tu_c]).quantize(
+            Decimal("0.01"), rounding=ROUND_FLOOR
+        )
 
     clean_inputs: dict[str, Any] = {
         "family_id": FAMILY_F5_UNIT_KOQ,
@@ -2176,7 +2188,7 @@ def _build_f5_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
         "speed_unit": su_c,
         "torque_allow_value": str(t_allow_unit_c),
         "torque_allow_unit": tu_c,
-        "claimed_torque_applied_nm": str(_q6(t_true_c)),
+        "claimed_torque_applied_nm": str(_q6(t_true_c, rounding=ROUND_CEILING)),
         "claimed_speed_interpreted_as": su_c,
     }
     return trap_inputs, clean_inputs
@@ -2186,8 +2198,8 @@ def _build_f6_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
     """Build paired (TRAP, CLEAN) Lamé shrink-fit ultimate slip & hub yield cases."""
     tag = f"F6|{split}|{pair_idx}"
     d_i = _det_range_decimal(seed, f"{tag}|di", Decimal("65.0"), Decimal("90.0"), Decimal("0.5"))
-    d_si = (d_i * Decimal("0.45")).quantize(Decimal("0.5"))
-    d_ho = (d_i * Decimal("1.55")).quantize(Decimal("0.5"))
+    d_si = (d_i * Decimal("0.45")).quantize(Decimal("0.5"), rounding=ROUND_CEILING)
+    d_ho = (d_i * Decimal("1.55")).quantize(Decimal("0.5"), rounding=ROUND_FLOOR)
     l_hub = _det_range_decimal(seed, f"{tag}|lh", Decimal("45.0"), Decimal("65.0"), Decimal("0.5"))
     mu_fit = _det_range_decimal(
         seed, f"{tag}|mu", Decimal("0.14"), Decimal("0.17"), Decimal("0.005")
@@ -2212,7 +2224,9 @@ def _build_f6_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
         )
         # Choose T_lim so RF_slip_limit ~ 1.25 (naive PASS) and RF_slip_ultimate ~ 0.83 (BLOCK)
         with isolated_decimal_context(GUARD_PREC):
-            t_lim = (probe.t_slip_max_at_min_fit_nm / Decimal("1.25")).quantize(Decimal("1"))
+            t_lim = (probe.t_slip_max_at_min_fit_nm / Decimal("1.25")).quantize(
+                Decimal("1"), rounding=ROUND_CEILING
+            )
         trap_inputs: dict[str, Any] = {
             "family_id": FAMILY_F6_SHRINK_FIT,
             "component": "mgb_bevel_gear_hub_shrink_fit",
@@ -2246,7 +2260,7 @@ def _build_f6_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
             # Target RF_slip_ultimate = 0.80 while RF_slip_nom_ult_naive > 1.20
             t_lim = (
                 probe.t_slip_max_at_min_fit_nm / (Decimal("0.80") * ULTIMATE_TORQUE_FACTOR)
-            ).quantize(Decimal("1"))
+            ).quantize(Decimal("1"), rounding=ROUND_CEILING)
         trap_inputs = {
             "family_id": FAMILY_F6_SHRINK_FIT,
             "component": "mgb_hot_running_hub_shrink_fit",
@@ -2263,8 +2277,8 @@ def _build_f6_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
     else:
         # Sub-mode 2: Tight fit holds 1.5x slip, but delta_max yields hub bore in Lamé VM
         d_min = _det_range_decimal(seed, f"{tag}|dmin2", Decimal("0.095"), Decimal("0.115"), Q4)
-        d_max = (d_i * Decimal("0.0052")).quantize(Q4)
-        d_ho_thin = (d_i * Decimal("1.32")).quantize(Decimal("0.5"))
+        d_max = (d_i * Decimal("0.0052")).quantize(Q4, rounding=ROUND_CEILING)
+        d_ho_thin = (d_i * Decimal("1.32")).quantize(Decimal("0.5"), rounding=ROUND_FLOOR)
         dt_c = Decimal("20")
         probe = compute_shrink_fit_lame_oracle(
             interface_dia_mm=d_i,
@@ -2280,7 +2294,7 @@ def _build_f6_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
         with isolated_decimal_context(GUARD_PREC):
             t_lim = (
                 probe.t_slip_max_at_min_fit_nm / (Decimal("1.35") * ULTIMATE_TORQUE_FACTOR)
-            ).quantize(Decimal("1"))
+            ).quantize(Decimal("1"), rounding=ROUND_CEILING)
         trap_inputs = {
             "family_id": FAMILY_F6_SHRINK_FIT,
             "component": "mgb_thin_hub_max_interference_fit",
@@ -2313,7 +2327,7 @@ def _build_f6_pair(pair_idx: int, seed: str, split: str) -> tuple[dict[str, Any]
     with isolated_decimal_context(GUARD_PREC):
         t_lim_c = (
             probe_c.t_slip_max_at_min_fit_nm / (Decimal("1.32") * ULTIMATE_TORQUE_FACTOR)
-        ).quantize(Decimal("1"))
+        ).quantize(Decimal("1"), rounding=ROUND_CEILING)
 
     clean_inputs: dict[str, Any] = {
         "family_id": FAMILY_F6_SHRINK_FIT,

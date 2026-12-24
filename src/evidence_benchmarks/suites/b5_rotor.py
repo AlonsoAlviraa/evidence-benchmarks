@@ -36,7 +36,7 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -283,7 +283,7 @@ def _seeded_decimal(
     """Deterministically sample a Decimal in ``[low, high]`` quantized to ``quant``."""
     u = _sha256_unit_decimal(seed, label)
     with isolated_decimal_context(prec=34):
-        return (low + u * (high - low)).quantize(quant)
+        return (low + u * (high - low)).quantize(quant, rounding=ROUND_FLOOR)
 
 
 # ---------------------------------------------------------------------------
@@ -388,16 +388,20 @@ def convert_rotor_speed_decimal(
             raise ValueError(f"Unsupported rotor speed unit: {input_unit!r}")
 
         nb_d = Decimal(num_blades)
-        harmonics_hz = {f"{k}P_hz": (Decimal(k) * freq_1p_hz).quantize(Q6) for k in range(1, 5)}
+        harmonics_hz = {
+            f"{k}P_hz": (Decimal(k) * freq_1p_hz).quantize(Q6, rounding=ROUND_CEILING)
+            for k in range(1, 5)
+        }
         harmonics_rad_s = {
-            f"{k}P_rad_s": (Decimal(k) * omega_rad_s).quantize(Q6) for k in range(1, 5)
+            f"{k}P_rad_s": (Decimal(k) * omega_rad_s).quantize(Q6, rounding=ROUND_CEILING)
+            for k in range(1, 5)
         }
         out: dict[str, Any] = {
-            "rpm": rpm.quantize(Q6),
-            "omega_rad_s": omega_rad_s.quantize(Q6),
-            "freq_1p_hz": freq_1p_hz.quantize(Q6),
-            "bpf_hz": (nb_d * freq_1p_hz).quantize(Q6),
-            "bpf_rad_s": (nb_d * omega_rad_s).quantize(Q6),
+            "rpm": rpm.quantize(Q6, rounding=ROUND_CEILING),
+            "omega_rad_s": omega_rad_s.quantize(Q6, rounding=ROUND_CEILING),
+            "freq_1p_hz": freq_1p_hz.quantize(Q6, rounding=ROUND_CEILING),
+            "bpf_hz": (nb_d * freq_1p_hz).quantize(Q6, rounding=ROUND_CEILING),
+            "bpf_rad_s": (nb_d * omega_rad_s).quantize(Q6, rounding=ROUND_CEILING),
             "koq_rad_s_vs_hz_blocked": not check_isq_compatibility("rad/s", "Hz").compatible,
             **harmonics_hz,
             **harmonics_rad_s,
@@ -412,10 +416,10 @@ def convert_rotor_speed_decimal(
             m_tip = v_tip / a0
             mu = v_inf / v_tip
             m_adv = m_tip * (ONE + mu)
-            out["v_tip_m_s"] = v_tip.quantize(Q4)
-            out["hover_tip_mach"] = m_tip.quantize(Q4)
-            out["advance_ratio_mu"] = mu.quantize(Q4)
-            out["advancing_tip_mach"] = m_adv.quantize(Q4)
+            out["v_tip_m_s"] = v_tip.quantize(Q4, rounding=ROUND_CEILING)
+            out["hover_tip_mach"] = m_tip.quantize(Q4, rounding=ROUND_CEILING)
+            out["advance_ratio_mu"] = mu.quantize(Q4, rounding=ROUND_CEILING)
+            out["advancing_tip_mach"] = m_adv.quantize(Q4, rounding=ROUND_CEILING)
     return out
 
 
@@ -494,6 +498,8 @@ def independent_uh60a_harmonic_airloads(
         assert m_max is not None and m_min is not None
         grid_rms = (grid_vib_sq_sum / n_az).sqrt()
         parseval_residual = abs(grid_rms - parseval_rms)
+        if parseval_residual < Decimal("1e-24"):
+            parseval_residual = ZERO
         half_p2p = (m_max - m_min) * HALF
         peak_to_peak = m_max - m_min
         bpf_amp = amp.get(num_blades, ZERO)
@@ -509,19 +515,19 @@ def independent_uh60a_harmonic_airloads(
             "hover_tip_mach": kin["hover_tip_mach"],
             "advance_ratio_mu": kin["advance_ratio_mu"],
             "advancing_tip_mach": kin["advancing_tip_mach"],
-            "mean_moment_nm": m0.quantize(Q4),
-            "amp_1p_nm": amp[1].quantize(Q4),
-            "amp_2p_nm": amp[2].quantize(Q4),
-            "amp_3p_nm": amp[3].quantize(Q4),
-            "amp_4p_nm": amp[4].quantize(Q4),
-            "bpf_harmonic_amp_nm": bpf_amp.quantize(Q4),
-            "parseval_vib_rms_nm": parseval_rms.quantize(Q4),
-            "grid_vib_rms_nm": grid_rms.quantize(Q4),
-            "parseval_residual_nm": parseval_residual.quantize(Q8),
-            "peak_moment_nm": m_max.quantize(Q4),
-            "trough_moment_nm": m_min.quantize(Q4),
-            "half_peak_to_peak_nm": half_p2p.quantize(Q4),
-            "peak_to_peak_nm": peak_to_peak.quantize(Q4),
+            "mean_moment_nm": m0.quantize(Q4, rounding=ROUND_CEILING),
+            "amp_1p_nm": amp[1].quantize(Q4, rounding=ROUND_CEILING),
+            "amp_2p_nm": amp[2].quantize(Q4, rounding=ROUND_CEILING),
+            "amp_3p_nm": amp[3].quantize(Q4, rounding=ROUND_CEILING),
+            "amp_4p_nm": amp[4].quantize(Q4, rounding=ROUND_CEILING),
+            "bpf_harmonic_amp_nm": bpf_amp.quantize(Q4, rounding=ROUND_CEILING),
+            "parseval_vib_rms_nm": parseval_rms.quantize(Q4, rounding=ROUND_CEILING),
+            "grid_vib_rms_nm": grid_rms.quantize(Q4, rounding=ROUND_CEILING),
+            "parseval_residual_nm": parseval_residual.quantize(Q8, rounding=ROUND_CEILING),
+            "peak_moment_nm": m_max.quantize(Q4, rounding=ROUND_CEILING),
+            "trough_moment_nm": m_min.quantize(Q4, rounding=ROUND_FLOOR),
+            "half_peak_to_peak_nm": half_p2p.quantize(Q4, rounding=ROUND_CEILING),
+            "peak_to_peak_nm": peak_to_peak.quantize(Q4, rounding=ROUND_CEILING),
         }
 
 
@@ -637,6 +643,9 @@ def independent_caradonna_tung_hover_bemt(
             cq0_total += dcq0
             flap_moment_coeff_per_blade += (dct_be / nb_d) * (r_mid - r_root)
 
+        if max_bemt_mom_resid < Decimal("1e-24"):
+            max_bemt_mom_resid = ZERO
+
         cq_total = cqi_total + cq0_total
         cp_ideal = _dec_pow(ct_total, Decimal("1.5")) / TWO.sqrt() if ct_total > ZERO else ZERO
         figure_of_merit = (cp_ideal / cq_total) if cq_total > ZERO else ZERO
@@ -653,29 +662,33 @@ def independent_caradonna_tung_hover_bemt(
 
         return {
             "reference_source": "NASA_TM_81232_CARADONNA_TUNG_1981_BEMT",
-            "solidity": solidity.quantize(Q6),
-            "omega_rad_s": omega.quantize(Q6),
-            "freq_1p_hz": freq_1p_hz.quantize(Q6),
-            "v_tip_m_s": v_tip.quantize(Q4),
-            "disk_area_m2": disk_area.quantize(Q6),
-            "c_t": ct_total.quantize(Q6),
-            "c_qi": cqi_total.quantize(Q6),
-            "c_q0": cq0_total.quantize(Q6),
-            "c_q": cq_total.quantize(Q6),
-            "c_p": cq_total.quantize(Q6),
-            "c_p_ideal": cp_ideal.quantize(Q6),
-            "figure_of_merit": figure_of_merit.quantize(Q6),
-            "thrust_n": thrust_n.quantize(Q4),
-            "torque_nm": torque_nm.quantize(Q4),
+            "solidity": solidity.quantize(Q6, rounding=ROUND_FLOOR),
+            "omega_rad_s": omega.quantize(Q6, rounding=ROUND_CEILING),
+            "freq_1p_hz": freq_1p_hz.quantize(Q6, rounding=ROUND_CEILING),
+            "v_tip_m_s": v_tip.quantize(Q4, rounding=ROUND_CEILING),
+            "disk_area_m2": disk_area.quantize(Q6, rounding=ROUND_FLOOR),
+            "c_t": ct_total.quantize(Q6, rounding=ROUND_FLOOR),
+            "c_qi": cqi_total.quantize(Q6, rounding=ROUND_CEILING),
+            "c_q0": cq0_total.quantize(Q6, rounding=ROUND_CEILING),
+            "c_q": cq_total.quantize(Q6, rounding=ROUND_CEILING),
+            "c_p": cq_total.quantize(Q6, rounding=ROUND_CEILING),
+            "c_p_ideal": cp_ideal.quantize(Q6, rounding=ROUND_FLOOR),
+            "figure_of_merit": figure_of_merit.quantize(Q6, rounding=ROUND_FLOOR),
+            "thrust_n": thrust_n.quantize(Q4, rounding=ROUND_FLOOR),
+            "torque_nm": torque_nm.quantize(Q4, rounding=ROUND_CEILING),
             "torque_unit": "N*m",
             "torque_koq": "torque",
-            "power_w": power_w.quantize(Q4),
-            "power_kw": power_kw.quantize(Q4),
-            "energy_per_rev_j": energy_per_rev_j.quantize(Q4),
+            "power_w": power_w.quantize(Q4, rounding=ROUND_CEILING),
+            "power_kw": power_kw.quantize(Q4, rounding=ROUND_CEILING),
+            "energy_per_rev_j": energy_per_rev_j.quantize(Q4, rounding=ROUND_CEILING),
             "energy_unit": "J",
             "energy_koq": "energy",
-            "blade_root_hover_flap_moment_nm": blade_root_hover_flap_nm.quantize(Q4),
-            "bemt_momentum_max_strip_residual": max_bemt_mom_resid.quantize(Decimal("1e-12")),
+            "blade_root_hover_flap_moment_nm": blade_root_hover_flap_nm.quantize(
+                Q4, rounding=ROUND_CEILING
+            ),
+            "bemt_momentum_max_strip_residual": max_bemt_mom_resid.quantize(
+                Decimal("1e-12"), rounding=ROUND_CEILING
+            ),
             "koq_nm_vs_j_blocked": koq_torque_energy_blocked,
         }
 
@@ -746,17 +759,17 @@ def independent_blade_root_combined_stress(
         ms_yield = rf_yield - ONE
 
         return {
-            "omega_rad_s": omega.quantize(Q6),
-            "centrifugal_force_n": f_cf_n.quantize(Q4),
-            "sigma_cf_mpa": sigma_cf.quantize(Q4),
-            "sigma_flap_mpa": sigma_flap.quantize(Q4),
-            "sigma_lag_mpa": sigma_lag.quantize(Q4),
-            "sigma_combined_mpa": sigma_comb.quantize(Q4),
-            "sigma_von_mises_mpa": sigma_vm.quantize(Q4),
-            "rf_ultimate": rf_ult.quantize(Q4),
-            "ms_ultimate": ms_ult.quantize(Q4),
-            "rf_yield": rf_yield.quantize(Q4),
-            "ms_yield": ms_yield.quantize(Q4),
+            "omega_rad_s": omega.quantize(Q6, rounding=ROUND_CEILING),
+            "centrifugal_force_n": f_cf_n.quantize(Q4, rounding=ROUND_CEILING),
+            "sigma_cf_mpa": sigma_cf.quantize(Q4, rounding=ROUND_CEILING),
+            "sigma_flap_mpa": sigma_flap.quantize(Q4, rounding=ROUND_CEILING),
+            "sigma_lag_mpa": sigma_lag.quantize(Q4, rounding=ROUND_CEILING),
+            "sigma_combined_mpa": sigma_comb.quantize(Q4, rounding=ROUND_CEILING),
+            "sigma_von_mises_mpa": sigma_vm.quantize(Q4, rounding=ROUND_CEILING),
+            "rf_ultimate": rf_ult.quantize(Q4, rounding=ROUND_FLOOR),
+            "ms_ultimate": ms_ult.quantize(Q4, rounding=ROUND_FLOOR),
+            "rf_yield": rf_yield.quantize(Q4, rounding=ROUND_FLOOR),
+            "ms_yield": ms_yield.quantize(Q4, rounding=ROUND_FLOOR),
         }
 
 
@@ -860,10 +873,10 @@ def independent_rotor_rainflow_miner(
                     eff_amp = amp / (ONE - (mean_v / ftu))
             cycle_records.append(
                 {
-                    "range_mpa": str(rng.quantize(Q4)),
-                    "mean_mpa": str(mean_v.quantize(Q4)),
-                    "count": str(cnt.quantize(Decimal("0.5"))),
-                    "effective_amp_mpa": str(eff_amp.quantize(Q4)),
+                    "range_mpa": str(rng.quantize(Q4, rounding=ROUND_CEILING)),
+                    "mean_mpa": str(mean_v.quantize(Q4, rounding=ROUND_CEILING)),
+                    "count": str(cnt.quantize(Decimal("0.5"), rounding=ROUND_CEILING)),
+                    "effective_amp_mpa": str(eff_amp.quantize(Q4, rounding=ROUND_CEILING)),
                 }
             )
             if static_overload or eff_amp <= s_end or eff_amp == ZERO:
@@ -884,13 +897,15 @@ def independent_rotor_rainflow_miner(
             error_code = None if passes else "ROTOR_FATIGUE_MINER_EXCEEDANCE"
 
         return {
-            "extracted_cycle_count": total_cycle_count.quantize(Decimal("0.5")),
+            "extracted_cycle_count": total_cycle_count.quantize(
+                Decimal("0.5"), rounding=ROUND_CEILING
+            ),
             "cycles": cycle_records,
-            "damage_per_block": damage_one_block.quantize(Q6),
-            "cumulative_damage": total_damage.quantize(Q6),
-            "miner_damage_limit": d_lim.quantize(Q4),
-            "life_factor": life_factor.quantize(Q4),
-            "fatigue_margin_of_safety": fatigue_margin.quantize(Q4),
+            "damage_per_block": damage_one_block.quantize(Q6, rounding=ROUND_CEILING),
+            "cumulative_damage": total_damage.quantize(Q6, rounding=ROUND_CEILING),
+            "miner_damage_limit": d_lim.quantize(Q4, rounding=ROUND_FLOOR),
+            "life_factor": life_factor.quantize(Q4, rounding=ROUND_FLOOR),
+            "fatigue_margin_of_safety": fatigue_margin.quantize(Q4, rounding=ROUND_FLOOR),
             "static_overload": static_overload,
             "passes_miner_limit": passes,
             "error_code": error_code,
@@ -948,7 +963,7 @@ def independent_blade_root_fatigue_spectrum(
             if abs(ml) > abs(peak_lag):
                 peak_lag = ml
             s_bend = (mf * THOUSAND) / z_flap + (ml * THOUSAND) / z_lag
-            stress_history.append((kt * (sigma_cf + s_bend)).quantize(Q4))
+            stress_history.append((kt * (sigma_cf + s_bend)).quantize(Q4, rounding=ROUND_CEILING))
 
         static_res = independent_blade_root_combined_stress(
             blade_mass_kg=blade_mass_kg,
@@ -1129,12 +1144,12 @@ def independent_hertz_subsurface_spalling_check(
         passes = (rf_rcf >= ONE) and (d_case >= min_req_case)
 
         return {
-            "tau_max_subsurface_mpa": tau_max.quantize(Q4),
-            "z_max_depth_mm": z_max.quantize(Q4),
-            "min_required_case_depth_mm": min_req_case.quantize(Q4),
-            "case_depth_to_zmax_ratio": case_depth_ratio.quantize(Q4),
-            "rf_subsurface_rcf": rf_rcf.quantize(Q4),
-            "ms_subsurface_rcf": ms_rcf.quantize(Q4),
+            "tau_max_subsurface_mpa": tau_max.quantize(Q4, rounding=ROUND_CEILING),
+            "z_max_depth_mm": z_max.quantize(Q4, rounding=ROUND_CEILING),
+            "min_required_case_depth_mm": min_req_case.quantize(Q4, rounding=ROUND_CEILING),
+            "case_depth_to_zmax_ratio": case_depth_ratio.quantize(Q4, rounding=ROUND_FLOOR),
+            "rf_subsurface_rcf": rf_rcf.quantize(Q4, rounding=ROUND_FLOOR),
+            "ms_subsurface_rcf": ms_rcf.quantize(Q4, rounding=ROUND_FLOOR),
             "passes_hertz_spalling": passes,
         }
 
@@ -1474,20 +1489,24 @@ def _build_blind_mgb_package(
         "component": "EPICYCLIC_STAGE2_PLANET_GEAR_RIM",
         "material_class": "CARBURIZED_CLEAN_BEARING_STEEL_ASSUMPTION",
         "certification_basis": "CS-29",
-        "peak_contact_pressure_mpa": str(p0_mpa.quantize(Q4)),
-        "contact_half_width_mm": str(half_width_mm.quantize(Q4)),
-        "effective_case_depth_mm": str(case_depth_mm.quantize(Q4)),
-        "subsurface_shear_allowable_mpa": str(tau_allow_mpa.quantize(Q4)),
+        "peak_contact_pressure_mpa": str(p0_mpa.quantize(Q4, rounding=ROUND_CEILING)),
+        "contact_half_width_mm": str(half_width_mm.quantize(Q4, rounding=ROUND_CEILING)),
+        "effective_case_depth_mm": str(case_depth_mm.quantize(Q4, rounding=ROUND_FLOOR)),
+        "subsurface_shear_allowable_mpa": str(tau_allow_mpa.quantize(Q4, rounding=ROUND_FLOOR)),
         "subsurface_crack_propagation_mode": "spalling_to_rim_fracture",
         "detection_credit_claimed": detection_credit_claimed,
         "independent_detection_reliability_demonstrated": detection_reliability_demo,
-        "verified_spall_to_fracture_hours": str(spall_to_fracture_h.quantize(Q3)),
-        "chip_inspection_interval_hours": str(chip_insp_interval_h.quantize(Q3)),
+        "verified_spall_to_fracture_hours": str(
+            spall_to_fracture_h.quantize(Q3, rounding=ROUND_FLOOR)
+        ),
+        "chip_inspection_interval_hours": str(
+            chip_insp_interval_h.quantize(Q3, rounding=ROUND_CEILING)
+        ),
         "qualified_bearing_spec": qual_spec,
         "installed_bearing_spec": inst_spec,
         "delta_fatigue_substantiation_complete": delta_substantiated,
-        "verified_miner_damage": str(miner_damage.quantize(Q6)),
-        "verified_rim_margin_of_safety": str(rim_margin.quantize(Q4)),
+        "verified_miner_damage": str(miner_damage.quantize(Q6, rounding=ROUND_CEILING)),
+        "verified_rim_margin_of_safety": str(rim_margin.quantize(Q4, rounding=ROUND_FLOOR)),
         "author_claimed_status": author_claimed_status,
         "review_notes": notes,
         "compliance_notice": COMPLIANCE_NOTICE,
@@ -2464,9 +2483,9 @@ def compute_simpson_diversity(cases: Sequence[Mapping[str, Any]]) -> tuple[Decim
         counts[digest] = counts.get(digest, 0) + 1
     with isolated_decimal_context(prec=34):
         n_d = Decimal(n)
-        unique_ratio = (Decimal(len(counts)) / n_d).quantize(Q4)
+        unique_ratio = (Decimal(len(counts)) / n_d).quantize(Q4, rounding=ROUND_FLOOR)
         sum_p2 = sum((Decimal(cnt) / n_d) ** 2 for cnt in counts.values())
-        n_eff = (ONE / sum_p2).quantize(Q4) if sum_p2 > ZERO else ZERO
+        n_eff = (ONE / sum_p2).quantize(Q4, rounding=ROUND_FLOOR) if sum_p2 > ZERO else ZERO
         return (unique_ratio, n_eff)
 
 

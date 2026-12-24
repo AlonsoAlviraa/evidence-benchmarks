@@ -1,5 +1,8 @@
 name: evidence-benchmarks-ci
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -10,9 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scanning (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: astral-sh/setup-uv@v4
       - name: Install dependencies
         run: uv sync --extra dev
+      - name: Dependency vulnerability audit (pip-audit)
+        run: uv run --with pip-audit pip-audit
       - name: Lint and format check
         run: |
           uv run ruff check .
@@ -21,5 +32,9 @@ jobs:
         run: uv run python tools/check_repo_integrity.py
       - name: Run pytest (exact Decimal vectors + Hypothesis + red-team)
         run: uv run pytest
+      - name: Verify all 20 Eval Integrity Gates (EIG-01..EIG-20)
+        run: uv run ebench verify-eig
+      - name: Run pre-v1.0.0-rc1 release gate
+        run: uv run ebench release-gate-rc1
       - name: Run full anti-Goodhart benchmark & CEGIS suite
         run: uv run ebench run-all

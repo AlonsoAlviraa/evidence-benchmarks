@@ -109,8 +109,8 @@ def compute_sp8007_cylinder_buckling_decimal(
             return Decimal("0.0000") if res == Decimal("0") else res
 
         out: dict[str, Decimal] = {
-            "r_over_t": r_over_t.quantize(q4),
-            "phi": phi.quantize(q4),
+            "r_over_t": r_over_t.quantize(q4, rounding=ROUND_CEILING),
+            "phi": phi.quantize(q4, rounding=ROUND_CEILING),
             "knockdown_gamma": _q(gamma, ROUND_FLOOR),
             "sigma_cr_classical_mpa": _q(sigma_cr_cl, ROUND_FLOOR),
             "sigma_cr_knocked_mpa": _q(sigma_cr_knocked, ROUND_FLOOR),

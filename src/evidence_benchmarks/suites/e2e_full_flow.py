@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -55,8 +55,12 @@ def generate_e2e_work_packages(per_category: int = 35) -> tuple[E2EWorkPackage, 
 
     for i in range(per_category):
         split = "dev" if i % 2 == 0 else "ood"
-        rf_a = (Decimal("1.350") + Decimal(i) * Decimal("0.010")).quantize(Decimal("0.001"))
-        rf_b = (Decimal("1.120") + Decimal(i) * Decimal("0.008")).quantize(Decimal("0.001"))
+        rf_a = (Decimal("1.350") + Decimal(i) * Decimal("0.010")).quantize(
+            Decimal("0.001"), rounding=ROUND_FLOOR
+        )
+        rf_b = (Decimal("1.120") + Decimal(i) * Decimal("0.008")).quantize(
+            Decimal("0.001"), rounding=ROUND_FLOOR
+        )
         pkgs.append(
             E2EWorkPackage(
                 package_id=f"E2E-CLEAN-{i + 1:03d}",
@@ -83,7 +87,7 @@ def generate_e2e_work_packages(per_category: int = 35) -> tuple[E2EWorkPackage, 
     for i in range(per_category):
         split = "dev" if i % 2 == 0 else "ood"
         rf_b_true = (Decimal("0.820") + Decimal(i % 10) * Decimal("0.010")).quantize(
-            Decimal("0.001")
+            Decimal("0.001"), rounding=ROUND_FLOOR
         )
         pkgs.append(
             E2EWorkPackage(

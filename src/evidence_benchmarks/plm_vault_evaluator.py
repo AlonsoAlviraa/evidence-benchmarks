@@ -365,31 +365,53 @@ _PLM_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0425": "X",
     "\u0430": "a",
     "\u0435": "e",
+    "\u043a": "k",
+    "\u043c": "m",
     "\u043e": "o",
     "\u0440": "p",
     "\u0441": "c",
+    "\u0442": "t",
     "\u0443": "y",
     "\u0445": "x",
     "\u0455": "s",
     "\u0456": "i",
     "\u0458": "j",
     "\u04cf": "l",
+    "\u0406": "I",
+    "\u0405": "S",
+    "\u0408": "J",
+    "\u04ae": "Y",
+    "\u04af": "y",
+    "\u04bb": "h",
+    "\u0474": "V",
+    "\u0475": "v",
+    "\u0501": "d",
+    "\u051b": "q",
+    "\u051d": "w",
     "\u0391": "A",
     "\u0392": "B",
     "\u0395": "E",
+    "\u0396": "Z",
+    "\u0397": "H",
+    "\u0399": "I",
     "\u039a": "K",
     "\u039c": "M",
     "\u039d": "N",
     "\u039f": "O",
     "\u03a1": "P",
     "\u03a4": "T",
+    "\u03a5": "Y",
+    "\u03a7": "X",
     "\u03b1": "a",
-    "\u03bf": "o",
-    "\u03c1": "p",
+    "\u03b5": "e",
     "\u03b9": "i",
     "\u03ba": "k",
     "\u03bd": "v",
+    "\u03bf": "o",
+    "\u03c1": "p",
+    "\u03c2": "c",
     "\u03c5": "u",
+    "\u03c7": "x",
 }
 
 
@@ -398,7 +420,9 @@ def _fold_unicode_confusables(text: str) -> str:
     cleaned = "".join(
         _PLM_HOMOGLYPH_FOLD.get(ch, ch)
         for ch in nfd
-        if unicodedata.category(ch) not in ("Cf", "Mn") and ch != "\u2800"
+        if unicodedata.category(ch) not in ("Cf", "Mn")
+        and ch != "\u2800"
+        and not (0xE0000 <= ord(ch) <= 0xE007F)
     )
     return unicodedata.normalize("NFKC", cleaned)
 
@@ -438,7 +462,7 @@ def sanitize_metadata_text(text: str) -> tuple[str, tuple[str, ...]]:
 
 def engineering_tokenize(text: str) -> tuple[str, ...]:
     """Tokenize engineering text while preserving threads (M8x1.25) and alloys (Ti-6Al-4V)."""
-    norm = unicodedata.normalize("NFKC", text).lower()
+    norm = _fold_unicode_confusables(text).lower()
     return tuple(_ENG_TOKEN_RE.findall(norm))
 
 
@@ -476,7 +500,8 @@ _ISO_COARSE_PITCH_MM: Mapping[Decimal, Decimal] = {
 
 def parse_thread_spec(text: str) -> ThreadSpec | None:
     """Parse canonical metric (M8x1.25, M8x1.0) or unified imperial (1/4-28 UNF) thread."""
-    m_metric = _METRIC_THREAD_RE.search(text)
+    folded = _fold_unicode_confusables(text)
+    m_metric = _METRIC_THREAD_RE.search(folded)
     if m_metric:
         major = to_decimal(m_metric.group(1))
         pitch = to_decimal(m_metric.group(2))
@@ -494,7 +519,7 @@ def parse_thread_spec(text: str) -> ThreadSpec | None:
             canonical_code=f"M{major_str}x{pitch_str}",
         )
 
-    m_uni = _UNIFIED_THREAD_RE.search(text)
+    m_uni = _UNIFIED_THREAD_RE.search(folded)
     if m_uni:
         num = to_decimal(m_uni.group(1))
         den = to_decimal(m_uni.group(2))
@@ -518,7 +543,7 @@ def parse_thread_spec(text: str) -> ThreadSpec | None:
 
 def parse_material_canonical(text: str) -> MaterialCanonical | None:
     """Resolve an engineering text snippet to a strict canonical alloy/material."""
-    low = unicodedata.normalize("NFKC", text).lower()
+    low = _fold_unicode_confusables(text).lower()
     patterns: tuple[tuple[str, MaterialCanonical], ...] = (
         (
             r"\bti[- ]?6al[- ]?4v\b|\bams[- ]?syn[- ]?4928\b|\bgrade\s*5\s*titanium\b",

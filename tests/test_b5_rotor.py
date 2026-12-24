@@ -13,7 +13,7 @@ from __future__ import annotations
 import ast
 import json
 from collections import Counter
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -81,12 +81,15 @@ def test_uh60a_rotor_speed_exact_decimal_vectors() -> None:
     assert res["rpm"] == Decimal("240.000000")
     assert res["freq_1p_hz"] == Decimal("4.000000")
     assert res["bpf_hz"] == Decimal("16.000000")
-    expected_omega = (Decimal("8") * PI_DEC).quantize(Decimal("0.000001"))
+    expected_omega = (Decimal("8") * PI_DEC).quantize(Decimal("0.000001"), rounding=ROUND_CEILING)
+    assert expected_omega == Decimal("25.132742")
     assert res["omega_rad_s"] == expected_omega
     assert res["4P_hz"] == Decimal("16.000000")
     assert res["koq_rad_s_vs_hz_blocked"] is True
     # Tip speed V_tip = (8*pi) * 8.178 m/s
-    expected_vtip = (Decimal("8") * PI_DEC * Decimal("8.178")).quantize(Decimal("0.0001"))
+    expected_vtip = (Decimal("8") * PI_DEC * Decimal("8.178")).quantize(
+        Decimal("0.0001"), rounding=ROUND_CEILING
+    )
     assert res["v_tip_m_s"] == expected_vtip
     assert res["advancing_tip_mach"] > res["hover_tip_mach"]
 
@@ -215,7 +218,10 @@ def test_blade_root_combined_stress_exact_decimal_vector() -> None:
         ultimate_factor="1.5",
     )
     omega = Decimal("10") * PI_DEC
-    expected_fcf = (Decimal("50") * omega * omega * Decimal("3.0")).quantize(Decimal("0.0001"))
+    expected_fcf = (Decimal("50") * omega * omega * Decimal("3.0")).quantize(
+        Decimal("0.0001"), rounding=ROUND_CEILING
+    )
+    assert expected_fcf == Decimal("148044.0661")
     assert res["centrifugal_force_n"] == expected_fcf
     assert res["sigma_flap_mpa"] == Decimal("50.0000")
     assert res["sigma_lag_mpa"] == Decimal("40.0000")

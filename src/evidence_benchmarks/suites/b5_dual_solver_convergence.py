@@ -279,13 +279,13 @@ def validate_solver_license_boundary(
 def _q_ceil(val: Decimal, quant: Decimal = Q4) -> Decimal:
     """Conservative upper-bound quantization (ROUND_CEILING) with -0 normalization."""
     res = val.quantize(quant, rounding=ROUND_CEILING)
-    return Decimal("0").quantize(quant) if res == ZERO else res
+    return Decimal("0").quantize(quant, rounding=ROUND_CEILING) if res == ZERO else res
 
 
 def _q_floor(val: Decimal, quant: Decimal = Q4) -> Decimal:
     """Conservative lower-bound quantization (ROUND_FLOOR) with -0 normalization."""
     res = val.quantize(quant, rounding=ROUND_FLOOR)
-    return Decimal("0").quantize(quant) if res == ZERO else res
+    return Decimal("0").quantize(quant, rounding=ROUND_FLOOR) if res == ZERO else res
 
 
 def _sha256_text(text: str) -> str:
@@ -596,7 +596,7 @@ def compute_cantilever_modal_oracle(
             (e_si * t_si * t_si) / (TWELVE * rho_eff)
         ).sqrt()
         return ModalWaveSpeedOracleResult(
-            rho_eff_t_per_mm3=rho_eff.quantize(Decimal("1E-15")),
+            rho_eff_t_per_mm3=rho_eff.quantize(Decimal("1E-15"), rounding=ROUND_CEILING),
             wave_speed_m_s=_q_floor(c_l_m_s, Q4),
             first_mode_freq_hz=_q_floor(f1_hz, Q4),
         )
@@ -693,11 +693,11 @@ def compute_richardson_gci_triplet_decimal(
                 h_coarse=_q_ceil(h3, Q6),
                 r21=_q_floor(r21, Q6),
                 r32=_q_floor(r32, Q6),
-                eps21=eps21.quantize(Q6),
-                eps32=eps32.quantize(Q6),
+                eps21=eps21.quantize(Q6, rounding=ROUND_CEILING),
+                eps32=eps32.quantize(Q6, rounding=ROUND_CEILING),
                 convergence_regime="ZERO_CHANGE_STAGNANT",
                 apparent_order_p=Decimal("0.0000"),
-                extrapolated_value=f1.quantize(Q4),
+                extrapolated_value=f1.quantize(Q4, rounding=ROUND_CEILING),
                 approx_rel_error_ea=_q_ceil(ea, Q6),
                 extrapolated_rel_error_eext=Decimal("0.000000"),
                 gci_fine=_q_ceil(RICHARDSON_SAFETY_FACTOR_CONSERVATIVE * ea, Q6),
@@ -716,11 +716,11 @@ def compute_richardson_gci_triplet_decimal(
                 h_coarse=_q_ceil(h3, Q6),
                 r21=_q_floor(r21, Q6),
                 r32=_q_floor(r32, Q6),
-                eps21=eps21.quantize(Q6),
-                eps32=eps32.quantize(Q6),
+                eps21=eps21.quantize(Q6, rounding=ROUND_CEILING),
+                eps32=eps32.quantize(Q6, rounding=ROUND_CEILING),
                 convergence_regime="DIVERGENT",
                 apparent_order_p=Decimal("0.0000"),
-                extrapolated_value=f1.quantize(Q4),
+                extrapolated_value=f1.quantize(Q4, rounding=ROUND_CEILING),
                 approx_rel_error_ea=_q_ceil(ea, Q6),
                 extrapolated_rel_error_eext=_q_ceil(ea, Q6),
                 gci_fine=_q_ceil(RICHARDSON_SAFETY_FACTOR_CONSERVATIVE * ea, Q6),
@@ -771,15 +771,15 @@ def compute_richardson_gci_triplet_decimal(
             h_coarse=_q_ceil(h3, Q6),
             r21=_q_floor(r21, Q6),
             r32=_q_floor(r32, Q6),
-            eps21=eps21.quantize(Q6),
-            eps32=eps32.quantize(Q6),
+            eps21=eps21.quantize(Q6, rounding=ROUND_CEILING),
+            eps32=eps32.quantize(Q6, rounding=ROUND_CEILING),
             convergence_regime=regime,
             apparent_order_p=_q_floor(p_curr, Q4),
-            extrapolated_value=f_ext.quantize(Q4),
+            extrapolated_value=f_ext.quantize(Q4, rounding=ROUND_CEILING),
             approx_rel_error_ea=_q_ceil(ea, Q6),
             extrapolated_rel_error_eext=_q_ceil(e_ext, Q6),
             gci_fine=_q_ceil(gci, Q6),
-            safety_factor_fs=eff_fs.quantize(Decimal("0.01")),
+            safety_factor_fs=eff_fs.quantize(Decimal("0.01"), rounding=ROUND_CEILING),
             fixed_point_iterations=iters,
         )
 
@@ -839,7 +839,9 @@ def evaluate_four_mesh_convergence_ladder(
         ):
             r21_exact = h2 / h1
             r21_p = _dec_pow(r21_exact, trip_21.apparent_order_p)
-            r_asymp = (trip_32.gci_fine / (r21_p * trip_21.gci_fine)).quantize(Q4)
+            r_asymp = (trip_32.gci_fine / (r21_p * trip_21.gci_fine)).quantize(
+                Q4, rounding=ROUND_CEILING
+            )
             in_asymp = ASYMPTOTIC_RANGE_MIN <= r_asymp <= ASYMPTOTIC_RANGE_MAX
         else:
             r_asymp = Decimal("0.0000")
@@ -899,8 +901,8 @@ class DualSolverMiniDeck:
         }
 
 
-def _fmt_dec(val: Decimal, places: Decimal = Decimal("0.0001")) -> str:
-    return str(val.quantize(places))
+def _fmt_dec(val: Decimal, places: Decimal = Decimal("0.0001"), rounding: str = ROUND_FLOOR) -> str:
+    return str(val.quantize(places, rounding=rounding))
 
 
 def build_plate_dual_solver_mini_deck(
@@ -1016,9 +1018,9 @@ def build_plate_dual_solver_mini_deck(
     if sol_type in ("SOL 101", "SOL 105"):
         if load_distribution == "single_node_tip_point_load":
             mid_tip = tip_nids[len(tip_nids) // 2]
+            f_mid_str = _fmt_dec(total_load_n, Decimal("0.01"), rounding=ROUND_CEILING)
             bdf_lines.append(
-                f"FORCE,10,{mid_tip},0,{_fmt_dec(total_load_n, Decimal('0.01'))},"
-                f"{axis_vec[0]},{axis_vec[1]},{axis_vec[2]}"
+                f"FORCE,10,{mid_tip},0,{f_mid_str},{axis_vec[0]},{axis_vec[1]},{axis_vec[2]}"
             )
         else:
             # Trapezoidal consistent edge weights (corners=0.5, interiors=1.0)
@@ -1031,7 +1033,7 @@ def build_plate_dual_solver_mini_deck(
                 with isolated_decimal_context(INTERNAL_PREC):
                     f_i = total_load_n * (w_i / w_sum)
                 bdf_lines.append(
-                    f"FORCE,10,{nid},0,{_fmt_dec(f_i, Decimal('0.001'))},"
+                    f"FORCE,10,{nid},0,{_fmt_dec(f_i, Decimal('0.001'), rounding=ROUND_CEILING)},"
                     f"{axis_vec[0]},{axis_vec[1]},{axis_vec[2]}"
                 )
     if sol_type in ("SOL 103", "SOL 105"):
@@ -1120,7 +1122,7 @@ def build_plate_dual_solver_mini_deck(
             f"{_fmt_dec(youngs_modulus_mpa, Decimal('0.01'))}, "
             f"{_fmt_dec(poisson_ratio, Decimal('0.0001'))}",
             "*DENSITY",
-            f"{rho_eff.quantize(Decimal('1E-12'))}",
+            f"{rho_eff.quantize(Decimal('1E-12'), rounding=ROUND_CEILING)}",
             "*SHELL SECTION, ELSET=EALL, MATERIAL=MAT_AL",
             f"{_fmt_dec(thickness_mm, Decimal('0.001'))}",
             "*NSET, NSET=ROOT",
@@ -1142,12 +1144,18 @@ def build_plate_dual_solver_mini_deck(
         inp_lines.append("*CLOAD")
         if load_distribution == "single_node_tip_point_load":
             mid_tip = ccx_tip_nids[len(ccx_tip_nids) // 2]
-            inp_lines.append(f"{mid_tip}, {dof_idx}, {_fmt_dec(total_load_n, Decimal('0.01'))}")
+            inp_lines.append(
+                f"{mid_tip}, {dof_idx}, "
+                f"{_fmt_dec(total_load_n, Decimal('0.01'), rounding=ROUND_CEILING)}"
+            )
         else:
             with isolated_decimal_context(INTERNAL_PREC):
                 f_each = total_load_n / Decimal(len(ccx_tip_nids))
             for nid in ccx_tip_nids:
-                inp_lines.append(f"{nid}, {dof_idx}, {_fmt_dec(f_each, Decimal('0.001'))}")
+                inp_lines.append(
+                    f"{nid}, {dof_idx}, "
+                    f"{_fmt_dec(f_each, Decimal('0.001'), rounding=ROUND_CEILING)}"
+                )
     inp_lines.extend(
         [
             "*NODE PRINT, NSET=NALL",
@@ -1304,14 +1312,16 @@ def build_wingbox_dual_solver_mini_deck(
     if sol_type in ("SOL 101", "SOL 105"):
         if load_distribution == "single_node_tip_point_load":
             bdf_lines.append(
-                f"FORCE,10,{tip_nids[0]},0,{_fmt_dec(tip_load_n, Decimal('0.01'))},0.0,0.0,1.0"
+                f"FORCE,10,{tip_nids[0]},0,"
+                f"{_fmt_dec(tip_load_n, Decimal('0.01'), rounding=ROUND_CEILING)},0.0,0.0,1.0"
             )
         else:
             with isolated_decimal_context(INTERNAL_PREC):
                 f_each = tip_load_n / Decimal(len(tip_nids))
             for nid in tip_nids:
                 bdf_lines.append(
-                    f"FORCE,10,{nid},0,{_fmt_dec(f_each, Decimal('0.001'))},0.0,0.0,1.0"
+                    f"FORCE,10,{nid},0,"
+                    f"{_fmt_dec(f_each, Decimal('0.001'), rounding=ROUND_CEILING)},0.0,0.0,1.0"
                 )
     if sol_type in ("SOL 103", "SOL 105"):
         bdf_lines.append("EIGRL,100,,,5")
@@ -1437,7 +1447,7 @@ def build_wingbox_dual_solver_mini_deck(
             f"{_fmt_dec(youngs_modulus_mpa, Decimal('0.01'))}, "
             f"{_fmt_dec(poisson_ratio, Decimal('0.0001'))}",
             "*DENSITY",
-            f"{rho_eff.quantize(Decimal('1E-12'))}",
+            f"{rho_eff.quantize(Decimal('1E-12'), rounding=ROUND_CEILING)}",
             "*SHELL SECTION, ELSET=ESKIN, MATERIAL=MAT_AL",
             f"{_fmt_dec(skin_t_mm, Decimal('0.001'))}",
             "*SHELL SECTION, ELSET=ESPAR, MATERIAL=MAT_AL",
@@ -1459,12 +1469,17 @@ def build_wingbox_dual_solver_mini_deck(
     if sol_type in ("SOL 101", "SOL 105"):
         inp_lines.append("*CLOAD")
         if load_distribution == "single_node_tip_point_load":
-            inp_lines.append(f"{ccx_tip_nids[0]}, 3, {_fmt_dec(tip_load_n, Decimal('0.01'))}")
+            inp_lines.append(
+                f"{ccx_tip_nids[0]}, 3, "
+                f"{_fmt_dec(tip_load_n, Decimal('0.01'), rounding=ROUND_CEILING)}"
+            )
         else:
             with isolated_decimal_context(INTERNAL_PREC):
                 f_each = tip_load_n / Decimal(len(ccx_tip_nids))
             for nid in ccx_tip_nids:
-                inp_lines.append(f"{nid}, 3, {_fmt_dec(f_each, Decimal('0.001'))}")
+                inp_lines.append(
+                    f"{nid}, 3, {_fmt_dec(f_each, Decimal('0.001'), rounding=ROUND_CEILING)}"
+                )
     inp_lines.extend(
         [
             "*NODE PRINT, NSET=NALL",
@@ -1741,7 +1756,9 @@ def audit_global_equilibrium_6dof(
     fa = tuple(to_decimal(x, "f_appl") for x in f_appl_6dof)
     fr = tuple(to_decimal(x, "f_react") for x in f_react_6dof)
     with isolated_decimal_context(INTERNAL_PREC):
-        net = tuple((a + r).quantize(Q6) for a, r in zip(fa, fr, strict=True))
+        net = tuple(
+            (a + r).quantize(Q6, rounding=ROUND_CEILING) for a, r in zip(fa, fr, strict=True)
+        )
         max_res = max(abs(x) for x in net)
         max_app = max(max(abs(x) for x in fa), Decimal("1E-12"))
         norm_res = _q_ceil(max_res / max_app, Q6)
@@ -1799,8 +1816,8 @@ def audit_strain_energy_balance(
             f"(U_int={u_val}, W_ext={w_val})"
         )
     return StrainEnergyAuditResult(
-        u_int_nmm=u_val.quantize(Q4),
-        w_ext_nmm=w_val.quantize(Q4),
+        u_int_nmm=u_val.quantize(Q4, rounding=ROUND_FLOOR),
+        w_ext_nmm=w_val.quantize(Q4, rounding=ROUND_CEILING),
         rel_imbalance=rel_err,
         passed=(len(reasons) == 0),
         reasons=tuple(reasons),
@@ -2751,8 +2768,8 @@ def _make_f1_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
             # Clean: MYSTRAN CQUAD4 approaches from below (p=2.0), CalculiX S8R slightly tighter
             err_m = Decimal("0.0720") * (h_ratio * h_ratio)
             err_c = Decimal("0.0480") * (h_ratio * h_ratio)
-            val_m_clean = (f_true * (ONE - err_m)).quantize(Q4)
-            val_c_clean = (f_true * (ONE - err_c)).quantize(Q4)
+            val_m_clean = (f_true * (ONE - err_m)).quantize(Q4, rounding=ROUND_CEILING)
+            val_c_clean = (f_true * (ONE - err_c)).quantize(Q4, rounding=ROUND_CEILING)
 
             clean_levels.append(
                 {
@@ -2778,15 +2795,15 @@ def _make_f1_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
                     Decimal("1.0950"),
                 ]
                 val_m_trap = val_m_clean
-                val_c_trap = (f_true * div_factors[idx]).quantize(Q4)
+                val_c_trap = (f_true * div_factors[idx]).quantize(Q4, rounding=ROUND_CEILING)
             elif fault_variant == 1:
                 # Excessive GCI (> 2.0%) due to slow sub-first-order convergence
                 slow_err = Decimal("0.2200") * _dec_pow(h_ratio, Decimal("0.55"))
-                val_m_trap = (f_true * (ONE - slow_err)).quantize(Q4)
+                val_m_trap = (f_true * (ONE - slow_err)).quantize(Q4, rounding=ROUND_CEILING)
                 val_c_trap = val_c_clean
             elif fault_variant == 2:
                 # Fine-mesh MYSTRAN vs CalculiX divergence (> 15%) despite smooth individual grids
-                val_m_trap = (val_m_clean * Decimal("0.7800")).quantize(Q4)
+                val_m_trap = (val_m_clean * Decimal("0.7800")).quantize(Q4, rounding=ROUND_CEILING)
                 val_c_trap = val_c_clean
             else:
                 # Oscillatory non-asymptotic convergence
@@ -2796,7 +2813,7 @@ def _make_f1_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
                     Decimal("0.9500"),
                     Decimal("1.0200"),
                 ]
-                val_m_trap = (f_true * osc_factors[idx]).quantize(Q4)
+                val_m_trap = (f_true * osc_factors[idx]).quantize(Q4, rounding=ROUND_CEILING)
                 val_c_trap = val_c_clean
 
             trap_levels.append(
@@ -2909,9 +2926,11 @@ def _make_f2_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
     with isolated_decimal_context(INTERNAL_PREC):
         # S37 empirical locking ratio: 2.952 / 8.859 ~= 0.333
         lock_factor = Decimal("0.3332") + Decimal(str(pair_idx % 5)) * Decimal("0.0400")
-        w_mys = (ora.tip_deflection_mm * Decimal("0.9920")).quantize(Q4)
-        w_ccx_locked = (w_mys * lock_factor).quantize(Q4)
-        w_ccx_clean = (ora.tip_deflection_mm * Decimal("0.9960")).quantize(Q4)
+        w_mys = (ora.tip_deflection_mm * Decimal("0.9920")).quantize(Q4, rounding=ROUND_CEILING)
+        w_ccx_locked = (w_mys * lock_factor).quantize(Q4, rounding=ROUND_CEILING)
+        w_ccx_clean = (ora.tip_deflection_mm * Decimal("0.9960")).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
 
     geom_params = {
         "length_mm": str(length_mm),
@@ -2987,8 +3006,12 @@ def _make_f3_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
     use_weight_density_clean = pair_idx % 2 == 1
     with isolated_decimal_context(INTERNAL_PREC):
         if use_weight_density_clean:
-            clean_rho = (rho_si * STD_GRAVITY_MM_S2).quantize(Decimal("1E-10"))
-            clean_wtmass = (ONE / STD_GRAVITY_MM_S2).quantize(Decimal("1E-10"))
+            clean_rho = (rho_si * STD_GRAVITY_MM_S2).quantize(
+                Decimal("1E-10"), rounding=ROUND_CEILING
+            )
+            clean_wtmass = (ONE / STD_GRAVITY_MM_S2).quantize(
+                Decimal("1E-10"), rounding=ROUND_CEILING
+            )
         else:
             clean_rho = rho_si
             clean_wtmass = ONE
@@ -3007,15 +3030,17 @@ def _make_f3_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
             trap_rho = rho_si
             trap_wtmass = Decimal("0.00010197")
         else:
-            trap_rho = (rho_si * STD_GRAVITY_MM_S2).quantize(Decimal("1E-10"))
+            trap_rho = (rho_si * STD_GRAVITY_MM_S2).quantize(
+                Decimal("1E-10"), rounding=ROUND_CEILING
+            )
             trap_wtmass = ONE
 
         trap_ora = compute_cantilever_modal_oracle(
             length_mm, thick_mm, e_mpa, trap_rho, trap_wtmass, unit_system="MM-T-N-MPA"
         )
         f1_mys_trap = trap_ora.first_mode_freq_hz
-        f1_ccx_ref = (f1_true * Decimal("0.9960")).quantize(Q4)
-        f1_mys_clean = (f1_true * Decimal("1.0030")).quantize(Q4)
+        f1_ccx_ref = (f1_true * Decimal("0.9960")).quantize(Q4, rounding=ROUND_FLOOR)
+        f1_mys_clean = (f1_true * Decimal("1.0030")).quantize(Q4, rounding=ROUND_FLOOR)
 
     trap_deck = build_plate_dual_solver_mini_deck(
         deck_id=f"{pair_id}-WTMASS-TRAP",
@@ -3160,14 +3185,14 @@ def _make_f4_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
     )
 
     with isolated_decimal_context(INTERNAL_PREC):
-        lam_mys_clean = (lam_true * Decimal("0.9910")).quantize(Q4)
-        lam_ccx_clean = (lam_true * Decimal("1.0060")).quantize(Q4)
+        lam_mys_clean = (lam_true * Decimal("0.9910")).quantize(Q4, rounding=ROUND_FLOOR)
+        lam_ccx_clean = (lam_true * Decimal("1.0060")).quantize(Q4, rounding=ROUND_FLOOR)
         if pair_idx % 2 == 0:
-            lam_mys_trap = (-lam_mys_clean).quantize(Q4)
-            lam_ccx_trap = (-lam_ccx_clean).quantize(Q4)
+            lam_mys_trap = (-lam_mys_clean).quantize(Q4, rounding=ROUND_FLOOR)
+            lam_ccx_trap = (-lam_ccx_clean).quantize(Q4, rounding=ROUND_FLOOR)
         else:
             # Cross-solver sign flip: MYSTRAN negative, CalculiX positive
-            lam_mys_trap = (-lam_mys_clean).quantize(Q4)
+            lam_mys_trap = (-lam_mys_clean).quantize(Q4, rounding=ROUND_FLOOR)
             lam_ccx_trap = lam_ccx_clean
 
     geom_params = {
@@ -3288,20 +3313,28 @@ def _make_f5_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
 
     with isolated_decimal_context(INTERNAL_PREC):
         # Anchored to real S37 unribbed wingbox point-load ratio: 18.14 / 9.92 ~= 1.8286
-        w_mys_clean = (ora.tip_deflection_mm * Decimal("0.9930")).quantize(Q4)
-        w_ccx_clean = (ora.tip_deflection_mm * Decimal("1.0080")).quantize(Q4)
-        w_mys_trap = (ora.tip_deflection_mm * Decimal("1.8286")).quantize(Q4)
-        w_ccx_trap = (ora.tip_deflection_mm * Decimal("1.0000")).quantize(Q4)
+        w_mys_clean = (ora.tip_deflection_mm * Decimal("0.9930")).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
+        w_ccx_clean = (ora.tip_deflection_mm * Decimal("1.0080")).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
+        w_mys_trap = (ora.tip_deflection_mm * Decimal("1.8286")).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
+        w_ccx_trap = (ora.tip_deflection_mm * Decimal("1.0000")).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
 
         s_ref = ora.root_flange_stress_mpa
-        s_med_clean = (s_ref * Decimal("0.9750")).quantize(Q4)
-        s_fine_clean = (s_ref * Decimal("0.9920")).quantize(Q4)
-        s_xfine_clean = (s_ref * Decimal("0.9980")).quantize(Q4)
+        s_med_clean = (s_ref * Decimal("0.9750")).quantize(Q4, rounding=ROUND_CEILING)
+        s_fine_clean = (s_ref * Decimal("0.9920")).quantize(Q4, rounding=ROUND_CEILING)
+        s_xfine_clean = (s_ref * Decimal("0.9980")).quantize(Q4, rounding=ROUND_CEILING)
 
         # Divergent local punching stress as mesh refines
-        s_med_trap = (s_ref * Decimal("1.4500")).quantize(Q4)
-        s_fine_trap = (s_ref * Decimal("2.1800")).quantize(Q4)
-        s_xfine_trap = (s_ref * Decimal("3.1200")).quantize(Q4)
+        s_med_trap = (s_ref * Decimal("1.4500")).quantize(Q4, rounding=ROUND_CEILING)
+        s_fine_trap = (s_ref * Decimal("2.1800")).quantize(Q4, rounding=ROUND_CEILING)
+        s_xfine_trap = (s_ref * Decimal("3.1200")).quantize(Q4, rounding=ROUND_CEILING)
 
     base_meta = {
         "category": FAMILY_TRAP_TIP_SINGULARITY,
@@ -3381,7 +3414,7 @@ def _make_f6_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
 
     # Orthogonal clean modes (Mode 1 bending, Mode 2 torsion)
     f1_base = Decimal(str(18 + (pair_idx % 7))) + Decimal("0.4500")
-    f2_base = (f1_base * Decimal("3.2000")).quantize(Q4)
+    f2_base = (f1_base * Decimal("3.2000")).quantize(Q4, rounding=ROUND_FLOOR)
     modes_mys = [
         ["0.1500", "0.4500", "0.8500", "1.0000"],
         ["-0.4000", "0.4000", "-0.9000", "0.9000"],
@@ -3392,8 +3425,8 @@ def _make_f6_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
     ]
     freqs_mys = [str(f1_base), str(f2_base)]
     freqs_ccx_clean = [
-        str((f1_base * Decimal("1.0040")).quantize(Q4)),
-        str((f2_base * Decimal("0.9950")).quantize(Q4)),
+        str((f1_base * Decimal("1.0040")).quantize(Q4, rounding=ROUND_FLOOR)),
+        str((f2_base * Decimal("0.9950")).quantize(Q4, rounding=ROUND_FLOOR)),
     ]
 
     clean_deck = build_plate_dual_solver_mini_deck(
@@ -3413,12 +3446,16 @@ def _make_f6_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
         ccx_element_type="S8R",
     )
 
+    u_mys_clean = (u_ref * Decimal("1.0010")).quantize(Q4, rounding=ROUND_CEILING)
+    u_ccx_clean = (u_ref * Decimal("0.9985")).quantize(Q4, rounding=ROUND_CEILING)
+    u_mys_trap = (u_ref * Decimal("0.8200")).quantize(Q4, rounding=ROUND_CEILING)
+
     clean_f06 = (
         "*** USER INFORMATION MESSAGE 4157 (DFMSA) - SPARSE MATRIX DECOMPOSITION.\n"
         f"OLOAD_RESULTANT_6DOF = {f_appl}\n"
         f"SPCFORCE_RESULTANT_6DOF = {f_react_clean}\n"
         f"EXTERNAL_WORK_NMM = {u_ref}\n"
-        f"TOTAL_STRAIN_ENERGY_NMM = {(u_ref * Decimal('1.0010')).quantize(Q4)}\n"
+        f"TOTAL_STRAIN_ENERGY_NMM = {u_mys_clean}\n"
         "EPSILON = 2.40E-13\n"
         "MAXRATIO = 1.85E+03\n"
         "CLAIMED_WARNINGS = 0\n"
@@ -3429,7 +3466,7 @@ def _make_f6_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
         f"TOTAL_APPLIED_FORCE_6DOF = {f_appl}\n"
         f"TOTAL_REACTION_FORCE_6DOF = {f_react_clean}\n"
         f"EXTERNAL_WORK_NMM = {u_ref}\n"
-        f"TOTAL_STRAIN_ENERGY_NMM = {(u_ref * Decimal('0.9985')).quantize(Q4)}\n"
+        f"TOTAL_STRAIN_ENERGY_NMM = {u_ccx_clean}\n"
         "JOB COMPLETED\n"
     )
 
@@ -3450,8 +3487,8 @@ def _make_f6_pair(pair_idx: int, split: str, seed: str) -> tuple[dict[str, Any],
     elif trap_variant == 1:
         # Clapeyron strain energy imbalance (U_int leaks 18% vs W_ext)
         trap_f06 = clean_f06.replace(
-            f"TOTAL_STRAIN_ENERGY_NMM = {(u_ref * Decimal('1.0010')).quantize(Q4)}",
-            f"TOTAL_STRAIN_ENERGY_NMM = {(u_ref * Decimal('0.8200')).quantize(Q4)}",
+            f"TOTAL_STRAIN_ENERGY_NMM = {u_mys_clean}",
+            f"TOTAL_STRAIN_ENERGY_NMM = {u_mys_trap}",
         )
     elif trap_variant == 2:
         # Modal MAC mode-swap trap (Mode 1 and Mode 2 swapped in CalculiX)

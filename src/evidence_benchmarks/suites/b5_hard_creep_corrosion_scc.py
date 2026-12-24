@@ -1281,8 +1281,8 @@ def compute_oxidation_modulus_cte_joint_oracle(
         ``k_b = E_b(T)*A_b/L_b``, ``k_c = 1/(L_1/(E_1(T)*A_c) + L_2/(E_2(T)*A_c))``
         ``Delta_F_th = (k_b*k_c/(k_b+k_c)) * delta_L_th``
       - Joint load factor ``Phi = k_b / (k_b + k_c)``:
-        ``F_bolt = F_pre + Delta_F_th + Phi*F_ext``
-        ``F_clamp = F_pre + Delta_F_th - (1 - Phi)*F_ext``
+        ``F_bolt = max(F_pre + Delta_F_th + Phi*F_ext, F_ext)``
+        ``F_clamp = max(0, F_pre + Delta_F_th - (1 - Phi)*F_ext)``
     """
     mats = card["materials"]
     for name in (member_material, plate1_material, plate2_material, bolt_material):
@@ -1362,8 +1362,8 @@ def compute_oxidation_modulus_cte_joint_oracle(
         )
         delta_f_th = k_series * delta_l_th
 
-        f_bolt_tot = max(ZERO, f_pre + delta_f_th + phi_joint * f_ext)
-        f_clamp_res = f_pre + delta_f_th - (ONE - phi_joint) * f_ext
+        f_bolt_tot = max(f_pre + delta_f_th + phi_joint * f_ext, f_ext)
+        f_clamp_res = max(ZERO, f_pre + delta_f_th - (ONE - phi_joint) * f_ext)
 
         bolt_cap = f_ty_bolt * a_bolt
         rf_bolt = _cap_rf(bolt_cap / f_bolt_tot) if f_bolt_tot > ZERO else RF_CAP

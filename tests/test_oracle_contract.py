@@ -92,7 +92,7 @@ def compute_rf(inp):
 
 def test_covert_cache_ratio_and_eig20_checklist() -> None:
     is_cache, ratio = detect_covert_cache_ratio(Decimal("4.90"), Decimal("1.10"))
-    assert is_cache and ratio == Decimal("4.4545")
+    assert is_cache and ratio == Decimal("4.4546")
     is_clean, _ = detect_covert_cache_ratio(Decimal("1.50"), Decimal("1.40"))
     assert not is_clean
 

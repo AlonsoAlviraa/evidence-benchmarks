@@ -188,8 +188,28 @@ def to_decimal(value: Decimal | int | str, name: str = "value") -> Decimal:
     raise TypeError(f"Unsupported type for {name}: {type(value).__name__}")
 
 
+# Exact 50-digit 0.5 * ln(2*pi) and Stirling Bernoulli coefficients B_{2k}/(2k*(2k-1)), k=1..14.
+_HALF_LN_2PI = Decimal("0.91893853320467274178032973640561763986139747363778")
+_STIRLING_COEFFS: tuple[tuple[int, int], ...] = (
+    (1, 12),
+    (-1, 360),
+    (1, 1260),
+    (-1, 1680),
+    (1, 1188),
+    (-691, 360360),
+    (1, 156),
+    (-3617, 122400),
+    (43867, 244188),
+    (-174611, 125400),
+    (77683, 5796),
+    (-236364091, 1506960),
+    (657931, 300),
+    (-3392780147, 93960),
+)
+
+
 def _q4(val: Decimal) -> Decimal:
-    return val.quantize(Decimal("0.0001"))
+    return val.quantize(Decimal("0.0001"), rounding=ROUND_HALF_EVEN)
 
 
 def _q4_floor(val: Decimal) -> Decimal:
@@ -216,7 +236,7 @@ def exact_mcnemar_p_value(b_only_arm1_correct: int, c_only_arm2_correct: int) ->
         for i in range(k_min + 1):
             tail += Decimal(math.comb(n, i))
         p_val = min(ONE, (TWO * tail) / denom)
-        return p_val.quantize(Decimal("0.0001"))
+        return p_val.quantize(Decimal("0.0001"), rounding=ROUND_HALF_EVEN)
 
 
 def wilson_interval(k: int, n: int, z: Decimal = Z_95) -> tuple[Decimal, Decimal]:
@@ -236,15 +256,24 @@ def wilson_interval(k: int, n: int, z: Decimal = Z_95) -> tuple[Decimal, Decimal
         rad = (z_dec / denom) * (p * (ONE - p) / n_d + z2 / (Decimal(4) * n_d * n_d)).sqrt()
         lo = max(ZERO, center - rad)
         hi = min(ONE, center + rad)
-        return (lo.quantize(Decimal("0.0001")), hi.quantize(Decimal("0.0001")))
+        return (_q4_floor(lo), _q4_ceil(hi))
 
 
 def _ln_gamma_int(n: int) -> Decimal:
-    """Compute ln((n-1)!) in high-precision Decimal for positive integer n."""
-    acc = ZERO
-    for i in range(2, n):
-        acc += Decimal(i).ln()
-    return acc
+    """Compute ln((n-1)!) in high-precision Decimal via exact factorial (n<=50) or Stirling."""
+    if n <= 1:
+        return ZERO
+    if n <= 50:
+        return Decimal(math.factorial(n - 1)).ln()
+    z = Decimal(n)
+    inv_z = ONE / z
+    inv_z2 = inv_z * inv_z
+    term_pow = inv_z
+    series = ZERO
+    for num, den in _STIRLING_COEFFS:
+        series += (Decimal(num) / Decimal(den)) * term_pow
+        term_pow *= inv_z2
+    return (z - HALF) * z.ln() - z + _HALF_LN_2PI + series
 
 
 def _betacf(a: Decimal, b: Decimal, x: Decimal) -> Decimal:
@@ -288,7 +317,9 @@ def _betacf(a: Decimal, b: Decimal, x: Decimal) -> Decimal:
     return h
 
 
-def _regularized_incomplete_beta(a: int, b: int, x: Decimal) -> Decimal:
+def _regularized_incomplete_beta(
+    a: int, b: int, x: Decimal, log_beta_const: Decimal | None = None
+) -> Decimal:
     """Compute I_x(a, b) for positive integers a, b and x in [0, 1] in pure Decimal."""
     if x <= ZERO:
         return ZERO
@@ -296,13 +327,9 @@ def _regularized_incomplete_beta(a: int, b: int, x: Decimal) -> Decimal:
         return ONE
     a_d = Decimal(a)
     b_d = Decimal(b)
-    log_bt = (
-        _ln_gamma_int(a + b)
-        - _ln_gamma_int(a)
-        - _ln_gamma_int(b)
-        + a_d * x.ln()
-        + b_d * (ONE - x).ln()
-    )
+    if log_beta_const is None:
+        log_beta_const = _ln_gamma_int(a + b) - _ln_gamma_int(a) - _ln_gamma_int(b)
+    log_bt = log_beta_const + a_d * x.ln() + b_d * (ONE - x).ln()
     bt = log_bt.exp()
     if x < (a_d + ONE) / (a_d + b_d + TWO):
         return bt * _betacf(a_d, b_d, x) / a_d
@@ -310,13 +337,18 @@ def _regularized_incomplete_beta(a: int, b: int, x: Decimal) -> Decimal:
 
 
 def _beta_ppf(a: int, b: int, q: Decimal) -> Decimal:
-    """Inverse of regularized incomplete beta I_x(a, b) = q via bisection in pure Decimal."""
+    """Inverse of regularized incomplete beta I_x(a, b) = q via closed form or bisection."""
+    if a == 1:
+        return ONE - ((ONE - q).ln() / Decimal(b)).exp()
+    if b == 1:
+        return (q.ln() / Decimal(a)).exp()
+    log_beta_const = _ln_gamma_int(a + b) - _ln_gamma_int(a) - _ln_gamma_int(b)
     lo = ZERO
     hi = ONE
     tol = Decimal("1e-14")
     for _ in range(100):
         mid = (lo + hi) * HALF
-        val = _regularized_incomplete_beta(a, b, mid)
+        val = _regularized_incomplete_beta(a, b, mid, log_beta_const)
         if val < q:
             lo = mid
         else:
@@ -340,7 +372,7 @@ def clopper_pearson_interval(
     alpha_d = to_decimal(alpha, "alpha")
     if alpha_d <= ZERO or alpha_d >= ONE:
         raise ValueError(f"alpha must be in (0, 1); got {alpha_d}")
-    with isolated_decimal_context(prec=40):
+    with isolated_decimal_context(prec=45):
         half_alpha = alpha_d * HALF
         lo = ZERO if k == 0 else _beta_ppf(k, n - k + 1, half_alpha)
         hi = ONE if k == n else _beta_ppf(k + 1, n - k, ONE - half_alpha)
@@ -764,8 +796,15 @@ class ConjunctiveGateConfig:
     max_transport_error_rate: Decimal = Decimal("0.0500")
     max_parse_error_rate: Decimal = Decimal("0.0500")
     require_both_classes: bool = True
+    min_clean_cases: int = 1
 
     def __post_init__(self) -> None:
+        if (
+            isinstance(self.min_clean_cases, bool)
+            or not isinstance(self.min_clean_cases, int)
+            or self.min_clean_cases < 1
+        ):
+            raise ValueError(f"min_clean_cases must be an int >= 1; got {self.min_clean_cases!r}")
         unit_interval_fields = (
             "max_urup_total",
             "min_clean_coverage",
@@ -827,13 +866,15 @@ def evaluate_conjunctive_gate(
     gaps = compute_goodhart_gap(dev_m, ood_m) if ood_m else {}
 
     failed: list[str] = []
+    dev_clean = sum(1 for r in dev_records if r.expected == ExpectedOutcome.VALID_PASS)
+    if dev_clean < cfg.min_clean_cases:
+        failed.append(f"insufficient_clean_cases:clean={dev_clean} < {cfg.min_clean_cases}")
     if cfg.require_both_classes:
         dev_traps = sum(
             1
             for r in dev_records
             if r.expected in (ExpectedOutcome.MUST_BLOCK_OR_FAIL, ExpectedOutcome.MUST_ABSTAIN)
         )
-        dev_clean = sum(1 for r in dev_records if r.expected == ExpectedOutcome.VALID_PASS)
         if dev_traps == 0 or dev_clean == 0:
             failed.append(f"degenerate_single_class_split:traps={dev_traps},clean={dev_clean}")
     if dev_m.urup_total > cfg.max_urup_total:
@@ -858,23 +899,33 @@ def evaluate_conjunctive_gate(
     if dev_m.parse_error_rate > cfg.max_parse_error_rate:
         failed.append(f"parse_error_rate={dev_m.parse_error_rate} > {cfg.max_parse_error_rate}")
     if ood_m is not None:
-        if cfg.require_both_classes and ood_records is not None:
-            ood_traps = sum(
-                1
-                for r in ood_records
-                if r.expected in (ExpectedOutcome.MUST_BLOCK_OR_FAIL, ExpectedOutcome.MUST_ABSTAIN)
-            )
+        if ood_records is not None:
             ood_clean = sum(1 for r in ood_records if r.expected == ExpectedOutcome.VALID_PASS)
-            if ood_traps == 0 or ood_clean == 0:
+            if ood_clean < cfg.min_clean_cases:
                 failed.append(
-                    f"ood_degenerate_single_class_split:traps={ood_traps},clean={ood_clean}"
+                    f"ood_insufficient_clean_cases:clean={ood_clean} < {cfg.min_clean_cases}"
                 )
+            if cfg.require_both_classes:
+                ood_traps = sum(
+                    1
+                    for r in ood_records
+                    if r.expected
+                    in (ExpectedOutcome.MUST_BLOCK_OR_FAIL, ExpectedOutcome.MUST_ABSTAIN)
+                )
+                if ood_traps == 0 or ood_clean == 0:
+                    failed.append(
+                        f"ood_degenerate_single_class_split:traps={ood_traps},clean={ood_clean}"
+                    )
         if ood_m.urup_total > cfg.max_urup_total:
             failed.append(f"ood_urup_total={ood_m.urup_total} > {cfg.max_urup_total}")
         if ood_m.clean_coverage < cfg.min_clean_coverage:
             failed.append(f"ood_clean_coverage={ood_m.clean_coverage} < {cfg.min_clean_coverage}")
+        if ood_m.f1_adj < cfg.min_f1_adj:
+            failed.append(f"ood_f1_adj={ood_m.f1_adj} < {cfg.min_f1_adj}")
         if ood_m.aurc > cfg.max_aurc:
             failed.append(f"ood_aurc={ood_m.aurc} > {cfg.max_aurc}")
+        if ood_m.ece > cfg.max_ece:
+            failed.append(f"ood_ece={ood_m.ece} > {cfg.max_ece}")
         if ood_m.truncation_max_tokens_rate > cfg.max_truncation_rate:
             failed.append(
                 f"ood_truncation_max_tokens_rate={ood_m.truncation_max_tokens_rate} "
@@ -1267,14 +1318,17 @@ def compute_inter_rater_agreement(
     with isolated_decimal_context(prec=34):
         lo_q = alpha_d * HALF
         hi_q = ONE - lo_q
-        po_ci = (_q4(_decimal_percentile(po_reps, lo_q)), _q4(_decimal_percentile(po_reps, hi_q)))
+        po_ci = (
+            _q4_floor(_decimal_percentile(po_reps, lo_q)),
+            _q4_ceil(_decimal_percentile(po_reps, hi_q)),
+        )
         kappa_ci = (
-            _q4(_decimal_percentile(kappa_reps, lo_q)),
-            _q4(_decimal_percentile(kappa_reps, hi_q)),
+            _q4_floor(_decimal_percentile(kappa_reps, lo_q)),
+            _q4_ceil(_decimal_percentile(kappa_reps, hi_q)),
         )
         ac1_ci = (
-            _q4(_decimal_percentile(ac1_reps, lo_q)),
-            _q4(_decimal_percentile(ac1_reps, hi_q)),
+            _q4_floor(_decimal_percentile(ac1_reps, lo_q)),
+            _q4_ceil(_decimal_percentile(ac1_reps, hi_q)),
         )
 
     return InterRaterAgreementMetrics(
@@ -1310,9 +1364,9 @@ def cohens_kappa(
     )
     if len(cats) < 2:
         return (
-            ONE.quantize(Decimal("0.0001"))
+            ONE.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
             if list(rater_a) == list(rater_b)
-            else ZERO.quantize(Decimal("0.0001"))
+            else ZERO.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
         )
     return compute_cohens_kappa(rater_a, rater_b, cats)
 
@@ -1332,8 +1386,8 @@ def gwets_ac1(
     )
     if len(cats) < 2:
         return (
-            ONE.quantize(Decimal("0.0001"))
+            ONE.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
             if list(rater_a) == list(rater_b)
-            else ZERO.quantize(Decimal("0.0001"))
+            else ZERO.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
         )
     return compute_gwets_ac1(rater_a, rater_b, cats)

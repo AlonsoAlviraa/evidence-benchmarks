@@ -28,6 +28,7 @@ import json
 import os
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
@@ -871,21 +872,15 @@ class LiveLLMResponse:
 TransportFn = Callable[[str, dict[str, Any]], RawModelResponse]
 
 
-def load_compact_verdict_schema(repo_root: Path | None = None) -> dict[str, Any]:
-    """Load canonical ``schemas/compact_verdict_v4.schema.json`` from disk."""
-    root = repo_root or Path(__file__).resolve().parent.parent.parent
-    schema_path = root / "schemas" / "compact_verdict_v4.schema.json"
-    return json.loads(schema_path.read_text(encoding="utf-8"))
+def _loads_strict_json(raw_text: str, *, allow_decimal_floats: bool = False) -> Any:
+    """Parse JSON rejecting duplicate/NFC-NFD keys, NaN/Infinity, -0, and (optionally) floats."""
 
-
-def validate_compact_verdict_json(
-    raw_text: str,
-    schema: Mapping[str, Any],
-) -> tuple[bool, dict[str, Any] | None, str | None]:
-    """Deterministically validate model JSON output against ``compact_verdict_v4.schema.json``."""
-    import unicodedata
-
-    def _reject_float(tok: str) -> Any:
+    def _parse_float_strict(tok: str) -> Any:
+        if allow_decimal_floats:
+            dec = Decimal(tok)
+            if not dec.is_finite():
+                raise ValueError(f"non_finite_constant_forbidden:{tok}")
+            return dec
         raise ValueError(f"raw_float_forbidden:{tok}")
 
     def _reject_const(tok: str) -> Any:
@@ -907,14 +902,29 @@ def validate_compact_verdict_json(
             seen_nfc.add(k_nfc)
         return out
 
+    return json.loads(
+        raw_text,
+        parse_float=_parse_float_strict,
+        parse_constant=_reject_const,
+        parse_int=_reject_neg_zero,
+        object_pairs_hook=_no_dups,
+    )
+
+
+def load_compact_verdict_schema(repo_root: Path | None = None) -> dict[str, Any]:
+    """Load canonical ``schemas/compact_verdict_v4.schema.json`` from disk."""
+    root = repo_root or Path(__file__).resolve().parent.parent.parent
+    schema_path = root / "schemas" / "compact_verdict_v4.schema.json"
+    return _loads_strict_json(schema_path.read_text(encoding="utf-8"), allow_decimal_floats=False)
+
+
+def validate_compact_verdict_json(
+    raw_text: str,
+    schema: Mapping[str, Any],
+) -> tuple[bool, dict[str, Any] | None, str | None]:
+    """Deterministically validate model JSON output against ``compact_verdict_v4.schema.json``."""
     try:
-        parsed = json.loads(
-            raw_text,
-            parse_float=_reject_float,
-            parse_constant=_reject_const,
-            parse_int=_reject_neg_zero,
-            object_pairs_hook=_no_dups,
-        )
+        parsed = _loads_strict_json(raw_text, allow_decimal_floats=False)
     except json.JSONDecodeError as exc:
         return (False, None, f"parse_error:{exc.msg}")
     except ValueError as exc:
@@ -1097,7 +1107,7 @@ def _default_live_http_transport(model_id: str, request_body: dict[str, Any]) ->
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as fh:
-            body = json.loads(fh.read().decode("utf-8"))
+            body = _loads_strict_json(fh.read().decode("utf-8"), allow_decimal_floats=True)
             cands = body.get("candidates", [{}])
             cand0 = cands[0] if cands else {}
             parts = cand0.get("content", {}).get("parts", [])
@@ -1140,7 +1150,7 @@ def list_available_gemini_models(api_key: str, timeout_s: int = 15) -> list[str]
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+            data = _loads_strict_json(resp.read().decode("utf-8"), allow_decimal_floats=True)
     except Exception as exc:
         raise RuntimeError(sanitize_secret(f"list_models failed: {exc}", api_key)) from None
     models: list[str] = []
@@ -1304,7 +1314,9 @@ def call_gemini_budgeted(
         try:
             with urllib.request.urlopen(req, timeout=timeout_s) as resp:
                 http_status = int(resp.status)
-                resp_json = json.loads(resp.read().decode("utf-8"))
+                resp_json = _loads_strict_json(
+                    resp.read().decode("utf-8"), allow_decimal_floats=True
+                )
             cands = resp_json.get("candidates") or []
             if cands:
                 c0 = cands[0]

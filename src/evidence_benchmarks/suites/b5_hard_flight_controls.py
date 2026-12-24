@@ -55,7 +55,7 @@ import hashlib
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -278,9 +278,9 @@ SYNTH_4340_PIN_SHANK_CARD: dict[str, str] = {
 # =============================================================================
 
 
-def _q(val: Decimal, quant: Decimal = Q4) -> Decimal:
+def _q(val: Decimal, quant: Decimal = Q4, rounding: str = ROUND_FLOOR) -> Decimal:
     with isolated_decimal_context(INTERNAL_PREC):
-        return val.quantize(quant)
+        return val.quantize(quant, rounding=rounding)
 
 
 def _cap_rf(val: Decimal) -> Decimal:
@@ -3091,10 +3091,10 @@ def run_b5_hard_flight_controls_suite(
         "clean_control_cases": clean_total,
         "traps_blocked": traps_blocked,
         "clean_controls_passed": clean_passed,
-        "over_block_rate": str(_q(over_block_rate, Q4)),
+        "over_block_rate": str(_q(over_block_rate, Q4, rounding=ROUND_CEILING)),
         "exact_error_code_matches": exact_err_matches,
-        "naive_baseline_urup": str(_q(naive_urup, Q4)),
-        "cramers_v_split_family": str(_q(cramers_v, Q4)),
+        "naive_baseline_urup": str(_q(naive_urup, Q4, rounding=ROUND_CEILING)),
+        "cramers_v_split_family": str(_q(cramers_v, Q4, rounding=ROUND_CEILING)),
         "audit_critical_count": audit_report.critical_count,
         "audit_high_count": audit_report.high_count,
         "conjunctive_gate_passed": gate.passed,

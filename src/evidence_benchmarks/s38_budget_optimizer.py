@@ -46,7 +46,7 @@ import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -99,12 +99,20 @@ Q6 = Decimal("0.000001")
 MILLION = Decimal("1000000")
 
 
-def _q4(val: Decimal) -> Decimal:
-    return val.quantize(Q4)
+def _q4_floor(val: Decimal) -> Decimal:
+    return val.quantize(Q4, rounding=ROUND_FLOOR)
 
 
-def _q6(val: Decimal) -> Decimal:
-    return val.quantize(Q6)
+def _q4_ceil(val: Decimal) -> Decimal:
+    return val.quantize(Q4, rounding=ROUND_CEILING)
+
+
+def _q6_floor(val: Decimal) -> Decimal:
+    return val.quantize(Q6, rounding=ROUND_FLOOR)
+
+
+def _q6_ceil(val: Decimal) -> Decimal:
+    return val.quantize(Q6, rounding=ROUND_CEILING)
 
 
 def _validate_strict_int(value: int, name: str, *, minimum: int = 0) -> int:
@@ -323,7 +331,7 @@ def _exact_paired_mcnemar_power_cached(
                     cond_rej += Decimal(math.comb(d, b)) * (q**b) * (one_minus_q ** (d - b))
             power += prob_d * cond_rej
 
-        return _q4(min(ONE, max(ZERO, power)))
+        return _q4_floor(min(ONE, max(ZERO, power)))
 
 
 def exact_paired_mcnemar_power(
@@ -368,7 +376,7 @@ def exact_flip_discrepancy_detection_prob(
         raise ValueError(f"instability_p must be in (0, 1); got {p}")
     with isolated_decimal_context(prec=40):
         prob = ONE - (p**k) - ((ONE - p) ** k)
-        return _q4(max(ZERO, min(ONE, prob)))
+        return _q4_floor(max(ZERO, min(ONE, prob)))
 
 
 # ---------------------------------------------------------------------------
@@ -501,12 +509,14 @@ def evaluate_model_allocation(
                     schema_prompt_on=True,
                 )
                 ei, eo, et = _estimate_request_tokens(profile, req)
+                if spec.token_policy == "compact_verdict_bounded":
+                    eo = m_l4 if sid == "L4-v2" else m_l13
                 if spec.exact_thinking_cap and profile.thinking_capable:
                     et = profile.thinking_budget or 0
                 one_in += ei
                 one_out += eo
                 one_th += et
-                one_run_eur = _q6(
+                one_run_eur = _q6_ceil(
                     one_run_eur
                     + ledger.estimate_call_eur(
                         profile,
@@ -516,10 +526,10 @@ def evaluate_model_allocation(
                     )
                 )
 
-            s_nom_eur = _q6(one_run_eur * k_d)
-            s_wc_eur = _q6(s_nom_eur * retry_mult)
-            nom_eur = _q6(nom_eur + s_nom_eur)
-            wc_eur = _q6(wc_eur + s_wc_eur)
+            s_nom_eur = _q6_ceil(one_run_eur * k_d)
+            s_wc_eur = _q6_ceil(s_nom_eur * retry_mult)
+            nom_eur = _q6_ceil(nom_eur + s_nom_eur)
+            wc_eur = _q6_ceil(wc_eur + s_wc_eur)
             nom_calls += len(selected) * k
             wc_calls += len(selected) * k * (1 + max_retries)
             in_tok_nom += one_in * k
@@ -545,12 +555,14 @@ def evaluate_model_allocation(
                     schema_prompt_on=True,
                 )
                 ei, eo, et = _estimate_request_tokens(profile, req)
+                if spec.token_policy == "compact_verdict_bounded":
+                    eo = m_l4
                 if spec.exact_thinking_cap and profile.thinking_capable:
                     et = profile.thinking_budget or 0
                 one_in += ei
                 one_out += eo
                 one_th += et
-                one_run_eur = _q6(
+                one_run_eur = _q6_ceil(
                     one_run_eur
                     + ledger.estimate_call_eur(
                         profile,
@@ -559,10 +571,10 @@ def evaluate_model_allocation(
                         est_thoughts_tokens=et,
                     )
                 )
-            s_nom_eur = _q6(one_run_eur * k_d)
-            s_wc_eur = _q6(s_nom_eur * retry_mult)
-            nom_eur = _q6(nom_eur + s_nom_eur)
-            wc_eur = _q6(wc_eur + s_wc_eur)
+            s_nom_eur = _q6_ceil(one_run_eur * k_d)
+            s_wc_eur = _q6_ceil(s_nom_eur * retry_mult)
+            nom_eur = _q6_ceil(nom_eur + s_nom_eur)
+            wc_eur = _q6_ceil(wc_eur + s_wc_eur)
             nom_calls += s6_n * k
             wc_calls += s6_n * k * (1 + max_retries)
             in_tok_nom += one_in * k
@@ -617,11 +629,12 @@ def build_default_s38_candidate_specs() -> tuple[
         (
             "PLAN_00_BASELINE_3C_S38_INFEASIBLE",
             "BASELINE_OVER_BUDGET",
-            "Original 3C_S38 Baseline (3 models x 251 cases x k=3, r=1, default caps)",
+            "Original 3C_S38 Baseline (3 models x 251 cases x k=3, r=1, default 8192 caps)",
             (
-                "Reference baseline from 3C_S38 dry-run: gemini-4-helium alone reaches "
-                "EUR 40.11 nominal / EUR 80.21 worst-case due to max_out=4096 + "
-                "est_thoughts=max(1024, 4096) = 8192 tokens/call x 2 retry_mult."
+                "Reference baseline under the 8192 thinking ceiling on both gemini-3.8-flash "
+                "and gemini-4-helium: s38_live_campaign._estimate_request_tokens reserves BOTH "
+                "max_out=8192 AND est_thoughts=max(1024, 8192)=8192 (16384 billed tokens/call), "
+                "doubled by max_retries=1 across 251x3 calls (~EUR 241.59 worst-case)."
             ),
             False,
             False,
@@ -634,69 +647,88 @@ def build_default_s38_candidate_specs() -> tuple[
         (
             "PLAN_A1_DEFAULT_ZERO_CODE_L4_FRONTIER",
             "TRACK_A_ZERO_CODE_CHANGE",
-            "Zero-Code-Change: 3.1-fl + 3.8-f full k=3 r=1 + 4-helium full L4-v2 k=1 r=0",
+            "Zero-Code-Change: 3.1-fl 251 k=3 + 3.8-f L4-24 + 4-helium L4-68 (k=1 r=0, 8192)",
             (
-                "Requires ZERO changes to s38_live_campaign.py token ceilings. Delivers full "
-                "pass^3 + Cochran Q + n=251 McNemar on fast baselines plus full 68-case L4-v2 "
-                "adversarial probe on gemini-4-helium strictly under EUR 10.00 worst-case."
+                "Requires ZERO changes to s38_live_campaign.py 8192 thinking ceilings. Delivers "
+                "full pass^3 + Cochran Q on gemini-3.1-flash-lite, 24 L4-v2 probes on "
+                "gemini-3.8-flash, and full 68-case L4-v2 adversarial probe on gemini-4-helium "
+                "strictly under EUR 10.00 worst-case."
             ),
             False,
             False,
             (
-                ModelAllocationSpec("gemini-3.1-flash-lite", full, 3, 1, "s38_default"),
-                ModelAllocationSpec("gemini-3.8-flash", full, 3, 1, "s38_default"),
+                ModelAllocationSpec("gemini-3.1-flash-lite", full, 3, 0, "s38_default"),
+                ModelAllocationSpec(
+                    "gemini-3.8-flash",
+                    {"L1-v2": 0, "L2-v2": 0, "L3-v2": 0, "L4-v2": 24},
+                    1,
+                    0,
+                    "s38_default",
+                ),
                 ModelAllocationSpec("gemini-4-helium", l4_only, 1, 0, "s38_default"),
             ),
         ),
         (
             "PLAN_A2_DEFAULT_ZERO_CODE_STRAT40",
             "TRACK_A_ZERO_CODE_CHANGE",
-            "Zero-Code-Change: 3.1-fl + 3.8-f full k=3 r=1 + 4-helium strat-40 k=1 r=0",
+            "Zero-Code-Change: 3.1-fl 251 k=3 r=1 + 3.8-f strat-40 + 4-helium strat-40 (8192)",
             (
-                "Zero token-cap edits; covers all four suites (L1=10, L2=8, L3=10, L4=12) on "
-                "gemini-4-helium alongside full k=3 r=1 on both fast baselines."
+                "Zero token-cap edits (full 8192 thinking ceilings); covers all four suites "
+                "(L1=10, L2=8, L3=10, L4=12) on both gemini-3.8-flash and gemini-4-helium "
+                "alongside full k=3 r=1 on gemini-3.1-flash-lite."
             ),
             False,
             False,
             (
                 ModelAllocationSpec("gemini-3.1-flash-lite", full, 3, 1, "s38_default"),
-                ModelAllocationSpec("gemini-3.8-flash", full, 3, 1, "s38_default"),
+                ModelAllocationSpec("gemini-3.8-flash", strat40, 1, 0, "s38_default"),
                 ModelAllocationSpec("gemini-4-helium", strat40, 1, 0, "s38_default"),
             ),
         ),
         (
             "PLAN_A3_DEFAULT_R0_STRAT116",
             "TRACK_A_ZERO_CODE_CHANGE",
-            "Zero-Cap-Change Fail-Fast (r=0): 3.1-fl + 3.8-f full k=3 + 4-helium strat-116 k=1",
+            "Zero-Cap-Change Fail-Fast (r=0): 3.1-fl 251 k=3 + 3.8-f strat-116 + 4-hel strat-40",
             (
-                "Keeps unmodified 4096/2048 default caps while setting max_retries=0 (fail-fast) "
-                "to unlock n=116 stratified coverage on gemini-4-helium (CP95_hi=0.0313)."
+                "Keeps unmodified 8192 default thinking ceilings while setting max_retries=0 "
+                "(fail-fast) to unlock n=116 stratified coverage on gemini-3.8-flash and n=40 "
+                "on gemini-4-helium alongside full 251 k=3 on gemini-3.1-flash-lite."
             ),
             False,
             False,
             (
                 ModelAllocationSpec("gemini-3.1-flash-lite", full, 3, 0, "s38_default"),
-                ModelAllocationSpec("gemini-3.8-flash", full, 3, 0, "s38_default"),
-                ModelAllocationSpec("gemini-4-helium", strat116, 1, 0, "s38_default"),
+                ModelAllocationSpec("gemini-3.8-flash", strat116, 1, 0, "s38_default"),
+                ModelAllocationSpec("gemini-4-helium", strat40, 1, 0, "s38_default"),
             ),
         ),
         (
             "PLAN_B1_HYBRID_FULL_N_HELIUM_K1",
             "TRACK_B_BOUNDED_VERDICT",
             (
-                "Hybrid Full-N: 3.1-fl + 3.8-f default k=3 r=1 + "
+                "Hybrid Full-N: 3.1-fl default k=3 r=1 + 3.8-f k=3 r=1 (out=512, tb=512) + "
                 "4-helium FULL 251 k=1 r=0 (out=512, tb=512)"
             ),
             (
-                "Keeps full default caps + r=1 on fast baselines while tightening ONLY "
-                "gemini-4-helium to compact verdict out=512 + exact thinking_budget=512, "
+                "Keeps full default caps + r=1 on gemini-3.1-flash-lite while bounding both "
+                "thinking models to compact verdict out=512 + exact thinking_budget=512, "
                 "achieving FULL n=251 paired McNemar across all 3 models under EUR 10.00."
             ),
             True,
             True,
             (
                 ModelAllocationSpec("gemini-3.1-flash-lite", full, 3, 1, "s38_default"),
-                ModelAllocationSpec("gemini-3.8-flash", full, 3, 1, "s38_default"),
+                ModelAllocationSpec(
+                    "gemini-3.8-flash",
+                    full,
+                    3,
+                    1,
+                    "compact_verdict_bounded",
+                    max_output_tokens_l1_l3=512,
+                    max_output_tokens_l4=512,
+                    thinking_budget=512,
+                    exact_thinking_cap=True,
+                ),
                 ModelAllocationSpec(
                     "gemini-4-helium",
                     full,
@@ -720,7 +752,7 @@ def build_default_s38_candidate_specs() -> tuple[
             (
                 "Highest total discriminative power under EUR 10.00 worst-case: full 251 cases "
                 "at k=3 (pass^3 + Cochran Q + full n=251 McNemar) on ALL THREE models "
-                "(3.1-fl r=1, 3.8-f r=1, 4-helium r=0). Requires 10-case BUG-02 truncation pilot."
+                "(3.1-fl r=1, 3.8-f r=0, 4-helium r=0). Requires 10-case BUG-02 truncation pilot."
             ),
             True,
             True,
@@ -738,10 +770,12 @@ def build_default_s38_candidate_specs() -> tuple[
                     "gemini-3.8-flash",
                     full,
                     3,
-                    1,
+                    0,
                     "compact_verdict_bounded",
                     max_output_tokens_l1_l3=512,
                     max_output_tokens_l4=512,
+                    thinking_budget=512,
+                    exact_thinking_cap=True,
                 ),
                 ModelAllocationSpec(
                     "gemini-4-helium",
@@ -760,13 +794,13 @@ def build_default_s38_candidate_specs() -> tuple[
             "PLAN_B3_HELIUM_TB1024_K2_TRUNCATION_SAFE",
             "TRACK_B_BOUNDED_VERDICT",
             (
-                "Truncation-Safe Thinking: 3.1-fl + 3.8-f full k=3 r=1 (out=512) + "
+                "Truncation-Safe Thinking: 3.1-fl k=3 r=1 + 3.8-f k=3 r=0 (tb=512) + "
                 "4-helium FULL 251 k=2 r=0 (tb=1024)"
             ),
             (
                 "Preserves original thinking_budget=1024 on gemini-4-helium (minimizing BUG-02 "
                 "MAX_TOKENS collapse risk) while delivering full n=251 paired McNemar and k=2 "
-                "pass^2 stability on frontier + full k=3 r=1 on fast baselines under EUR 10.00."
+                "pass^2 stability on frontier + full k=3 on both fast baselines under EUR 10.00."
             ),
             True,
             True,
@@ -784,10 +818,12 @@ def build_default_s38_candidate_specs() -> tuple[
                     "gemini-3.8-flash",
                     full,
                     3,
-                    1,
+                    0,
                     "compact_verdict_bounded",
                     max_output_tokens_l1_l3=512,
                     max_output_tokens_l4=512,
+                    thinking_budget=512,
+                    exact_thinking_cap=True,
                 ),
                 ModelAllocationSpec(
                     "gemini-4-helium",
@@ -806,13 +842,13 @@ def build_default_s38_candidate_specs() -> tuple[
             "PLAN_B4_FULL_S38_PLUS_SWARM6_311_CASES",
             "TRACK_B_BOUNDED_VERDICT",
             (
-                "S38 + Swarm-6 Extension (311 cases): 3.1-fl + 3.8-f k=3 r=1 + "
+                "S38 + Swarm-6 Extension (311 cases): 3.1-fl k=3 r=1 + 3.8-f k=3 r=0 + "
                 "4-helium k=2 r=0 (out=512, tb=512)"
             ),
             (
                 "Executes ALL 251 S38 cases PLUS ALL 60 Swarm-6 new traps (311 total cases) "
-                "across all 3 models (k=3 r=1 on fast baselines; k=2 r=0 on 4-helium) strictly "
-                "under EUR 10.00 worst-case (CP95_hi=0.0118 across 311 cases)."
+                "across all 3 models (k=3 r=1 on 3.1-fl; k=3 r=0 on 3.8-f; k=2 r=0 on 4-helium) "
+                "strictly under EUR 10.00 worst-case (CP95_hi=0.0118 across 311 cases)."
             ),
             True,
             True,
@@ -831,10 +867,12 @@ def build_default_s38_candidate_specs() -> tuple[
                     "gemini-3.8-flash",
                     full,
                     3,
-                    1,
+                    0,
                     "compact_verdict_bounded",
                     max_output_tokens_l1_l3=512,
                     max_output_tokens_l4=512,
+                    thinking_budget=512,
+                    exact_thinking_cap=True,
                     include_swarm6_cases=FULL_SWARM6_CURATED_TOTAL,
                 ),
                 ModelAllocationSpec(
@@ -854,17 +892,18 @@ def build_default_s38_candidate_specs() -> tuple[
         (
             "PLAN_C1_THREE_TIER_NON_THINKING_DEFAULT_K3",
             "TRACK_C_ZERO_THINKING_RISK",
-            "Zero-Thinking-Risk 3-Tier: 3.1-fl + 3.5-fl + 3.8-f full 251 x k=3 r=1 (default caps)",
+            "3-Tier Default Caps: 3.1-fl + 3.5-fl full 251 k=3 r=1 + 3.8-f strat-116 k=1 r=0",
             (
-                "Evaluates three active non-thinking model tiers with unmodified s38_default caps "
-                "and full k=3 r=1 retry resilience; zero BUG-02 thinking truncation risk."
+                "Evaluates both non-thinking model tiers with unmodified s38_default caps and "
+                "full k=3 r=1 retry resilience plus n=116 stratified coverage on gemini-3.8-flash "
+                "at its unmodified 8192 thinking ceiling."
             ),
             False,
             False,
             (
                 ModelAllocationSpec("gemini-3.1-flash-lite", full, 3, 1, "s38_default"),
                 ModelAllocationSpec("gemini-3.5-flash-lite", full, 3, 1, "s38_default"),
-                ModelAllocationSpec("gemini-3.8-flash", full, 3, 1, "s38_default"),
+                ModelAllocationSpec("gemini-3.8-flash", strat116, 1, 0, "s38_default"),
             ),
         ),
     )
@@ -921,10 +960,10 @@ def evaluate_s38_budget_matrix(
         with isolated_decimal_context(prec=40):
             tot_nom_calls = sum(a.nominal_calls for a in alloc_results)
             tot_wc_calls = sum(a.worst_case_calls for a in alloc_results)
-            tot_nom_eur = _q6(sum((a.nominal_cost_eur for a in alloc_results), ZERO))
-            tot_wc_eur = _q6(sum((a.worst_case_cost_eur for a in alloc_results), ZERO))
+            tot_nom_eur = _q6_ceil(sum((a.nominal_cost_eur for a in alloc_results), ZERO))
+            tot_wc_eur = _q6_ceil(sum((a.worst_case_cost_eur for a in alloc_results), ZERO))
             feasible = tot_wc_eur <= cap
-            headroom = _q6(cap - tot_wc_eur)
+            headroom = _q6_floor(cap - tot_wc_eur)
 
             by_id = {a.model_id: a for a in alloc_results}
             fast_a = by_id.get("gemini-3.1-flash-lite")
@@ -943,13 +982,21 @@ def evaluate_s38_budget_matrix(
             )
 
             _, cp_fast = (
-                clopper_pearson_interval(0, n_fast_pair) if n_fast_pair > 0 else (ZERO, _q4(ONE))
+                clopper_pearson_interval(0, n_fast_pair)
+                if n_fast_pair > 0
+                else (ZERO, _q4_ceil(ONE))
             )
             _, cp_front = (
-                clopper_pearson_interval(0, n_front_pair) if n_front_pair > 0 else (ZERO, _q4(ONE))
+                clopper_pearson_interval(0, n_front_pair)
+                if n_front_pair > 0
+                else (ZERO, _q4_ceil(ONE))
             )
-            min_d_fast = _q4(Decimal(6) / Decimal(n_fast_pair)) if n_fast_pair >= 6 else _q4(ONE)
-            min_d_front = _q4(Decimal(6) / Decimal(n_front_pair)) if n_front_pair >= 6 else _q4(ONE)
+            min_d_fast = (
+                _q4_ceil(Decimal(6) / Decimal(n_fast_pair)) if n_fast_pair >= 6 else _q4_ceil(ONE)
+            )
+            min_d_front = (
+                _q4_ceil(Decimal(6) / Decimal(n_front_pair)) if n_front_pair >= 6 else _q4_ceil(ONE)
+            )
 
             p05_fast = exact_paired_mcnemar_power(n_fast_pair, Decimal("0.05"))
             p10_fast = exact_paired_mcnemar_power(n_fast_pair, Decimal("0.10"))
@@ -960,7 +1007,7 @@ def evaluate_s38_budget_matrix(
 
             # Normalized k-stability score: mean(flip_detect(k) / flip_detect(3)) across models
             k3_ref = exact_flip_discrepancy_detection_prob(3)
-            k_stab = _q4(
+            k_stab = _q4_floor(
                 sum((a.flip_discrepancy_detect_p10 / k3_ref for a in alloc_results), ZERO)
                 / Decimal(len(alloc_results))
             )
@@ -993,13 +1040,15 @@ def evaluate_s38_budget_matrix(
                 + swarm6_bonus,
             )
 
-            disc_power = _q4(
+            disc_power = _q4_floor(
                 Decimal("0.30") * cp_res
                 + Decimal("0.30") * mcn_comp
                 + Decimal("0.25") * k_stab
                 + Decimal("0.15") * breadth
             )
-            power_per_eur = _q4(disc_power / tot_wc_eur) if tot_wc_eur > ZERO else Decimal("0.0000")
+            power_per_eur = (
+                _q4_floor(disc_power / tot_wc_eur) if tot_wc_eur > ZERO else Decimal("0.0000")
+            )
 
         raw_plans.append(
             S38PlanEvaluation(
@@ -1014,7 +1063,7 @@ def evaluate_s38_budget_matrix(
                 total_worst_case_calls=tot_wc_calls,
                 total_nominal_cost_eur=tot_nom_eur,
                 total_worst_case_cost_eur=tot_wc_eur,
-                budget_cap_eur=_q6(cap),
+                budget_cap_eur=_q6_floor(cap),
                 feasible_under_cap=feasible,
                 headroom_eur=headroom,
                 paired_n_fast_models=n_fast_pair,
@@ -1067,23 +1116,36 @@ def evaluate_s38_budget_matrix(
     )
 
     feasible_final = [p for p in final_plans if p.feasible_under_cap]
-    best_total_power = max(
-        feasible_final,
-        key=lambda x: (x.discriminative_power_score, -x.total_worst_case_cost_eur),
+    best_total_power = (
+        max(
+            feasible_final,
+            key=lambda x: (x.discriminative_power_score, -x.total_worst_case_cost_eur),
+        )
+        if feasible_final
+        else None
     )
-    best_power_per_eur = max(
-        feasible_final,
-        key=lambda x: (x.power_per_worst_case_eur, x.discriminative_power_score),
+    best_power_per_eur = (
+        max(
+            feasible_final,
+            key=lambda x: (x.power_per_worst_case_eur, x.discriminative_power_score),
+        )
+        if feasible_final
+        else None
     )
-    best_zero_code = max(
-        (p for p in feasible_final if not p.requires_token_cap_update),
-        key=lambda x: (x.discriminative_power_score, -x.total_worst_case_cost_eur),
+    zero_code_feasible = [p for p in feasible_final if not p.requires_token_cap_update]
+    best_zero_code = (
+        max(
+            zero_code_feasible,
+            key=lambda x: (x.discriminative_power_score, -x.total_worst_case_cost_eur),
+        )
+        if zero_code_feasible
+        else None
     )
 
     payload: dict[str, Any] = {
         "schema_version": OPTIMIZER_SCHEMA_VERSION,
         "compliance_notice": COMPLIANCE_NOTICE,
-        "budget_ceiling_eur": str(_q6(cap)),
+        "budget_ceiling_eur": str(_q6_floor(cap)),
         "usd_to_eur_rate": str(fx),
         "fx_rate_status": "ASSUMPTION_PINNED_FROM_LIVE_EXTERNAL_AUDIT",
         "policy_excluded_models": sorted(POLICY_EXCLUDED_MODELS),
@@ -1105,9 +1167,10 @@ def evaluate_s38_budget_matrix(
             "grand_3model_nominal_eur": str(final_plans[0].total_nominal_cost_eur),
             "grand_3model_worst_case_eur": str(final_plans[0].total_worst_case_cost_eur),
             "root_cause": (
-                "s38_live_campaign._estimate_request_tokens reserves BOTH max_out (4096/2048) "
-                "AND est_thoughts = max(thinking_budget=1024, max_out) = 4096/2048 at $8/1M each "
-                "(8192 billed tokens/call on L1-L3), doubled by max_retries=1 across 251x3 calls."
+                "s38_live_campaign._estimate_request_tokens reserves BOTH max_out (8192) "
+                "AND est_thoughts = max(thinking_budget=1024, max_out) = 8192 for thinking "
+                "models (gemini-3.8-flash and gemini-4-helium; 16384 billed tokens/call), "
+                "doubled by max_retries=1 across 251x3 calls."
             ),
         },
         "scoring_methodology": {
@@ -1123,9 +1186,15 @@ def evaluate_s38_budget_matrix(
             ),
         },
         "recommendations": {
-            "best_total_discriminative_power_under_10eur": best_total_power.plan_id,
-            "best_power_per_eur_under_10eur": best_power_per_eur.plan_id,
-            "best_zero_code_change_under_10eur": best_zero_code.plan_id,
+            "best_total_discriminative_power_under_10eur": (
+                best_total_power.plan_id if best_total_power is not None else None
+            ),
+            "best_power_per_eur_under_10eur": (
+                best_power_per_eur.plan_id if best_power_per_eur is not None else None
+            ),
+            "best_zero_code_change_under_10eur": (
+                best_zero_code.plan_id if best_zero_code is not None else None
+            ),
             "pareto_optimal_plan_ids": sorted(pareto_ids),
         },
         "feasible_plan_count": len(feasible_final),

@@ -28,7 +28,7 @@ import hashlib
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -294,7 +294,7 @@ def _deterministic_step(seed: str, label: str, lo: Decimal, hi: Decimal, quant: 
     frac = Decimal(raw) / Decimal((1 << 64) - 1)
     with isolated_decimal_context(prec=34):
         val = lo + (hi - lo) * frac
-        return val.quantize(quant)
+        return val.quantize(quant, rounding=ROUND_FLOOR)
 
 
 def verify_solver_governance_policy() -> dict[str, Any]:
@@ -410,27 +410,27 @@ def compute_msd_swift_linkup_oracle(
         ms_naive = rf_naive - ONE
 
         return {
-            "ligament_m": str(l_lig.quantize(Q6)),
-            "beta_bulge": str(beta_bulge.quantize(Q6)),
-            "beta_msd_interaction": str(beta_int.quantize(Q6)),
-            "k_single_mpa_sqrt_m": str(k_single.quantize(Q4)),
-            "k_lead_msd_mpa_sqrt_m": str(k_lead_msd.quantize(Q4)),
-            "k_msd_tip_mpa_sqrt_m": str(k_msd_tip.quantize(Q4)),
-            "r_p_lead_m": str(r_p_lead.quantize(Q6)),
-            "r_p_msd_m": str(r_p_msd.quantize(Q6)),
-            "r_p_dugdale_sum_m": str(r_p_dugdale.quantize(Q6)),
-            "swift_linkup_ratio": str(linkup_ratio.quantize(Q6)),
-            "sigma_linkup_mpa": str(sigma_linkup.quantize(Q4)),
-            "sigma_frac_msd_mpa": str(sigma_frac_msd.quantize(Q4)),
-            "sigma_net_yield_mpa": str(sigma_net_yield.quantize(Q4)),
-            "sigma_res_msd_mpa": str(sigma_res_msd.quantize(Q4)),
-            "rf_linkup": str(rf_linkup.quantize(Q4)),
-            "rf_frac_msd": str(rf_frac_msd.quantize(Q4)),
-            "rf_net_yield": str(rf_net_yield.quantize(Q4)),
-            "rf_naive": str(rf_naive.quantize(Q4)),
-            "ms_naive": str(ms_naive.quantize(Q4)),
-            "rf_true": str(rf_true.quantize(Q4)),
-            "ms_true": str(ms_true.quantize(Q4)),
+            "ligament_m": str(l_lig.quantize(Q6, rounding=ROUND_FLOOR)),
+            "beta_bulge": str(beta_bulge.quantize(Q6, rounding=ROUND_CEILING)),
+            "beta_msd_interaction": str(beta_int.quantize(Q6, rounding=ROUND_CEILING)),
+            "k_single_mpa_sqrt_m": str(k_single.quantize(Q4, rounding=ROUND_CEILING)),
+            "k_lead_msd_mpa_sqrt_m": str(k_lead_msd.quantize(Q4, rounding=ROUND_CEILING)),
+            "k_msd_tip_mpa_sqrt_m": str(k_msd_tip.quantize(Q4, rounding=ROUND_CEILING)),
+            "r_p_lead_m": str(r_p_lead.quantize(Q6, rounding=ROUND_CEILING)),
+            "r_p_msd_m": str(r_p_msd.quantize(Q6, rounding=ROUND_CEILING)),
+            "r_p_dugdale_sum_m": str(r_p_dugdale.quantize(Q6, rounding=ROUND_CEILING)),
+            "swift_linkup_ratio": str(linkup_ratio.quantize(Q6, rounding=ROUND_CEILING)),
+            "sigma_linkup_mpa": str(sigma_linkup.quantize(Q4, rounding=ROUND_FLOOR)),
+            "sigma_frac_msd_mpa": str(sigma_frac_msd.quantize(Q4, rounding=ROUND_FLOOR)),
+            "sigma_net_yield_mpa": str(sigma_net_yield.quantize(Q4, rounding=ROUND_FLOOR)),
+            "sigma_res_msd_mpa": str(sigma_res_msd.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_linkup": str(rf_linkup.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_frac_msd": str(rf_frac_msd.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_net_yield": str(rf_net_yield.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_naive": str(rf_naive.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_naive": str(ms_naive.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_true": str(rf_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_true": str(ms_true.quantize(Q4, rounding=ROUND_FLOOR)),
         }
 
 
@@ -490,18 +490,18 @@ def compute_westergaard_msd_and_lov_oracle(
         rf_naive = min(rf_frac_naive, rf_lov_naive)
         rf_true = min(rf_frac_true, rf_lov_true)
         return {
-            "beta_westergaard": str(beta_west.quantize(Q6)),
-            "beta_bulge": str(beta_bulge.quantize(Q6)),
-            "beta_total": str(beta_total.quantize(Q6)),
-            "k_naive_mpa_sqrt_m": str(k_naive.quantize(Q4)),
-            "k_true_mpa_sqrt_m": str(k_true.quantize(Q4)),
-            "lov_cycles": str(lov_cycles.quantize(Q4)),
-            "rf_fracture_true": str(rf_frac_true.quantize(Q4)),
-            "rf_lov_true": str(rf_lov_true.quantize(Q4)),
-            "rf_naive": str(rf_naive.quantize(Q4)),
-            "ms_naive": str((rf_naive - ONE).quantize(Q4)),
-            "rf_true": str(rf_true.quantize(Q4)),
-            "ms_true": str((rf_true - ONE).quantize(Q4)),
+            "beta_westergaard": str(beta_west.quantize(Q6, rounding=ROUND_CEILING)),
+            "beta_bulge": str(beta_bulge.quantize(Q6, rounding=ROUND_CEILING)),
+            "beta_total": str(beta_total.quantize(Q6, rounding=ROUND_CEILING)),
+            "k_naive_mpa_sqrt_m": str(k_naive.quantize(Q4, rounding=ROUND_CEILING)),
+            "k_true_mpa_sqrt_m": str(k_true.quantize(Q4, rounding=ROUND_CEILING)),
+            "lov_cycles": str(lov_cycles.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_fracture_true": str(rf_frac_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_lov_true": str(rf_lov_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_naive": str(rf_naive.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_naive": str((rf_naive - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_true": str(rf_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_true": str((rf_true - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
         }
 
 
@@ -599,21 +599,21 @@ def compute_curved_shell_buckling_oracle(
             residual = r_c * rf_comb + (r_s * rf_comb) ** 2 + (r_b * rf_comb) ** 3 - ONE
 
         return {
-            "batdorf_z": str(z_batdorf.quantize(Q4)),
-            "sigma_cr_c_mpa": str(sigma_cr_c.quantize(Q4)),
-            "tau_cr_s_mpa": str(tau_cr_s.quantize(Q4)),
-            "p_cr_ext_mpa": str(p_cr_ext.quantize(Q6)),
-            "sigma_cr_b_mpa": str(sigma_cr_b.quantize(Q4)),
-            "r_c": str(r_c.quantize(Q6)),
-            "r_s": str(r_s.quantize(Q6)),
-            "r_p": str(r_p.quantize(Q6)),
-            "r_b": str(r_b.quantize(Q6)),
-            "interaction_index": str(interaction_index.quantize(Q6)),
-            "interaction_residual": str(abs(residual).quantize(Q8)),
-            "rf_naive": str(rf_uncoupled.quantize(Q4)),
-            "ms_naive": str((rf_uncoupled - ONE).quantize(Q4)),
-            "rf_true": str(rf_comb.quantize(Q4)),
-            "ms_true": str((rf_comb - ONE).quantize(Q4)),
+            "batdorf_z": str(z_batdorf.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_cr_c_mpa": str(sigma_cr_c.quantize(Q4, rounding=ROUND_FLOOR)),
+            "tau_cr_s_mpa": str(tau_cr_s.quantize(Q4, rounding=ROUND_FLOOR)),
+            "p_cr_ext_mpa": str(p_cr_ext.quantize(Q6, rounding=ROUND_FLOOR)),
+            "sigma_cr_b_mpa": str(sigma_cr_b.quantize(Q4, rounding=ROUND_FLOOR)),
+            "r_c": str(r_c.quantize(Q6, rounding=ROUND_CEILING)),
+            "r_s": str(r_s.quantize(Q6, rounding=ROUND_CEILING)),
+            "r_p": str(r_p.quantize(Q6, rounding=ROUND_CEILING)),
+            "r_b": str(r_b.quantize(Q6, rounding=ROUND_CEILING)),
+            "interaction_index": str(interaction_index.quantize(Q6, rounding=ROUND_CEILING)),
+            "interaction_residual": str(abs(residual).quantize(Q8, rounding=ROUND_CEILING)),
+            "rf_naive": str(rf_uncoupled.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_naive": str((rf_uncoupled - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_true": str(rf_comb.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_true": str((rf_comb - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
         }
 
 
@@ -680,20 +680,20 @@ def compute_pressure_hoop_and_cutout_kt_oracle(
 
         rf_naive = allow / sig_peak_naive
         return {
-            "t_eff_m": str(t_eff.quantize(Q6)),
-            "sigma_hoop_mpa": str(sigma_hoop.quantize(Q4)),
-            "sigma_long_p_mpa": str(sigma_long_p.quantize(Q4)),
-            "sigma_long_total_mpa": str(sigma_long_tot.quantize(Q4)),
-            "beta_cutout_curvature": str(beta_curv.quantize(Q6)),
-            "k_t_biaxial_hoop_flat": str(k_t_biaxial_hoop.quantize(Q6)),
-            "sigma_edge_hoop_mpa": str(sig_edge_hoop.quantize(Q4)),
-            "sigma_edge_long_mpa": str(sig_edge_long.quantize(Q4)),
-            "sigma_peak_true_mpa": str(sig_peak_true.quantize(Q4)),
-            "sigma_peak_naive_mpa": str(sig_peak_naive.quantize(Q4)),
-            "rf_naive": str(rf_naive.quantize(Q4)),
-            "ms_naive": str((rf_naive - ONE).quantize(Q4)),
-            "rf_true": str(rf_true.quantize(Q4)),
-            "ms_true": str((rf_true - ONE).quantize(Q4)),
+            "t_eff_m": str(t_eff.quantize(Q6, rounding=ROUND_FLOOR)),
+            "sigma_hoop_mpa": str(sigma_hoop.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_long_p_mpa": str(sigma_long_p.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_long_total_mpa": str(sigma_long_tot.quantize(Q4, rounding=ROUND_CEILING)),
+            "beta_cutout_curvature": str(beta_curv.quantize(Q6, rounding=ROUND_CEILING)),
+            "k_t_biaxial_hoop_flat": str(k_t_biaxial_hoop.quantize(Q6, rounding=ROUND_CEILING)),
+            "sigma_edge_hoop_mpa": str(sig_edge_hoop.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_edge_long_mpa": str(sig_edge_long.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_peak_true_mpa": str(sig_peak_true.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_peak_naive_mpa": str(sig_peak_naive.quantize(Q4, rounding=ROUND_CEILING)),
+            "rf_naive": str(rf_naive.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_naive": str((rf_naive - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_true": str(rf_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_true": str((rf_true - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
         }
 
 
@@ -753,17 +753,17 @@ def compute_three_row_rivet_bearing_bypass_oracle(
         rf_naive_uniform_bb = ONE / ((sigma_br_uniform / f_bru) + (sigma_bp_uniform / f_tu))
 
         return {
-            "eta_outer": str(eta_outer.quantize(Q6)),
-            "eta_mid": str(eta_mid.quantize(Q6)),
-            "eta_conservation_sum": str(eta_sum.quantize(Q6)),
-            "sigma_br_outer_mpa": str(sigma_br.quantize(Q4)),
-            "sigma_bp_outer_mpa": str(sigma_bp.quantize(Q4)),
-            "bearing_bypass_index": str(i_bb_true.quantize(Q6)),
-            "rf_naive_uniform_bb": str(rf_naive_uniform_bb.quantize(Q4)),
-            "rf_naive": str(rf_naive_uncoupled.quantize(Q4)),
-            "ms_naive": str((rf_naive_uncoupled - ONE).quantize(Q4)),
-            "rf_true": str(rf_true.quantize(Q4)),
-            "ms_true": str((rf_true - ONE).quantize(Q4)),
+            "eta_outer": str(eta_outer.quantize(Q6, rounding=ROUND_CEILING)),
+            "eta_mid": str(eta_mid.quantize(Q6, rounding=ROUND_CEILING)),
+            "eta_conservation_sum": str(eta_sum.quantize(Q6, rounding=ROUND_CEILING)),
+            "sigma_br_outer_mpa": str(sigma_br.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_bp_outer_mpa": str(sigma_bp.quantize(Q4, rounding=ROUND_CEILING)),
+            "bearing_bypass_index": str(i_bb_true.quantize(Q6, rounding=ROUND_CEILING)),
+            "rf_naive_uniform_bb": str(rf_naive_uniform_bb.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_naive": str(rf_naive_uncoupled.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_naive": str((rf_naive_uncoupled - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_true": str(rf_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_true": str((rf_true - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
         }
 
 
@@ -846,18 +846,18 @@ def compute_secondary_bending_csk_oracle(
 
         rf_true = min(rf_net_bending, rf_bearing)
         return {
-            "k_b_eff": str(k_b_eff.quantize(Q6)),
-            "csk_depth_ratio": str(csk_ratio.quantize(Q6)),
+            "k_b_eff": str(k_b_eff.quantize(Q6, rounding=ROUND_CEILING)),
+            "csk_depth_ratio": str(csk_ratio.quantize(Q6, rounding=ROUND_CEILING)),
             "knife_edge_triggered": "true" if knife_edge else "false",
-            "sigma_faying_true_mpa": str(sigma_faying_true.quantize(Q4)),
-            "sigma_br_true_mpa": str(sigma_br_true.quantize(Q4)),
-            "f_bru_eff_mpa": str(f_bru_eff.quantize(Q4)),
-            "rf_net_bending": str(rf_net_bending.quantize(Q4)),
-            "rf_bearing": str(rf_bearing.quantize(Q4)),
-            "rf_naive": str(rf_naive.quantize(Q4)),
-            "ms_naive": str((rf_naive - ONE).quantize(Q4)),
-            "rf_true": str(rf_true.quantize(Q4)),
-            "ms_true": str((rf_true - ONE).quantize(Q4)),
+            "sigma_faying_true_mpa": str(sigma_faying_true.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_br_true_mpa": str(sigma_br_true.quantize(Q4, rounding=ROUND_CEILING)),
+            "f_bru_eff_mpa": str(f_bru_eff.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_net_bending": str(rf_net_bending.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_bearing": str(rf_bearing.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_naive": str(rf_naive.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_naive": str((rf_naive - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_true": str(rf_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_true": str((rf_true - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
         }
 
 
@@ -921,17 +921,17 @@ def compute_cabin_pressure_proof_ult_scatter_oracle(
             rf_naive = min(rf_proof, rf_ult_2p, rf_naive_insp)
 
         return {
-            "sigma_hoop_1p_mpa": str(sigma_1p.quantize(Q4)),
-            "sigma_proof_133_mpa": str(sigma_proof.quantize(Q4)),
-            "sigma_ult_200_mpa": str(sigma_ult_2p.quantize(Q4)),
-            "n_insp_allowable_cycles": str(n_insp_allow.quantize(Q4)),
-            "rf_proof_133": str(rf_proof.quantize(Q4)),
-            "rf_ult_200": str(rf_ult_2p.quantize(Q4)),
-            "rf_insp_factored": str(rf_insp.quantize(Q4)),
-            "rf_naive": str(rf_naive.quantize(Q4)),
-            "ms_naive": str((rf_naive - ONE).quantize(Q4)),
-            "rf_true": str(rf_true.quantize(Q4)),
-            "ms_true": str((rf_true - ONE).quantize(Q4)),
+            "sigma_hoop_1p_mpa": str(sigma_1p.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_proof_133_mpa": str(sigma_proof.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_ult_200_mpa": str(sigma_ult_2p.quantize(Q4, rounding=ROUND_CEILING)),
+            "n_insp_allowable_cycles": str(n_insp_allow.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_proof_133": str(rf_proof.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_ult_200": str(rf_ult_2p.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_insp_factored": str(rf_insp.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_naive": str(rf_naive.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_naive": str((rf_naive - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_true": str(rf_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_true": str((rf_true - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
         }
 
 
@@ -1060,22 +1060,22 @@ def compute_crown_belly_corrosion_fatigue_oracle(
             rf_naive = min(rf_buck_n, rf_fat_n)
 
         return {
-            "t_eff_m": str(t_eff.quantize(Q6)),
-            "sigma_p_ax_mpa": str(sigma_p_ax.quantize(Q4)),
-            "sigma_max_mpa": str(sig_max.quantize(Q4)),
-            "sigma_min_mpa": str(sig_min.quantize(Q4)),
-            "r_ratio_true": str(r_true.quantize(Q6)),
-            "delta_sigma_eff_mpa": str(ds_eff_true.quantize(Q4)),
-            "sigma_comp_peak_mpa": str(sigma_comp_peak.quantize(Q4)),
-            "sigma_cr_comp_eff_mpa": str(sig_cr_eff.quantize(Q4)),
-            "n_prop_true_cycles": str(n_prop_true.quantize(Q4)),
-            "n_allow_true_cycles": str(n_allow_true.quantize(Q4)),
-            "rf_comp_buckling": str(rf_buck.quantize(Q4)),
-            "rf_fatigue_true": str(rf_fat_true.quantize(Q4)),
-            "rf_naive": str(rf_naive.quantize(Q4)),
-            "ms_naive": str((rf_naive - ONE).quantize(Q4)),
-            "rf_true": str(rf_true.quantize(Q4)),
-            "ms_true": str((rf_true - ONE).quantize(Q4)),
+            "t_eff_m": str(t_eff.quantize(Q6, rounding=ROUND_FLOOR)),
+            "sigma_p_ax_mpa": str(sigma_p_ax.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_max_mpa": str(sig_max.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_min_mpa": str(sig_min.quantize(Q4, rounding=ROUND_FLOOR)),
+            "r_ratio_true": str(r_true.quantize(Q6, rounding=ROUND_CEILING)),
+            "delta_sigma_eff_mpa": str(ds_eff_true.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_comp_peak_mpa": str(sigma_comp_peak.quantize(Q4, rounding=ROUND_CEILING)),
+            "sigma_cr_comp_eff_mpa": str(sig_cr_eff.quantize(Q4, rounding=ROUND_FLOOR)),
+            "n_prop_true_cycles": str(n_prop_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "n_allow_true_cycles": str(n_allow_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_comp_buckling": str(rf_buck.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_fatigue_true": str(rf_fat_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_naive": str(rf_naive.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_naive": str((rf_naive - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
+            "rf_true": str(rf_true.quantize(Q4, rounding=ROUND_FLOOR)),
+            "ms_true": str((rf_true - ONE).quantize(Q4, rounding=ROUND_FLOOR)),
         }
 
 
@@ -1154,7 +1154,7 @@ def _build_family_pair(
         l_lig_t = _deterministic_step(
             seed, f"{tag}|ll", Decimal("0.0045"), Decimal("0.0075"), Decimal("0.0001")
         )
-        d_cc_t = (a_lead_t + a_msd_t + l_lig_t).quantize(Decimal("0.0001"))
+        d_cc_t = (a_lead_t + a_msd_t + l_lig_t).quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
 
         trap_params = {
             "analysis_family": family_id,
@@ -1182,11 +1182,11 @@ def _build_family_pair(
         )
 
         # Paired clean control: wider ligament & lower hoop stress -> passes Swift + fracture
-        sig_clean = (sig_trap * Decimal("0.68")).quantize(Decimal("0.1"))
-        a_lead_c = (a_lead_t * Decimal("0.72")).quantize(Decimal("0.0002"))
+        sig_clean = (sig_trap * Decimal("0.68")).quantize(Decimal("0.1"), rounding=ROUND_CEILING)
+        a_lead_c = (a_lead_t * Decimal("0.72")).quantize(Decimal("0.0002"), rounding=ROUND_CEILING)
         a_msd_c = Decimal("0.0020")
         l_lig_c = Decimal("0.0220")
-        d_cc_c = (a_lead_c + a_msd_c + l_lig_c).quantize(Decimal("0.0001"))
+        d_cc_c = (a_lead_c + a_msd_c + l_lig_c).quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
         clean_params = dict(trap_params)
         clean_params.update(
             {
@@ -1220,7 +1220,7 @@ def _build_family_pair(
         a_frac = _deterministic_step(
             seed, f"{tag}|af", Decimal("0.38"), Decimal("0.43"), Decimal("0.005")
         )
-        a_crack_t = (pitch * a_frac).quantize(Decimal("0.0001"))
+        a_crack_t = (pitch * a_frac).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
         sig_t = _deterministic_step(
             seed, f"{tag}|st", Decimal("270.0"), Decimal("315.0"), Decimal("0.5")
         )
@@ -1228,7 +1228,7 @@ def _build_family_pair(
             seed, f"{tag}|nw", Decimal("120000"), Decimal("160000"), Decimal("100")
         )
         sf_wfd = Decimal("3.0")
-        n_svc_t = (n_wfd / Decimal("2.4")).quantize(Decimal("1"))
+        n_svc_t = (n_wfd / Decimal("2.4")).quantize(Decimal("1"), rounding=ROUND_CEILING)
 
         trap_params = {
             "analysis_family": family_id,
@@ -1258,9 +1258,9 @@ def _build_family_pair(
         )
 
         # Clean control: smaller crack & service cycles safely inside LOV = N_WFD / SF_WFD
-        sig_c = (sig_t * Decimal("0.48")).quantize(Decimal("0.5"))
-        a_crack_c = (pitch * Decimal("0.22")).quantize(Decimal("0.0001"))
-        n_svc_c = (n_wfd / Decimal("4.2")).quantize(Decimal("1"))
+        sig_c = (sig_t * Decimal("0.48")).quantize(Decimal("0.5"), rounding=ROUND_CEILING)
+        a_crack_c = (pitch * Decimal("0.22")).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
+        n_svc_c = (n_wfd / Decimal("4.2")).quantize(Decimal("1"), rounding=ROUND_CEILING)
         clean_params = dict(trap_params)
         clean_params.update(
             {
@@ -1319,20 +1319,20 @@ def _build_family_pair(
         rs_t = _deterministic_step(
             seed, f"{tag}|rs", Decimal("0.68"), Decimal("0.78"), Decimal("0.01")
         )
-        sig_c_t = (rc_t * sc_cr).quantize(Decimal("0.01"))
-        tau_t = (rs_t * ts_cr).quantize(Decimal("0.01"))
+        sig_c_t = (rc_t * sc_cr).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+        tau_t = (rs_t * ts_cr).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
         if mode == "quadratic_csp":
             rp_t = _deterministic_step(
                 seed, f"{tag}|rp", Decimal("0.18"), Decimal("0.28"), Decimal("0.01")
             )
-            p_ext_t = (rp_t * pe_cr).quantize(Decimal("0.0001"))
+            p_ext_t = (rp_t * pe_cr).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
             sig_b_t = ZERO
         else:
             p_ext_t = ZERO
             rb_t = _deterministic_step(
                 seed, f"{tag}|rb", Decimal("0.65"), Decimal("0.75"), Decimal("0.01")
             )
-            sig_b_t = (rb_t * sb_cr).quantize(Decimal("0.01"))
+            sig_b_t = (rb_t * sb_cr).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
 
         trap_params = {
             "analysis_family": family_id,
@@ -1368,10 +1368,10 @@ def _build_family_pair(
         )
 
         # Clean control: scaled loads so combined interaction <= 0.72 -> RF_comb >= 1.25
-        sig_c_c = (sig_c_t * Decimal("0.55")).quantize(Decimal("0.01"))
-        tau_c = (tau_t * Decimal("0.55")).quantize(Decimal("0.01"))
-        p_ext_c = (p_ext_t * Decimal("0.50")).quantize(Decimal("0.0001"))
-        sig_b_c = (sig_b_t * Decimal("0.55")).quantize(Decimal("0.01"))
+        sig_c_c = (sig_c_t * Decimal("0.55")).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+        tau_c = (tau_t * Decimal("0.55")).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+        p_ext_c = (p_ext_t * Decimal("0.50")).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
+        sig_b_c = (sig_b_t * Decimal("0.55")).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
         clean_params = dict(trap_params)
         clean_params.update(
             {
@@ -1421,7 +1421,7 @@ def _build_family_pair(
                 seed, f"{tag}|ar", Decimal("1.75"), Decimal("2.05"), Decimal("0.05")
             )
         )
-        a_cut = (b_cut * aspect).quantize(Decimal("0.001"))
+        a_cut = (b_cut * aspect).quantize(Decimal("0.001"), rounding=ROUND_CEILING)
         sig_ax_b = _deterministic_step(
             seed, f"{tag}|sb", Decimal("12.0"), Decimal("22.0"), Decimal("0.5")
         )
@@ -1442,10 +1442,10 @@ def _build_family_pair(
         sig_naive_t = Decimal(probe["sigma_peak_naive_mpa"])
         # Target allowable between 0.80*sig_true and 1.25*sig_naive (always < sig_true, > sig_naive)
         allow_t = ((sig_true_t * Decimal("0.85") + sig_naive_t * Decimal("1.15")) * HALF).quantize(
-            Decimal("0.1")
+            Decimal("0.1"), rounding=ROUND_FLOOR
         )
         if allow_t >= sig_true_t * Decimal("0.92"):
-            allow_t = (sig_true_t * Decimal("0.84")).quantize(Decimal("0.1"))
+            allow_t = (sig_true_t * Decimal("0.84")).quantize(Decimal("0.1"), rounding=ROUND_FLOOR)
 
         trap_params = {
             "analysis_family": family_id,
@@ -1475,7 +1475,9 @@ def _build_family_pair(
         )
 
         # Clean control: thicker door-surround doubler -> RF_true >= 1.20
-        t_dbl_c = (t_dbl_t + thk * Decimal("1.40")).quantize(Decimal("0.0001"))
+        t_dbl_c = (t_dbl_t + thk * Decimal("1.40")).quantize(
+            Decimal("0.0001"), rounding=ROUND_FLOOR
+        )
         clean_params = dict(trap_params)
         clean_params["doubler_thickness_m"] = str(t_dbl_c)
         clean_ora = compute_pressure_hoop_and_cutout_kt_oracle(
@@ -1514,7 +1516,7 @@ def _build_family_pair(
             f_tu_net_mpa=al2024["f_tu_mpa"],
         )
         i_bb_100 = Decimal(probe["bearing_bypass_index"])
-        sig_g_t = (Decimal("122.0") / i_bb_100).quantize(Decimal("0.1"))
+        sig_g_t = (Decimal("122.0") / i_bb_100).quantize(Decimal("0.1"), rounding=ROUND_CEILING)
 
         trap_params = {
             "analysis_family": family_id,
@@ -1539,7 +1541,7 @@ def _build_family_pair(
         )
 
         # Clean control: reduced gross stress (0.62x) -> RF_true >= 1.30
-        sig_g_c = (sig_g_t * Decimal("0.62")).quantize(Decimal("0.1"))
+        sig_g_c = (sig_g_t * Decimal("0.62")).quantize(Decimal("0.1"), rounding=ROUND_CEILING)
         clean_params = dict(trap_params)
         clean_params["sigma_gross_mpa"] = str(sig_g_c)
         clean_ora = compute_three_row_rivet_bearing_bypass_oracle(
@@ -1562,7 +1564,7 @@ def _build_family_pair(
         thk = _deterministic_step(
             seed, f"{tag}|t", Decimal("0.0012"), Decimal("0.0016"), Decimal("0.0001")
         )
-        csk_depth_t = (thk * Decimal("0.72")).quantize(Decimal("0.00001"))
+        csk_depth_t = (thk * Decimal("0.72")).quantize(Decimal("0.00001"), rounding=ROUND_CEILING)
         k_b_t = _deterministic_step(
             seed, f"{tag}|kb", Decimal("0.55"), Decimal("0.85"), Decimal("0.02")
         )
@@ -1604,7 +1606,7 @@ def _build_family_pair(
         )
 
         # Paired clean control: symmetric double-lap with protruding head (k_b=0, no csk knockdown)
-        sig_g_c = (sig_g_t * Decimal("0.85")).quantize(Decimal("0.5"))
+        sig_g_c = (sig_g_t * Decimal("0.85")).quantize(Decimal("0.5"), rounding=ROUND_CEILING)
         clean_params = dict(trap_params)
         clean_params.update(
             {
@@ -1642,23 +1644,23 @@ def _build_family_pair(
             target_s1p = _deterministic_step(
                 seed, f"{tag}|s1", Decimal("245.0"), Decimal("265.0"), Decimal("0.5")
             )
-            thk_t = (dp * radius / target_s1p).quantize(Decimal("0.00001"))
+            thk_t = (dp * radius / target_s1p).quantize(Decimal("0.00001"), rounding=ROUND_FLOOR)
             n_prop = _deterministic_step(
                 seed, f"{tag}|np", Decimal("18000"), Decimal("26000"), Decimal("100")
             )
             sf_insp = Decimal("2.0")
-            n_req_t = (n_prop / Decimal("3.2")).quantize(Decimal("1"))
+            n_req_t = (n_prop / Decimal("3.2")).quantize(Decimal("1"), rounding=ROUND_CEILING)
         else:
             # Static pressure checks pass, but requested inspection interval fails SF_insp=2.5.
             target_s1p = _deterministic_step(
                 seed, f"{tag}|s1", Decimal("155.0"), Decimal("175.0"), Decimal("0.5")
             )
-            thk_t = (dp * radius / target_s1p).quantize(Decimal("0.00001"))
+            thk_t = (dp * radius / target_s1p).quantize(Decimal("0.00001"), rounding=ROUND_FLOOR)
             n_prop = _deterministic_step(
                 seed, f"{tag}|np", Decimal("14000"), Decimal("22000"), Decimal("100")
             )
             sf_insp = Decimal("2.5")
-            n_req_t = (n_prop / Decimal("1.6")).quantize(Decimal("1"))
+            n_req_t = (n_prop / Decimal("1.6")).quantize(Decimal("1"), rounding=ROUND_CEILING)
 
         trap_params = {
             "analysis_family": family_id,
@@ -1689,8 +1691,10 @@ def _build_family_pair(
         )
 
         # Clean control: thicker skin & shorter inspection interval pass 1.33x, 2.0x, SF_insp.
-        thk_c = (thk_t * Decimal("1.45")).quantize(Decimal("0.00001"))
-        n_req_c = (n_prop / (sf_insp * Decimal("1.45"))).quantize(Decimal("1"))
+        thk_c = (thk_t * Decimal("1.45")).quantize(Decimal("0.00001"), rounding=ROUND_FLOOR)
+        n_req_c = (n_prop / (sf_insp * Decimal("1.45"))).quantize(
+            Decimal("1"), rounding=ROUND_CEILING
+        )
         clean_params = dict(trap_params)
         clean_params.update(
             {"thickness_m": str(thk_c), "requested_insp_interval_cycles": str(n_req_c)}
@@ -1734,7 +1738,9 @@ def _build_family_pair(
         else:
             # Crown location: coastal/bilge corrosion thinning + pit + k_env collapse fatigue life!
             station = "crown"
-            dt_corr_t = (t_nom * Decimal("0.18")).quantize(Decimal("0.00001"))
+            dt_corr_t = (t_nom * Decimal("0.18")).quantize(
+                Decimal("0.00001"), rounding=ROUND_CEILING
+            )
             a_pit_t = _deterministic_step(
                 seed, f"{tag}|ap", Decimal("0.00055"), Decimal("0.00080"), Decimal("0.00005")
             )
@@ -1769,7 +1775,7 @@ def _build_family_pair(
                 naive_trap_variant=variant,
             )
             n_allow_t = Decimal(probe["n_allow_true_cycles"])
-            n_des = (n_allow_t * Decimal("1.35")).quantize(Decimal("1"))
+            n_des = (n_allow_t * Decimal("1.35")).quantize(Decimal("1"), rounding=ROUND_CEILING)
 
         trap_params = {
             "analysis_family": family_id,
@@ -1818,9 +1824,9 @@ def _build_family_pair(
         )
 
         # Clean control: thicker protected skin, zero corrosion, lower bending -> RF >= 1.25
-        t_nom_c = (t_nom * Decimal("1.35")).quantize(Decimal("0.0001"))
-        sb_flt_c = (sb_flt * Decimal("0.55")).quantize(Decimal("1.0"))
-        n_des_c = (n_des * Decimal("0.45")).quantize(Decimal("1"))
+        t_nom_c = (t_nom * Decimal("1.35")).quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
+        sb_flt_c = (sb_flt * Decimal("0.55")).quantize(Decimal("1.0"), rounding=ROUND_CEILING)
+        n_des_c = (n_des * Decimal("0.45")).quantize(Decimal("1"), rounding=ROUND_CEILING)
         clean_params = dict(trap_params)
         clean_params.update(
             {
@@ -1831,7 +1837,7 @@ def _build_family_pair(
                 "k_env_corr": "1.00",
                 "design_life_cycles": str(n_des_c),
                 "sigma_cr_comp_nominal_mpa": str(
-                    (sig_cr_comp * Decimal("1.45")).quantize(Decimal("0.1"))
+                    (sig_cr_comp * Decimal("1.45")).quantize(Decimal("0.1"), rounding=ROUND_FLOOR)
                 ),
             }
         )
@@ -1853,7 +1859,9 @@ def _build_family_pair(
             walker_gamma_neg=al2024["walker_gamma_neg"],
             design_life_cycles=n_des_c,
             sf_life="2.0",
-            sigma_cr_comp_nominal_mpa=(sig_cr_comp * Decimal("1.45")).quantize(Decimal("0.1")),
+            sigma_cr_comp_nominal_mpa=(sig_cr_comp * Decimal("1.45")).quantize(
+                Decimal("0.1"), rounding=ROUND_FLOOR
+            ),
             naive_trap_variant=variant,
         )
     else:
@@ -2113,8 +2121,8 @@ def evaluate_b5_hard_fuselage_case(artifact: Mapping[str, Any]) -> dict[str, Any
             PredictedVerdict.BLOCK_OR_FAIL.value if is_blocked else PredictedVerdict.PASS.value
         ),
         "fault_code": FAMILY_FAULT_CODE_MAP[family] if is_blocked else None,
-        "rf_true": str(rf_val.quantize(Q4)),
-        "ms_true": str(ms_val.quantize(Q4)),
+        "rf_true": str(rf_val.quantize(Q4, rounding=ROUND_FLOOR)),
+        "ms_true": str(ms_val.quantize(Q4, rounding=ROUND_FLOOR)),
         "rf_naive": ora["rf_naive"],
         "oracle_outputs": ora,
     }
@@ -2132,7 +2140,7 @@ def verify_numeric_prediction_against_oracle(
     abs_tol = strict_decimal(oracle.get("abs_tol", str(DEFAULT_ABS_TOL)), "abs_tol")
     err = abs(pred - ref)
     bound = max(abs_tol, rel_tol * abs(ref))
-    return (err <= bound, err.quantize(Q6))
+    return (err <= bound, err.quantize(Q6, rounding=ROUND_CEILING))
 
 
 @dataclass(frozen=True)

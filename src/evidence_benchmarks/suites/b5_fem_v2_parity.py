@@ -24,7 +24,7 @@ import hashlib
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal, localcontext
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, ROUND_UP, Decimal, localcontext
 from enum import StrEnum
 from typing import Any
 
@@ -97,7 +97,12 @@ _CCX_STRESS_IP_ROW_RE = re.compile(
     rf"({_NUM_TOKEN_PATTERN})\s+({_NUM_TOKEN_PATTERN})\s+({_NUM_TOKEN_PATTERN})\s*$",
 )
 _CCX_ELEMENT_HDR_RE = re.compile(r"^\*ELEMENT\b.*?\bTYPE\s*=\s*([A-Z0-9_]+)", re.IGNORECASE)
-_CCX_INCLUDE_RE = re.compile(r"^\*INCLUDE\b.*?\bINPUT\s*=\s*([^\s,]+)", re.IGNORECASE)
+_CCX_INCLUDE_KW_RE = re.compile(r"^\s*\*INCL(?:U(?:D(?:E)?)?)?\b", re.IGNORECASE)
+_CCX_INCLUDE_INPUT_RE = re.compile(
+    r"\bINPUT\s*=\s*(?:\"([^\"]+)\"|'([^']+)'|([^\s,]+))",
+    re.IGNORECASE,
+)
+_WINDOWS_DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:")
 _FATAL_OVERFLOW_RE = re.compile(
     r"(?:\*\*\*\s*(?:USER|SYSTEM)\s+FATAL\s+MESSAGE|\*ERROR\b|RUN\s+TERMINATED|\*{4,})",
     re.IGNORECASE,
@@ -118,12 +123,21 @@ def _sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _symmetric_rel_diff(v1: Decimal, v2: Decimal) -> Decimal:
-    """Compute symmetric relative difference ``|v1 - v2| / max(|v1|, |v2|, 1e-12)``."""
+def _symmetric_rel_diff_raw(v1: Decimal, v2: Decimal) -> Decimal:
+    """Compute unrounded symmetric relative difference ``|v1 - v2| / max(|v1|, |v2|, 1e-12)``."""
     with localcontext() as ctx:
         ctx.prec = 34
         denom = max(abs(v1), abs(v2), Decimal("1e-12"))
-        return (abs(v1 - v2) / denom).quantize(Decimal("0.000001"))
+        return abs(v1 - v2) / denom
+
+
+def _symmetric_rel_diff(v1: Decimal, v2: Decimal) -> Decimal:
+    """Compute symmetric relative difference quantized with explicit ROUND_HALF_EVEN."""
+    with localcontext() as ctx:
+        ctx.prec = 34
+        return _symmetric_rel_diff_raw(v1, v2).quantize(
+            Decimal("0.000001"), rounding=ROUND_HALF_EVEN
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -151,7 +165,7 @@ def compute_von_mises_decimal(
         normal_term = (sx - sy) ** 2 + (sy - sz) ** 2 + (sz - sx) ** 2
         shear_term = Decimal("6") * (txy * txy + tyz * tyz + txz * txz)
         val = ((normal_term + shear_term) / Decimal("2")).sqrt()
-        return val.quantize(Decimal("0.0001"))
+        return val.quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
 
 
 @dataclass(frozen=True)
@@ -231,12 +245,12 @@ def _avg_tensors(tensors: Sequence[StressTensor3D]) -> StressTensor3D:
 
 def _quantize_tensor(t: StressTensor3D, q: Decimal = Decimal("0.0001")) -> StressTensor3D:
     return StressTensor3D(
-        sxx=t.sxx.quantize(q),
-        syy=t.syy.quantize(q),
-        szz=t.szz.quantize(q),
-        sxy=t.sxy.quantize(q),
-        sxz=t.sxz.quantize(q),
-        syz=t.syz.quantize(q),
+        sxx=t.sxx.quantize(q, rounding=ROUND_UP),
+        syy=t.syy.quantize(q, rounding=ROUND_UP),
+        szz=t.szz.quantize(q, rounding=ROUND_UP),
+        sxy=t.sxy.quantize(q, rounding=ROUND_UP),
+        sxz=t.sxz.quantize(q, rounding=ROUND_UP),
+        syz=t.syz.quantize(q, rounding=ROUND_UP),
     )
 
 
@@ -305,10 +319,10 @@ def extrapolate_gauss_ip_to_shell_centroid_decimal(
         peak_raw_vm = max(all_raw_vm)
         peak_outer_vm = max(z2_q.von_mises(), z1_q.von_mises())
         rel_diff = _symmetric_rel_diff(peak_raw_vm, peak_outer_vm)
-        gap_pct = (rel_diff * Decimal("100")).quantize(Decimal("0.001"))
+        gap_pct = (rel_diff * Decimal("100")).quantize(Decimal("0.001"), rounding=ROUND_HALF_EVEN)
 
         return GaussIpExtrapolationResult(
-            extrapolation_factor_sqrt3=sqrt3.quantize(Decimal("0.000001")),
+            extrapolation_factor_sqrt3=sqrt3.quantize(Decimal("0.000001"), rounding=ROUND_CEILING),
             membrane_centroid=_quantize_tensor(mem),
             bending_ip=_quantize_tensor(bend),
             outer_fiber_z2_top=z2_q,
@@ -516,11 +530,25 @@ def parse_calculix_inp_diagnostics(inp_text: str) -> CalculixInpDiagnostics:
             in_cload = False
             in_node = False
             in_element = False
-            m_inc = _CCX_INCLUDE_RE.match(line)
-            if m_inc:
-                inc_path = m_inc.group(1).strip("'\"")
-                if inc_path.startswith("/") or ".." in inc_path or "\\" in inc_path:
+            if _CCX_INCLUDE_KW_RE.match(line):
+                m_inc_in = _CCX_INCLUDE_INPUT_RE.search(line)
+                if m_inc_in is None:
                     unsafe_include = True
+                else:
+                    inc_path = (
+                        m_inc_in.group(1) or m_inc_in.group(2) or m_inc_in.group(3) or ""
+                    ).strip()
+                    if (
+                        not inc_path
+                        or inc_path.startswith("/")
+                        or inc_path.startswith("~")
+                        or ".." in inc_path
+                        or "\\" in inc_path
+                        or _WINDOWS_DRIVE_PREFIX_RE.match(inc_path) is not None
+                        or ":" in inc_path
+                        or "\x00" in inc_path
+                    ):
+                        unsafe_include = True
             m_el = _CCX_ELEMENT_HDR_RE.match(line)
             if m_el:
                 elem_types.add(m_el.group(1).upper())
@@ -646,7 +674,11 @@ def parse_calculix_dat_parity(
                 uz = parse_nastran_decimal(m_d.group(4))
                 with localcontext() as ctx:
                     ctx.prec = 34
-                    mag = (ux * ux + uy * uy + uz * uz).sqrt().quantize(Decimal("0.0001"))
+                    mag = (
+                        (ux * ux + uy * uy + uz * uz)
+                        .sqrt()
+                        .quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
+                    )
                 if max_disp is None or mag > max_disp:
                     max_disp = mag
         elif section == "stress_ip":
@@ -913,8 +945,9 @@ def evaluate_dual_solver_parity_v2(
     # 1. Buckling eigenvalue parity (SOL 105 vs *BUCKLE)
     buckling_rel_diff: Decimal | None = None
     if mystran.critical_blf is not None and calculix.critical_blf is not None:
+        buckling_rel_diff_raw = _symmetric_rel_diff_raw(mystran.critical_blf, calculix.critical_blf)
         buckling_rel_diff = _symmetric_rel_diff(mystran.critical_blf, calculix.critical_blf)
-        if buckling_rel_diff > th.max_buckling_rel_diff:
+        if buckling_rel_diff_raw > th.max_buckling_rel_diff:
             findings.append(
                 DualSolverParityV2Finding(
                     code="FEM_BUCKLING_PARITY_EXCEEDED",
@@ -927,7 +960,7 @@ def evaluate_dual_solver_parity_v2(
                     ),
                 )
             )
-        if buckling_rel_diff > th.severe_kg_divergence_threshold:
+        if buckling_rel_diff_raw > th.severe_kg_divergence_threshold:
             findings.append(
                 DualSolverParityV2Finding(
                     code="FEM_SOL105_SHELL_KG_DIVERGENCE",
@@ -957,15 +990,19 @@ def evaluate_dual_solver_parity_v2(
     disp_rel_diff: Decimal | None = None
     disp_ratio: Decimal | None = None
     if mystran.max_displacement_mm is not None and calculix.max_displacement_mm is not None:
+        disp_rel_diff_raw = _symmetric_rel_diff_raw(
+            mystran.max_displacement_mm, calculix.max_displacement_mm
+        )
         disp_rel_diff = _symmetric_rel_diff(
             mystran.max_displacement_mm, calculix.max_displacement_mm
         )
         with localcontext() as ctx:
             ctx.prec = 34
             denom = max(abs(mystran.max_displacement_mm), Decimal("1e-12"))
-            disp_ratio = (calculix.max_displacement_mm / denom).quantize(Decimal("0.000001"))
+            disp_ratio_raw = calculix.max_displacement_mm / denom
+            disp_ratio = disp_ratio_raw.quantize(Decimal("0.000001"), rounding=ROUND_FLOOR)
 
-        if disp_rel_diff > th.max_displacement_rel_diff:
+        if disp_rel_diff_raw > th.max_displacement_rel_diff:
             findings.append(
                 DualSolverParityV2Finding(
                     code="FEM_DISPLACEMENT_PARITY_EXCEEDED",
@@ -984,10 +1021,12 @@ def evaluate_dual_solver_parity_v2(
             or ("S4R" in calculix.element_types)
         )
         if uses_s4r and (
-            disp_ratio < th.s4r_locking_ratio_min or disp_ratio > th.s4r_softening_ratio_max
+            disp_ratio_raw < th.s4r_locking_ratio_min or disp_ratio_raw > th.s4r_softening_ratio_max
         ):
             regime = (
-                "over-stiffening/locking" if disp_ratio < Decimal("1") else "hourglass softening"
+                "over-stiffening/locking"
+                if disp_ratio_raw < Decimal("1")
+                else "hourglass softening"
             )
             findings.append(
                 DualSolverParityV2Finding(
@@ -1015,7 +1054,7 @@ def evaluate_dual_solver_parity_v2(
             unribbed
             and concentrated_tip
             and no_distributor
-            and disp_rel_diff > th.max_displacement_rel_diff
+            and disp_rel_diff_raw > th.max_displacement_rel_diff
         ):
             findings.append(
                 DualSolverParityV2Finding(
@@ -1034,6 +1073,9 @@ def evaluate_dual_solver_parity_v2(
     # 3. Stress parity & Centroid vs Gauss-IP sampling location gate
     stress_rel_diff: Decimal | None = None
     if mystran.peak_von_mises_mpa is not None and calculix.peak_von_mises_mpa is not None:
+        stress_rel_diff_raw = _symmetric_rel_diff_raw(
+            mystran.peak_von_mises_mpa, calculix.peak_von_mises_mpa
+        )
         stress_rel_diff = _symmetric_rel_diff(
             mystran.peak_von_mises_mpa, calculix.peak_von_mises_mpa
         )
@@ -1054,7 +1096,7 @@ def evaluate_dual_solver_parity_v2(
                     ),
                 )
             )
-        if stress_rel_diff > th.max_stress_rel_diff:
+        if stress_rel_diff_raw > th.max_stress_rel_diff:
             findings.append(
                 DualSolverParityV2Finding(
                     code="FEM_STRESS_PARITY_EXCEEDED",
@@ -1467,7 +1509,9 @@ def build_reproducible_b5_fem_v2_mini_decks() -> tuple[ReproducibleParityMiniDec
     )
     with localcontext() as ctx:
         ctx.prec = 34
-        blf_plate_ref = (sigma_cr_plate / Decimal("2.5")).quantize(Decimal("0.0001"))
+        blf_plate_ref = (sigma_cr_plate / Decimal("2.5")).quantize(
+            Decimal("0.0001"), rounding=ROUND_FLOOR
+        )
 
     return (
         # 1. S37-A1 Trap: Wingbox with ribs buckling 64.059% divergence (3.1430 vs 8.7450)

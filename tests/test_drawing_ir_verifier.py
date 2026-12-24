@@ -466,7 +466,8 @@ def test_zero_float_runtime_rejection_and_static_source_invariants() -> None:
     with pytest.raises(TypeError, match="Binary floating-point value forbidden"):
         reject_floats_in_payload(payload_with_float)
 
-    # Static AST audit of drawing_ir_verifier.py: zero float literals/calls, zero evidence_* imports
+    # Static AST audit: zero float literals/calls, zero forbidden SUT evidence_* imports
+    # (allows self-package evidence_benchmarks.* such as RFC-8785 provenance helper).
     src = VERIFIER_SRC_PATH.read_text(encoding="utf-8")
     tree = ast.parse(src, filename=str(VERIFIER_SRC_PATH))
     for node in ast.walk(tree):
@@ -476,10 +477,16 @@ def test_zero_float_runtime_rejection_and_static_source_invariants() -> None:
             assert node.func.id != "float", f"float() call at line {node.lineno}"
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                assert not alias.name.startswith("evidence_"), f"Forbidden import {alias.name}"
+                root = alias.name.split(".")[0]
+                assert not (root.startswith("evidence_") and root != "evidence_benchmarks"), (
+                    f"Forbidden SUT import {alias.name}"
+                )
         elif isinstance(node, ast.ImportFrom):
             mod = node.module or ""
-            assert not mod.startswith("evidence_"), f"Forbidden import from {mod}"
+            root = mod.split(".")[0]
+            assert not (root.startswith("evidence_") and root != "evidence_benchmarks"), (
+                f"Forbidden SUT import from {mod}"
+            )
 
 
 def test_b5_2d_to_3d_adversarial_probes_suite_and_schema_integrity() -> None:

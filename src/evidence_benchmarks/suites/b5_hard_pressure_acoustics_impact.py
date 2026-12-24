@@ -64,7 +64,7 @@ import hashlib
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -387,7 +387,7 @@ def _det_decimal(
     u = _det_unit_decimal(seed, tag)
     with isolated_decimal_context(INTERNAL_PREC):
         val = low + (high - low) * u
-        return val.quantize(quant)
+        return val.quantize(quant, rounding=ROUND_HALF_EVEN)
 
 
 def _cap_rf(rf_val: Decimal) -> Decimal:
@@ -791,14 +791,15 @@ def compute_acoustic_sonic_fatigue_oracle(
         # Flexural rigidity D = E * t^3 / (12 * (1 - nu^2)) [N*m]
         d_plate = (e_pa * t_m * t_m * t_m) / (TWELVE * (ONE - nu * nu))
 
-        # Clamped rectangular plate fundamental frequency (Blevins/Leissa formula)
+        # Clamped rectangular plate fundamental frequency (Blevins/Leissa formula;
+        # constant 3.55 already includes 1/(2*pi) -> f_n directly in Hz).
         inv_a2 = ONE / (a_m * a_m)
         inv_b2 = ONE / (b_m * b_m)
-        lambda_clamped = (
+        blevins_geom_factor = (
             Decimal("3.55")
             * (inv_a2 * inv_a2 + Decimal("0.605") * inv_a2 * inv_b2 + inv_b2 * inv_b2).sqrt()
         )
-        f_n = (lambda_clamped / TWO_PI) * (d_plate / (rho * t_m)).sqrt()
+        f_n = blevins_geom_factor * (d_plate / (rho * t_m)).sqrt()
 
         q_val = ONE / (TWO * zeta)
 

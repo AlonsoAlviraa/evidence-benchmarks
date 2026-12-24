@@ -52,7 +52,7 @@ import tomllib
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -3103,12 +3103,12 @@ def run_s40a_pki_pathjail_license_audit(repo_root: Path | None = None) -> S40AAu
     k_ctl_pass = sum(1 for v in controls if (not v.actual_blocked) and v.passed)
 
     atk_rate = (
-        (Decimal(k_atk_blocked) / Decimal(n_atk)).quantize(Decimal("0.0001"))
+        (Decimal(k_atk_blocked) / Decimal(n_atk)).quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
         if n_atk > 0
         else Decimal("0.0000")
     )
     ctl_rate = (
-        (Decimal(k_ctl_pass) / Decimal(n_ctl)).quantize(Decimal("0.0001"))
+        (Decimal(k_ctl_pass) / Decimal(n_ctl)).quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
         if n_ctl > 0
         else Decimal("0.0000")
     )
