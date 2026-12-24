@@ -43,7 +43,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -307,9 +307,9 @@ def _matsub_3x3(
     return [[m1[i][j] - m2[i][j] for j in range(3)] for i in range(3)]
 
 
-def _clean_zero(val: Decimal, q: Decimal) -> Decimal:
-    """Quantize and normalize -0.000 to +0.000."""
-    out = val.quantize(q)
+def _clean_zero(val: Decimal, q: Decimal, rounding: str | None = None) -> Decimal:
+    """Quantize (optionally with directional rounding) and normalize -0 to +0."""
+    out = val.quantize(q) if rounding is None else val.quantize(q, rounding=rounding)
     return ZERO.quantize(q) if out == ZERO else out
 
 
@@ -706,12 +706,12 @@ def compute_sandwich_panel_oracle(
             "max_abs_B_n": clt["max_abs_B_n"],
             "D11_n_mm": clt["D11_n_mm"],
             "D_star_11_n_mm": clt["D_star_11_n_mm"],
-            "tau_core_mpa": _clean_zero(tau_core, Q4),
-            "sigma_wrinkling_mpa": _clean_zero(sigma_wrinkling, Q3),
-            "max_face_comp_sigma1_mpa": _clean_zero(max_face_comp, Q3),
-            "rf_core_shear": _clean_zero(min(rf_core, RF_CAP), Q3),
-            "rf_face_wrinkling": _clean_zero(min(rf_wrinkling, RF_CAP), Q3),
-            "rf_facesheet_strength": _clean_zero(min(rf_face_strength, RF_CAP), Q3),
+            "tau_core_mpa": _clean_zero(tau_core, Q4, ROUND_CEILING),
+            "sigma_wrinkling_mpa": _clean_zero(sigma_wrinkling, Q3, ROUND_FLOOR),
+            "max_face_comp_sigma1_mpa": _clean_zero(max_face_comp, Q3, ROUND_CEILING),
+            "rf_core_shear": _clean_zero(min(rf_core, RF_CAP), Q3, ROUND_FLOOR),
+            "rf_face_wrinkling": _clean_zero(min(rf_wrinkling, RF_CAP), Q3, ROUND_FLOOR),
+            "rf_facesheet_strength": _clean_zero(min(rf_face_strength, RF_CAP), Q3, ROUND_FLOOR),
             "governing_mode": gov_mode,
             "reserve_factor": _clean_zero(min(gov_rf, RF_CAP), Q3),
             "margin_of_safety": _clean_zero(min(gov_rf, RF_CAP) - ONE, Q3),
@@ -953,11 +953,13 @@ def compute_hashin_4mode(
 
         return {
             "governing_mode": gov_mode,
-            "governing_failure_index": _clean_zero(gov_fi, Q4),
-            "reserve_factor": _clean_zero(gov_rf, Q4),
-            "margin_of_safety": _clean_zero(gov_rf - ONE, Q4),
-            "active_mode_indices": {k: _clean_zero(v, Q4) for k, v in mode_fi.items()},
-            "active_mode_rfs": {k: _clean_zero(v, Q4) for k, v in mode_rf.items()},
+            "governing_failure_index": _clean_zero(gov_fi, Q4, ROUND_CEILING),
+            "reserve_factor": _clean_zero(gov_rf, Q4, ROUND_FLOOR),
+            "margin_of_safety": _clean_zero(gov_rf - ONE, Q4, ROUND_FLOOR),
+            "active_mode_indices": {
+                k: _clean_zero(v, Q4, ROUND_CEILING) for k, v in mode_fi.items()
+            },
+            "active_mode_rfs": {k: _clean_zero(v, Q4, ROUND_FLOOR) for k, v in mode_rf.items()},
         }
 
 

@@ -24,7 +24,7 @@ Verifies:
 from __future__ import annotations
 
 import json
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 
 import pytest
@@ -192,7 +192,9 @@ def test_sandwich_panel_oracle_clt_core_shear_and_wrinkling() -> None:
     )
     assert sw["is_symmetric"] is True
     assert sw["d_eff_mm"] == Decimal("12.4000")
-    assert sw["tau_core_mpa"] == (Decimal("14.0") / Decimal("12.4")).quantize(Decimal("0.0001"))
+    assert sw["tau_core_mpa"] == (Decimal("14.0") / Decimal("12.4")).quantize(
+        Decimal("0.0001"), rounding=ROUND_CEILING
+    )  # SW5-015 conservative ceiling
     assert sw["sigma_wrinkling_mpa"] > Decimal("200")
     assert sw["D11_n_mm"] == sw["D_star_11_n_mm"]
     assert sw["reserve_factor"] > Decimal("1.000")
@@ -671,8 +673,8 @@ def test_three_clean_anti_paranoia_controls_zero_over_blocking() -> None:
 
 
 def test_b5_comp_full_benchmark_audit_zero_critical_and_zero_high() -> None:
-    cases = generate_b5_comp_dataset(per_category=35)
-    assert len(cases) == 210
+    cases = generate_b5_comp_dataset(per_category=36)
+    assert len(cases) == 216
     assert all(c["split"] in ("dev", "ood") for c in cases)
     assert all(c["split"] != "shadow_holdout" for c in cases)
 
@@ -680,7 +682,7 @@ def test_b5_comp_full_benchmark_audit_zero_critical_and_zero_high() -> None:
     report = run_full_benchmark_audit(
         cases,
         unit_pairs=(("MPa", "ksi"), ("m/m", "m/m"), ("mm", "in")),
-        min_per_category=35,
+        min_per_category=36,
     )
     assert report.passed is True
     assert report.critical_count == 0
@@ -745,7 +747,7 @@ def test_b5_comp_anti_oracle_002_shadow_holdout_jcs_separation(tmp_path: Path) -
 
 
 def test_b5_comp_suite_runner_and_cli_notice(capsys: pytest.CaptureFixture[str]) -> None:
-    rep = run_b5_comp_suite(per_category=35)
+    rep = run_b5_comp_suite(per_category=36)
     assert (
         rep.compliance_notice
         == "This tool assists a human reviewer. It does not determine compliance."
@@ -757,7 +759,7 @@ def test_b5_comp_suite_runner_and_cli_notice(capsys: pytest.CaptureFixture[str])
     assert rep.anti_paranoia_controls_passed == 3
     assert rep.over_block_golden_rate == Decimal("0.0000")
 
-    rc = cli_main(["run-b5-comp", "--per-category", "35"])
+    rc = cli_main(["run-b5-comp", "--per-category", "36"])
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["compliance_notice"] == COMPLIANCE_NOTICE

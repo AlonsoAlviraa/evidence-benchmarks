@@ -29,6 +29,7 @@ from evidence_benchmarks.live_external_audit import MODEL_CATALOG, BudgetLedger
 from evidence_benchmarks.provenance import canonical_jcs_bytes, hash_directory_tree
 from evidence_benchmarks.release_gate_rc1 import MIN_POWER_N_PER_CATEGORY
 from evidence_benchmarks.shadow_manifest import Oracle002ContaminationError, seal_shadow_holdout
+from evidence_benchmarks.stability_harness import pass_at_k_unbiased, pass_pow_k_unbiased
 from evidence_benchmarks.suites.b1_structural import (
     independent_bolt_interaction,
     independent_von_mises_3d,
@@ -227,3 +228,8 @@ def test_sw5_014_b5_fem_lug_conservative_rounding() -> None:
         fty_mpa=Decimal("300"),
     )
     assert lug["sigma_net_mpa"] == Decimal("166.6667")
+
+
+def test_sw5_012_stability_harness_floors_pass_metrics() -> None:
+    assert pass_at_k_unbiased(3, 2, 1) == Decimal("0.6666")
+    assert pass_pow_k_unbiased(3, 2, 1) == Decimal("0.6666")

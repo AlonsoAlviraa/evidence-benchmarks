@@ -53,7 +53,7 @@ import hashlib
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -767,7 +767,7 @@ def integrate_paris_walker_analytical(
             "af_m": +af,
             "r_ratio": +r_val,
             "sigma_eff_mpa": +s_eff,
-            "cycles_n_f": (+n_cycles).quantize(Q4),
+            "cycles_n_f": (+n_cycles).quantize(Q4, rounding=ROUND_FLOOR),
             "cycles_n_f_exact": +n_cycles,
         }
 
@@ -1121,11 +1121,15 @@ def propagate_crack_a_of_n(
             "a0_m": strict_decimal(a0_m, "a0_m"),
             "n_target_cycles": n_target,
             "cycles_completed": (+cycles_done).quantize(Q4),
-            "a_final_m": (+a_curr).quantize(Q8),
+            "a_final_m": (+a_curr).quantize(Q8, rounding=ROUND_CEILING),
             "a_final_m_exact": +a_curr,
             "a_c_m": (+a_c if a_c is not None else None),
-            "k_max_final_mpa_sqrt_m": final_sif["k_max_mpa_sqrt_m"].quantize(Q4),
-            "delta_k_final_mpa_sqrt_m": final_sif["delta_k_tensile_mpa_sqrt_m"].quantize(Q4),
+            "k_max_final_mpa_sqrt_m": final_sif["k_max_mpa_sqrt_m"].quantize(
+                Q4, rounding=ROUND_CEILING
+            ),
+            "delta_k_final_mpa_sqrt_m": final_sif["delta_k_tensile_mpa_sqrt_m"].quantize(
+                Q4, rounding=ROUND_CEILING
+            ),
             "arrested": arrested,
             "fractured": fractured,
         }
@@ -1262,7 +1266,7 @@ def apply_mean_stress_correction(
             "sigma_a_mpa": +sa,
             "sigma_m_mpa": +sm,
             "uts_mpa": +uts,
-            "sigma_a_eq_mpa": (+eq).quantize(Q6),
+            "sigma_a_eq_mpa": (+eq).quantize(Q6, rounding=ROUND_CEILING),
             "static_overload": overload,
         }
 
@@ -1321,7 +1325,7 @@ def compute_rainflow_miner_damage(
                 else:
                     n_allow = c_sn / _dec_pow(sa_eq, b_sn)
                     d_cyc = cyc["count"] / n_allow
-                    n_allow_str = str(n_allow.quantize(Q4))
+                    n_allow_str = str(n_allow.quantize(Q4, rounding=ROUND_FLOOR))
             d_one_block += d_cyc
             cycle_summaries.append(
                 {
@@ -1332,7 +1336,7 @@ def compute_rainflow_miner_damage(
                     "count": str(cyc["count"]),
                     "sigma_a_eq_mpa": str(ms_res["sigma_a_eq_mpa"]),
                     "n_allow": n_allow_str,
-                    "damage_increment": str(d_cyc.quantize(Q8)),
+                    "damage_increment": str(d_cyc.quantize(Q8, rounding=ROUND_CEILING)),
                 }
             )
 
@@ -1363,11 +1367,11 @@ def compute_rainflow_miner_damage(
             "blocks_applied": blocks_applied,
             "scatter_factor": sf.quantize(Q4),
             "miner_damage_limit": d_lim.quantize(Q4),
-            "unfactored_damage": d_raw.quantize(Q8),
-            "factored_damage": d_factored.quantize(Q8),
-            "safe_life_blocks": safe_blocks.quantize(Q4),
-            "reserve_factor": rf.quantize(Q4),
-            "margin_of_safety": ms.quantize(Q4),
+            "unfactored_damage": d_raw.quantize(Q8, rounding=ROUND_CEILING),
+            "factored_damage": d_factored.quantize(Q8, rounding=ROUND_CEILING),
+            "safe_life_blocks": safe_blocks.quantize(Q4, rounding=ROUND_FLOOR),
+            "reserve_factor": rf.quantize(Q4, rounding=ROUND_FLOOR),
+            "margin_of_safety": ms.quantize(Q4, rounding=ROUND_FLOOR),
             "static_overload": static_overload,
             "passes_safe_life": passes,
             "cycles": cycle_summaries,

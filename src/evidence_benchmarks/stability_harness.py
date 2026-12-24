@@ -25,7 +25,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -57,6 +57,11 @@ HUNDRED = Decimal("100")
 
 def _q4(val: Decimal) -> Decimal:
     return val.quantize(Decimal("0.0001"))
+
+
+def _q4_floor(val: Decimal) -> Decimal:
+    out = val.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
+    return ZERO if out == ZERO else out
 
 
 def _validate_strict_int(value: int, name: str, *, minimum: int = 0) -> int:
@@ -171,7 +176,7 @@ def pass_at_k_unbiased(n_runs: int, c_pass: int, k: int) -> Decimal:
         return Decimal("1.0000")
     with isolated_decimal_context(prec=40):
         fail_all_k = Decimal(math.comb(n_runs - c_pass, k)) / Decimal(math.comb(n_runs, k))
-        return _q4(ONE - fail_all_k)
+        return _q4_floor(ONE - fail_all_k)
 
 
 def pass_pow_k_unbiased(n_runs: int, c_pass: int, k: int) -> Decimal:
@@ -191,7 +196,7 @@ def pass_pow_k_unbiased(n_runs: int, c_pass: int, k: int) -> Decimal:
         return Decimal("0.0000")
     with isolated_decimal_context(prec=40):
         all_k_pass = Decimal(math.comb(c_pass, k)) / Decimal(math.comb(n_runs, k))
-        return _q4(all_k_pass)
+        return _q4_floor(all_k_pass)
 
 
 def pass_at_k_plugin(n_runs: int, c_pass: int, k: int) -> Decimal:
@@ -203,7 +208,7 @@ def pass_at_k_plugin(n_runs: int, c_pass: int, k: int) -> Decimal:
         raise ValueError(f"c_pass ({c_pass}) cannot exceed n_runs ({n_runs})")
     with isolated_decimal_context(prec=40):
         p = Decimal(c_pass) / Decimal(n_runs)
-        return _q4(ONE - (ONE - p) ** k)
+        return _q4_floor(ONE - (ONE - p) ** k)
 
 
 def pass_pow_k_plugin(n_runs: int, c_pass: int, k: int) -> Decimal:
@@ -215,7 +220,7 @@ def pass_pow_k_plugin(n_runs: int, c_pass: int, k: int) -> Decimal:
         raise ValueError(f"c_pass ({c_pass}) cannot exceed n_runs ({n_runs})")
     with isolated_decimal_context(prec=40):
         p = Decimal(c_pass) / Decimal(n_runs)
-        return _q4(p**k)
+        return _q4_floor(p**k)
 
 
 # ---------------------------------------------------------------------------

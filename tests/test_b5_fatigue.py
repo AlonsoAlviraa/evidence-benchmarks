@@ -658,15 +658,15 @@ def test_fuzz_rejects_float_bool_nan_and_infinity(bad_val: object) -> None:
 
 
 def test_b5_fatigue_full_benchmark_audit_cramers_v_simpson_and_consistency() -> None:
-    cases = generate_b5_fatigue_dataset(per_category=35)
-    assert len(cases) == 280
+    cases = generate_b5_fatigue_dataset(per_category=36)
+    assert len(cases) == 288
     assert all(c["split"] in ("dev", "ood") for c in cases)
     assert all(c["split"] != "shadow_holdout" for c in cases)
 
     report = run_full_benchmark_audit(
         cases,
         unit_pairs=(("MPa", "ksi"), ("mm", "in"), ("m", "mm")),
-        min_per_category=35,
+        min_per_category=36,
     )
     assert report.passed is True
     assert report.critical_count == 0
@@ -732,24 +732,24 @@ def test_b5_fatigue_anti_oracle_002_shadow_holdout_jcs_separation(tmp_path: Path
 
 
 def test_b5_fatigue_suite_runner_and_cli_notice(capsys: pytest.CaptureFixture[str]) -> None:
-    rep = run_b5_fatigue_suite(per_category=35)
+    rep = run_b5_fatigue_suite(per_category=36)
     assert (
         rep.compliance_notice
         == "This tool assists a human reviewer. It does not determine compliance."
     )
     assert rep.passed is True
-    assert rep.total_public_cases == 280
+    assert rep.total_public_cases == 288
     assert rep.category_count == 8
     assert rep.audit_critical_count == 0
     assert rep.audit_high_count == 0
     assert rep.cramers_v_split_method <= Decimal("0.3500")
-    assert rep.simpson_n_eff == Decimal("280.0000")
+    assert rep.simpson_n_eff == Decimal("288.0000")
     assert rep.simpson_ratio == Decimal("1.0000")
     assert rep.anti_paranoia_controls_total == 5
     assert rep.anti_paranoia_controls_passed == 5
     assert rep.over_block_golden_rate == Decimal("0.0000")
 
-    rc = cli_main(["run-b5-fatigue", "--per-category", "35"])
+    rc = cli_main(["run-b5-fatigue", "--per-category", "36"])
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["compliance_notice"] == COMPLIANCE_NOTICE
