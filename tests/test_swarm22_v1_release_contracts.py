@@ -90,6 +90,9 @@ ALLOWED_OPEN_OBJECT_PATHS: frozenset[tuple[str, str]] = frozenset(
             "cve_blind_packet_v1.schema.json",
             "$/properties/cases/items/properties/author_submitted_summary",
         ),
+        # Draft 2020-12 cross-field predicates over an already-closed root object
+        ("sut_verdict_contract_v5.schema.json", "$/if"),
+        ("sut_verdict_contract_v5.schema.json", "$/then"),
     }
 )
 

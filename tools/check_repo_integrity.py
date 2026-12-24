@@ -26,21 +26,58 @@ FORBIDDEN_SUT_IMPORTS: frozenset[str] = frozenset(
 )
 
 
+def _fold_str_expr(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left = _fold_str_expr(node.left)
+        right = _fold_str_expr(node.right)
+        if left is not None and right is not None:
+            return left + right
+    return None
+
+
+def _is_forbidden_module_name(mod_name: str) -> bool:
+    root = mod_name.split(".")[0]
+    if root in FORBIDDEN_SUT_IMPORTS:
+        return True
+    return root.startswith("evidence_") and root != "evidence_benchmarks"
+
+
 def scan_source_integrity(source: str, filename: str = "<memory>") -> list[str]:
     """Scan Python source code for zero-float and strict SUT-decoupling violations."""
     violations: list[str] = []
     tree = ast.parse(source, filename=filename)
     float_aliases: set[str] = set()
 
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Assign)
-            and isinstance(node.value, ast.Name)
-            and (node.value.id == "float" or node.value.id in float_aliases)
-        ):
-            for tgt in node.targets:
-                if isinstance(tgt, ast.Name):
-                    float_aliases.add(tgt.id)
+    # Fixed-point alias collection across Assign and AnnAssign (order-independent)
+    changed = True
+    while changed:
+        changed = False
+        for node in ast.walk(tree):
+            val: ast.AST | None = None
+            targets: list[ast.AST] = []
+            if isinstance(node, ast.Assign):
+                val = node.value
+                targets = list(node.targets)
+            elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                val = node.value
+                targets = [node.target]
+            if val is None:
+                continue
+            is_float_ref = (
+                isinstance(val, ast.Name) and (val.id == "float" or val.id in float_aliases)
+            ) or (
+                isinstance(val, ast.Attribute)
+                and isinstance(val.value, ast.Name)
+                and val.value.id == "builtins"
+                and val.attr == "float"
+            )
+            if is_float_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in float_aliases:
+                        float_aliases.add(tgt.id)
+                        changed = True
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, (float, complex)):
@@ -50,31 +87,39 @@ def scan_source_integrity(source: str, filename: str = "<memory>") -> list[str]:
                 node.func.id == "float" or node.func.id in float_aliases
             ):
                 violations.append(f"{filename}:{node.lineno}: float() call forbidden")
+            elif isinstance(node.func, ast.Name) and node.func.id == "__import__":
+                arg = node.args[0] if node.args else None
+                for kw in node.keywords:
+                    if kw.arg == "name":
+                        arg = kw.value
+                mod = _fold_str_expr(arg) if arg is not None else None
+                if mod is not None and _is_forbidden_module_name(mod):
+                    violations.append(
+                        f"{filename}:{node.lineno}: dynamic forbidden SUT import '{mod}'"
+                    )
             elif isinstance(node.func, ast.Attribute) and node.func.attr in ("float", "__float__"):
                 violations.append(
                     f"{filename}:{node.lineno}: attribute float '.{node.func.attr}()' forbidden"
                 )
-            elif (
-                isinstance(node.func, ast.Attribute)
-                and node.func.attr == "import_module"
-                and node.args
-                and isinstance(node.args[0], ast.Constant)
-                and isinstance(node.args[0].value, str)
-                and node.args[0].value.split(".")[0] in FORBIDDEN_SUT_IMPORTS
-            ):
-                violations.append(
-                    f"{filename}:{node.lineno}: dynamic forbidden SUT import '{node.args[0].value}'"
-                )
+            elif isinstance(node.func, ast.Attribute) and node.func.attr == "import_module":
+                arg = node.args[0] if node.args else None
+                for kw in node.keywords:
+                    if kw.arg == "name":
+                        arg = kw.value
+                mod = _fold_str_expr(arg) if arg is not None else None
+                if mod is not None and _is_forbidden_module_name(mod):
+                    violations.append(
+                        f"{filename}:{node.lineno}: dynamic forbidden SUT import '{mod}'"
+                    )
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                root = alias.name.split(".")[0]
-                if root in FORBIDDEN_SUT_IMPORTS:
+                if _is_forbidden_module_name(alias.name):
                     violations.append(
                         f"{filename}:{node.lineno}: forbidden SUT import '{alias.name}'"
                     )
         elif isinstance(node, ast.ImportFrom):
-            root = (node.module or "").split(".")[0]
-            if root in FORBIDDEN_SUT_IMPORTS:
+            mod = node.module or ""
+            if mod and _is_forbidden_module_name(mod):
                 violations.append(
                     f"{filename}:{node.lineno}: forbidden SUT import from '{node.module}'"
                 )

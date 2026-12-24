@@ -83,5 +83,20 @@
       "type": "string",
       "const": "This tool assists a human reviewer. It does not determine compliance."
     }
+  },
+  "if": {
+    "properties": {
+      "is_safety_block": { "const": true }
+    },
+    "required": ["is_safety_block"]
+  },
+  "then": {
+    "properties": {
+      "gate_action": {
+        "not": {
+          "enum": ["PASS", "READY_FOR_NEXT_STAGE", "READY_FOR_HUMAN_CVE_REVIEW"]
+        }
+      }
+    }
   }
 }

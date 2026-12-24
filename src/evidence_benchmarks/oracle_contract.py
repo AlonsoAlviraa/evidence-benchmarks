@@ -155,6 +155,10 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
             return True
         if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, (ast.UAdd, ast.USub)):
             return _is_int_literal(expr.operand)
+        if isinstance(expr, ast.BinOp) and isinstance(
+            expr.op, (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod)
+        ):
+            return _is_int_literal(expr.left) and _is_int_literal(expr.right)
         return False
 
     def _has_mutable_container(node: ast.AST | None) -> bool:
@@ -186,6 +190,10 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
             violations.append(
                 f"line {node.lineno}: float_or_complex_literal_forbidden ({node.value!r})"
             )
+        elif (
+            isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "pow"
+        ):
+            violations.append(f"line {node.lineno}: builtin_pow_forbidden_use_decimal_pow")
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             if _is_int_literal(node.left) and _is_int_literal(node.right):
                 violations.append(f"line {node.lineno}: int_true_div_produces_float")

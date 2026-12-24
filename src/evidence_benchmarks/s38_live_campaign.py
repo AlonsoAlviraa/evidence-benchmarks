@@ -1266,6 +1266,8 @@ def run_s38_live_campaign(
                             output_tokens=resp.output_tokens,
                             thoughts_tokens=resp.thoughts_tokens,
                             error_type=resp.transport_error,
+                            billing_uncertain=resp.billing_uncertain,
+                            estimated_call_eur=est_eur,
                         )
                         case_in_tok += entry.input_tokens
                         case_out_tok += entry.output_tokens

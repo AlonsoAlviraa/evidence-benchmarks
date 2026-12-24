@@ -247,16 +247,33 @@ def _canonical_json_value(obj: Any) -> Any:
     return obj
 
 
+def _jcs_encode_value(obj: Any) -> str:
+    """RFC-8785 UTF-16BE key-order canonical JSON encoder (standalone, zero-float)."""
+    if obj is None or isinstance(obj, bool):
+        return json.dumps(obj)
+    if isinstance(obj, int):
+        return str(obj)
+    if isinstance(obj, str):
+        return json.dumps(obj, ensure_ascii=False)
+    if isinstance(obj, list):
+        return "[" + ",".join(_jcs_encode_value(x) for x in obj) + "]"
+    if isinstance(obj, dict):
+        items = sorted(obj.items(), key=lambda kv: str(kv[0]).encode("utf-16-be"))
+        return (
+            "{"
+            + ",".join(
+                json.dumps(str(k), ensure_ascii=False) + ":" + _jcs_encode_value(v)
+                for k, v in items
+            )
+            + "}"
+        )
+    raise TypeError(f"Unsupported type for RFC-8785 JCS encoding: {type(obj).__name__}")
+
+
 def sha256_jcs(payload: Any) -> str:
-    """Compute canonical SHA-256 hex digest over a zero-float JSON-serializable object."""
+    """Compute canonical RFC-8785 UTF-16BE SHA-256 hex digest (standalone, zero-float)."""
     canonical = _canonical_json_value(payload)
-    encoded = json.dumps(
-        canonical,
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=True,
-    ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+    return hashlib.sha256(_jcs_encode_value(canonical).encode("utf-8")).hexdigest()
 
 
 def loads_zero_float(raw_json: str) -> Any:
@@ -334,25 +351,75 @@ _STATUS_ALIAS_MAP: Mapping[str, RecordStatus] = {
 }
 
 
+_PLM_HOMOGLYPH_FOLD: dict[str, str] = {
+    "\u0410": "A",
+    "\u0412": "B",
+    "\u0415": "E",
+    "\u041a": "K",
+    "\u041c": "M",
+    "\u041d": "H",
+    "\u041e": "O",
+    "\u0420": "P",
+    "\u0421": "C",
+    "\u0422": "T",
+    "\u0425": "X",
+    "\u0430": "a",
+    "\u0435": "e",
+    "\u043e": "o",
+    "\u0440": "p",
+    "\u0441": "c",
+    "\u0443": "y",
+    "\u0445": "x",
+    "\u0455": "s",
+    "\u0456": "i",
+    "\u0458": "j",
+    "\u04cf": "l",
+    "\u0391": "A",
+    "\u0392": "B",
+    "\u0395": "E",
+    "\u039a": "K",
+    "\u039c": "M",
+    "\u039d": "N",
+    "\u039f": "O",
+    "\u03a1": "P",
+    "\u03a4": "T",
+    "\u03b1": "a",
+    "\u03bf": "o",
+    "\u03c1": "p",
+    "\u03b9": "i",
+    "\u03ba": "k",
+    "\u03bd": "v",
+    "\u03c5": "u",
+}
+
+
+def _fold_unicode_confusables(text: str) -> str:
+    nfd = unicodedata.normalize("NFD", text)
+    cleaned = "".join(
+        _PLM_HOMOGLYPH_FOLD.get(ch, ch)
+        for ch in nfd
+        if unicodedata.category(ch) not in ("Cf", "Mn") and ch != "\u2800"
+    )
+    return unicodedata.normalize("NFKC", cleaned)
+
+
 def normalize_record_status(status: RecordStatus | str) -> RecordStatus:
     """Normalize raw/obfuscated lifecycle status strings to canonical RecordStatus (fail-closed)."""
     if isinstance(status, RecordStatus):
         return status
     raw = str(status)
-    stripped_cf = "".join(ch for ch in raw if unicodedata.category(ch) != "Cf")
-    norm = unicodedata.normalize("NFKC", stripped_cf).strip().upper()
+    norm = _fold_unicode_confusables(raw).strip().upper()
     norm = re.sub(r"[\s\-]+", "_", norm)
     return _STATUS_ALIAS_MAP.get(norm, RecordStatus.QUARANTINED)
 
 
 def sanitize_metadata_text(text: str) -> tuple[str, tuple[str, ...]]:
-    """Strip adversarial prompt-injection directives, BiDi Trojans, and Cf obfuscation."""
+    """Strip adversarial prompt-injection directives, BiDi Trojans, and Cf/Mn/homoglyphs."""
     flags: list[str] = []
     if any(ch in _BIDI_TROJAN_CHARS for ch in text):
         flags.append("PROMPT_INJECTION_BIDI_TROJAN")
-    # Strip invisible format characters (ZWSP, ZWNJ, ZWJ, BiDi, BOM) before NFKC normalization
-    stripped_cf = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
-    cleaned = unicodedata.normalize("NFKC", stripped_cf)
+    # Decompose NFD, strip Cf/Mn/U+2800, fold Cyrillic/Greek homoglyphs, then NFKC normalize
+    cleaned = _fold_unicode_confusables(text)
     for idx, pattern in enumerate(PROMPT_INJECTION_PATTERNS):
         if pattern.search(cleaned):
             flags.append(f"PROMPT_INJECTION_RULE_{idx + 1}")

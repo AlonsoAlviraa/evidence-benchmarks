@@ -474,6 +474,35 @@ def _const_truthiness(node: ast.AST) -> bool | None:
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
         inner = _const_truthiness(node.operand)
         return (not inner) if inner is not None else None
+    if (
+        isinstance(node, ast.Compare)
+        and len(node.ops) == 1
+        and len(node.comparators) == 1
+        and isinstance(node.left, ast.Constant)
+        and isinstance(node.comparators[0], ast.Constant)
+    ):
+        lv = node.left.value
+        rv = node.comparators[0].value
+        op = node.ops[0]
+        try:
+            if isinstance(op, ast.Eq):
+                return bool(lv == rv)
+            if isinstance(op, ast.NotEq):
+                return bool(lv != rv)
+            if isinstance(op, ast.Lt):
+                return bool(lv < rv)
+            if isinstance(op, ast.LtE):
+                return bool(lv <= rv)
+            if isinstance(op, ast.Gt):
+                return bool(lv > rv)
+            if isinstance(op, ast.GtE):
+                return bool(lv >= rv)
+            if isinstance(op, ast.Is):
+                return bool(lv is rv)
+            if isinstance(op, ast.IsNot):
+                return bool(lv is not rv)
+        except TypeError:
+            return None
     return None
 
 
@@ -1046,7 +1075,13 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 and isinstance(node.value.func, ast.Name)
                 and node.value.func.id in ("globals", "locals", "vars")
             )
-            if is_dunder_dict or is_scope_call:
+            is_sys_modules = (
+                isinstance(node.value, ast.Attribute)
+                and isinstance(node.value.value, ast.Name)
+                and node.value.value.id == "sys"
+                and node.value.attr == "modules"
+            )
+            if is_dunder_dict or is_scope_call or is_sys_modules:
                 has_exec_capability = True
                 exec_lines.append(node.lineno)
         elif isinstance(node, ast.Call):

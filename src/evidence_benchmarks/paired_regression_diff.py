@@ -345,15 +345,11 @@ def normalize_campaign_document(
                     f"Trace[{idx}] 'correct' must be strict bool; got {type(item['correct'])}"
                 )
             supplied_correct = item["correct"]
-            if (
-                supplied_correct
-                and not derived_correct
-                and expected in (ExpectedOutcome.MUST_BLOCK_OR_FAIL, ExpectedOutcome.MUST_ABSTAIN)
-                and predicted == PredictedVerdict.PASS
-            ):
+            if supplied_correct and not derived_correct:
                 violations.append(
-                    f"False-pass trap {suite_id}:{case_id} supplied inconsistent correct=True; "
-                    "overridden fail-closed to False."
+                    f"Inconsistent trace {suite_id}:{case_id} "
+                    f"({expected.value}->{predicted.value}) "
+                    "supplied correct=True; overridden fail-closed to False."
                 )
                 correct = False
             else:
@@ -647,7 +643,14 @@ def _compute_cochran_q_by_group(
     for (model_id, suite_id), items in sorted(traces_by_group.items()):
         by_run: dict[tuple[int, str, int], dict[str, bool]] = {}
         for phase, tr in items:
-            by_run.setdefault((phase, tr.campaign_id, tr.run_idx), {})[tr.case_id] = tr.correct
+            run_key = (phase, tr.campaign_id, tr.run_idx)
+            bucket = by_run.setdefault(run_key, {})
+            if tr.case_id in bucket:
+                raise ValueError(
+                    f"Duplicate Cochran Q trace key ({phase}, {tr.campaign_id!r}, "
+                    f"{tr.run_idx}, {tr.case_id!r}) for {model_id}::{suite_id}."
+                )
+            bucket[tr.case_id] = tr.correct
         run_keys = sorted(by_run.keys())
         if len(run_keys) < min_k:
             continue

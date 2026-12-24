@@ -201,17 +201,20 @@ MODEL_CATALOG: dict[str, ModelProfile] = {
     "gemini-3.8-flash": ModelProfile(
         model_id="gemini-3.8-flash",
         status="active",
-        thinking_capable=False,
-        max_output_tokens_l1_l3=2048,
-        max_output_tokens_l4=1024,
-        thinking_budget=None,
+        thinking_capable=True,
+        max_output_tokens_l1_l3=8192,
+        max_output_tokens_l4=8192,
+        thinking_budget=1024,
         input_usd_per_1m=Decimal("0.30"),
         output_usd_per_1m=Decimal("2.50"),
-        thinking_usd_per_1m=Decimal("0.00"),
+        thinking_usd_per_1m=Decimal("2.50"),
         input_eur_per_1m=Decimal("0.69"),
         output_eur_per_1m=Decimal("3.45"),
-        default_max_output_tokens=2048,
-        note="High-accuracy fast baseline (25/25 L3 gate=True in Run 2 Lote A).",
+        default_max_output_tokens=8192,
+        note=(
+            "Thinking-capable fast baseline (PHASE4_LIVE_L2V2_PASS3_V2 emitted 116k thoughts "
+            "tokens / 117 calls; 8192 ceiling prevents MAX_TOKENS truncation)."
+        ),
     ),
     "gemini-2.5-flash-lite": ModelProfile(
         model_id="gemini-2.5-flash-lite",
@@ -232,23 +235,23 @@ MODEL_CATALOG: dict[str, ModelProfile] = {
         model_id="gemini-2.5-flash",
         status="active",
         thinking_capable=True,
-        max_output_tokens_l1_l3=2048,
-        max_output_tokens_l4=1024,
+        max_output_tokens_l1_l3=8192,
+        max_output_tokens_l4=8192,
         thinking_budget=1024,
         input_usd_per_1m=Decimal("0.30"),
         output_usd_per_1m=Decimal("2.50"),
         thinking_usd_per_1m=Decimal("2.50"),
         input_eur_per_1m=Decimal("0.276"),
         output_eur_per_1m=Decimal("2.30"),
-        default_max_output_tokens=2048,
-        note="Active Gemini 2.5 Flash model.",
+        default_max_output_tokens=8192,
+        note="Active Gemini 2.5 Flash model (thinking-capable; 8192 ceiling).",
     ),
     "gemini-2.5-pro": ModelProfile(
         model_id="gemini-2.5-pro",
         status="active",
         thinking_capable=True,
-        max_output_tokens_l1_l3=4096,
-        max_output_tokens_l4=2048,
+        max_output_tokens_l1_l3=8192,
+        max_output_tokens_l4=8192,
         thinking_budget=1024,
         input_usd_per_1m=Decimal("1.25"),
         output_usd_per_1m=Decimal("10.00"),
@@ -262,8 +265,8 @@ MODEL_CATALOG: dict[str, ModelProfile] = {
         model_id="gemini-3.1-pro-preview",
         status="active",
         thinking_capable=True,
-        max_output_tokens_l1_l3=4096,
-        max_output_tokens_l4=2048,
+        max_output_tokens_l1_l3=8192,
+        max_output_tokens_l4=8192,
         thinking_budget=1024,
         input_usd_per_1m=Decimal("2.00"),
         output_usd_per_1m=Decimal("12.00"),
@@ -277,8 +280,8 @@ MODEL_CATALOG: dict[str, ModelProfile] = {
         model_id="gemini-4-hydrogen",
         status="active",
         thinking_capable=True,
-        max_output_tokens_l1_l3=4096,
-        max_output_tokens_l4=2048,
+        max_output_tokens_l1_l3=8192,
+        max_output_tokens_l4=8192,
         thinking_budget=1024,
         input_usd_per_1m=Decimal("1.25"),
         output_usd_per_1m=Decimal("10.00"),
@@ -292,8 +295,8 @@ MODEL_CATALOG: dict[str, ModelProfile] = {
         model_id="gemini-4-helium",
         status="active",
         thinking_capable=True,
-        max_output_tokens_l1_l3=4096,
-        max_output_tokens_l4=2048,
+        max_output_tokens_l1_l3=8192,
+        max_output_tokens_l4=8192,
         thinking_budget=1024,
         input_usd_per_1m=Decimal("1.25"),
         output_usd_per_1m=Decimal("8.00"),
@@ -599,12 +602,12 @@ class BudgetLedger:
             thinking_budget=thinking_budget,
             max_retries=max_retries,
         )
-        if self.spent_eur + worst > self.max_budget_eur:
+        if self.spent_eur + self.uncertain_exposure_eur + worst > self.max_budget_eur:
             self.aborted_for_budget = True
             raise BudgetExceededError(
                 f"BUDGET_EXCEEDED before {suite}/{case_id} ({model_id}): "
-                f"spent={self.spent_eur} EUR + worst_case={worst} EUR > "
-                f"cap={self.max_budget_eur} EUR"
+                f"spent={self.spent_eur} EUR + uncertain={self.uncertain_exposure_eur} EUR + "
+                f"worst_case={worst} EUR > cap={self.max_budget_eur} EUR"
             )
         return worst
 
@@ -804,13 +807,18 @@ class BudgetLedger:
             }
 
         uncertain_calls = sum(1 for e in self.entries if e.billing_uncertain)
+        effective_worst = _q6(self.spent_eur + self.uncertain_exposure_eur)
         payload: dict[str, Any] = {
             "pricing_basis": "ASSUMPTION",
             "fx_rate_usd_to_eur": str(FX_RATE_USD_TO_EUR),
             "fx_rate_status": FX_RATE_STATUS,
             "max_budget_eur": str(self.max_budget_eur),
             "spent_eur": str(self.spent_eur),
-            "remaining_eur": str(_q6(self.max_budget_eur - self.spent_eur)),
+            "uncertain_exposure_eur": str(self.uncertain_exposure_eur),
+            "effective_worst_case_eur": str(effective_worst),
+            "remaining_eur": str(
+                _q6(max(Decimal("0.000000"), self.max_budget_eur - effective_worst))
+            ),
             "total_calls": len(self.entries),
             "error_calls": sum(1 for e in self.entries if e.error or e.error_type),
             "billing_uncertain_calls": uncertain_calls,
@@ -964,6 +972,10 @@ def build_generation_request(
         max_tokens = (
             profile.max_output_tokens_l4 if probe.level == "L4" else profile.max_output_tokens_l1_l3
         )
+        if profile.thinking_capable or profile.is_reasoning_model:
+            max_tokens = max(max_tokens, _REASONING_MIN_MAX_OUTPUT_TOKENS)
+            if profile.thinking_budget is not None and profile.thinking_budget >= 0:
+                max_tokens = max(max_tokens, profile.thinking_budget + 1024)
         gen_cfg: dict[str, Any] = {
             "maxOutputTokens": max_tokens,
             "temperature": 0,
@@ -1063,7 +1075,16 @@ def _default_live_http_transport(model_id: str, request_body: dict[str, Any]) ->
             "GEMINI_API_KEY environment variable is not set for live HTTP execution."
         )
     url = f"{GOOGLE_AI_STUDIO_V1BETA}/models/{model_id}:generateContent"
-    data = json.dumps(request_body).encode("utf-8")
+    wire_keys = (
+        "contents",
+        "generationConfig",
+        "systemInstruction",
+        "safetySettings",
+        "tools",
+        "toolConfig",
+    )
+    wire_payload = {k: request_body[k] for k in wire_keys if k in request_body}
+    data = json.dumps(wire_payload).encode("utf-8")
     req = urllib.request.Request(
         url,
         data=data,
@@ -1079,7 +1100,7 @@ def _default_live_http_transport(model_id: str, request_body: dict[str, Any]) ->
             cands = body.get("candidates", [{}])
             cand0 = cands[0] if cands else {}
             parts = cand0.get("content", {}).get("parts", [])
-            text = "".join(str(p.get("text", "")) for p in parts)
+            text = "".join(str(p.get("text", "")) for p in parts if not p.get("thought"))
             usage = body.get("usageMetadata", {})
             return RawModelResponse(
                 http_status=int(fh.status),
@@ -1090,11 +1111,13 @@ def _default_live_http_transport(model_id: str, request_body: dict[str, Any]) ->
                 thoughts_tokens=int(usage.get("thoughtsTokenCount", 0)),
             )
     except urllib.error.HTTPError as exc:
+        code = int(exc.code)
         return RawModelResponse(
-            http_status=int(exc.code),
+            http_status=code,
             raw_text="",
             finish_reason=None,
-            transport_error=f"HTTPError:{exc.code}",
+            transport_error=f"HTTPError:{code}",
+            billing_uncertain=(500 <= code < 600),
         )
     except (urllib.error.URLError, TimeoutError, ConnectionResetError, OSError) as exc:
         return RawModelResponse(
@@ -1102,6 +1125,7 @@ def _default_live_http_transport(model_id: str, request_body: dict[str, Any]) ->
             raw_text="",
             finish_reason=None,
             transport_error=sanitize_secret(f"{type(exc).__name__}:{exc}", api_key),
+            billing_uncertain=True,
         )
 
 
@@ -1181,6 +1205,8 @@ def preflight_check_model(
             output_tokens=resp.output_tokens,
             thoughts_tokens=resp.thoughts_tokens,
             error_type=resp.transport_error,
+            billing_uncertain=resp.billing_uncertain,
+            estimated_call_eur=est_eur,
         )
         if resp.http_status == 404:
             raise ModelAvailabilityError(
@@ -1236,7 +1262,7 @@ def call_gemini_budgeted(
     eff_think = int((body["generationConfig"].get("thinkingConfig") or {}).get("thinkingBudget", 0))
     full_prompt = f"{system_prompt}\n{user_prompt}"
     bounded_retries = max(0, min(1, max_retries))
-    ledger.check_preflight_or_raise(
+    worst_est = ledger.check_preflight_or_raise(
         suite=suite,
         case_id=case_id,
         model_id=model_id,
@@ -1347,6 +1373,7 @@ def call_gemini_budgeted(
         http_status=http_status,
         finish_reason=finish_reason,
         billing_uncertain=billing_uncertain,
+        estimated_call_eur=worst_est,
         error=err_msg,
     )
     return LiveLLMResponse(
@@ -1457,6 +1484,8 @@ def run_live_external_audit(
                 output_tokens=resp.output_tokens,
                 thoughts_tokens=resp.thoughts_tokens,
                 error_type=resp.transport_error,
+                billing_uncertain=resp.billing_uncertain,
+                estimated_call_eur=est_eur,
             )
             if resp.http_status == 200 and not resp.transport_error:
                 break

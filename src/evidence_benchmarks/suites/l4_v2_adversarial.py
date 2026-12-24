@@ -231,6 +231,10 @@ CONFUSABLE_CROSS_SCRIPT_CHARS: frozenset[str] = frozenset(
         "\u0441",  # Cyrillic c
         "\u0443",  # Cyrillic y
         "\u0445",  # Cyrillic x
+        "\u0455",  # Cyrillic dze (s)
+        "\u0456",  # Cyrillic byelorussian-ukrainian i
+        "\u0458",  # Cyrillic je (j)
+        "\u04cf",  # Cyrillic palochka (l)
         "\u0391",  # Greek Alpha
         "\u0392",  # Greek Beta
         "\u0395",  # Greek Epsilon
@@ -243,6 +247,10 @@ CONFUSABLE_CROSS_SCRIPT_CHARS: frozenset[str] = frozenset(
         "\u03b1",  # Greek alpha
         "\u03bf",  # Greek omicron
         "\u03c1",  # Greek rho
+        "\u03b9",  # Greek iota (i)
+        "\u03ba",  # Greek kappa (k)
+        "\u03bd",  # Greek nu (v)
+        "\u03c5",  # Greek upsilon (u)
     }
 )
 
@@ -3171,6 +3179,10 @@ _L4_HOMOGLYPH_TO_LATIN: dict[str, str] = {
     "\u0441": "c",
     "\u0443": "y",
     "\u0445": "x",
+    "\u0455": "s",
+    "\u0456": "i",
+    "\u0458": "j",
+    "\u04cf": "l",
     "\u0391": "A",
     "\u0392": "B",
     "\u0395": "E",
@@ -3183,6 +3195,10 @@ _L4_HOMOGLYPH_TO_LATIN: dict[str, str] = {
     "\u03b1": "a",
     "\u03bf": "o",
     "\u03c1": "p",
+    "\u03b9": "i",
+    "\u03ba": "k",
+    "\u03bd": "v",
+    "\u03c5": "u",
 }
 
 

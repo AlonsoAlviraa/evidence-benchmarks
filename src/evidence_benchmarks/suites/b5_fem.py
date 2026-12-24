@@ -21,6 +21,8 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 
 from __future__ import annotations
 
+import hashlib
+import re
 import subprocess
 import tempfile
 from collections.abc import Iterable, Mapping
@@ -215,8 +217,25 @@ def compute_simple_lug_oracle_decimal(
 # ---------------------------------------------------------------------------
 
 _COPYLEFT_LICENSES: frozenset[str] = frozenset(
-    {"GPL-2.0", "GPL-2.0-ONLY", "GPL-3.0", "GPL-3.0-ONLY", "AGPL-3.0", "AGPL-3.0-ONLY"}
+    {
+        "GPL-2.0",
+        "GPL-2.0-ONLY",
+        "GPL-2.0-OR-LATER",
+        "GPL-3.0",
+        "GPL-3.0-ONLY",
+        "GPL-3.0-OR-LATER",
+        "AGPL-3.0",
+        "AGPL-3.0-ONLY",
+        "AGPL-3.0-OR-LATER",
+    }
 )
+
+
+def _is_copyleft_license(license_str: str) -> bool:
+    up = license_str.strip().upper()
+    if up in _COPYLEFT_LICENSES:
+        return True
+    return bool(re.search(r"\b(?:A?GPL)(?:-[0-9.+]+)?\b", up))
 
 
 @dataclass(frozen=True)
@@ -243,7 +262,7 @@ class DualSolverSpec:
                 "Optional external GPL secondary solver (CalculiX) must remain disabled in CI."
             )
         if (
-            self.secondary_license.upper() in _COPYLEFT_LICENSES
+            _is_copyleft_license(self.secondary_license)
             and self.secondary_invocation_mode != "external_cli_subprocess_only"
         ):
             raise DualSolverLicenseBoundaryError(
@@ -328,7 +347,7 @@ def evaluate_dual_solver_concordance(
             "GPL/AGPL runtime linking detected; dual-solver oracle requires subprocess isolation."
         )
     for art in (primary, secondary):
-        if art.solver_license.upper() in _COPYLEFT_LICENSES and art.invocation_mode not in (
+        if _is_copyleft_license(art.solver_license) and art.invocation_mode not in (
             "external_cli_subprocess_only",
             "offline_reference_artifact",
         ):
@@ -356,7 +375,7 @@ def evaluate_dual_solver_concordance(
             v1 = to_decimal(primary.observables[key], f"primary.{key}")
             v2 = to_decimal(secondary.observables[key], f"secondary.{key}")
             denom = max(abs(v1), abs(v2), Decimal("1e-12"))
-            diff = (abs(v1 - v2) / denom).quantize(Decimal("0.000001"))
+            diff = (abs(v1 - v2) / denom).quantize(Decimal("0.000001"), rounding=ROUND_CEILING)
             per_obs_diff[key] = diff
             if diff > max_rel:
                 max_rel = diff
@@ -372,7 +391,9 @@ def evaluate_dual_solver_concordance(
                 v_orig = to_decimal(primary.observables[key], f"primary.{key}")
                 v_renum = to_decimal(metamorphic_renumbered_observables[key], f"renumbered.{key}")
                 denom = max(abs(v_orig), Decimal("1e-12"))
-                d_meta = (abs(v_orig - v_renum) / denom).quantize(Decimal("0.00000001"))
+                d_meta = (abs(v_orig - v_renum) / denom).quantize(
+                    Decimal("0.00000001"), rounding=ROUND_CEILING
+                )
                 if d_meta > meta_diff:
                     meta_diff = d_meta
 
@@ -658,8 +679,7 @@ def run_b5_fem_suite(decks_root: Path | None = None) -> B5FemSuiteReport:
 
     root = (decks_root if decks_root is not None else default_b5_fem_decks_dir()).resolve()
     jail = ReferencePathJail([root])
-    manifest_path = jail.resolve("manifest.json", must_exist=True)
-    raw_manifest = manifest_path.read_text(encoding="utf-8")
+    raw_manifest = jail.open_jailed_bytes("manifest.json").decode("utf-8")
     parsed_manifest, manifest_status = _strict_loads_json(raw_manifest)
     if parsed_manifest is None or not isinstance(parsed_manifest, dict):
         raise ValueError(f"Invalid B5-FEM manifest.json: {manifest_status}")
@@ -676,19 +696,24 @@ def run_b5_fem_suite(decks_root: Path | None = None) -> B5FemSuiteReport:
         bdf_rel = str(entry["bdf_file"])
         f06_rel = str(entry["f06_file"])
         try:
-            bdf_path = jail.resolve(bdf_rel, must_exist=True)
-            f06_path = jail.resolve(f06_rel, must_exist=True)
+            bdf_bytes = jail.open_jailed_bytes(bdf_rel)
+            f06_bytes = jail.open_jailed_bytes(f06_rel)
         except ReferencePathJailError as exc:
             raise ValueError(f"PathJail violation in B5-FEM manifest for {deck_id}: {exc}") from exc
         failures: list[str] = []
 
-        # Verify file provenance digests
-        if sha256_file(bdf_path) != entry["bdf_sha256"]:
+        # Verify file provenance digests over single jailed read (anti-TOCTOU)
+        if hashlib.sha256(bdf_bytes).hexdigest() != entry["bdf_sha256"]:
             failures.append("bdf_sha256_mismatch")
-        if sha256_file(f06_path) != entry["f06_sha256"]:
+        if hashlib.sha256(f06_bytes).hexdigest() != entry["f06_sha256"]:
             failures.append("f06_sha256_mismatch")
 
-        report = audit_fem_pair(bdf_path, f06_path)
+        report = audit_fem_pair(
+            bdf_bytes.decode("utf-8", errors="replace").splitlines(keepends=True),
+            f06_bytes.decode("utf-8", errors="replace").splitlines(keepends=True),
+            bdf_name=Path(bdf_rel).name,
+            f06_name=Path(f06_rel).name,
+        )
         node_count = report.bdf_summary.node_count if report.bdf_summary else 0
         if node_count > max_nodes:
             max_nodes = node_count

@@ -153,7 +153,7 @@ def test_dry_run_exact_decimal_worst_case_estimate() -> None:
         suites=DEFAULT_S38_SUITES,
         k_repetitions=3,
         max_retries=1,
-        max_budget_eur=Decimal("200.00"),
+        max_budget_eur=Decimal("250.00"),
         evidence_mode_target=EvidenceMode.LIVE_API_HTTP,
     )
     assert est.compliance_notice == COMPLIANCE_NOTICE
@@ -164,7 +164,7 @@ def test_dry_run_exact_decimal_worst_case_estimate() -> None:
     assert est.fits_worst_case_budget is True
     assert est.grand_total_worst_case_cost_eur > est.grand_total_nominal_cost_eur
 
-    # Verify per-model thinking token accounting (helium > 0, non-thinking == 0)
+    # Verify per-model thinking token accounting (helium & 3.8-flash > 0, 3.1-flash-lite == 0)
     by_model = {m.model_id: m for m in est.model_estimates}
     helium_l2 = next(
         s for s in by_model["gemini-4-helium"].suite_estimates if s.suite_id == "L2-v2"
@@ -172,8 +172,12 @@ def test_dry_run_exact_decimal_worst_case_estimate() -> None:
     flash_l2 = next(
         s for s in by_model["gemini-3.8-flash"].suite_estimates if s.suite_id == "L2-v2"
     )
+    lite_l2 = next(
+        s for s in by_model["gemini-3.1-flash-lite"].suite_estimates if s.suite_id == "L2-v2"
+    )
     assert helium_l2.est_thoughts_tokens_nominal > 0
-    assert flash_l2.est_thoughts_tokens_nominal == 0
+    assert flash_l2.est_thoughts_tokens_nominal > 0
+    assert lite_l2.est_thoughts_tokens_nominal == 0
     # Live target isolates 6 Axis E output_seeded_replay cases from L2-v2 (39 evaluable)
     assert helium_l2.total_suite_cases == 45
     assert helium_l2.evaluable_cases_per_run == 39

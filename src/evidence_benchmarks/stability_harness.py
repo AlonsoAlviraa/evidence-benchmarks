@@ -720,9 +720,9 @@ def evaluate_multirun_stability(
         mean_pass_at = {k: _q4(sum_pass_at_k[k] / n_c_d) for k in unbiased_ks}
         mean_pass_pow = {k: _q4(sum_pass_pow_k[k] / n_c_d) for k in unbiased_ks}
         mean_pass_pow_plug = {k: _q4(sum_pass_pow_plugin[k] / n_c_d) for k in ks}
-        ever_flip_rate = _q4(Decimal(ever_flipped_cases) / n_c_d)
-        mean_adj_flip = _q4(sum_adj_flip / n_c_d)
-        mean_pair_dis = _q4(sum_pair_dis / n_c_d)
+        ever_flip_rate = _q4_ceil(Decimal(ever_flipped_cases) / n_c_d)
+        mean_adj_flip = _q4_ceil(sum_adj_flip / n_c_d)
+        mean_pair_dis = _q4_ceil(sum_pair_dis / n_c_d)
 
         suite_pass_cnt = sum(1 for flag in suite_gate_flags if flag)
         s_pass_at = {k: pass_at_k_unbiased(n_runs, suite_pass_cnt, k) for k in unbiased_ks}

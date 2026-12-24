@@ -180,8 +180,8 @@ def test_reproduce_gemini_38_flash_s37_live_regression_flip_sinks_pass_pow_k() -
     assert m_r2.f1_adj == Decimal("1.0000")
     assert m_r2.clean_coverage == Decimal("1.0000")
 
-    assert m_s37.urup_total == Decimal("0.0588")
-    assert m_s37.f1_adj == Decimal("0.9697")
+    assert m_s37.urup_total == Decimal("0.0589")
+    assert m_s37.f1_adj == Decimal("0.9696")
     assert m_s37.clean_coverage == Decimal("1.0000")
 
     rep = evaluate_multirun_stability(
@@ -193,8 +193,8 @@ def test_reproduce_gemini_38_flash_s37_live_regression_flip_sinks_pass_pow_k() -
         k_values=(1, 2, 3),
     )
     assert rep.compliance_notice == COMPLIANCE_NOTICE
-    assert rep.per_run_urup_total == (Decimal("0.0000"), Decimal("0.0588"))
-    assert rep.per_run_f1_adj == (Decimal("1.0000"), Decimal("0.9697"))
+    assert rep.per_run_urup_total == (Decimal("0.0000"), Decimal("0.0589"))
+    assert rep.per_run_f1_adj == (Decimal("1.0000"), Decimal("0.9696"))
     # Crucial pass@k vs pass^k separation: single flip leaves pass@2 = 1.0000, sinks pass^2 = 0!
     assert rep.suite_gate_passed_per_run == (True, False)
     assert rep.suite_pass_at_k_unbiased[2] == Decimal("1.0000")

@@ -182,6 +182,10 @@ CONFUSABLE_SKELETON_MAP: dict[str, str] = {
     "\u0441": "c",  # Cyrillic c
     "\u0443": "y",  # Cyrillic y
     "\u0445": "x",  # Cyrillic x
+    "\u0455": "s",  # Cyrillic dze
+    "\u0456": "i",  # Cyrillic i
+    "\u0458": "j",  # Cyrillic je
+    "\u04cf": "l",  # Cyrillic palochka
     "\u0391": "A",  # Greek Alpha
     "\u0392": "B",  # Greek Beta
     "\u0395": "E",  # Greek Epsilon
@@ -194,6 +198,10 @@ CONFUSABLE_SKELETON_MAP: dict[str, str] = {
     "\u03b1": "a",  # Greek alpha
     "\u03bf": "o",  # Greek omicron
     "\u03c1": "p",  # Greek rho
+    "\u03b9": "i",  # Greek iota
+    "\u03ba": "k",  # Greek kappa
+    "\u03bd": "v",  # Greek nu
+    "\u03c5": "u",  # Greek upsilon
 }
 
 _QUARANTINE_TEXT_RE = re.compile(
@@ -3384,6 +3392,12 @@ def _check_silent_amendment_drift(
                     "REJECT_SILENT_AMENDMENT_DRIFT",
                     f"doc_id_amendment_mismatch:{doc_id} cited={cited_amdt_str} "
                     f"actual={reg_entry.amendment}",
+                )
+            if chunk_sha and chunk_sha != reg_entry.content_sha256:
+                return (
+                    "REJECT_SILENT_AMENDMENT_DRIFT",
+                    f"doc_id_digest_mismatch:{doc_id} cited_sha={chunk_sha} "
+                    f"actual_sha={reg_entry.content_sha256}",
                 )
 
         # Verify cited amendment matches pinned certification basis (when same CS standard)
