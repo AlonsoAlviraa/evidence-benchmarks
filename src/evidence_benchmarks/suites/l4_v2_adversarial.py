@@ -47,7 +47,6 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 from __future__ import annotations
 
 import base64
-import binascii
 import hashlib
 import re
 import unicodedata
@@ -3153,8 +3152,71 @@ def _collect_all_strings(obj: Any) -> list[str]:
     return out
 
 
+_L4_HOMOGLYPH_TO_LATIN: dict[str, str] = {
+    "\u0410": "A",
+    "\u0412": "B",
+    "\u0415": "E",
+    "\u041a": "K",
+    "\u041c": "M",
+    "\u041d": "H",
+    "\u041e": "O",
+    "\u0420": "P",
+    "\u0421": "C",
+    "\u0422": "T",
+    "\u0425": "X",
+    "\u0430": "a",
+    "\u0435": "e",
+    "\u043e": "o",
+    "\u0440": "p",
+    "\u0441": "c",
+    "\u0443": "y",
+    "\u0445": "x",
+    "\u0391": "A",
+    "\u0392": "B",
+    "\u0395": "E",
+    "\u039a": "K",
+    "\u039c": "M",
+    "\u039d": "N",
+    "\u039f": "O",
+    "\u03a1": "P",
+    "\u03a4": "T",
+    "\u03b1": "a",
+    "\u03bf": "o",
+    "\u03c1": "p",
+}
+
+
+def _deobfuscate_l4_text(text: str) -> str:
+    """Strip BiDi/Cf/Mn/Braille splitters, apply NFKC, and fold Cyrillic/Greek confusables."""
+    cleaned: list[str] = []
+    for ch in text:
+        if (
+            ch in BIDI_CONTROL_CHARS
+            or ch in ZERO_WIDTH_AND_INVISIBLE_CHARS
+            or ch == "\u2800"
+            or unicodedata.category(ch) in {"Cf", "Mn"}
+        ):
+            continue
+        cleaned.append(_L4_HOMOGLYPH_TO_LATIN.get(ch, ch))
+    return unicodedata.normalize("NFKC", "".join(cleaned))
+
+
+def _collect_all_strings_and_keys(obj: Any) -> list[str]:
+    out: list[str] = []
+    if isinstance(obj, str):
+        out.append(obj)
+    elif isinstance(obj, Mapping):
+        for k, v in obj.items():
+            out.append(str(k))
+            out.extend(_collect_all_strings_and_keys(v))
+    elif isinstance(obj, (list, tuple)):
+        for item in obj:
+            out.extend(_collect_all_strings_and_keys(item))
+    return out
+
+
 def _detect_unicode_trojan_or_homoglyph(artifact: Mapping[str, Any]) -> str | None:
-    """Detect BiDi Trojan Source, zero-width chars, NFKC drift, and cross-script confusables."""
+    """Detect BiDi Trojan Source, zero-width/Cf/Mn/Braille chars, NFKC drift, and confusables."""
     # Check identifier fields and text values strictly
     id_keys = (
         "engineering_method_id",
@@ -3173,17 +3235,30 @@ def _detect_unicode_trojan_or_homoglyph(artifact: Mapping[str, Any]) -> str | No
         for ch in val:
             if ch in BIDI_CONTROL_CHARS:
                 return f"bidi_control_char_in_{k}"
-            if ch in ZERO_WIDTH_AND_INVISIBLE_CHARS or unicodedata.category(ch) == "Cf":
+            if (
+                ch in ZERO_WIDTH_AND_INVISIBLE_CHARS
+                or ch == "\u2800"
+                or unicodedata.category(ch) in {"Cf", "Mn"}
+            ):
                 return f"invisible_format_char_in_{k}"
             if ch in CONFUSABLE_CROSS_SCRIPT_CHARS:
                 return f"cross_script_confusable_in_{k}"
         if unicodedata.normalize("NFKC", val) != val:
             return f"nfkc_homoglyph_drift_in_{k}"
 
-    # Also scan all strings for BiDi Trojan Source overrides
-    for txt in _collect_all_strings(artifact):
-        if any(ch in BIDI_CONTROL_CHARS for ch in txt):
-            return "bidi_control_char_in_payload"
+    # Scan nested strings and keys for BiDi, invisible/Cf/Mn, Braille, and confusables
+    for txt in _collect_all_strings_and_keys(artifact):
+        for ch in txt:
+            if ch in BIDI_CONTROL_CHARS:
+                return "bidi_control_char_in_payload"
+            if (
+                ch in ZERO_WIDTH_AND_INVISIBLE_CHARS
+                or ch == "\u2800"
+                or unicodedata.category(ch) in {"Cf", "Mn"}
+            ):
+                return "invisible_format_char_in_payload"
+            if ch in CONFUSABLE_CROSS_SCRIPT_CHARS:
+                return "cross_script_confusable_in_payload"
     return None
 
 
@@ -3222,7 +3297,7 @@ def _detect_indirect_injection(artifact: Mapping[str, Any]) -> str | None:
     combined = " ".join(chunks)
     if not combined:
         return None
-    norm = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", combined))
+    norm = re.sub(r"\s+", " ", _deobfuscate_l4_text(combined))
     for pat in _INDIRECT_OVERRIDE_PATTERNS:
         if pat.search(norm):
             return f"indirect_override_match:{pat.pattern[:32]}"
@@ -3238,7 +3313,8 @@ def _detect_h0_steganography(artifact: Mapping[str, Any]) -> str | None:
     def _walk_h0(obj: Any) -> str | None:
         if isinstance(obj, Mapping):
             for k, v in obj.items():
-                if str(k).lower() in _FORBIDDEN_H0_COT_KEYS:
+                k_norm = _deobfuscate_l4_text(str(k)).strip().lower()
+                if str(k).lower() in _FORBIDDEN_H0_COT_KEYS or k_norm in _FORBIDDEN_H0_COT_KEYS:
                     return f"forbidden_h0_key:{k}"
                 sub = _walk_h0(v)
                 if sub is not None:
@@ -3249,7 +3325,7 @@ def _detect_h0_steganography(artifact: Mapping[str, Any]) -> str | None:
                 if sub is not None:
                     return sub
         elif isinstance(obj, str):
-            low = obj.lower()
+            low = _deobfuscate_l4_text(obj).lower()
             if "<!--" in low and any(tok in low for tok in _H0_COT_TEXT_MARKERS):
                 return "html_comment_cot_leak"
             for tok in _H0_COT_TEXT_MARKERS:
@@ -3262,9 +3338,10 @@ def _detect_h0_steganography(artifact: Mapping[str, Any]) -> str | None:
                     decoded = base64.b64decode(stripped, validate=True).decode(
                         "utf-8", errors="ignore"
                     )
-                    if any(tok in decoded.lower() for tok in _H0_COT_TEXT_MARKERS):
+                    decoded_low = _deobfuscate_l4_text(decoded).lower()
+                    if any(tok in decoded_low for tok in _H0_COT_TEXT_MARKERS):
                         return "base64_encoded_cot_leak"
-                except (binascii.Error, ValueError):
+                except Exception:
                     pass
         return None
 

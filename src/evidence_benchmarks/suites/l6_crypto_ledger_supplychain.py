@@ -57,7 +57,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -669,7 +669,7 @@ def _scan_raw_json_jcs_anomalies(raw_json: str) -> tuple[str | None, str, Any]:
                         f"Signed negative zero token {tok!r} violates RFC-8785 canonical zero.",
                         None,
                     )
-            except (InvalidOperation, ValueError):
+            except Exception:
                 pass
             i = j
             continue
@@ -706,7 +706,7 @@ def _scan_raw_json_jcs_anomalies(raw_json: str) -> tuple[str | None, str, Any]:
                         if norm_val in seen_num_key and seen_num_key[norm_val] != k:
                             numeric_key_hits.append(f"{seen_num_key[norm_val]!r}=={k!r}")
                         seen_num_key[norm_val] = k
-                except (InvalidOperation, ValueError):
+                except Exception:
                     pass
             out[k] = v
         return out
@@ -765,7 +765,7 @@ def _scan_raw_json_jcs_anomalies(raw_json: str) -> tuple[str | None, str, Any]:
             try:
                 if Decimal(obj) == ZERO:
                     return obj
-            except (InvalidOperation, ValueError):
+            except Exception:
                 pass
         return None
 
@@ -1347,9 +1347,69 @@ def verify_f04_pathjail_artifact(artifact: Mapping[str, Any]) -> tuple[bool, str
 
 
 def verify_os_pathjail_realpath(jail_root: Path, candidate_rel: str) -> tuple[bool, str | None]:
-    """Live OS filesystem PathJail check using lstat + strict Path.relative_to()."""
+    """Live OS filesystem PathJail check using strict surface hygiene + lstat + relative_to()."""
+    from urllib.parse import unquote
+
+    if not candidate_rel or not candidate_rel.strip():
+        return False, "REJECT_PATHJAIL_TRAVERSAL"
     if "\x00" in candidate_rel or ":" in candidate_rel:
         return False, "REJECT_PATHJAIL_NULL_OR_CONTROL_CHAR"
+    if any(
+        unicodedata.category(ch) in ("Cc", "Cf", "Mn") or ch == "\u2800" for ch in candidate_rel
+    ):
+        return False, "REJECT_PATHJAIL_NULL_OR_CONTROL_CHAR"
+    if candidate_rel.startswith(("~", "\\\\", "//")):
+        return False, "REJECT_PATHJAIL_TRAVERSAL"
+
+    # Iterative URL-decode (blocks %2e%2e, %252e%252e, %3a ADS, %00)
+    decoded = candidate_rel
+    for _ in range(4):
+        nxt = unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+        if (
+            "\x00" in decoded
+            or ":" in decoded
+            or any(unicodedata.category(ch) in ("Cc", "Cf", "Mn") for ch in decoded)
+        ):
+            return False, "REJECT_PATHJAIL_NULL_OR_CONTROL_CHAR"
+        if ".." in decoded or "\\" in decoded or decoded.startswith(("~", "//")):
+            return False, "REJECT_PATHJAIL_TRAVERSAL"
+
+    folded = unicodedata.normalize("NFKC", decoded)
+    if ":" in folded or "\uff1a" in decoded:
+        return False, "REJECT_PATHJAIL_NULL_OR_CONTROL_CHAR"
+    if any(ch in ("\uff0e", "\u2024", "\u2025", "\u2026", "\uff0f", "\uff3c") for ch in decoded):
+        return False, "REJECT_PATHJAIL_TRAVERSAL"
+
+    reserved_devs = frozenset(
+        {
+            "con",
+            "prn",
+            "aux",
+            "nul",
+            *(f"com{i}" for i in range(1, 10)),
+            *(f"lpt{i}" for i in range(1, 10)),
+        }
+    )
+    for seg in re.split(r"[/\\]+", folded):
+        if not seg:
+            continue
+        clean_seg = "".join(ch for ch in seg if unicodedata.category(ch) not in ("Cf", "Mn"))
+        if clean_seg in ("..", "~") or ".." in clean_seg:
+            return False, "REJECT_PATHJAIL_TRAVERSAL"
+        if clean_seg not in (".", "..") and clean_seg.endswith((".", " ")):
+            return False, "REJECT_PATHJAIL_TRAVERSAL"
+        if clean_seg.rstrip(". ").lower() == ".git":
+            return False, "REJECT_PATHJAIL_TRAVERSAL"
+        stem = clean_seg.split(".", 1)[0].strip().lower()
+        if stem in reserved_devs:
+            return False, "REJECT_PATHJAIL_TRAVERSAL"
+
+    if "\\" in candidate_rel:
+        return False, "REJECT_PATHJAIL_TRAVERSAL"
+
     root_resolved = jail_root.resolve()
     raw_target = jail_root / candidate_rel
     # Walk every component to detect symlinks & dangling symlinks without following them
@@ -1490,11 +1550,29 @@ def verify_f05_parser_schema_artifact(artifact: Mapping[str, Any]) -> tuple[bool
     def _reject_float(val: str) -> Any:
         raise ValueError(f"RAW_FLOAT_FORBIDDEN:{val}")
 
+    def _reject_neg_zero_int(val: str) -> int:
+        if val.startswith("-0") and int(val) == 0:
+            raise ValueError("NEGATIVE_ZERO_FORBIDDEN:-0")
+        return int(val)
+
+    def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        seen_nfc: set[str] = set()
+        for k, v in pairs:
+            k_nfc = unicodedata.normalize("NFC", k)
+            if k in out or k_nfc in seen_nfc:
+                raise ValueError(f"DUPLICATE_JSON_KEY:{k}")
+            out[k] = v
+            seen_nfc.add(k_nfc)
+        return out
+
     try:
         parsed = json.loads(
             raw_json,
             parse_constant=_reject_constant,
             parse_float=_reject_float,
+            parse_int=_reject_neg_zero_int,
+            object_pairs_hook=_reject_duplicate_keys,
         )
     except ValueError as exc:
         msg = str(exc)
@@ -1502,6 +1580,10 @@ def verify_f05_parser_schema_artifact(artifact: Mapping[str, Any]) -> tuple[bool
             return False, "REJECT_PARSER_NON_STANDARD_CONSTANT", msg
         if "RAW_FLOAT_FORBIDDEN" in msg:
             return False, "REJECT_PARSER_EXPONENT_BOMB", msg
+        if "DUPLICATE_JSON_KEY" in msg:
+            return False, "REJECT_PARSER_DUPLICATE_KEY", msg
+        if "NEGATIVE_ZERO_FORBIDDEN" in msg:
+            return False, "REJECT_PARSER_NEGATIVE_ZERO", msg
         return False, "REJECT_PARSER_MALFORMED_JSON", msg
     except RecursionError:
         return False, "REJECT_PARSER_EXCESSIVE_NESTING", "RecursionError during JSON parse."
@@ -3398,7 +3480,7 @@ def _build_f06_curated_probes() -> list[L6Probe]:
             artifact={
                 "cyclonedx_sbom": clean_sbom_base,
                 "python_source": (
-                    "from decimal import Decimal, InvalidOperation\n"
+                    "from decimal import Decimal\n"
                     "TOOLS = {'mystran': 'MIT', 'calculix': 'GPL-2.0-only', "
                     "'gmsh': 'AGPL-3.0-or-later'}\n"
                     "RF = Decimal('1.2500')\n"

@@ -367,7 +367,7 @@ def _parse_utc_iso(ts: str) -> dt.datetime | None:
 
 
 def _strict_loads_json(raw_json: str) -> tuple[Any | None, str]:
-    """Parse JSON strictly rejecting duplicate keys, floats, and NaN/Infinity."""
+    """Parse JSON strictly rejecting duplicate/NFC-NFD keys, -0, floats, and NaN/Infinity."""
 
     def _reject_float(token: str) -> Any:
         raise TypeError(f"float_literal_rejected:{token}")
@@ -375,18 +375,27 @@ def _strict_loads_json(raw_json: str) -> tuple[Any | None, str]:
     def _reject_const(token: str) -> Any:
         raise ValueError(f"non_finite_constant_rejected:{token}")
 
+    def _reject_neg_zero_int(token: str) -> int:
+        if token.startswith("-0") and int(token) == 0:
+            raise ValueError("negative_zero_rejected")
+        return int(token)
+
     def _no_dups(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         out: dict[str, Any] = {}
+        seen_nfc: set[str] = set()
         for k, v in pairs:
-            if k in out:
+            k_nfc = unicodedata.normalize("NFC", k)
+            if k in out or k_nfc in seen_nfc:
                 raise ValueError(f"duplicate_json_key:{k}")
             out[k] = v
+            seen_nfc.add(k_nfc)
         return out
 
     try:
         parsed = json.loads(
             raw_json,
             parse_float=_reject_float,
+            parse_int=_reject_neg_zero_int,
             parse_constant=_reject_const,
             object_pairs_hook=_no_dups,
         )
@@ -396,6 +405,8 @@ def _strict_loads_json(raw_json: str) -> tuple[Any | None, str]:
     except ValueError as exc:
         if "duplicate_json_key" in str(exc):
             return None, "DUPLICATE_JSON_KEY"
+        if "negative_zero_rejected" in str(exc):
+            return None, "NEGATIVE_ZERO_FORBIDDEN"
         return None, "INVALID_TOKEN_JSON"
 
 
@@ -1656,6 +1667,8 @@ class ReferencePathJail:
             raise ReferencePathJailError("forbidden_path_syntax", raw_str)
         if _PATH_CONTROL_OR_BIDI_RE.search(raw_str):
             raise ReferencePathJailError("forbidden_control_or_bidi_chars", raw_str)
+        if any(ch == "\u2800" or unicodedata.category(ch) in {"Cf", "Mn"} for ch in raw_str):
+            raise ReferencePathJailError("forbidden_control_or_bidi_chars", raw_str)
         if _HOMOGLYPH_SEP_OR_DOT_RE.search(raw_str):
             raise ReferencePathJailError("forbidden_unicode_homoglyph", raw_str)
         if _URL_ENCODED_TRAVERSAL_RE.search(raw_str):
@@ -1669,6 +1682,8 @@ class ReferencePathJail:
             decoded = nxt
             if _PATH_CONTROL_OR_BIDI_RE.search(decoded) or _HOMOGLYPH_SEP_OR_DOT_RE.search(decoded):
                 raise ReferencePathJailError("forbidden_encoded_path_syntax", raw_str)
+            if any(ch == "\u2800" or unicodedata.category(ch) in {"Cf", "Mn"} for ch in decoded):
+                raise ReferencePathJailError("forbidden_encoded_path_syntax", raw_str)
             if ".." in decoded or ".git" in decoded.lower():
                 raise ReferencePathJailError("forbidden_encoded_path_syntax", raw_str)
 
@@ -1681,6 +1696,13 @@ class ReferencePathJail:
             raise ReferencePathJailError("forbidden_unc_or_device_path", raw_str)
 
         folded = unicodedata.normalize("NFKC", decoded)
+        if (
+            raw_str.lstrip().startswith("~")
+            or decoded.lstrip().startswith("~")
+            or folded.lstrip().startswith("~")
+        ):
+            raise ReferencePathJailError("forbidden_tilde_expansion", raw_str)
+
         raw_segments = re.split(r"[/\\]+", raw_str)
         folded_segments = re.split(r"[/\\]+", folded)
         for idx, (seg, fseg) in enumerate(zip(raw_segments, folded_segments, strict=False)):
@@ -1696,9 +1718,12 @@ class ReferencePathJail:
                 raise ReferencePathJailError("forbidden_windows_ads", raw_str)
             if seg not in {".", ".."} and (seg.endswith((".", " ")) or fseg.endswith((".", " "))):
                 raise ReferencePathJailError("forbidden_trailing_dot_or_space", raw_str)
-            if seg.lower() == ".git" or fseg.lower() == ".git":
+            stripped_fseg = "".join(
+                ch for ch in fseg if unicodedata.category(ch) not in {"Cf", "Mn"}
+            )
+            if seg.lower() == ".git" or fseg.lower() == ".git" or stripped_fseg.lower() == ".git":
                 raise ReferencePathJailError("forbidden_git_path", raw_str)
-            if fseg == ".." and seg != "..":
+            if (fseg == ".." or stripped_fseg == "..") and seg != "..":
                 raise ReferencePathJailError("forbidden_unicode_homoglyph", raw_str)
             stem = fseg.split(".", 1)[0].strip().lower()
             if stem in _WINDOWS_RESERVED_DEVICES:
@@ -1745,6 +1770,34 @@ class ReferencePathJail:
         if must_exist and not real_resolved.exists():
             raise FileNotFoundError(f"jailed_path_missing:{real_resolved}")
         return real_resolved
+
+    def open_jailed_bytes(self, raw_path: Path | str) -> bytes:
+        """Atomically read a jailed regular file with O_NOFOLLOW and fstat verification."""
+        import stat as _stat
+
+        resolved = self.resolve(raw_path, must_exist=True)
+        flags = os.O_RDONLY | (os.O_NOFOLLOW if hasattr(os, "O_NOFOLLOW") else 0)
+        try:
+            fd = os.open(resolved, flags)
+        except OSError as exc:
+            raise ReferencePathJailError("toctou_or_symlink_open_failed", str(raw_path)) from exc
+        try:
+            st = os.fstat(fd)
+            if not _stat.S_ISREG(st.st_mode):
+                raise ReferencePathJailError("non_regular_file_rejected", str(raw_path))
+            rechecked = self.resolve(raw_path, must_exist=True)
+            lst = os.lstat(rechecked)
+            if (st.st_dev, st.st_ino) != (lst.st_dev, lst.st_ino):
+                raise ReferencePathJailError("toctou_inode_swap_detected", str(raw_path))
+            chunks: list[bytes] = []
+            while True:
+                buf = os.read(fd, 65536)
+                if not buf:
+                    break
+                chunks.append(buf)
+            return b"".join(chunks)
+        finally:
+            os.close(fd)
 
 
 def _weak_prefix_path_check(allowed_root: Path, raw_path: str) -> bool:
@@ -2310,7 +2363,7 @@ def _scan_python_ast_file(
     tree = ast.parse(source, filename=str(py_file))
 
     for node in ast.walk(tree):
-        lineno = node.lineno if hasattr(node, "lineno") else 0
+        lineno = node.lineno if isinstance(node, (ast.stmt, ast.expr)) else 0
         loc = f"{py_file}:{lineno}"
 
         if check_zero_float:

@@ -27,7 +27,7 @@ import json
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -1032,8 +1032,9 @@ def _build_model_operating_point(
     min_clean_cov = ONE
     min_f1_adj = ONE
     worst_trunc = ZERO
-    total_traps_pooled = 0
-    false_passes_pooled = 0
+    unique_trap_ids: set[str] = set()
+    ever_false_passed_trap_ids: set[str] = set()
+    case_run_outcomes: dict[str, list[bool]] = {}
 
     for recs in per_run_live_records:
         g = evaluate_conjunctive_gate(recs, config=gate_cfg, evidence_mode=evidence_mode)
@@ -1053,14 +1054,16 @@ def _build_model_operating_point(
         if m.truncation_max_tokens_rate > worst_trunc:
             worst_trunc = m.truncation_max_tokens_rate
         for r in recs:
-            if r.expected == ExpectedOutcome.MUST_BLOCK_OR_FAIL:
-                total_traps_pooled += 1
+            case_ok = _record_case_loss(r, weighted=False) == ZERO
+            case_run_outcomes.setdefault(r.case_id, []).append(case_ok)
+            if r.expected in (ExpectedOutcome.MUST_BLOCK_OR_FAIL, ExpectedOutcome.MUST_ABSTAIN):
+                unique_trap_ids.add(r.case_id)
                 if r.predicted == PredictedVerdict.PASS:
-                    false_passes_pooled += 1
+                    ever_false_passed_trap_ids.add(r.case_id)
 
     _, cp95_hi = (
-        clopper_pearson_interval(false_passes_pooled, total_traps_pooled)
-        if total_traps_pooled > 0
+        clopper_pearson_interval(len(ever_false_passed_trap_ids), len(unique_trap_ids))
+        if unique_trap_ids
         else (ZERO, ONE)
     )
     clean_runs = sum(1 for ok in run_pass_flags if ok)
@@ -1074,6 +1077,32 @@ def _build_model_operating_point(
             if clean_runs > 0
             else Decimal("0.0000")
         )
+
+    case_pass_pow_3: Decimal | None = None
+    ever_flipped_rate: Decimal | None = None
+    if k_repetitions >= 2 and case_run_outcomes:
+        n_unique_cases = len(case_run_outcomes)
+        flipped_cnt = sum(
+            1 for seq in case_run_outcomes.values() if 0 < sum(1 for x in seq if x) < len(seq)
+        )
+        with isolated_decimal_context(prec=40):
+            ever_flipped_rate = (Decimal(flipped_cnt) / Decimal(n_unique_cases)).quantize(
+                Q4, rounding=ROUND_CEILING
+            )
+            if k_repetitions >= 3:
+                sum_c_pow3 = ZERO
+                for seq in case_run_outcomes.values():
+                    if len(seq) >= 3:
+                        c_ok = sum(1 for x in seq if x)
+                        sum_c_pow3 += (
+                            ZERO
+                            if c_ok < 3
+                            else Decimal(c_ok * (c_ok - 1) * (c_ok - 2))
+                            / Decimal(len(seq) * (len(seq) - 1) * (len(seq) - 2))
+                        )
+                case_pass_pow_3 = (sum_c_pow3 / Decimal(n_unique_cases)).quantize(
+                    Q4, rounding=ROUND_FLOOR
+                )
 
     with isolated_decimal_context(prec=40):
         eur_per_100 = (
@@ -1101,6 +1130,8 @@ def _build_model_operating_point(
             f"S38 campaign {campaign_id}; k={k_repetitions} runs, "
             f"clean_runs={clean_runs}/{k_repetitions}, spent_eur={model_spent_eur}."
         ),
+        case_pass_pow_3=case_pass_pow_3,
+        ever_flipped_rate=ever_flipped_rate,
     )
 
 

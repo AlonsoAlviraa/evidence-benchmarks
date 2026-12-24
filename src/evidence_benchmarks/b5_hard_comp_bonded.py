@@ -42,7 +42,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -358,10 +358,10 @@ def _solve_linear_system(
 
 
 def _cap_rf(rf: Decimal) -> Decimal:
-    """Cap Reserve Factor at RF_CAP and quantize to 4 decimals."""
+    """Cap Reserve Factor at RF_CAP and quantize conservatively downward (ROUND_FLOOR)."""
     if rf > RF_CAP:
         return RF_CAP
-    return rf.quantize(Q4)
+    return rf.quantize(Q4, rounding=ROUND_FLOOR)
 
 
 def _deterministic_u_frac(seed: str, tag: str) -> Decimal:

@@ -925,7 +925,7 @@ def test_v6_mystran_mit_license_zero_gpl_zero_float_and_notice() -> None:
     # Zero lines across repo positively associating MYSTRAN with Apache-2.0
     # (excluding caches, audit report, this test, and explicit negative policy guards).
     neg_guard_re = re.compile(
-        r"(never|forbid|!=|must\s+not|not\s+apache|misattribut|"
+        r"(never|forbid|reject(?:s|ed|ing)?|!=|must\s+not|not\s+apache|misattribut|"
         r"corrected\s+from|zero\s+MYSTRAN|"
         r'validate_solver_license_boundary\("MYSTRAN",\s*"Apache-2\.0"|'
         r"\|\s*`MYSTRAN`\s*\|\s*`MIT`\s*\|\s*`Apache-2\.0`)",

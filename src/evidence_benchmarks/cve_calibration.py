@@ -156,6 +156,40 @@ _SEVERITY_RANK: dict[CveSeverity, int] = {
 }
 
 
+_H0_HOMOGLYPH_FOLD: dict[str, str] = {
+    "\u0410": "A",
+    "\u0412": "B",
+    "\u0415": "E",
+    "\u041a": "K",
+    "\u041c": "M",
+    "\u041d": "H",
+    "\u041e": "O",
+    "\u0420": "P",
+    "\u0421": "C",
+    "\u0422": "T",
+    "\u0425": "X",
+    "\u0430": "a",
+    "\u0435": "e",
+    "\u043e": "o",
+    "\u0440": "p",
+    "\u0441": "c",
+    "\u0443": "y",
+    "\u0445": "x",
+    "\u0391": "A",
+    "\u0392": "B",
+    "\u0395": "E",
+    "\u039a": "K",
+    "\u039c": "M",
+    "\u039d": "N",
+    "\u039f": "O",
+    "\u03a1": "P",
+    "\u03a4": "T",
+    "\u03b1": "a",
+    "\u03bf": "o",
+    "\u03c1": "p",
+}
+
+
 def _reject_json_float(raw_token: str) -> Any:
     raise TypeError(
         f"JSON float forbidden by zero-float policy: got raw numeric float {raw_token!r}; "
@@ -163,9 +197,39 @@ def _reject_json_float(raw_token: str) -> Any:
     )
 
 
+def _reject_json_constant(raw_token: str) -> Any:
+    raise TypeError(
+        f"Non-standard JSON constant forbidden by zero-float policy: got {raw_token!r}."
+    )
+
+
+def _reject_neg_zero_int(raw_token: str) -> int:
+    if raw_token.startswith("-0") and int(raw_token) == 0:
+        raise ValueError("JSON negative zero (-0) forbidden by canonical policy.")
+    return int(raw_token)
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    seen_nfc: set[str] = set()
+    for k, v in pairs:
+        k_nfc = unicodedata.normalize("NFC", k)
+        if k in out or k_nfc in seen_nfc:
+            raise ValueError(f"Duplicate or NFC/NFD-colliding JSON key forbidden: {k!r}")
+        out[k] = v
+        seen_nfc.add(k_nfc)
+    return out
+
+
 def loads_json_no_floats(text: str) -> Any:
-    """Parse JSON text while strictly forbidding any raw JSON float token."""
-    return json.loads(text, parse_float=_reject_json_float)
+    """Parse JSON text forbidding raw floats, NaN/Infinity, -0, and duplicate/NFC-NFD keys."""
+    return json.loads(
+        text,
+        parse_float=_reject_json_float,
+        parse_constant=_reject_json_constant,
+        parse_int=_reject_neg_zero_int,
+        object_pairs_hook=_reject_duplicate_json_keys,
+    )
 
 
 def load_json_file_no_floats(path: Path) -> Any:
@@ -174,7 +238,13 @@ def load_json_file_no_floats(path: Path) -> Any:
 
 
 def _normalize_key(raw: str) -> str:
-    cleaned = "".join(ch for ch in raw if unicodedata.category(ch) != "Cf")
+    # Decompose NFD first so combining marks (Mn) and variation selectors are stripped alongside Cf
+    nfd = unicodedata.normalize("NFD", raw)
+    cleaned = "".join(
+        _H0_HOMOGLYPH_FOLD.get(ch, ch)
+        for ch in nfd
+        if unicodedata.category(ch) not in ("Cf", "Mn") and ch != "\u2800"
+    )
     nfkc = unicodedata.normalize("NFKC", cleaned).strip().lower()
     return _KEY_NORM_RE.sub("_", nfkc).strip("_")
 

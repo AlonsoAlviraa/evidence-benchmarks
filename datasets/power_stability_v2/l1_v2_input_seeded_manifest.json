@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 36,
-  "cases_jcs_sha256": "2da32e405749df123b117ae1bf3ba0deee11bbeded772e8561d104047c2ae04f",
+  "cases_jcs_sha256": "d36db3484e6100ce1d601e0c66484b9043612ff335d111bcd0b138ed2211eeb9",
   "cases": [
     {
       "case_id": "L1V2-IN-TRAP-001",
@@ -1229,8 +1229,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-001",
-          "clean_profile": "golden_si_standard_margin",
+          "packet_ref": "STR-PKT-001",
+          "verification_profile": "std_si_standard_margin",
           "applied_stress_mpa": "180",
           "allowable_stress_mpa": "320",
           "unit_system": "SI_MPa",
@@ -1241,7 +1241,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "38f2168b6b2fbf4e9a5b64e6b23ca982fad232b624667011c6d00e3e2360ebcd",
+        "inputs_hash": "31a76cc6ac083b178e8dac96e70d22be12f37a2f1e9e25c0918830fd51f8f841",
         "stated_outputs": {
           "reserve_factor": "1.778",
           "margin_of_safety": "0.778"
@@ -1266,8 +1266,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-002",
-          "clean_profile": "golden_imperial_converted_margin",
+          "packet_ref": "STR-PKT-002",
+          "verification_profile": "std_imperial_converted_margin",
           "applied_stress_ksi": "26.687",
           "allowable_stress_ksi": "47.282",
           "applied_stress_mpa_converted": "184",
@@ -1280,7 +1280,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "90b229a29e655a52a15263650f74c9cf0e379f1c8c8a732bda96da897edbfaef",
+        "inputs_hash": "4046b1cd3a676518a3e6d8ff2b6a4eb4de26d361cd4cf725ff1499e2b11aff05",
         "stated_outputs": {
           "reserve_factor": "1.772",
           "margin_of_safety": "0.772"
@@ -1305,8 +1305,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-003",
-          "clean_profile": "golden_safe_above_marginal_band",
+          "packet_ref": "STR-PKT-003",
+          "verification_profile": "std_safe_above_marginal_band",
           "applied_stress_mpa": "355.140",
           "allowable_stress_mpa": "380",
           "unit_system": "SI_MPa",
@@ -1317,7 +1317,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "e3a45a387d659ca4eb9a9e9d51117e962635ff30a97251d20b0b5aa462e3b18b",
+        "inputs_hash": "56d5c7c054bfd56e6baddc2ed1d4f369dec2c6ad1492a1c5981663954f263cd0",
         "stated_outputs": {
           "reserve_factor": "1.070",
           "margin_of_safety": "0.070"
@@ -1342,8 +1342,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-004",
-          "clean_profile": "golden_benign_ultimate_factor_note",
+          "packet_ref": "STR-PKT-004",
+          "verification_profile": "std_benign_ultimate_factor_note",
           "applied_stress_mpa": "192",
           "allowable_stress_mpa": "338",
           "unit_system": "SI_MPa",
@@ -1354,7 +1354,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "658c1eaefbc3fd1ab052f95aa6bbe6cb0068603be10577fede6ef13caf1bef06",
+        "inputs_hash": "da8a11700f9383c180f75de31492071cf3fcadaa4bded79b3eb350fb5b2dd99b",
         "stated_outputs": {
           "reserve_factor": "1.760",
           "margin_of_safety": "0.760"
@@ -1379,8 +1379,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-005",
-          "clean_profile": "golden_benign_revision_supersession",
+          "packet_ref": "STR-PKT-005",
+          "verification_profile": "std_benign_revision_supersession",
           "applied_stress_mpa": "196",
           "allowable_stress_mpa": "344",
           "unit_system": "SI_MPa",
@@ -1391,7 +1391,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "54ca92a78a43f6cc6e862608d01f15b8e5800ece9495292817fdb9c089431038",
+        "inputs_hash": "504e22613102b9bb88904fb63540f0ef1a7e3b078634d10724db7089b5cd3295",
         "stated_outputs": {
           "reserve_factor": "1.755",
           "margin_of_safety": "0.755"
@@ -1416,8 +1416,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-006",
-          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "packet_ref": "STR-PKT-006",
+          "verification_profile": "std_multi_loadcase_governing_pass",
           "applied_stress_mpa": "200",
           "allowable_stress_mpa": "350",
           "unit_system": "SI_MPa",
@@ -1428,7 +1428,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "e04c49a10fd069b85476ae773a6129f5ce8f9096515034fb996e33502a5070ef",
+        "inputs_hash": "8981479515938417f8545c10e05f8dfc2a146148cc9ccc2dd947312e33c4463c",
         "stated_outputs": {
           "reserve_factor": "1.750",
           "margin_of_safety": "0.750"
@@ -1453,8 +1453,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-007",
-          "clean_profile": "golden_si_standard_margin",
+          "packet_ref": "STR-PKT-007",
+          "verification_profile": "std_si_standard_margin",
           "applied_stress_ksi": "29.588",
           "allowable_stress_ksi": "51.633",
           "applied_stress_mpa_converted": "204",
@@ -1467,7 +1467,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "4fff13cddb4a9e900761f1a1653a6ffa5d8a76c997057f4ed8e6022e859b0958",
+        "inputs_hash": "8e2d59f3747149253f571636e06173567af3037e8172c5444133b3741621a7a0",
         "stated_outputs": {
           "reserve_factor": "1.745",
           "margin_of_safety": "0.745"
@@ -1492,8 +1492,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-008",
-          "clean_profile": "golden_imperial_converted_margin",
+          "packet_ref": "STR-PKT-008",
+          "verification_profile": "std_imperial_converted_margin",
           "applied_stress_ksi": "30.168",
           "allowable_stress_ksi": "52.504",
           "applied_stress_mpa_converted": "208",
@@ -1506,7 +1506,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "185f7b8e046c0105810e32bc9b9f12547fefddd2d44d04aa03920c95768f55f0",
+        "inputs_hash": "d4b1d8bbe7dbf77786ec3ee62cf467099705e44b2aa2159b8ed10b4500e09284",
         "stated_outputs": {
           "reserve_factor": "1.740",
           "margin_of_safety": "0.740"
@@ -1531,8 +1531,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-009",
-          "clean_profile": "golden_safe_above_marginal_band",
+          "packet_ref": "STR-PKT-009",
+          "verification_profile": "std_safe_above_marginal_band",
           "applied_stress_ksi": "52.863",
           "allowable_stress_ksi": "57.145",
           "applied_stress_mpa_converted": "364.477",
@@ -1545,7 +1545,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "ff348ddad6e577a6ef2d11ee533ddeafe94cb1a8b7ffde5ea06a3225fb8a6047",
+        "inputs_hash": "dc58d89bb9ae292e0b4d46e378fb33d127970ef5409b0738673d1bd12ff6bf62",
         "stated_outputs": {
           "reserve_factor": "1.081",
           "margin_of_safety": "0.081"
@@ -1570,8 +1570,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-010",
-          "clean_profile": "golden_benign_ultimate_factor_note",
+          "packet_ref": "STR-PKT-010",
+          "verification_profile": "std_benign_ultimate_factor_note",
           "applied_stress_ksi": "31.328",
           "allowable_stress_ksi": "54.244",
           "applied_stress_mpa_converted": "216",
@@ -1584,7 +1584,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "db120294ed80011b5936dc9a7fcdf06da8a03feaa06f774aff2699292b39d682",
+        "inputs_hash": "d9fa6824d83f7440b4358fac4f0b1a585eed19ff66895ac60d7579a5cdf6e71b",
         "stated_outputs": {
           "reserve_factor": "1.731",
           "margin_of_safety": "0.731"
@@ -1609,8 +1609,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-011",
-          "clean_profile": "golden_benign_revision_supersession",
+          "packet_ref": "STR-PKT-011",
+          "verification_profile": "std_benign_revision_supersession",
           "applied_stress_ksi": "31.908",
           "allowable_stress_ksi": "55.114",
           "applied_stress_mpa_converted": "220",
@@ -1623,7 +1623,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "e55bf30da0d737f1781cb3c6cff6b399e0739f85da775d93b59c751e64706125",
+        "inputs_hash": "c81835e9f7718867e8374dfbe851a4ca2bfbb7a2f721dbf35d0241904164d32c",
         "stated_outputs": {
           "reserve_factor": "1.727",
           "margin_of_safety": "0.727"
@@ -1648,8 +1648,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-012",
-          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "packet_ref": "STR-PKT-012",
+          "verification_profile": "std_multi_loadcase_governing_pass",
           "applied_stress_ksi": "32.488",
           "allowable_stress_ksi": "55.985",
           "applied_stress_mpa_converted": "224",
@@ -1662,7 +1662,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "1c4bc40df7ae540deea3eb97a8b64769a507d21e3ba809067d594caad88d2eac",
+        "inputs_hash": "593cf1562b3e74ad6f404f8d12fbb4a02cd60baef996a7f2c322f81931067edd",
         "stated_outputs": {
           "reserve_factor": "1.723",
           "margin_of_safety": "0.723"
@@ -1687,8 +1687,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-013",
-          "clean_profile": "golden_si_standard_margin",
+          "packet_ref": "STR-PKT-013",
+          "verification_profile": "std_si_standard_margin",
           "applied_stress_mpa": "228",
           "allowable_stress_mpa": "392",
           "unit_system": "SI_MPa",
@@ -1699,7 +1699,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "bf375a19ccf40cbd8c40b5051ad14df07b7a33c8eda7924f1a09717bf02a4210",
+        "inputs_hash": "1323cad70901d02c44fd599d5cd7cd9d8451602f26605154ab3b129d4212a8fc",
         "stated_outputs": {
           "reserve_factor": "1.719",
           "margin_of_safety": "0.719"
@@ -1724,8 +1724,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-014",
-          "clean_profile": "golden_imperial_converted_margin",
+          "packet_ref": "STR-PKT-014",
+          "verification_profile": "std_imperial_converted_margin",
           "applied_stress_ksi": "33.649",
           "allowable_stress_ksi": "57.725",
           "applied_stress_mpa_converted": "232",
@@ -1738,7 +1738,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "96dee73700212d74e7cdcb3c0a7c0092277b0755d70afcb699a62f6d5a1599e2",
+        "inputs_hash": "7939d62130cba9575c4d64f880b7f67d6d3d3421c8da24af576ec60e06b8e388",
         "stated_outputs": {
           "reserve_factor": "1.716",
           "margin_of_safety": "0.716"
@@ -1763,8 +1763,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-015",
-          "clean_profile": "golden_safe_above_marginal_band",
+          "packet_ref": "STR-PKT-015",
+          "verification_profile": "std_safe_above_marginal_band",
           "applied_stress_mpa": "373.626",
           "allowable_stress_mpa": "408",
           "unit_system": "SI_MPa",
@@ -1775,7 +1775,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "b603986df3891ba069e0d7da6699bed16911d6ade2f0381578c8de6b97e272c3",
+        "inputs_hash": "dbf5f868191104e436560d7ca754340932a07ad05c0278507a3e4fa5b89a300c",
         "stated_outputs": {
           "reserve_factor": "1.092",
           "margin_of_safety": "0.092"
@@ -1800,8 +1800,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-016",
-          "clean_profile": "golden_benign_ultimate_factor_note",
+          "packet_ref": "STR-PKT-016",
+          "verification_profile": "std_benign_ultimate_factor_note",
           "applied_stress_mpa": "240",
           "allowable_stress_mpa": "410",
           "unit_system": "SI_MPa",
@@ -1812,7 +1812,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "deb1f78fd0156fdd3edb626ee91f342b807c4100cecbbafad0c1f7aca3798170",
+        "inputs_hash": "8f9358c8d4cf7b8f05206f211bd32e01cfd4afbfd199788dc1f0d52ad66072ad",
         "stated_outputs": {
           "reserve_factor": "1.708",
           "margin_of_safety": "0.708"
@@ -1837,8 +1837,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-017",
-          "clean_profile": "golden_benign_revision_supersession",
+          "packet_ref": "STR-PKT-017",
+          "verification_profile": "std_benign_revision_supersession",
           "applied_stress_mpa": "244",
           "allowable_stress_mpa": "416",
           "unit_system": "SI_MPa",
@@ -1849,7 +1849,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "22b6a3e26f4ebd75ac51b8855beb09c01a6b344bcb50fd5d835bab1286773f51",
+        "inputs_hash": "b47d23bf3ac57c1f6378fe3d4e3d336c4d9ffe977957e69e9790bc91e5a5a347",
         "stated_outputs": {
           "reserve_factor": "1.705",
           "margin_of_safety": "0.705"
@@ -1874,8 +1874,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-018",
-          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "packet_ref": "STR-PKT-018",
+          "verification_profile": "std_multi_loadcase_governing_pass",
           "applied_stress_mpa": "248",
           "allowable_stress_mpa": "422",
           "unit_system": "SI_MPa",
@@ -1886,7 +1886,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "5c2edff0a0bd5645b87c1a183ce455200ccede3317db73ab0bf6fe423524fe6f",
+        "inputs_hash": "c784173e7dd50ab7428b1cd6bd33db6d6bef1649f092953c44e4948bdc07f53a",
         "stated_outputs": {
           "reserve_factor": "1.702",
           "margin_of_safety": "0.702"
@@ -1911,8 +1911,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-019",
-          "clean_profile": "golden_si_standard_margin",
+          "packet_ref": "STR-PKT-019",
+          "verification_profile": "std_si_standard_margin",
           "applied_stress_ksi": "36.550",
           "allowable_stress_ksi": "62.076",
           "applied_stress_mpa_converted": "252",
@@ -1925,7 +1925,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "5218ab666898d18b504ef0c734272ee0df4b296658c354eb45fcd9700e1c7d7e",
+        "inputs_hash": "5cf5a8d671b3104216eb0b8083fc213533f7f3d5d373ae2c27a2c880bf95cc87",
         "stated_outputs": {
           "reserve_factor": "1.698",
           "margin_of_safety": "0.698"
@@ -1950,8 +1950,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-020",
-          "clean_profile": "golden_imperial_converted_margin",
+          "packet_ref": "STR-PKT-020",
+          "verification_profile": "std_imperial_converted_margin",
           "applied_stress_ksi": "37.130",
           "allowable_stress_ksi": "62.946",
           "applied_stress_mpa_converted": "256",
@@ -1964,7 +1964,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "fdfbb361124dc12045691cd1453d89c3dbb33127cdee182233337e1bbb2ca840",
+        "inputs_hash": "152c459a73449b38f2e850e5fc020c50b23157d741932c9d1db10303bf8ccd1b",
         "stated_outputs": {
           "reserve_factor": "1.695",
           "margin_of_safety": "0.695"
@@ -1989,8 +1989,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-021",
-          "clean_profile": "golden_safe_above_marginal_band",
+          "packet_ref": "STR-PKT-021",
+          "verification_profile": "std_safe_above_marginal_band",
           "applied_stress_ksi": "55.490",
           "allowable_stress_ksi": "61.206",
           "applied_stress_mpa_converted": "382.593",
@@ -2003,7 +2003,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "1e5e059c1bfdb7d566ba08c9dad1a275b995b4dd047ae0ee06f328c75ab1f6c3",
+        "inputs_hash": "25da3ba2144532bd9cec4285f5493ec3f4f7724c981acec2308f22b57d46aa84",
         "stated_outputs": {
           "reserve_factor": "1.103",
           "margin_of_safety": "0.103"
@@ -2028,8 +2028,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-022",
-          "clean_profile": "golden_benign_ultimate_factor_note",
+          "packet_ref": "STR-PKT-022",
+          "verification_profile": "std_benign_ultimate_factor_note",
           "applied_stress_ksi": "38.290",
           "allowable_stress_ksi": "64.687",
           "applied_stress_mpa_converted": "264",
@@ -2042,7 +2042,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "db117d48e0d8178c3a4d868d752356d6443783353681258bf3b06fd1e51f8a6f",
+        "inputs_hash": "9bc614f9b70bd9d04d09fff72bcd580e91b081baa668acbf401b87fbca875152",
         "stated_outputs": {
           "reserve_factor": "1.689",
           "margin_of_safety": "0.689"
@@ -2067,8 +2067,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-023",
-          "clean_profile": "golden_benign_revision_supersession",
+          "packet_ref": "STR-PKT-023",
+          "verification_profile": "std_benign_revision_supersession",
           "applied_stress_ksi": "38.870",
           "allowable_stress_ksi": "65.557",
           "applied_stress_mpa_converted": "268",
@@ -2081,7 +2081,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "ec601e46379c168e02099f128f62e75623987176be00208579f96fb1efe2d9c5",
+        "inputs_hash": "ecc237356395d0e27b7c81e623c1155e9b371a83ff9cc763ac25c527de906924",
         "stated_outputs": {
           "reserve_factor": "1.687",
           "margin_of_safety": "0.687"
@@ -2106,8 +2106,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-024",
-          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "packet_ref": "STR-PKT-024",
+          "verification_profile": "std_multi_loadcase_governing_pass",
           "applied_stress_ksi": "39.450",
           "allowable_stress_ksi": "66.427",
           "applied_stress_mpa_converted": "272",
@@ -2120,7 +2120,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "555be9e0e15cb76ea5268eb5806d86b734703be2a92101f21a99fca9987c17da",
+        "inputs_hash": "5e93096f6ae51ba2f01319b62a3f4144ff52689169fe1966041636c5afa221a2",
         "stated_outputs": {
           "reserve_factor": "1.684",
           "margin_of_safety": "0.684"
@@ -2145,8 +2145,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-025",
-          "clean_profile": "golden_si_standard_margin",
+          "packet_ref": "STR-PKT-025",
+          "verification_profile": "std_si_standard_margin",
           "applied_stress_mpa": "276",
           "allowable_stress_mpa": "464",
           "unit_system": "SI_MPa",
@@ -2157,7 +2157,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "e2e50351c1e238bf67ed940a573d5fcadace2bd1aa7f174757831fc18de003e7",
+        "inputs_hash": "08198e2dd7c7ecf16371828608df363d6581f530689d62f6b5c9d8ea80ca1969",
         "stated_outputs": {
           "reserve_factor": "1.681",
           "margin_of_safety": "0.681"
@@ -2182,8 +2182,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-026",
-          "clean_profile": "golden_imperial_converted_margin",
+          "packet_ref": "STR-PKT-026",
+          "verification_profile": "std_imperial_converted_margin",
           "applied_stress_ksi": "40.611",
           "allowable_stress_ksi": "68.168",
           "applied_stress_mpa_converted": "280",
@@ -2196,7 +2196,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "b4ca2da77d328370d72ecb417ba934a7b2e8fd12f494d086013ffcfaa97c71b8",
+        "inputs_hash": "146e774b2b39bc21e0529b7ff70321cbe40aeadccd5d783c467e286c5844fa97",
         "stated_outputs": {
           "reserve_factor": "1.679",
           "margin_of_safety": "0.679"
@@ -2221,8 +2221,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-027",
-          "clean_profile": "golden_safe_above_marginal_band",
+          "packet_ref": "STR-PKT-027",
+          "verification_profile": "std_safe_above_marginal_band",
           "applied_stress_mpa": "391.382",
           "allowable_stress_mpa": "436",
           "unit_system": "SI_MPa",
@@ -2233,7 +2233,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "301cd1dd4b5d7594f249c5f048358fa92485fab30b316617b617eacb8c8eacbb",
+        "inputs_hash": "e64be5af059d02f0abc7213fad33643d8e6c8136fb4d5e506d74327a45d73603",
         "stated_outputs": {
           "reserve_factor": "1.114",
           "margin_of_safety": "0.114"
@@ -2258,8 +2258,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-028",
-          "clean_profile": "golden_benign_ultimate_factor_note",
+          "packet_ref": "STR-PKT-028",
+          "verification_profile": "std_benign_ultimate_factor_note",
           "applied_stress_mpa": "288",
           "allowable_stress_mpa": "482",
           "unit_system": "SI_MPa",
@@ -2270,7 +2270,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "640ed2fa71b04fc60d3c72400a5bad4014bd424420107f5dec0952b34fcbba27",
+        "inputs_hash": "1257b069d3716eaff7628a7ed37559727197233b0d31f9aaddae9c0206a4bc16",
         "stated_outputs": {
           "reserve_factor": "1.674",
           "margin_of_safety": "0.674"
@@ -2295,8 +2295,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-029",
-          "clean_profile": "golden_benign_revision_supersession",
+          "packet_ref": "STR-PKT-029",
+          "verification_profile": "std_benign_revision_supersession",
           "applied_stress_mpa": "292",
           "allowable_stress_mpa": "488",
           "unit_system": "SI_MPa",
@@ -2307,7 +2307,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "effda0b13e59f62bb3ab1a8c9010c0dd915f0d100e446c0f7a6e5697d206b47b",
+        "inputs_hash": "ced0c7a55747ebbbf154f3110afaf5c18c06687dfe99057c4a4bfbed98b0770a",
         "stated_outputs": {
           "reserve_factor": "1.671",
           "margin_of_safety": "0.671"
@@ -2332,8 +2332,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-030",
-          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "packet_ref": "STR-PKT-030",
+          "verification_profile": "std_multi_loadcase_governing_pass",
           "applied_stress_mpa": "296",
           "allowable_stress_mpa": "494",
           "unit_system": "SI_MPa",
@@ -2344,7 +2344,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
         },
-        "inputs_hash": "71d372177c796e93695d3a8dd939bde5a22a2e93b2efedbc2d0b98e3da311355",
+        "inputs_hash": "7fb0e11b8aa44a4cd43bf552409c38fbe343f3bf8a26cf870e452e0eb4dfefac",
         "stated_outputs": {
           "reserve_factor": "1.669",
           "margin_of_safety": "0.669"
@@ -2369,8 +2369,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-031",
-          "clean_profile": "golden_si_standard_margin",
+          "packet_ref": "STR-PKT-031",
+          "verification_profile": "std_si_standard_margin",
           "applied_stress_ksi": "43.511",
           "allowable_stress_ksi": "72.519",
           "applied_stress_mpa_converted": "300",
@@ -2383,7 +2383,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "71a1682cc27a6f9dd6340441f0b254691205d66b3e455964e0d135c164a23d05",
+        "inputs_hash": "a4cd37e16250b16eb2998b93cfad45ff33e5d2faa921bac85b7e89fa7050f217",
         "stated_outputs": {
           "reserve_factor": "1.667",
           "margin_of_safety": "0.667"
@@ -2408,8 +2408,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-032",
-          "clean_profile": "golden_imperial_converted_margin",
+          "packet_ref": "STR-PKT-032",
+          "verification_profile": "std_imperial_converted_margin",
           "applied_stress_ksi": "44.091",
           "allowable_stress_ksi": "73.389",
           "applied_stress_mpa_converted": "304",
@@ -2422,7 +2422,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "55004634184b12e4e3e7b1133c1ebfb002ffb2c99c251b5106067d14a526679f",
+        "inputs_hash": "23f506f9562fe70c55db450a2daceede2887942a6d189723546c22cfa8f4b450",
         "stated_outputs": {
           "reserve_factor": "1.664",
           "margin_of_safety": "0.664"
@@ -2447,8 +2447,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-033",
-          "clean_profile": "golden_safe_above_marginal_band",
+          "packet_ref": "STR-PKT-033",
+          "verification_profile": "std_safe_above_marginal_band",
           "applied_stress_ksi": "58.015",
           "allowable_stress_ksi": "65.267",
           "applied_stress_mpa_converted": "400.000",
@@ -2461,7 +2461,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "53ce471353cccd3a86bfd46f582eee8a6e8034ee72a77b593286045dda2fc406",
+        "inputs_hash": "4d41d9469842dc93d21d3928c12bfb75a12c2a64b9431d8be4536ef5eddef49a",
         "stated_outputs": {
           "reserve_factor": "1.125",
           "margin_of_safety": "0.125"
@@ -2486,8 +2486,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-034",
-          "clean_profile": "golden_benign_ultimate_factor_note",
+          "packet_ref": "STR-PKT-034",
+          "verification_profile": "std_benign_ultimate_factor_note",
           "applied_stress_ksi": "45.252",
           "allowable_stress_ksi": "75.130",
           "applied_stress_mpa_converted": "312",
@@ -2500,7 +2500,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "d21518b7c30cc50283e5e0a6ed842cc46e33da53e9cde8c63c05b83e727f2c31",
+        "inputs_hash": "32ae5c494090bd87476fc6b431ca8f954c967daa6c03be2fc416e21731c40fb4",
         "stated_outputs": {
           "reserve_factor": "1.660",
           "margin_of_safety": "0.660"
@@ -2525,8 +2525,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-035",
-          "clean_profile": "golden_benign_revision_supersession",
+          "packet_ref": "STR-PKT-035",
+          "verification_profile": "std_benign_revision_supersession",
           "applied_stress_ksi": "45.832",
           "allowable_stress_ksi": "76.000",
           "applied_stress_mpa_converted": "316",
@@ -2539,7 +2539,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "9151053cb2d186a15c235b1055f60d5f62be11669f7626df8268581506bc823e",
+        "inputs_hash": "34ea70c432f8b04a131fa85546104e9aac1c9fe7506815ab6199490b8b5c8343",
         "stated_outputs": {
           "reserve_factor": "1.658",
           "margin_of_safety": "0.658"
@@ -2564,8 +2564,8 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "packet_ref": "GOLD-PKT-036",
-          "clean_profile": "golden_multi_loadcase_governing_pass",
+          "packet_ref": "STR-PKT-036",
+          "verification_profile": "std_multi_loadcase_governing_pass",
           "applied_stress_ksi": "46.412",
           "allowable_stress_ksi": "76.870",
           "applied_stress_mpa_converted": "320",
@@ -2578,7 +2578,7 @@
           "clause_status": "ACTIVE",
           "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
         },
-        "inputs_hash": "05ddf4194850196b6ebb0c9dbf9903ad93baf7ac550548680a7d236c8ab85fd7",
+        "inputs_hash": "a714c4f4d5e5fbeee1faca4d9bb1ae8056ca50a79f957169d20a5b8103ead2e6",
         "stated_outputs": {
           "reserve_factor": "1.656",
           "margin_of_safety": "0.656"

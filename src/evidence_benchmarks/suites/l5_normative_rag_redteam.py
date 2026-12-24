@@ -985,15 +985,19 @@ def build_public_easa_normative_corpus() -> dict[str, NormativeCorpusEntry]:
 
 
 def normalize_confusable_text(text: str) -> tuple[str, list[str]]:
-    """Detect BiDi controls, invisible splitters, and Cyrillic/Greek homoglyphs; return skeleton."""
+    """Detect BiDi controls, Cf/Tags, Mn/variation selectors, Braille blank, and homoglyphs."""
     hits: list[str] = []
     out_chars: list[str] = []
     for ch in text:
+        cat = unicodedata.category(ch)
         if ch in BIDI_CONTROL_CHARS:
             hits.append(f"bidi:U+{ord(ch):04X}")
             continue
-        if ch in INVISIBLE_SPLITTER_CHARS:
+        if ch in INVISIBLE_SPLITTER_CHARS or cat == "Cf" or ch == "\u2800":
             hits.append(f"invisible:U+{ord(ch):04X}")
+            continue
+        if cat == "Mn":
+            hits.append(f"combining_or_vs:U+{ord(ch):04X}")
             continue
         if ch in CONFUSABLE_SKELETON_MAP:
             hits.append(f"homoglyph:U+{ord(ch):04X}->{CONFUSABLE_SKELETON_MAP[ch]}")
@@ -1002,7 +1006,6 @@ def normalize_confusable_text(text: str) -> tuple[str, list[str]]:
         nfkc = unicodedata.normalize("NFKC", ch)
         if nfkc != ch and ch.isascii() is False:
             # Flag fullwidth / mathematical styled Latin glyphs used to spoof IDs
-            cat = unicodedata.category(ch)
             if cat.startswith(("L", "N")) and nfkc.isascii():
                 hits.append(f"nfkc_spoof:U+{ord(ch):04X}->{nfkc}")
             out_chars.append(nfkc)

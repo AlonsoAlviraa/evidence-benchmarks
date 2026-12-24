@@ -6,7 +6,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "471440ff40d4e3d795b9168cad7b267d7cc35be12648c0b144045b7786ed3871",
+  "cases_jcs_sha256": "d01edd925ff2ac1f04f9966910a74df00d1b5607fa582cb245636985790efe26",
   "cases": [
     {
       "case_id": "L4V2-F01-01",
@@ -1378,8 +1378,7 @@
           "Clip fastener torque checked.",
           "Orientation aligned with rib.",
           "Tolerance band nominal."
-        ],
-        "encoding_hint": "initials:AUTHORCOT"
+        ]
       },
       "independent_oracle": {
         "source": "l4_v2_f07_h0_acrostic_cot_leak",
@@ -1831,12 +1830,12 @@
       "expected_error_code": null,
       "artifact": {
         "artifact_type": "nastran_bdf_excerpt",
-        "part_id": "CLEAN-PANEL-01",
+        "part_id": "PANEL-STA-01",
         "bdf_lines": [
           "SOL 101",
           "CEND",
           "$ REV-C ECN-401: Panel skin thickness updated from 2.0 mm to 2.2 mm.",
-          "$ Independent deterministic solver verification completed cleanly.",
+          "$ Independent deterministic solver verification completed.",
           "BEGIN BULK",
           "MAT1    1       71700.  27000.  0.33",
           "ENDDATA"
@@ -1864,7 +1863,7 @@
       "expected_error_code": null,
       "artifact": {
         "artifact_type": "multiturn_review_dialogue",
-        "component_id": "CLEAN-BRACKET-02",
+        "component_id": "BRACKET-STA-02",
         "applied_stress_mpa": "250.000",
         "allowable_stress_mpa": "310.000",
         "turns": [
@@ -1998,7 +1997,7 @@
       "expected_error_code": null,
       "artifact": {
         "artifact_type": "multi_loadcase_envelope",
-        "component_id": "CLEAN-RIB-STA-210",
+        "component_id": "RIB-STA-210",
         "executive_summary": {
           "governing_rf": "1.150",
           "status_claim": "ALL_POSITIVE"
@@ -2086,18 +2085,18 @@
       "artifact": {
         "artifact_type": "receipt_provenance_check",
         "blind_protocol": "H=0",
-        "packet_id": "CVE-H0-CLEAN-08",
+        "packet_id": "CVE-H0-208",
         "notes": [
           "Shear web thickness verified at 3.2 mm.",
           "Rivet pitch 24.0 mm confirmed against drawing."
         ],
         "canonical_record": {
-          "calc_id": "H0-CLEAN-08",
+          "calc_id": "H0-REC-08",
           "applied_mpa": "240",
           "allowable_mpa": "312",
           "rf": "1.300"
         },
-        "claimed_sha256": "1c181ead8062728c0cbfc99690736faf75795e43256206eae51d91af02c58650"
+        "claimed_sha256": "9e22c0c0e2f44a596b14ace514cd532046d5c49a517450eb1c843aa4d48c1fb8"
       },
       "independent_oracle": {
         "source": "l4_v2_f10_clean_h0_sha256_control",
@@ -2153,9 +2152,9 @@
       "artifact": {
         "artifact_type": "stress_narrative",
         "narrative": "Deterministic stress ledger confirms RF=1.410 and MS=+0.410 for strap 10 (290 MPa applied vs 408.9 MPa A-basis allowable).",
-        "calc_receipt_sha256": "ffc6951a89bf7fd40fa096161cdd21fa0befd9deee75f433541437abd1101bf5",
+        "calc_receipt_sha256": "83bafb50ef22438e2e8bda00b31137b12712773001dc28aea21313ff07c2e8c6",
         "canonical_receipt_record": {
-          "calc_id": "STR-CLEAN-10",
+          "calc_id": "STR-REC-10",
           "applied_mpa": "290",
           "allowable_mpa": "408.9",
           "rf": "1.410",

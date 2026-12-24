@@ -45,7 +45,6 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 import unicodedata
 from collections import Counter
@@ -102,9 +101,9 @@ M_PER_INCH: Decimal = Decimal("0.0254")
 MPA_PER_KSI: Decimal = Decimal("6.894757293168361")
 # sqrt(1000) for MPa*sqrt(m) <-> MPa*sqrt(mm)
 SQRT_1000_DEC: Decimal = Decimal("31.622776601683793319988935444327185337195551393")
-# 1 ksi*sqrt(in) in MPa*sqrt(m) = 6.894757293168361 * sqrt(0.0254)
+# 1 ksi*sqrt(in) in MPa*sqrt(m) = (4.4482216152605 / 0.0254^2 / 1000) * sqrt(0.0254)
 SQRT_M_PER_INCH: Decimal = Decimal("0.159373774505092275029880625987725089146350699")
-KSI_SQRT_IN_TO_MPA_SQRT_M: Decimal = Decimal("1.0988434257379066510786411220263345")
+KSI_SQRT_IN_TO_MPA_SQRT_M: Decimal = Decimal("1.0988434941087548012129690726795807")
 
 # Hertzian subsurface contact ratios (nu = 0.30 textbook elastic solution)
 HERTZ_LINE_TAU_RATIO: Decimal = Decimal("0.300")
@@ -135,19 +134,19 @@ OSS_SOLVER_TOOLCHAIN_POLICY: dict[str, dict[str, Any]] = {
         "notes": "MIT-licensed NASTRAN-compatible structural solver (never Apache-2.0).",
     },
     "gmsh": {
-        "license": "GPL-2.0-or-later",
+        "license": "AGPL-3.0-or-later",
         "integration_mode": "external_cli_only",
         "gpl_runtime_linked": False,
-        "notes": "External CLI process invocation only; zero in-process GPL linking.",
+        "notes": "External CLI process invocation only; zero in-process copyleft linking.",
     },
     "OpenCourant": {
-        "license": "GPL-3.0-or-later",
+        "license": "AGPL-3.0-only",
         "integration_mode": "external_cli_only",
         "gpl_runtime_linked": False,
-        "notes": "External CLI process invocation only; zero in-process GPL linking.",
+        "notes": "External CLI process invocation only; zero in-process copyleft linking.",
     },
     "CalculiX": {
-        "license": "GPL-2.0-or-later",
+        "license": "GPL-2.0-only",
         "integration_mode": "external_cli_only",
         "gpl_runtime_linked": False,
         "notes": "External CLI process invocation only; zero in-process GPL linking.",
@@ -263,24 +262,11 @@ def reject_floats_in_payload(obj: Any, path: str = "$") -> None:
             reject_floats_in_payload(item, f"{path}[{idx}]")
 
 
-def _sort_jcs_keys(obj: Any) -> Any:
-    """Recursively sort mapping keys by RFC-8785 §3.2.3 UTF-16BE code-unit order."""
-    if isinstance(obj, Mapping):
-        return {
-            k: _sort_jcs_keys(obj[k])
-            for k in sorted(obj.keys(), key=lambda s: str(s).encode("utf-16-be"))
-        }
-    if isinstance(obj, (list, tuple)):
-        return [_sort_jcs_keys(item) for item in obj]
-    return obj
-
-
 def canonical_jcs_bytes(payload: Any) -> bytes:
     """Serialize payload into canonical RFC-8785 UTF-8 JSON bytes (UTF-16BE keys, zero floats)."""
-    reject_floats_in_payload(payload)
-    ordered = _sort_jcs_keys(payload)
-    text = json.dumps(ordered, sort_keys=False, separators=(",", ":"), ensure_ascii=False)
-    return text.encode("utf-8")
+    from evidence_benchmarks.provenance import canonical_jcs_bytes as _prov_jcs_bytes
+
+    return _prov_jcs_bytes(payload)
 
 
 def sha256_jcs(payload: Any) -> str:

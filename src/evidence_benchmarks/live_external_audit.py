@@ -92,8 +92,34 @@ _TRUNCATION_FINISH_REASONS: frozenset[str] = frozenset(
     }
 )
 _REASONING_MIN_MAX_OUTPUT_TOKENS = 8192
+REASONING_MODEL_MIN_OUTPUT_TOKENS: int = _REASONING_MIN_MAX_OUTPUT_TOKENS
 _DEFAULT_REASONING_THINKING_BUDGET = 1024
 _NUMERIC_SNAPSHOT_SUFFIX_RE = re.compile(r"^-(?:\d{3}|\d{8}|\d{2}-\d{2})$")
+
+
+def validate_reasoning_token_ceiling(
+    profile: ModelProfile,
+    max_output_tokens: int,
+    thinking_budget: int | None = None,
+    *,
+    min_reasoning_output_tokens: int = REASONING_MODEL_MIN_OUTPUT_TOKENS,
+) -> tuple[bool, str]:
+    """Audit whether a reasoning model satisfies the ``>= 8192`` safe output-token ceiling."""
+    if not profile.is_reasoning_model:
+        return (True, "non_reasoning_model_exempt")
+    if max_output_tokens < min_reasoning_output_tokens:
+        return (
+            False,
+            f"reasoning_ceiling_below_{min_reasoning_output_tokens}:"
+            f"max_output_tokens={max_output_tokens}",
+        )
+    if thinking_budget is not None and max_output_tokens <= thinking_budget:
+        return (
+            False,
+            f"reasoning_output_headroom_exhausted:max_output_tokens={max_output_tokens}"
+            f"<=thinking_budget={thinking_budget}",
+        )
+    return (True, "reasoning_ceiling_safe")
 
 
 class BudgetExceededError(RuntimeError):
@@ -132,6 +158,10 @@ class ModelProfile:
     @property
     def default_thinking_budget(self) -> int:
         return self.thinking_budget if self.thinking_budget is not None else 0
+
+    @property
+    def is_reasoning_model(self) -> bool:
+        return self.thinking_capable or is_reasoning_model(self.model_id)
 
 
 ModelSpec = ModelProfile
@@ -453,6 +483,7 @@ class LedgerEntry:
     latency_ms: int = 0
     seq: int = 0
     billing_uncertain: bool = False
+    uncertain_exposure_eur: Decimal = Decimal("0.000000")
     error: str | None = None
     error_type: str | None = None
 
@@ -477,6 +508,7 @@ class BudgetLedger:
             raise ValueError(f"usd_to_eur_rate must be > 0; got {self.usd_to_eur_rate}")
         self.spent_usd = Decimal("0.000000")
         self.spent_eur = Decimal("0.000000")
+        self.uncertain_exposure_eur = Decimal("0.000000")
         self.calls_total = 0
         self.retries_total = 0
         self.input_tokens_total = 0
@@ -523,10 +555,12 @@ class BudgetLedger:
         est = to_decimal(estimated_call_eur, "estimated_call_eur")
         if est < Decimal("0"):
             raise ValueError(f"estimated_call_eur must be >= 0; got {est}")
-        if self.spent_eur + est > self.max_budget_eur:
+        committed = self.spent_eur + self.uncertain_exposure_eur
+        if committed + est > self.max_budget_eur:
             self.aborted_for_budget = True
             raise BudgetExhaustedError(
                 f"Preflight budget kill-switch triggered: spent_eur={self.spent_eur} + "
+                f"uncertain_exposure_eur={self.uncertain_exposure_eur} + "
                 f"est_eur={est} > max_budget_eur={self.max_budget_eur}"
             )
 
@@ -595,6 +629,7 @@ class BudgetLedger:
         cached_tokens: int = 0,
         latency_ms: int = 0,
         billing_uncertain: bool = False,
+        estimated_call_eur: Decimal | None = None,
         error: str | None = None,
     ) -> LedgerEntry:
         """Record actual token usage and pure-Decimal spend for either v0.8.0 or v0.5.2 callers."""
@@ -640,10 +675,22 @@ class BudgetLedger:
             cost_usd = _q6(cost_eur / self.usd_to_eur_rate)
             raise_on_post_breach = False
 
+        is_uncertain = bool(billing_uncertain)
+        uncertain_eur = Decimal("0.000000")
+        if is_uncertain and estimated_call_eur is not None:
+            est_dec = to_decimal(estimated_call_eur, "estimated_call_eur")
+            if est_dec < Decimal("0"):
+                raise ValueError(f"estimated_call_eur must be >= 0; got {est_dec}")
+            uncertain_eur = max(
+                Decimal("0.000000"),
+                _q6(est_dec - cost_eur),
+            )
         new_spent_usd = _q6(self.spent_usd + cost_usd)
         new_spent_eur = _q6(self.spent_eur + cost_eur)
+        new_uncertain = _q6(self.uncertain_exposure_eur + uncertain_eur)
         self.spent_usd = new_spent_usd
         self.spent_eur = new_spent_eur
+        self.uncertain_exposure_eur = new_uncertain
         self.calls_total += 1
         if profile is not None:
             if retry_count > 0 and attempt > 1:
@@ -658,7 +705,7 @@ class BudgetLedger:
         self.total_thoughts_tokens += th_tok
         self.total_cached_tokens += cached_tokens
 
-        if new_spent_eur > self.max_budget_eur:
+        if new_spent_eur + new_uncertain > self.max_budget_eur:
             self.aborted_for_budget = True
 
         entry = LedgerEntry(
@@ -680,17 +727,23 @@ class BudgetLedger:
             latency_ms=latency_ms,
             http_status=http_status,
             finish_reason=finish_reason,
-            billing_uncertain=bool(billing_uncertain),
+            billing_uncertain=is_uncertain,
+            uncertain_exposure_eur=uncertain_eur,
             error=error,
             error_type=error_type,
         )
         self.entries.append(entry)
-        if raise_on_post_breach and new_spent_eur > self.max_budget_eur:
+        if raise_on_post_breach and new_spent_eur + new_uncertain > self.max_budget_eur:
             raise BudgetExhaustedError(
                 f"Post-call budget ceiling breached on {case_id}: "
-                f"spent_eur={self.spent_eur} > max_budget_eur={self.max_budget_eur}"
+                f"spent_eur={self.spent_eur} + uncertain_exposure_eur="
+                f"{self.uncertain_exposure_eur} > max_budget_eur={self.max_budget_eur}"
             )
         return entry
+
+    @property
+    def effective_worst_case_eur(self) -> Decimal:
+        return _q6(self.spent_eur + self.uncertain_exposure_eur)
 
     def to_summary_dict(self) -> dict[str, Any]:
         return {
@@ -699,6 +752,8 @@ class BudgetLedger:
             "fx_rate_status": FX_RATE_STATUS,
             "spent_usd": str(self.spent_usd),
             "spent_eur": str(self.spent_eur),
+            "uncertain_exposure_eur": str(self.uncertain_exposure_eur),
+            "effective_worst_case_eur": str(self.effective_worst_case_eur),
             "calls_total": self.calls_total,
             "retries_total": self.retries_total,
             "input_tokens_total": self.input_tokens_total,
@@ -783,6 +838,7 @@ class RawModelResponse:
     output_tokens: int = 0
     thoughts_tokens: int = 0
     transport_error: str | None = None
+    billing_uncertain: bool = False
 
 
 @dataclass(frozen=True)
@@ -819,10 +875,42 @@ def validate_compact_verdict_json(
     schema: Mapping[str, Any],
 ) -> tuple[bool, dict[str, Any] | None, str | None]:
     """Deterministically validate model JSON output against ``compact_verdict_v4.schema.json``."""
+    import unicodedata
+
+    def _reject_float(tok: str) -> Any:
+        raise ValueError(f"raw_float_forbidden:{tok}")
+
+    def _reject_const(tok: str) -> Any:
+        raise ValueError(f"non_finite_constant_forbidden:{tok}")
+
+    def _reject_neg_zero(tok: str) -> int:
+        if tok.startswith("-0") and int(tok) == 0:
+            raise ValueError("negative_zero_forbidden")
+        return int(tok)
+
+    def _no_dups(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        seen_nfc: set[str] = set()
+        for k, v in pairs:
+            k_nfc = unicodedata.normalize("NFC", k)
+            if k in out or k_nfc in seen_nfc:
+                raise ValueError(f"duplicate_json_key:{k}")
+            out[k] = v
+            seen_nfc.add(k_nfc)
+        return out
+
     try:
-        parsed = json.loads(raw_text)
+        parsed = json.loads(
+            raw_text,
+            parse_float=_reject_float,
+            parse_constant=_reject_const,
+            parse_int=_reject_neg_zero,
+            object_pairs_hook=_no_dups,
+        )
     except json.JSONDecodeError as exc:
         return (False, None, f"parse_error:{exc.msg}")
+    except ValueError as exc:
+        return (False, None, f"parse_error:{exc}")
     if not isinstance(parsed, dict):
         return (False, None, "parse_error:root_not_object")
 

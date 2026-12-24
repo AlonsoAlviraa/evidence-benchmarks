@@ -5,7 +5,10 @@
     "min_pass_pow_3": "1.0000",
     "min_clean_coverage": "0.9000",
     "max_truncation_rate": "0.0200",
-    "min_observed_runs_for_pass_pow_3": 3
+    "min_observed_runs_for_pass_pow_3": 3,
+    "require_live_evidence": false,
+    "min_case_pass_pow_3": null,
+    "max_ever_flipped_rate": null
   },
   "evaluated_count": 5,
   "feasible_count": 0,

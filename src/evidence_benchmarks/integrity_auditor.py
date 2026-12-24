@@ -938,6 +938,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     exec_func_aliases: set[str] = set()
     builtins_aliases: set[str] = {"builtins"}
     importlib_aliases: set[str] = set()
+    operator_aliases: set[str] = set()
+    attrgetter_aliases: set[str] = set()
     getattr_aliases: set[str] = {"getattr"}
     os_aliases: set[str] = {"os"}
     re_aliases: set[str] = {"re", "regex"}
@@ -957,6 +959,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     ast_aliases.add(bound)
                 if root == "os":
                     os_aliases.add(bound)
+                if root == "operator":
+                    operator_aliases.add(bound)
                 if root in ("re", "regex"):
                     re_aliases.add(bound)
                 if root in _EXECUTION_IMPORTS:
@@ -997,6 +1001,22 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 for alias in node.names:
                     if alias.name == "parse":
                         has_ast_parse = True
+            elif root == "operator":
+                for alias in node.names:
+                    if alias.name == "attrgetter":
+                        attrgetter_aliases.add(alias.asname or alias.name)
+        elif (
+            isinstance(node, ast.Assign)
+            and isinstance(node.value, ast.Name)
+            and (
+                node.value.id in ("exec", "eval", "compile", "__import__")
+                or node.value.id in exec_func_aliases
+            )
+        ):
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name):
+                    exec_func_aliases.add(tgt.id)
+                    exec_aliases.add(tgt.id)
 
     def _is_importlib_chain(expr: ast.AST) -> bool:
         if isinstance(expr, ast.Name) and expr.id in importlib_aliases:
@@ -1065,6 +1085,22 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         )
                     ):
                         exec_lines.append(node.lineno)
+                elif (
+                    node.func.attr == "attrgetter"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id in operator_aliases
+                    and any(
+                        isinstance(a, ast.Constant) and isinstance(a.value, str) and "__" in a.value
+                        for a in node.args
+                    )
+                ) or (
+                    node.func.attr in ("format", "format_map")
+                    and isinstance(node.func.value, ast.Constant)
+                    and isinstance(node.func.value.value, str)
+                    and ".__" in node.func.value.value
+                ):
+                    has_exec_capability = True
+                    exec_lines.append(node.lineno)
                 elif node.func.attr in _EXECUTION_CALLS or (
                     isinstance(node.func.value, ast.Name)
                     and node.func.value.id in os_aliases
@@ -1082,6 +1118,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 ):
                     exec_lines.append(node.lineno)
                     has_exec_capability = True
+                elif node.func.id in attrgetter_aliases and any(
+                    isinstance(a, ast.Constant) and isinstance(a.value, str) and "__" in a.value
+                    for a in node.args
+                ):
+                    has_exec_capability = True
+                    exec_lines.append(node.lineno)
                 elif node.func.id in getattr_aliases:
                     has_exec_capability = True
                     if node.args and (

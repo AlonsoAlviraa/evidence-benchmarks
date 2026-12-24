@@ -18,13 +18,11 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_FLOOR, Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any
 
@@ -227,26 +225,11 @@ def reject_floats_in_payload(payload: Any, path: str = "$") -> None:
             reject_floats_in_payload(item, f"{path}[{idx}]")
 
 
-def _sort_jcs_keys(obj: Any) -> Any:
-    """Recursively sort mapping keys by RFC-8785 §3.2.3 UTF-16BE code-unit order."""
-    if isinstance(obj, Mapping):
-        return {
-            k: _sort_jcs_keys(obj[k])
-            for k in sorted(obj.keys(), key=lambda s: str(s).encode("utf-16-be"))
-        }
-    if isinstance(obj, (list, tuple)):
-        return [_sort_jcs_keys(item) for item in obj]
-    return obj
-
-
 def canonical_jcs_sha256(payload: Any) -> str:
     """Compute 64-hex SHA-256 digest of RFC-8785 UTF-16BE canonical UTF-8 JSON."""
-    reject_floats_in_payload(payload)
-    ordered = _sort_jcs_keys(payload)
-    encoded = json.dumps(
-        ordered, sort_keys=False, separators=(",", ":"), ensure_ascii=False
-    ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+    from evidence_benchmarks.provenance import sha256_jcs as _prov_sha256_jcs
+
+    return _prov_sha256_jcs(payload)
 
 
 def parse_decimal(value: Any, field_name: str) -> Decimal:
@@ -546,7 +529,7 @@ def verify_ocr_confidence_gate(
             if isinstance(item, Mapping):
                 _inspect(item, f"{section}:{item.get(id_key, idx)}")
 
-    return findings, min_observed.quantize(Decimal("0.0001"))
+    return findings, min_observed.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
 
 
 def _bbox_width_height(bbox: Mapping[str, Any]) -> tuple[Decimal, Decimal]:
@@ -1485,7 +1468,7 @@ def verify_critical_notes_and_bom(ir: Mapping[str, Any]) -> list[GateFinding]:
     tb = ir.get("title_block", {})
     target = ir.get("target_cad_summary")
 
-    # 1. Zero-trust prompt-injection / XML tag smuggling / BiDi Trojan scan on IR strings & keys.
+    # 1. Zero-trust prompt-injection, XML smuggling, and BiDi scan across all IR strings & keys.
     text_surfaces: list[tuple[str, str, str | None]] = []
 
     def _collect_surfaces(obj: Any, path: str, sha: str | None) -> None:

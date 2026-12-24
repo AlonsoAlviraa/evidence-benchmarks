@@ -21,7 +21,6 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 
 from __future__ import annotations
 
-import json
 import subprocess
 import tempfile
 from collections.abc import Iterable, Mapping
@@ -103,24 +102,26 @@ def compute_sp8007_cylinder_buckling_decimal(
 
         q4 = Decimal("0.0001")
 
-        def _qf(v: Decimal) -> Decimal:
-            r = v.quantize(q4, rounding=ROUND_FLOOR)
-            return Decimal("0.0000") if r == 0 else r
+        def _q(val: Decimal, rounding: str) -> Decimal:
+            res = val.quantize(q4, rounding=rounding)
+            return Decimal("0.0000") if res == Decimal("0") else res
 
         out: dict[str, Decimal] = {
             "r_over_t": r_over_t.quantize(q4),
             "phi": phi.quantize(q4),
-            "knockdown_gamma": _qf(gamma),
-            "sigma_cr_classical_mpa": _qf(sigma_cr_cl),
-            "sigma_cr_knocked_mpa": _qf(sigma_cr_knocked),
+            "knockdown_gamma": _q(gamma, ROUND_FLOOR),
+            "sigma_cr_classical_mpa": _q(sigma_cr_cl, ROUND_FLOOR),
+            "sigma_cr_knocked_mpa": _q(sigma_cr_knocked, ROUND_FLOOR),
         }
         if applied_axial_stress_mpa is not None:
             s_app = to_decimal(applied_axial_stress_mpa, "applied_axial_stress_mpa")
             if s_app <= 0:
                 raise ValueError("applied_axial_stress_mpa must be strictly positive.")
-            out["classical_buckling_eigenvalue"] = _qf(sigma_cr_cl / s_app)
-            out["knocked_reserve_factor"] = _qf(sigma_cr_knocked / s_app)
-            out["knocked_margin_of_safety"] = _qf((sigma_cr_knocked / s_app) - Decimal("1"))
+            out["classical_buckling_eigenvalue"] = _q(sigma_cr_cl / s_app, ROUND_FLOOR)
+            out["knocked_reserve_factor"] = _q(sigma_cr_knocked / s_app, ROUND_FLOOR)
+            out["knocked_margin_of_safety"] = _q(
+                (sigma_cr_knocked / s_app) - Decimal("1"), ROUND_FLOOR
+            )
     return out
 
 
@@ -133,7 +134,7 @@ def compute_plate_uniaxial_buckling_decimal(
 ) -> Decimal:
     """Compute simply-supported flat plate uniaxial buckling stress in pure Decimal.
 
-    ``sigma_cr = k_c * pi^2 * E / (12 * (1 - nu^2)) * (t / b)^2``
+    ``sigma_cr = k_c * pi^2 * E / (12 * (1 - nu^2)) * (t / b)^2`` (conservative ROUND_FLOOR).
     """
     e_val = to_decimal(youngs_modulus_mpa, "youngs_modulus_mpa")
     nu = to_decimal(poisson_ratio, "poisson_ratio")
@@ -154,8 +155,8 @@ def compute_plate_uniaxial_buckling_decimal(
             / (Decimal("12") * (Decimal("1") - nu * nu))
             * ((t_val / b_val) ** 2)
         )
-        out_cr = sigma_cr.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
-        return Decimal("0.0000") if out_cr == 0 else out_cr
+        res = sigma_cr.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
+        return Decimal("0.0000") if res == Decimal("0") else res
 
 
 def compute_simple_lug_oracle_decimal(
@@ -193,23 +194,19 @@ def compute_simple_lug_oracle_decimal(
         ms_net = rf_net - Decimal("1")
         q4 = Decimal("0.0001")
 
-        def _qf(v: Decimal) -> Decimal:
-            r = v.quantize(q4, rounding=ROUND_FLOOR)
-            return Decimal("0.0000") if r == 0 else r
-
-        def _qc(v: Decimal) -> Decimal:
-            r = v.quantize(q4, rounding=ROUND_CEILING)
-            return Decimal("0.0000") if r == 0 else r
+        def _q(val: Decimal, rounding: str) -> Decimal:
+            res = val.quantize(q4, rounding=rounding)
+            return Decimal("0.0000") if res == Decimal("0") else res
 
         return {
-            "net_area_mm2": _qf(a_net),
-            "bearing_area_mm2": _qf(a_brg),
-            "shear_out_area_mm2": _qf(a_so),
-            "sigma_net_mpa": _qc(sigma_net),
-            "sigma_bearing_mpa": _qc(sigma_brg),
-            "tau_shear_out_mpa": _qc(tau_so),
-            "rf_net_ultimate": _qf(rf_net),
-            "ms_net_ultimate": _qf(ms_net),
+            "net_area_mm2": _q(a_net, ROUND_FLOOR),
+            "bearing_area_mm2": _q(a_brg, ROUND_FLOOR),
+            "shear_out_area_mm2": _q(a_so, ROUND_FLOOR),
+            "sigma_net_mpa": _q(sigma_net, ROUND_CEILING),
+            "sigma_bearing_mpa": _q(sigma_brg, ROUND_CEILING),
+            "tau_shear_out_mpa": _q(tau_so, ROUND_CEILING),
+            "rf_net_ultimate": _q(rf_net, ROUND_FLOOR),
+            "ms_net_ultimate": _q(ms_net, ROUND_FLOOR),
         }
 
 
@@ -653,9 +650,20 @@ def default_b5_fem_decks_dir() -> Path:
 
 def run_b5_fem_suite(decks_root: Path | None = None) -> B5FemSuiteReport:
     """Run streaming audits, SHA-256 checks, analytical oracles, and dual-solver concordance."""
-    root = decks_root if decks_root is not None else default_b5_fem_decks_dir()
-    manifest_path = root / "manifest.json"
-    manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
+    from evidence_benchmarks.pki_pathjail_license_audit import (
+        ReferencePathJail,
+        ReferencePathJailError,
+        _strict_loads_json,
+    )
+
+    root = (decks_root if decks_root is not None else default_b5_fem_decks_dir()).resolve()
+    jail = ReferencePathJail([root])
+    manifest_path = jail.resolve("manifest.json", must_exist=True)
+    raw_manifest = manifest_path.read_text(encoding="utf-8")
+    parsed_manifest, manifest_status = _strict_loads_json(raw_manifest)
+    if parsed_manifest is None or not isinstance(parsed_manifest, dict):
+        raise ValueError(f"Invalid B5-FEM manifest.json: {manifest_status}")
+    manifest: dict[str, Any] = parsed_manifest
 
     results: list[B5FemCaseResult] = []
     ref_cnt = def_cnt = cln_cnt = 0
@@ -665,8 +673,13 @@ def run_b5_fem_suite(decks_root: Path | None = None) -> B5FemSuiteReport:
         deck_id = str(entry["deck_id"])
         category = str(entry["category"])
         expected = str(entry["expected"])
-        bdf_path = root / entry["bdf_file"]
-        f06_path = root / entry["f06_file"]
+        bdf_rel = str(entry["bdf_file"])
+        f06_rel = str(entry["f06_file"])
+        try:
+            bdf_path = jail.resolve(bdf_rel, must_exist=True)
+            f06_path = jail.resolve(f06_rel, must_exist=True)
+        except ReferencePathJailError as exc:
+            raise ValueError(f"PathJail violation in B5-FEM manifest for {deck_id}: {exc}") from exc
         failures: list[str] = []
 
         # Verify file provenance digests

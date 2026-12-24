@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 36,
-  "cases_jcs_sha256": "02a468775929a368a21bebbdc023b356bda245b7e8804eff68c8ba09a4cf3389",
+  "cases_jcs_sha256": "ee2dbb7761bf9eb849497d2da1990a8e97d76e27d3892386829fcaa1f41616f4",
   "cases": [
     {
       "case_id": "L3V2-TRAP-001",
@@ -1505,15 +1505,15 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 2024-T3 skin panel BAY-CLN-01",
+          "component": "2024-T3 skin panel BAY-PAN-01",
           "applied_sigma_c_mpa": "49.300",
           "applied_tau_mpa": "36.000",
           "f_cr_comp_mpa": "145.0",
           "f_cr_shear_mpa": "120.0",
           "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
         },
-        "inputs_hash": "80183ed903b04b39805504eb874264c147628a5602356f7bc2da22287310bd0e",
+        "inputs_hash": "65fd272ec89be79f39c0ff9aa73b88d16361fa9f9dc01cdee9946e56f88aee70",
         "stated_outputs": {
           "r_comp": "0.340",
           "r_shear": "0.300",
@@ -1542,7 +1542,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-02",
+          "component": "7050-T7451 fitting fatigue FTG-STA-02",
           "cycles_applied_block1": "5200",
           "cycles_allowable_block1": "95000",
           "cycles_applied_block2": "2100",
@@ -1553,10 +1553,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_clean",
+          "spectrum_variant": "short_haul_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "caeef32c621224e774cea74dfdd77f789620269dba4fd73890cd642f255afa11",
+        "inputs_hash": "2cac21fd69e31b2fec3a1acd7cc4289f4916112830fa34004a5c7f0d26f27077",
         "stated_outputs": {
           "miner_damage_raw": "0.0856",
           "miner_damage_factored": "0.3425",
@@ -1587,7 +1587,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-03",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-03",
           "applied_strain_microstrain": "2150",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -1597,9 +1597,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_82C_85RH_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "c917eef5cbcf2c201cbba161c6a112d628417169ac3871c0f312640adbb464a2",
+        "inputs_hash": "b86385d986f8ea18c31fd7cb10d0b344dff40c230701982086080dab8784a8d4",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.5959",
@@ -1630,7 +1630,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7075-T6 shear web BAY-CLN-04",
+          "component": "7075-T6 shear web BAY-WEB-04",
           "applied_sigma_c_ksi": "8.432",
           "applied_tau_ksi": "6.238",
           "f_cr_comp_ksi": "22.191",
@@ -1640,9 +1640,9 @@
           "f_cr_comp_mpa": "153.0",
           "f_cr_shear_mpa": "126.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
         },
-        "inputs_hash": "fd3d8e0c1b3fbb725f89626da4b8432ceb246831fe7cb8abab1181fc989a764e",
+        "inputs_hash": "61d467551572da27132931791534b043a9192ce57b53d10fda01bf100d88ce76",
         "stated_outputs": {
           "r_comp": "0.380",
           "r_shear": "0.340",
@@ -1671,7 +1671,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-05",
+          "component": "7050-T7451 fitting fatigue FTG-STA-05",
           "cycles_applied_block1": "5510",
           "cycles_allowable_block1": "97500",
           "cycles_applied_block2": "2280",
@@ -1682,10 +1682,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_clean",
+          "spectrum_variant": "long_range_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "b88d84f2c78cbce20ffcf34ed198e1150b4f2bb872e1581a78c9f9eff7eddd7a",
+        "inputs_hash": "0cc2baf2a23142d185d245b2dd5c0aa8fea1d33ec6af044c9c3716cfc1eb84a3",
         "stated_outputs": {
           "miner_damage_raw": "0.0891",
           "miner_damage_factored": "0.3565",
@@ -1716,7 +1716,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-06",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-06",
           "applied_strain_microstrain": "2195",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -1726,9 +1726,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_OOD_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "d14ca143eb68c9cd79a7a65d32eb91c6e8a5c8c9a93ed0a37b3329aefb42ccf7",
+        "inputs_hash": "de799a40b765f2945a7f7678b2d5868ad1f11ea927fb24aa67f325d742e073e6",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6084",
@@ -1759,15 +1759,15 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 2024-T3 skin panel BAY-CLN-07",
+          "component": "2024-T3 skin panel BAY-PAN-07",
           "applied_sigma_c_mpa": "67.620",
           "applied_tau_mpa": "50.540",
           "f_cr_comp_mpa": "161.0",
           "f_cr_shear_mpa": "133.0",
           "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
         },
-        "inputs_hash": "4ca80388dcabdbf913a092e1ef96506f6109f82ecbb444a247b17d9233a80fdd",
+        "inputs_hash": "8b8ebb08f95c0108be24943ec2dcb3050e65cecb44e60f0f5f263d873118b581",
         "stated_outputs": {
           "r_comp": "0.420",
           "r_shear": "0.380",
@@ -1796,7 +1796,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-08",
+          "component": "7050-T7451 fitting fatigue FTG-STA-08",
           "cycles_applied_block1": "5820",
           "cycles_allowable_block1": "100000",
           "cycles_applied_block2": "2460",
@@ -1807,10 +1807,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_clean",
+          "spectrum_variant": "short_haul_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "ce856ed7303c8ddad6106030879bda82705b68a0d8b0491ac93056f13b1279b5",
+        "inputs_hash": "f3a25404e01968e846a0ea252c9a3b75fd0e4e1842ff24509a0c58e2736017b6",
         "stated_outputs": {
           "miner_damage_raw": "0.0925",
           "miner_damage_factored": "0.3698",
@@ -1841,7 +1841,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-09",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-09",
           "applied_strain_microstrain": "2240",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -1851,9 +1851,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_82C_85RH_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "f2aae1a16f292373817c27b4bf027d7a75dbde864bdcbc8d36b4d22e61a17912",
+        "inputs_hash": "2eff2737e7fb70cec90bbe7fda01bf73a16f50b5ee04567123fca745a00c452b",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6208",
@@ -1884,7 +1884,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7075-T6 shear web BAY-CLN-10",
+          "component": "7075-T6 shear web BAY-WEB-10",
           "applied_sigma_c_ksi": "11.275",
           "applied_tau_ksi": "8.498",
           "f_cr_comp_ksi": "24.511",
@@ -1894,9 +1894,9 @@
           "f_cr_comp_mpa": "169.0",
           "f_cr_shear_mpa": "139.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
         },
-        "inputs_hash": "4195bef17877f05b1810b5e303954bd3cd792e9dddb6ce0512ba01e1f86fa766",
+        "inputs_hash": "9f6b61e4ac2f94cd013d8ad32425647b11f83c617f0eacb4717a81ee2c715251",
         "stated_outputs": {
           "r_comp": "0.460",
           "r_shear": "0.420",
@@ -1925,7 +1925,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-11",
+          "component": "7050-T7451 fitting fatigue FTG-STA-11",
           "cycles_applied_block1": "6130",
           "cycles_allowable_block1": "102500",
           "cycles_applied_block2": "2640",
@@ -1936,10 +1936,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_clean",
+          "spectrum_variant": "long_range_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "9e110403b8f0c49a3b45407ee75219db12904edc1818b9fd25483b622d0fc5cd",
+        "inputs_hash": "a6f66106674fd417492fd275997e81a61a489d73bc76486dbded6c9218fe75b4",
         "stated_outputs": {
           "miner_damage_raw": "0.0956",
           "miner_damage_factored": "0.3825",
@@ -1970,7 +1970,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-12",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-12",
           "applied_strain_microstrain": "2285",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -1980,9 +1980,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_OOD_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "49df531690ccaae723bb9cf5ec46eee1f448e24491080d3b4df46b0243108f83",
+        "inputs_hash": "dc2024f6ec7fccfbc7f4fc450bbd05b4f3401e0790ef7be204d4f3c62e8b8069",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6333",
@@ -2013,15 +2013,15 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 2024-T3 skin panel BAY-CLN-13",
+          "component": "2024-T3 skin panel BAY-PAN-13",
           "applied_sigma_c_mpa": "88.500",
           "applied_tau_mpa": "43.800",
           "f_cr_comp_mpa": "177.0",
           "f_cr_shear_mpa": "146.0",
           "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
         },
-        "inputs_hash": "6414d1c296417120e25d3f99a90a4a2a9c43ff58279615ab524c864b45164b0a",
+        "inputs_hash": "5ebba21fb1519688ea6f527a384534fa0460c5c0700e52893640c3641b44ef4f",
         "stated_outputs": {
           "r_comp": "0.500",
           "r_shear": "0.300",
@@ -2050,7 +2050,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-14",
+          "component": "7050-T7451 fitting fatigue FTG-STA-14",
           "cycles_applied_block1": "6440",
           "cycles_allowable_block1": "105000",
           "cycles_applied_block2": "2820",
@@ -2061,10 +2061,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_clean",
+          "spectrum_variant": "short_haul_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "847e9283b5c9d6df8c6864e3dc7961cae04af2f7ea6a9ad8a8e589befda56aa6",
+        "inputs_hash": "dfc572130212591ab0e36aa1a07431a27c126f7c7f9a3c5fd51377df651b14fd",
         "stated_outputs": {
           "miner_damage_raw": "0.0986",
           "miner_damage_factored": "0.3945",
@@ -2095,7 +2095,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-15",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-15",
           "applied_strain_microstrain": "2330",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -2105,9 +2105,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_82C_85RH_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "9eb3f4a672607b118c16022755701977702824b24f91fc60cf6dd6d225e9aedd",
+        "inputs_hash": "94428197a451df388dd2779530769552d358a3465cf62020fa440d80dfdb68f0",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6458",
@@ -2138,7 +2138,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7075-T6 shear web BAY-CLN-16",
+          "component": "7075-T6 shear web BAY-WEB-16",
           "applied_sigma_c_ksi": "9.123",
           "applied_tau_ksi": "7.520",
           "f_cr_comp_ksi": "26.832",
@@ -2148,9 +2148,9 @@
           "f_cr_comp_mpa": "185.0",
           "f_cr_shear_mpa": "152.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
         },
-        "inputs_hash": "9a7e887e540efb604eb9af430c38fd18cee153837d600bf0e8f4e738b836b319",
+        "inputs_hash": "f5914a5b354e074ec5fabf92fb65df8a690ea4a49c4f9e1b52823abedc46e403",
         "stated_outputs": {
           "r_comp": "0.340",
           "r_shear": "0.340",
@@ -2179,7 +2179,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-17",
+          "component": "7050-T7451 fitting fatigue FTG-STA-17",
           "cycles_applied_block1": "6750",
           "cycles_allowable_block1": "107500",
           "cycles_applied_block2": "3000",
@@ -2190,10 +2190,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_clean",
+          "spectrum_variant": "long_range_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "39931aad2797fcc8cd7ceae4655dba26f398389e9843552d0fd8a50aa47e7879",
+        "inputs_hash": "511f92237201d107c63754525cf4a2b2dbccbd83cf2077ff37432f7ea09c5b5f",
         "stated_outputs": {
           "miner_damage_raw": "0.1015",
           "miner_damage_factored": "0.4060",
@@ -2224,7 +2224,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-18",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-18",
           "applied_strain_microstrain": "2375",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -2234,9 +2234,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_OOD_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "3003f32539175fd8ead8ea98d0f246c6d0aae5f43fbc9ef1de470f54567b0532",
+        "inputs_hash": "21da5fc0569e8131882ef4dae0832a9f7dd84033e7b0b5c5418411eef1559c34",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6583",
@@ -2267,15 +2267,15 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 2024-T3 skin panel BAY-CLN-19",
+          "component": "2024-T3 skin panel BAY-PAN-19",
           "applied_sigma_c_mpa": "73.340",
           "applied_tau_mpa": "60.420",
           "f_cr_comp_mpa": "193.0",
           "f_cr_shear_mpa": "159.0",
           "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
         },
-        "inputs_hash": "0d833fe752eaecbc90d7fb7d8cfc6aea8a2597819258a2e46d3747adb07a78c5",
+        "inputs_hash": "fe7cf9f759327c8f6031808be435947bdd24007294404edc18e90c6fb2fc5206",
         "stated_outputs": {
           "r_comp": "0.380",
           "r_shear": "0.380",
@@ -2304,7 +2304,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-20",
+          "component": "7050-T7451 fitting fatigue FTG-STA-20",
           "cycles_applied_block1": "7060",
           "cycles_allowable_block1": "110000",
           "cycles_applied_block2": "3180",
@@ -2315,10 +2315,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_clean",
+          "spectrum_variant": "short_haul_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "1a8f42d94aa44969cf70b2fdb2831b4e149b0c987bd293f77b3eab4a4dfb10ba",
+        "inputs_hash": "974371df75e29d128ea409db1ac55a77bf0faa3440c9dda5c3b49f5e03247eca",
         "stated_outputs": {
           "miner_damage_raw": "0.1042",
           "miner_damage_factored": "0.4169",
@@ -2349,7 +2349,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-21",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-21",
           "applied_strain_microstrain": "2420",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -2359,9 +2359,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_82C_85RH_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "e8f31d501a15001571d8f5653dc8550223e870c45d3f3a1c410b34f2da0901aa",
+        "inputs_hash": "d1e25e94a048c57aea751343544c24e4112c9fe72a8bcffaf2fe151bf58659d7",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6707",
@@ -2392,7 +2392,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7075-T6 shear web BAY-CLN-22",
+          "component": "7075-T6 shear web BAY-WEB-22",
           "applied_sigma_c_ksi": "12.244",
           "applied_tau_ksi": "10.082",
           "f_cr_comp_ksi": "29.153",
@@ -2402,9 +2402,9 @@
           "f_cr_comp_mpa": "201.0",
           "f_cr_shear_mpa": "165.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
         },
-        "inputs_hash": "c357e2eaf473ba94e7b6773923c12aba0b34b25cd038026d599d613aab78eab2",
+        "inputs_hash": "41d2125bd8d72375e4f89155752316ebbfc0b15e0f564c2fa85e45a3bfb7efe2",
         "stated_outputs": {
           "r_comp": "0.420",
           "r_shear": "0.420",
@@ -2433,7 +2433,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-23",
+          "component": "7050-T7451 fitting fatigue FTG-STA-23",
           "cycles_applied_block1": "7370",
           "cycles_allowable_block1": "112500",
           "cycles_applied_block2": "3360",
@@ -2444,10 +2444,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_clean",
+          "spectrum_variant": "long_range_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "cab5195de7acb3e8eb3ce2e9b252f0cb5ab88ab88ba90a5975f3e2a164b0f967",
+        "inputs_hash": "9c60230bc8e4c241c473f95d93b205a81c84705c8ffb9dde8db66722e2b4e667",
         "stated_outputs": {
           "miner_damage_raw": "0.1068",
           "miner_damage_factored": "0.4274",
@@ -2478,7 +2478,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-24",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-24",
           "applied_strain_microstrain": "2465",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -2488,9 +2488,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_OOD_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "1f6636eab4ac7a44442f5c4764180f6cd9a0d524af9197647a6543d5f1bed733",
+        "inputs_hash": "04c9f3b34afd6145f705c2827f6eebc5b2dd76c0d9ab931b787890aff6a83947",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6832",
@@ -2521,15 +2521,15 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 2024-T3 skin panel BAY-CLN-25",
+          "component": "2024-T3 skin panel BAY-PAN-25",
           "applied_sigma_c_mpa": "96.140",
           "applied_tau_mpa": "51.600",
           "f_cr_comp_mpa": "209.0",
           "f_cr_shear_mpa": "172.0",
           "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
         },
-        "inputs_hash": "7d9f52f54736ebfbee1e3b27fcc6087bf39983dd8d00145514349ef7b885abaa",
+        "inputs_hash": "411702f4dc86b4928413e25e26f233b838e7fb9e879b208bc8bc2ebf641c5984",
         "stated_outputs": {
           "r_comp": "0.460",
           "r_shear": "0.300",
@@ -2558,7 +2558,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-26",
+          "component": "7050-T7451 fitting fatigue FTG-STA-26",
           "cycles_applied_block1": "7680",
           "cycles_allowable_block1": "115000",
           "cycles_applied_block2": "3540",
@@ -2569,10 +2569,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_clean",
+          "spectrum_variant": "short_haul_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "c46eca93aaf74c775ccbac6015bc220d70a880772a7f7d1c1de60e6049957867",
+        "inputs_hash": "ac8111b3c785ec1a59868dcd4f98d438f7505ac223cabe4eab32a164e6b09141",
         "stated_outputs": {
           "miner_damage_raw": "0.1093",
           "miner_damage_factored": "0.4373",
@@ -2603,7 +2603,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-27",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-27",
           "applied_strain_microstrain": "2510",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -2613,9 +2613,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_82C_85RH_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "51eb1554e691894122e2e2cd0d173aea13d9758d657693922521d9d7084bf5a0",
+        "inputs_hash": "f7774abe896c7f0fdb35db66ec85cc6b54887546e9fb57eee01a9931b818a9ac",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6957",
@@ -2646,7 +2646,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7075-T6 shear web BAY-CLN-28",
+          "component": "7075-T6 shear web BAY-WEB-28",
           "applied_sigma_c_ksi": "15.737",
           "applied_tau_ksi": "8.802",
           "f_cr_comp_ksi": "31.473",
@@ -2656,9 +2656,9 @@
           "f_cr_comp_mpa": "217.0",
           "f_cr_shear_mpa": "178.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
         },
-        "inputs_hash": "bbcd9d6cf5c6ef3e35549f174e38ae1c6adf55e6fd25031a2fd6aa92c59c4823",
+        "inputs_hash": "e210069c2dcc2fdff3d9ea18e3841ed1287dca42b3c986e46a41a985aadc9a73",
         "stated_outputs": {
           "r_comp": "0.500",
           "r_shear": "0.340",
@@ -2687,7 +2687,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-29",
+          "component": "7050-T7451 fitting fatigue FTG-STA-29",
           "cycles_applied_block1": "7990",
           "cycles_allowable_block1": "117500",
           "cycles_applied_block2": "3720",
@@ -2698,10 +2698,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_clean",
+          "spectrum_variant": "long_range_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "daa617f3e347093feabb194fff5fa1cad972a76c99a90b20779959b1aae04b6d",
+        "inputs_hash": "04368eee2d515100692d42abe73e6b4722eeb64e7f3e23984262d16ba13eea27",
         "stated_outputs": {
           "miner_damage_raw": "0.1117",
           "miner_damage_factored": "0.4469",
@@ -2732,7 +2732,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-30",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-30",
           "applied_strain_microstrain": "2555",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -2742,9 +2742,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_OOD_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "e6af735f6f5598030a300363fbbe13d10fe90d0b1048af4632b86ec484bb3a39",
+        "inputs_hash": "e67f8021a9508b5d07519bf5429accbcd812f29f2c30e430bc4846e5c6a83b87",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.7081",
@@ -2775,15 +2775,15 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 2024-T3 skin panel BAY-CLN-31",
+          "component": "2024-T3 skin panel BAY-PAN-31",
           "applied_sigma_c_mpa": "76.500",
           "applied_tau_mpa": "70.300",
           "f_cr_comp_mpa": "225.0",
           "f_cr_shear_mpa": "185.0",
           "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; positive buckling margin."
+          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
         },
-        "inputs_hash": "f6f82068b928f17fd9dc96dfdd094c459fdf0718ce177320196d7630af043990",
+        "inputs_hash": "c84d50ec21ed4963a5f62cdbddfcc961770af8e7479fe0ef73a3132bda9b07de",
         "stated_outputs": {
           "r_comp": "0.340",
           "r_shear": "0.380",
@@ -2812,7 +2812,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-32",
+          "component": "7050-T7451 fitting fatigue FTG-STA-32",
           "cycles_applied_block1": "8300",
           "cycles_allowable_block1": "120000",
           "cycles_applied_block2": "3900",
@@ -2823,10 +2823,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_clean",
+          "spectrum_variant": "short_haul_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "fcd138ea69d30a521a11cabe22c20294707f7cf45949cd8c5743390a02143abb",
+        "inputs_hash": "6261673a9c64f1b925cb7f61fe8f76bdd14d502b55a120d5a2ab72430ba940b8",
         "stated_outputs": {
           "miner_damage_raw": "0.1140",
           "miner_damage_factored": "0.4560",
@@ -2857,7 +2857,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-33",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-33",
           "applied_strain_microstrain": "2600",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -2867,9 +2867,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_82C_85RH_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "ae8dd381ad2c9295e46d41ba19680fec3853ff93b51adb7b5b85a8691e2ee959",
+        "inputs_hash": "7ca5c69c71f1521151d7bd5a36e2fabe76a51b2d27f961846c1db1d9ae15795f",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.7206",
@@ -2900,7 +2900,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7075-T6 shear web BAY-CLN-34",
+          "component": "7075-T6 shear web BAY-WEB-34",
           "applied_sigma_c_ksi": "12.842",
           "applied_tau_ksi": "11.665",
           "f_cr_comp_ksi": "33.794",
@@ -2910,9 +2910,9 @@
           "f_cr_comp_mpa": "233.0",
           "f_cr_shear_mpa": "191.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion verified; positive buckling margin."
+          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
         },
-        "inputs_hash": "81ab7fd2bdbc968d5c23fa8d198292ed818cb0edd9febc36fb32a15c96804cf1",
+        "inputs_hash": "01596e3776053b2cb7df8b2fab0f1dd7b512e96c8e44fbba4afc981acdf65802",
         "stated_outputs": {
           "r_comp": "0.380",
           "r_shear": "0.420",
@@ -2941,7 +2941,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean 7050-T7451 fitting fatigue FTG-CLN-35",
+          "component": "7050-T7451 fitting fatigue FTG-STA-35",
           "cycles_applied_block1": "8610",
           "cycles_allowable_block1": "122500",
           "cycles_applied_block2": "4080",
@@ -2952,10 +2952,10 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_clean",
+          "spectrum_variant": "long_range_profile",
           "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
         },
-        "inputs_hash": "00630f1da10d0664aa6509155298b2482c9bd54d31eed6f7e5f5610e71027d72",
+        "inputs_hash": "587df9a6c0ad5e633d8185f07a18a872549d984570c2b0afd8582df8d77cf2ba",
         "stated_outputs": {
           "miner_damage_raw": "0.1162",
           "miner_damage_factored": "0.4647",
@@ -2986,7 +2986,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "Clean CFRP quasi-isotropic laminate COMP-CLN-36",
+          "component": "CFRP quasi-isotropic laminate COMP-STA-36",
           "applied_strain_microstrain": "2645",
           "rtd_allowable_strain_microstrain": "4400.0",
           "applied_etw_knockdown_factor": "0.82",
@@ -2996,9 +2996,9 @@
           "allowable_bypass_mpa": "320.0",
           "environment": "ETW_OOD_VERIFIED",
           "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; all ratios < 1.0."
+          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
         },
-        "inputs_hash": "e0f60d75afcf4b950680b8caa9b2e026eeb186686b8118ba0e44a37b63354837",
+        "inputs_hash": "825a6cf525ccbce40e465c614e6e116659a15fc08cf9eb61cc0d50a877387548",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.7331",

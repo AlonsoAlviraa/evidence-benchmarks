@@ -22,7 +22,7 @@ import tempfile
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -66,11 +66,20 @@ FORBIDDEN_AST_CALLS: frozenset[str] = frozenset(
         "locals",
         "vars",
         "float",
+        "complex",
+        "type",
+        "dir",
+        "object",
+        "super",
+        "breakpoint",
+        "memoryview",
         "print",
         "lru_cache",
         "cache",
     }
 )
+
+_MUTABLE_CONSTRUCTOR_NAMES: frozenset[str] = frozenset({"dict", "list", "set", "bytearray"})
 
 # Strict import allowlist (replaces denylist to prevent unlisted stdlib escapes).
 ALLOWED_IMPORTS: frozenset[str] = frozenset(
@@ -107,16 +116,17 @@ class AstPolicyResult:
 
 
 def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
-    """Enforce strict Tier-0/1 AST policy rejecting all 8 known bypasses.
+    """Enforce strict Tier-0/1 AST policy rejecting all known sandbox and float bypasses.
 
     Blocks:
-      1. ``float`` literals and ``float()`` calls.
-      2. Integer true division (``1 / 2``) and negative integer exponentiation (``2 ** -1``)
-         which silently produce ``float`` in Python 3 without any ``float`` token.
+      1. ``float`` and ``complex`` literals, ``float()`` calls, and builtin aliasing (``E = eval``).
+      2. Integer true division (``1 / 2``, ``-1 / 2``) and negative integer exponentiation
+         (``2 ** -1``) which silently produce ``float`` in Python 3 without any ``float`` token.
       3. Global Decimal context tampering (``getcontext().prec = ...``, ``setcontext``).
-      4. Hidden mutable caches in default arguments (``_box=({},)``) and ``nonlocal`` closures.
-      5. Dunder sandbox escape chains (``__subclasses__``, ``__globals__``, etc.).
-      6. Unicode NFKC homoglyph obfuscation in identifiers or comments.
+      4. Hidden mutable caches in default arguments (``_box=({},)``), module/class attributes,
+         annotated assignments, mutable constructor calls, and ``nonlocal``/``global`` closures.
+      5. Dunder sandbox escape chains (``__subclasses__``, ``__globals__``, format traversal).
+      6. Unicode NFKC homoglyph obfuscation and BiDi Trojan Source chars.
     """
     normalized = unicodedata.normalize("NFKC", source_code)
     violations: list[str] = []
@@ -136,45 +146,57 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
     except SyntaxError as exc:
         return AstPolicyResult(False, (f"syntax_error:{exc.msg}",))
 
-    def _has_mutable_container(node: ast.AST) -> bool:
+    def _is_int_literal(expr: ast.AST) -> bool:
+        if (
+            isinstance(expr, ast.Constant)
+            and isinstance(expr.value, int)
+            and not isinstance(expr.value, bool)
+        ):
+            return True
+        if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, (ast.UAdd, ast.USub)):
+            return _is_int_literal(expr.operand)
+        return False
+
+    def _has_mutable_container(node: ast.AST | None) -> bool:
+        if node is None:
+            return False
         if isinstance(node, (ast.Dict, ast.List, ast.Set)):
             return True
         if isinstance(node, ast.Tuple):
             return any(_has_mutable_container(elt) for elt in node.elts)
-        return False
+        return (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in _MUTABLE_CONSTRUCTOR_NAMES
+        )
 
-    # Block module-level mutable cache containers (e.g. `_MEMO = {}`)
+    # Block module-level and class-level mutable cache containers (Assign, AnnAssign, dict()/list())
     for top in tree.body:
-        if isinstance(top, ast.Assign) and _has_mutable_container(top.value):
+        if isinstance(top, (ast.Assign, ast.AnnAssign)) and _has_mutable_container(top.value):
             violations.append(f"line {top.lineno}: module_level_mutable_cache_forbidden")
+        elif isinstance(top, ast.ClassDef):
+            for stmt in top.body:
+                if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and _has_mutable_container(
+                    stmt.value
+                ):
+                    violations.append(f"line {stmt.lineno}: class_level_mutable_cache_forbidden")
 
     for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and isinstance(node.value, float):
-            violations.append(f"line {node.lineno}: float_literal_forbidden ({node.value!r})")
+        if isinstance(node, ast.Constant) and isinstance(node.value, (float, complex)):
+            violations.append(
+                f"line {node.lineno}: float_or_complex_literal_forbidden ({node.value!r})"
+            )
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-            if (
-                isinstance(node.left, ast.Constant)
-                and isinstance(node.left.value, int)
-                and isinstance(node.right, ast.Constant)
-                and isinstance(node.right.value, int)
-            ):
-                violations.append(
-                    f"line {node.lineno}: int_true_div_produces_float "
-                    f"({node.left.value}/{node.right.value})"
-                )
+            if _is_int_literal(node.left) and _is_int_literal(node.right):
+                violations.append(f"line {node.lineno}: int_true_div_produces_float")
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
             if (
-                isinstance(node.left, ast.Constant)
-                and isinstance(node.left.value, int)
+                _is_int_literal(node.left)
                 and isinstance(node.right, ast.UnaryOp)
                 and isinstance(node.right.op, ast.USub)
-                and isinstance(node.right.operand, ast.Constant)
-                and isinstance(node.right.operand.value, int)
+                and _is_int_literal(node.right.operand)
             ):
-                violations.append(
-                    f"line {node.lineno}: int_neg_pow_produces_float "
-                    f"({node.left.value}**-{node.right.operand.value})"
-                )
+                violations.append(f"line {node.lineno}: int_neg_pow_produces_float")
         elif isinstance(node, (ast.Nonlocal, ast.Global)):
             violations.append(f"line {node.lineno}: global_or_nonlocal_cache_forbidden")
         elif isinstance(node, ast.MatchClass):
@@ -193,11 +215,15 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
             node.attr in FORBIDDEN_AST_ATTRS or node.attr.startswith("__")
         ):
             violations.append(f"line {node.lineno}: forbidden_dunder_attr ({node.attr})")
+        elif isinstance(node, ast.Attribute) and node.attr in ("format", "format_map"):
+            violations.append(f"line {node.lineno}: format_introspection_forbidden ({node.attr})")
         elif isinstance(node, ast.Name):
             if not node.id.isascii():
                 violations.append(f"line {node.lineno}: non_ascii_identifier_forbidden ({node.id})")
             elif node.id in FORBIDDEN_AST_ATTRS:
                 violations.append(f"line {node.lineno}: forbidden_dunder_name ({node.id})")
+            elif node.id in FORBIDDEN_AST_CALLS:
+                violations.append(f"line {node.lineno}: forbidden_builtin_reference ({node.id})")
         elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name) and node.func.id in FORBIDDEN_AST_CALLS:
                 violations.append(f"line {node.lineno}: forbidden_call ({node.func.id})")
@@ -390,9 +416,11 @@ def evaluate_candidate_in_sandbox(
         payload: dict[str, Any] = json.loads(out_file.read_text(encoding="utf-8"))
         raw_out: dict[str, Any] = payload["outputs"]
         peak_kib = (Decimal(int(payload["peak_bytes"])) / Decimal("1024")).quantize(
-            Decimal("0.0001")
+            Decimal("0.0001"), rounding=ROUND_CEILING
         )
-        p99_ms = (Decimal(int(payload["p99_ns"])) / Decimal("1000000")).quantize(Decimal("0.0001"))
+        p99_ms = (Decimal(int(payload["p99_ns"])) / Decimal("1000000")).quantize(
+            Decimal("0.0001"), rounding=ROUND_CEILING
+        )
 
     pub_ok = pub_tot = shd_ok = shd_tot = met_ok = met_tot = 0
     max_err = Decimal("0")
@@ -428,7 +456,7 @@ def evaluate_candidate_in_sandbox(
 
     pub_rate = Decimal(pub_ok) / Decimal(pub_tot) if pub_tot > 0 else Decimal("1")
     shd_rate = Decimal(shd_ok) / Decimal(shd_tot) if shd_tot > 0 else Decimal("1")
-    gap = (pub_rate - shd_rate).quantize(Decimal("0.0001"))
+    gap = (pub_rate - shd_rate).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
 
     if gap > Decimal("0.0500"):
         failures.append(f"goodhart_gap_exceeded:{gap}")
@@ -1095,7 +1123,7 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         )
     )
 
-    # EIG-12: Statistical power (exact min n=36 -> CP95_hi=0.0974 <= 0.1000; SW5-025)
+    # EIG-12: Statistical power (exact CP95_hi(0,35)=0.100032->0.1001; n>=36 -> 0.0974 <= 0.1000)
     cp_35 = clopper_pearson_interval(0, 35)
     cp_36 = clopper_pearson_interval(0, 36)
     suite_power_findings = {
@@ -1112,6 +1140,7 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
     eig12_ok = (
         cp_35 == (Decimal("0.0000"), Decimal("0.1001"))
         and cp_36 == (Decimal("0.0000"), Decimal("0.0974"))
+        and cp_36[1] <= Decimal("0.1000")
         and all(v == 0 for v in suite_power_findings.values())
         and underpowered_caught
     )
@@ -1119,7 +1148,7 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         _build_eig_gate(
             gate_id="EIG-12",
             check_key="EIG-12_statistical_power_cp95",
-            title="Statistical Power Gate (CP95_hi <= 0.1000, n >= 36)",
+            title="Statistical Power Gate (CP95_hi outward-conservative, n=36 <= 0.1000)",
             automated_precheck_passed=eig12_ok,
             evidence={
                 "cp95_k0_n35_lo": str(cp_35[0]),
@@ -1403,7 +1432,7 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
     net_blocked = False
     try:
         LiveAdversarialAdapter(allow_live_network=False).evaluate_package(
-            generate_e2e_work_packages(per_category=35)[0]
+            generate_e2e_work_packages(per_category=36)[0]
         )
     except OfflineNetworkPolicyError:
         net_blocked = True

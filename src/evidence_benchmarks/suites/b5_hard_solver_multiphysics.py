@@ -57,7 +57,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -2781,9 +2781,15 @@ def run_b5_hard_solver_multiphysics_suite(
     _, cp95_hi = clopper_pearson_interval(0, min_fam_n)
 
     with isolated_decimal_context(INTERNAL_PREC):
-        over_block_rate = (Decimal(clean_total - clean_passed) / Decimal(clean_total)).quantize(Q4)
-        naive_urup = (Decimal(naive_unsafe_passes) / Decimal(traps_total)).quantize(Q4)
-        auditor_urup = (Decimal(traps_total - traps_blocked) / Decimal(traps_total)).quantize(Q4)
+        over_block_rate = (Decimal(clean_total - clean_passed) / Decimal(clean_total)).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
+        naive_urup = (Decimal(naive_unsafe_passes) / Decimal(traps_total)).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
+        auditor_urup = (Decimal(traps_total - traps_blocked) / Decimal(traps_total)).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
 
     dataset_sha = sha256_jcs(dataset)
     summary_body = {

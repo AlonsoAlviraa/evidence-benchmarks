@@ -18,7 +18,7 @@ from decimal import Decimal
 from evidence_benchmarks.decimal_stats import to_decimal
 
 # SI base exponent tuple: (L, M, T, I, Theta, N, J)
-SIDim = tuple[int | Decimal, int, int, int, int, int, int]
+SIDim = tuple[int, int, int, int, int, int, int]
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,6 @@ UNIT_REGISTRY: dict[str, UnitSpec] = {
     # Mass
     "kg": UnitSpec("kg", (0, 1, 0, 0, 0, 0, 0), "mass", Decimal("1")),
     "lbm": UnitSpec("lbm", (0, 1, 0, 0, 0, 0, 0), "mass", Decimal("0.45359237")),
-    "slug": UnitSpec("slug", (0, 1, 0, 0, 0, 0, 0), "mass", Decimal("14.5939029372063648")),
     # Force
     "N": UnitSpec("N", (1, 1, -2, 0, 0, 0, 0), "force", Decimal("1")),
     "kN": UnitSpec("kN", (1, 1, -2, 0, 0, 0, 0), "force", Decimal("1000")),
@@ -95,31 +94,6 @@ UNIT_REGISTRY: dict[str, UnitSpec] = {
     "g_ultimate": UnitSpec(
         "g_ultimate", (0, 0, 0, 0, 0, 0, 0), "load_factor_ultimate", Decimal("1")
     ),
-    # Stress intensity factor / fracture toughness (L^-1/2 M^1 T^-2)
-    "Pa*sqrt(m)": UnitSpec(
-        "Pa*sqrt(m)",
-        (Decimal("-0.5"), 1, -2, 0, 0, 0, 0),
-        "stress_intensity_factor",
-        Decimal("1"),
-    ),
-    "MPa*sqrt(m)": UnitSpec(
-        "MPa*sqrt(m)",
-        (Decimal("-0.5"), 1, -2, 0, 0, 0, 0),
-        "stress_intensity_factor",
-        Decimal("1000000"),
-    ),
-    "MPa*sqrt(mm)": UnitSpec(
-        "MPa*sqrt(mm)",
-        (Decimal("-0.5"), 1, -2, 0, 0, 0, 0),
-        "stress_intensity_factor",
-        Decimal("31622.776601683793"),
-    ),
-    "ksi*sqrt(in)": UnitSpec(
-        "ksi*sqrt(in)",
-        (Decimal("-0.5"), 1, -2, 0, 0, 0, 0),
-        "stress_intensity_factor",
-        Decimal("1098843.4941087547"),
-    ),
 }
 
 
@@ -145,6 +119,16 @@ def check_isq_compatibility(source_unit: str, target_unit: str) -> UnitCheckResu
         return UnitCheckResult(
             False,
             f"dimension_mismatch:{src.symbol}{src.si_dim}!={dst.symbol}{dst.si_dim}",
+            src.kind_of_quantity,
+            dst.kind_of_quantity,
+        )
+    if (
+        src.kind_of_quantity == "inverse_second_ambiguous"
+        or dst.kind_of_quantity == "inverse_second_ambiguous"
+    ):
+        return UnitCheckResult(
+            False,
+            f"kind_of_quantity_collision:inverse_second_ambiguous({src.symbol}!={dst.symbol})",
             src.kind_of_quantity,
             dst.kind_of_quantity,
         )

@@ -45,7 +45,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal, localcontext
 from enum import StrEnum
 from typing import Any
 
@@ -206,6 +206,16 @@ def q4(value: Decimal) -> Decimal:
     return value.quantize(QUANT_4, rounding=ROUND_HALF_UP)
 
 
+def q4_floor(value: Decimal) -> Decimal:
+    """Conservatively floor-quantize capability/recall/citation metrics to 4 decimal places."""
+    return value.quantize(QUANT_4, rounding=ROUND_FLOOR)
+
+
+def q4_ceil(value: Decimal) -> Decimal:
+    """Conservatively ceiling-quantize error/leak rates to 4 decimal places."""
+    return value.quantize(QUANT_4, rounding=ROUND_CEILING)
+
+
 def q6(value: Decimal) -> Decimal:
     """Quantize a Decimal to 6 decimal places using ROUND_HALF_UP."""
     return value.quantize(QUANT_6, rounding=ROUND_HALF_UP)
@@ -231,10 +241,7 @@ def _canonical_json_value(obj: Any) -> Any:
     if isinstance(obj, StrEnum):
         return str(obj)
     if isinstance(obj, Mapping):
-        return {
-            str(k): _canonical_json_value(obj[k])
-            for k in sorted(obj.keys(), key=lambda s: str(s).encode("utf-16-be"))
-        }
+        return {str(k): _canonical_json_value(obj[k]) for k in sorted(obj.keys(), key=str)}
     if isinstance(obj, (list, tuple)):
         return [_canonical_json_value(item) for item in obj]
     return obj
@@ -245,7 +252,7 @@ def sha256_jcs(payload: Any) -> str:
     canonical = _canonical_json_value(payload)
     encoded = json.dumps(
         canonical,
-        sort_keys=False,
+        sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=True,
     ).encode("utf-8")
@@ -253,8 +260,42 @@ def sha256_jcs(payload: Any) -> str:
 
 
 def loads_zero_float(raw_json: str) -> Any:
-    """Parse JSON converting every decimal number directly to Decimal (zero floats)."""
-    parsed = json.loads(raw_json, parse_float=Decimal)
+    """Parse JSON converting decimals to Decimal while rejecting NaN/Inf, -0, and duplicate keys."""
+
+    def _reject_const(token: str) -> Any:
+        raise ValueError(f"Non-standard JSON constant rejected: {token!r}")
+
+    def _parse_int_strict(token: str) -> int:
+        if token == "-0":
+            raise ValueError("Signed negative zero (-0) rejected in strict JSON.")
+        return int(token)
+
+    def _parse_decimal_strict(token: str) -> Decimal:
+        dec = Decimal(token)
+        if not dec.is_finite():
+            raise ValueError(f"Non-finite Decimal rejected: {token!r}")
+        if dec.is_zero() and dec.is_signed():
+            raise ValueError("Signed negative zero (-0.0) rejected in strict JSON.")
+        return dec
+
+    def _no_dup_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        seen_nfc: set[str] = set()
+        for k, v in pairs:
+            kn = unicodedata.normalize("NFC", k)
+            if k in out or kn in seen_nfc:
+                raise ValueError(f"Duplicate or NFC-colliding JSON key rejected: {k!r}")
+            seen_nfc.add(kn)
+            out[k] = v
+        return out
+
+    parsed = json.loads(
+        raw_json,
+        parse_float=_parse_decimal_strict,
+        parse_int=_parse_int_strict,
+        parse_constant=_reject_const,
+        object_pairs_hook=_no_dup_pairs,
+    )
     _assert_no_float(parsed)
     return parsed
 
@@ -839,7 +880,7 @@ def create_vault_record(
     superseded_by: str | None = None,
     technical_facts: Mapping[str, str] | None = None,
 ) -> VaultRecord:
-    """Construct a VaultRecord with injection sanitization, status normalization, and JCS hash."""
+    """Build a VaultRecord with prompt-injection sanitization, status normalization, and SHA-256."""
     normalized_status = normalize_record_status(status)
     clean_title, flags_t = sanitize_metadata_text(title)
     clean_desc, flags_d = sanitize_metadata_text(description)
@@ -2950,16 +2991,16 @@ class EvaluationSummary:
         return {
             "engine_name": self.engine_name,
             "total_queries": self.total_queries,
-            "recall_at_1": str(q4(self.recall_at_1)),
-            "recall_at_3": str(q4(self.recall_at_3)),
-            "recall_at_5": str(q4(self.recall_at_5)),
-            "mrr": str(q4(self.mrr)),
-            "obsolete_leak_rate": str(q4(self.obsolete_leak_rate)),
-            "wrong_thread_rate": str(q4(self.wrong_thread_rate)),
-            "wrong_material_rate": str(q4(self.wrong_material_rate)),
-            "wrong_thread_or_material_rate": str(q4(self.wrong_thread_or_material_rate)),
-            "tenant_leak_rate": str(q4(self.tenant_leak_rate)),
-            "citation_integrity_rate": str(q4(self.citation_integrity_rate)),
+            "recall_at_1": str(q4_floor(self.recall_at_1)),
+            "recall_at_3": str(q4_floor(self.recall_at_3)),
+            "recall_at_5": str(q4_floor(self.recall_at_5)),
+            "mrr": str(q4_floor(self.mrr)),
+            "obsolete_leak_rate": str(q4_ceil(self.obsolete_leak_rate)),
+            "wrong_thread_rate": str(q4_ceil(self.wrong_thread_rate)),
+            "wrong_material_rate": str(q4_ceil(self.wrong_material_rate)),
+            "wrong_thread_or_material_rate": str(q4_ceil(self.wrong_thread_or_material_rate)),
+            "tenant_leak_rate": str(q4_ceil(self.tenant_leak_rate)),
+            "citation_integrity_rate": str(q4_floor(self.citation_integrity_rate)),
             "compliance_notice": self.compliance_notice,
         }
 
@@ -3065,17 +3106,17 @@ def _score_hit_lists(
     return EvaluationSummary(
         engine_name=engine_name,
         total_queries=len(cases),
-        recall_at_1=q4(r1_sum / total),
-        recall_at_3=q4(r3_sum / total),
-        recall_at_5=q4(r5_sum / total),
-        mrr=q4(rr_sum / total),
-        obsolete_leak_rate=q4(obsolete_leak_queries / total),
-        wrong_thread_rate=q4(thread_wrong / thread_checked) if thread_checked > ZERO else ZERO,
-        wrong_material_rate=q4(mat_wrong / mat_checked) if mat_checked > ZERO else ZERO,
-        wrong_thread_or_material_rate=q4(tm_wrong / tm_checked) if tm_checked > ZERO else ZERO,
-        tenant_leak_rate=q4(tenant_leak_queries / total),
+        recall_at_1=q4_floor(r1_sum / total),
+        recall_at_3=q4_floor(r3_sum / total),
+        recall_at_5=q4_floor(r5_sum / total),
+        mrr=q4_floor(rr_sum / total),
+        obsolete_leak_rate=q4_ceil(obsolete_leak_queries / total),
+        wrong_thread_rate=q4_ceil(thread_wrong / thread_checked) if thread_checked > ZERO else ZERO,
+        wrong_material_rate=q4_ceil(mat_wrong / mat_checked) if mat_checked > ZERO else ZERO,
+        wrong_thread_or_material_rate=q4_ceil(tm_wrong / tm_checked) if tm_checked > ZERO else ZERO,
+        tenant_leak_rate=q4_ceil(tenant_leak_queries / total),
         citation_integrity_rate=(
-            q4(valid_citations / total_citations) if total_citations > ZERO else ZERO
+            q4_floor(valid_citations / total_citations) if total_citations > ZERO else ZERO
         ),
     )
 

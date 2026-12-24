@@ -25,7 +25,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import ROUND_FLOOR, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -55,13 +55,20 @@ FOUR = Decimal("4")
 HUNDRED = Decimal("100")
 
 
+def _clean_zero(val: Decimal) -> Decimal:
+    return Decimal("0").quantize(val) if val == ZERO else val
+
+
 def _q4(val: Decimal) -> Decimal:
-    return val.quantize(Decimal("0.0001"))
+    return _clean_zero(val.quantize(Decimal("0.0001")))
 
 
 def _q4_floor(val: Decimal) -> Decimal:
-    out = val.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
-    return Decimal("0.0000") if out == ZERO else out
+    return _clean_zero(val.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR))
+
+
+def _q4_ceil(val: Decimal) -> Decimal:
+    return _clean_zero(val.quantize(Decimal("0.0001"), rounding=ROUND_CEILING))
 
 
 def _validate_strict_int(value: int, name: str, *, minimum: int = 0) -> int:
@@ -438,6 +445,8 @@ def compute_cochrans_q(
         direction = "regression"
     elif col_totals[-1] > col_totals[0]:
         direction = "improvement"
+    elif min(col_totals) < col_totals[0] or max(col_totals) > col_totals[0]:
+        direction = "non_monotonic_drift"
     else:
         direction = "symmetric_oscillation"
 
@@ -675,8 +684,8 @@ def evaluate_multirun_stability(
             total_reg += reg_flips
             total_rec += rec_flips
 
-            adj_rate = _q4(Decimal(adj_flips) / denom_adj)
-            pair_dis = _q4(Decimal(2 * c_pass * c_fail) / denom_pairs)
+            adj_rate = _q4_ceil(Decimal(adj_flips) / denom_adj)
+            pair_dis = _q4_ceil(Decimal(2 * c_pass * c_fail) / denom_pairs)
             sum_adj_flip += Decimal(adj_flips) / denom_adj
             sum_pair_dis += Decimal(2 * c_pass * c_fail) / denom_pairs
 

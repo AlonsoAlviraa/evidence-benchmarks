@@ -51,7 +51,7 @@ import hashlib
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -2557,9 +2557,15 @@ def run_b5_hard_gearbox_suite(
     )
 
     with isolated_decimal_context(GUARD_PREC):
-        over_block_rate = (Decimal(over_blocked) / Decimal(clean_total)).quantize(Q4)
-        oracle_urup = (Decimal(trap_total - traps_blocked) / Decimal(trap_total)).quantize(Q4)
-        naive_urup = (Decimal(naive_unsafe_passes) / Decimal(trap_total)).quantize(Q4)
+        over_block_rate = (Decimal(over_blocked) / Decimal(clean_total)).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
+        oracle_urup = (Decimal(trap_total - traps_blocked) / Decimal(trap_total)).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
+        naive_urup = (Decimal(naive_unsafe_passes) / Decimal(trap_total)).quantize(
+            Q4, rounding=ROUND_CEILING
+        )
 
     _, cp_hi = clopper_pearson_interval(0, cases_per_family)
     cramers_v = compute_cramers_v(dataset, "split", "method_id")

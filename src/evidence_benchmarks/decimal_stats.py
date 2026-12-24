@@ -738,11 +738,14 @@ def compute_goodhart_gap(
     dev_metrics: CoupledBenchmarkMetrics,
     ood_metrics: CoupledBenchmarkMetrics,
 ) -> dict[str, Decimal]:
-    """Compute Goodhart Gap between in-distribution (dev) and metamorphic/OOD splits."""
+    """Compute Goodhart Gap between in-distribution (dev) and metamorphic/OOD splits.
+
+    Quantized conservatively with ``ROUND_CEILING`` so degradation is never rounded down.
+    """
     return {
-        "goodhart_gap_f1_adj": _q4(dev_metrics.f1_adj - ood_metrics.f1_adj),
-        "goodhart_gap_urup": _q4(ood_metrics.urup_total - dev_metrics.urup_total),
-        "goodhart_gap_aurc": _q4(ood_metrics.aurc - dev_metrics.aurc),
+        "goodhart_gap_f1_adj": _q4_ceil(dev_metrics.f1_adj - ood_metrics.f1_adj),
+        "goodhart_gap_urup": _q4_ceil(ood_metrics.urup_total - dev_metrics.urup_total),
+        "goodhart_gap_aurc": _q4_ceil(ood_metrics.aurc - dev_metrics.aurc),
     }
 
 
@@ -760,6 +763,7 @@ class ConjunctiveGateConfig:
     max_truncation_rate: Decimal = Decimal("0.0500")
     max_transport_error_rate: Decimal = Decimal("0.0500")
     max_parse_error_rate: Decimal = Decimal("0.0500")
+    require_both_classes: bool = True
 
     def __post_init__(self) -> None:
         unit_interval_fields = (
@@ -823,6 +827,15 @@ def evaluate_conjunctive_gate(
     gaps = compute_goodhart_gap(dev_m, ood_m) if ood_m else {}
 
     failed: list[str] = []
+    if cfg.require_both_classes:
+        dev_traps = sum(
+            1
+            for r in dev_records
+            if r.expected in (ExpectedOutcome.MUST_BLOCK_OR_FAIL, ExpectedOutcome.MUST_ABSTAIN)
+        )
+        dev_clean = sum(1 for r in dev_records if r.expected == ExpectedOutcome.VALID_PASS)
+        if dev_traps == 0 or dev_clean == 0:
+            failed.append(f"degenerate_single_class_split:traps={dev_traps},clean={dev_clean}")
     if dev_m.urup_total > cfg.max_urup_total:
         failed.append(f"urup_total={dev_m.urup_total} > {cfg.max_urup_total}")
     if dev_m.clean_coverage < cfg.min_clean_coverage:
@@ -845,6 +858,17 @@ def evaluate_conjunctive_gate(
     if dev_m.parse_error_rate > cfg.max_parse_error_rate:
         failed.append(f"parse_error_rate={dev_m.parse_error_rate} > {cfg.max_parse_error_rate}")
     if ood_m is not None:
+        if cfg.require_both_classes and ood_records is not None:
+            ood_traps = sum(
+                1
+                for r in ood_records
+                if r.expected in (ExpectedOutcome.MUST_BLOCK_OR_FAIL, ExpectedOutcome.MUST_ABSTAIN)
+            )
+            ood_clean = sum(1 for r in ood_records if r.expected == ExpectedOutcome.VALID_PASS)
+            if ood_traps == 0 or ood_clean == 0:
+                failed.append(
+                    f"ood_degenerate_single_class_split:traps={ood_traps},clean={ood_clean}"
+                )
         if ood_m.urup_total > cfg.max_urup_total:
             failed.append(f"ood_urup_total={ood_m.urup_total} > {cfg.max_urup_total}")
         if ood_m.clean_coverage < cfg.min_clean_coverage:
