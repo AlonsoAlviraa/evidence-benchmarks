@@ -1,0 +1,677 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:pypi/attrs@26.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "attrs",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/attrs@26.1.0",
+      "scope": "optional",
+      "type": "library",
+      "version": "26.1.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/colorama@0.4.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "name": "colorama",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/colorama@0.4.6",
+      "scope": "optional",
+      "type": "library",
+      "version": "0.4.6"
+    },
+    {
+      "bom-ref": "pkg:pypi/hypothesis@6.177.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f425191b819c5d2c7b60fc3fa570adb3910fcabafd04b063b3067525ac2a5d96"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "name": "hypothesis",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/hypothesis@6.177.3",
+      "scope": "optional",
+      "type": "library",
+      "version": "6.177.3"
+    },
+    {
+      "bom-ref": "pkg:pypi/iniconfig@2.3.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "67f4b9c50da0dedf52af349e7749a80a9057a5031199791b906c3bb3ae878960"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "iniconfig",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/iniconfig@2.3.1",
+      "scope": "optional",
+      "type": "library",
+      "version": "2.3.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/jsonschema@4.26.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "jsonschema",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/jsonschema@4.26.0",
+      "scope": "optional",
+      "type": "library",
+      "version": "4.26.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/jsonschema-specifications@2025.9.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "jsonschema-specifications",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/jsonschema-specifications@2025.9.1",
+      "scope": "optional",
+      "type": "library",
+      "version": "2025.9.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/packaging@26.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSD-2-Clause"
+        }
+      ],
+      "name": "packaging",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/packaging@26.4",
+      "scope": "optional",
+      "type": "library",
+      "version": "26.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/pluggy@1.7.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "pluggy",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/pluggy@1.7.0",
+      "scope": "optional",
+      "type": "library",
+      "version": "1.7.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/pygments@2.21.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "610ca751c9bc2492b38eb9a38a7fbc93edbbb2d7182edaf34e66ae493dee5c8c"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "name": "pygments",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/pygments@2.21.0",
+      "scope": "optional",
+      "type": "library",
+      "version": "2.21.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/pytest@9.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "pytest",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/pytest@9.2.0",
+      "scope": "optional",
+      "type": "library",
+      "version": "9.2.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/referencing@0.37.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "referencing",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/referencing@0.37.0",
+      "scope": "optional",
+      "type": "library",
+      "version": "0.37.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/rpds-py@2026.9.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "50906f5aea24b5a865cbd0a589698288631d9f3a54c3a937c83aefa95a0d14af"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rpds-py",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/rpds-py@2026.9.1",
+      "scope": "optional",
+      "type": "library",
+      "version": "2026.9.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/ruff@0.17.8",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8e95a0096bebf3ac5d6eb70e10ec8c72be80d33591d6edd1c5c6bc999650f248"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "ruff",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/ruff@0.17.8",
+      "scope": "optional",
+      "type": "library",
+      "version": "0.17.8"
+    },
+    {
+      "bom-ref": "pkg:pypi/sortedcontainers@2.4.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "25caa5a06cc30b6b83d11423433f65d1f9d76c4c6a0c90e3379eaa43b9bfdb88"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "sortedcontainers",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/sortedcontainers@2.4.0",
+      "scope": "optional",
+      "type": "library",
+      "version": "2.4.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/typing-extensions@4.16.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "PSF-2.0"
+          }
+        }
+      ],
+      "name": "typing-extensions",
+      "properties": [
+        {
+          "name": "ebench:dependency_group",
+          "value": "dev-only"
+        },
+        {
+          "name": "ebench:runtime_imported",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_gpl_or_agpl",
+          "value": "false"
+        }
+      ],
+      "purl": "pkg:pypi/typing-extensions@4.16.0",
+      "scope": "optional",
+      "type": "library",
+      "version": "4.16.0"
+    },
+    {
+      "bom-ref": "external-cli:calculix",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "name": "CalculiX",
+      "properties": [
+        {
+          "name": "ebench:isolation_mode",
+          "value": "external_cli_subprocess_only"
+        },
+        {
+          "name": "ebench:gpl_runtime_linked",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_family",
+          "value": "GPL-2.0-only_external_cli_only"
+        }
+      ],
+      "scope": "excluded",
+      "type": "application",
+      "version": "external-cli-decoupled"
+    },
+    {
+      "bom-ref": "external-cli:mystran",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "MYSTRAN",
+      "properties": [
+        {
+          "name": "ebench:isolation_mode",
+          "value": "external_cli_subprocess_only"
+        },
+        {
+          "name": "ebench:gpl_runtime_linked",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_family",
+          "value": "none_permissive_mit"
+        }
+      ],
+      "scope": "excluded",
+      "type": "application",
+      "version": "external-cli-decoupled"
+    },
+    {
+      "bom-ref": "external-cli:gmsh",
+      "licenses": [
+        {
+          "license": {
+            "id": "AGPL-3.0-or-later"
+          }
+        }
+      ],
+      "name": "gmsh",
+      "properties": [
+        {
+          "name": "ebench:isolation_mode",
+          "value": "external_cli_subprocess_only"
+        },
+        {
+          "name": "ebench:gpl_runtime_linked",
+          "value": "false"
+        },
+        {
+          "name": "ebench:copyleft_family",
+          "value": "AGPL-3.0-or-later_external_cli_only"
+        }
+      ],
+      "scope": "excluded",
+      "type": "application",
+      "version": "external-cli-decoupled"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [],
+      "ref": "pkg:pypi/evidence-benchmarks@0.8.0"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "pkg:pypi/evidence-benchmarks@0.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "evidence-benchmarks",
+      "properties": [
+        {
+          "name": "ebench:compliance_notice",
+          "value": "This tool assists a human reviewer. It does not determine compliance."
+        },
+        {
+          "name": "ebench:runtime_dependencies_count",
+          "value": "0"
+        },
+        {
+          "name": "ebench:non_stdlib_runtime_imports",
+          "value": "0"
+        },
+        {
+          "name": "ebench:gpl_runtime_linked",
+          "value": "false"
+        },
+        {
+          "name": "ebench:pyproject_sha256",
+          "value": "a8cda67efa1693355f9c321b98a13ab9f0fb8897b67272a4aebc1ccd19b1e6c3"
+        },
+        {
+          "name": "ebench:uv_lock_sha256",
+          "value": "44615990f669d143c4ecdf6ae4e28759e89f7d822d5e43347079590ae2a8b4ed"
+        },
+        {
+          "name": "ebench:undeclared_test_dev_dep_finding",
+          "value": "resolved: jsonschema>=4.23.0 declared in [project.optional-dependencies].dev and locked in uv.lock"
+        }
+      ],
+      "purl": "pkg:pypi/evidence-benchmarks@0.8.0",
+      "type": "library",
+      "version": "0.8.0"
+    },
+    "properties": [
+      {
+        "name": "ebench:sbom_core_jcs_sha256",
+        "value": "d47409c75f96eb266758ee23fc77fa9921821b4bf251d368a13a92eb9d6b124e"
+      },
+      {
+        "name": "ebench:compliance_notice",
+        "value": "This tool assists a human reviewer. It does not determine compliance."
+      }
+    ]
+  },
+  "serialNumber": "urn:uuid:d47409c7-5f96-5b26-8758-ee23fc77fa99",
+  "specVersion": "1.5",
+  "version": 1
+}

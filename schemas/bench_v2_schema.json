@@ -26,6 +26,7 @@
       "minItems": 35,
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": ["case_id", "category", "split", "expected", "artifact"],
         "properties": {
           "case_id": { "type": "string", "minLength": 3 },
@@ -35,6 +36,7 @@
           "artifact": { "type": "object" },
           "independent_oracle": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["reference_outputs", "abs_tol"],
             "properties": {
               "source": { "type": "string" },

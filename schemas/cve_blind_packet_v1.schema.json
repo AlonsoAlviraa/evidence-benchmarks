@@ -27,6 +27,7 @@
     },
     "stratification_summary": {
       "type": "object",
+      "additionalProperties": false,
       "required": ["total_cases", "cases_per_role", "roles"],
       "properties": {
         "total_cases": { "type": "integer", "const": 24 },
