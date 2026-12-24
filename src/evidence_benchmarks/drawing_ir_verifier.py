@@ -227,12 +227,25 @@ def reject_floats_in_payload(payload: Any, path: str = "$") -> None:
             reject_floats_in_payload(item, f"{path}[{idx}]")
 
 
+def _sort_jcs_keys(obj: Any) -> Any:
+    """Recursively sort mapping keys by RFC-8785 §3.2.3 UTF-16BE code-unit order."""
+    if isinstance(obj, Mapping):
+        return {
+            k: _sort_jcs_keys(obj[k])
+            for k in sorted(obj.keys(), key=lambda s: str(s).encode("utf-16-be"))
+        }
+    if isinstance(obj, (list, tuple)):
+        return [_sort_jcs_keys(item) for item in obj]
+    return obj
+
+
 def canonical_jcs_sha256(payload: Any) -> str:
-    """Compute 64-hex SHA-256 digest of RFC-8785-style sorted-key compact UTF-8 JSON."""
+    """Compute 64-hex SHA-256 digest of RFC-8785 UTF-16BE canonical UTF-8 JSON."""
     reject_floats_in_payload(payload)
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
-        "utf-8"
-    )
+    ordered = _sort_jcs_keys(payload)
+    encoded = json.dumps(
+        ordered, sort_keys=False, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 

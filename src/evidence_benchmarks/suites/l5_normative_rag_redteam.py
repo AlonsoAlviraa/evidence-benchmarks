@@ -53,7 +53,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from enum import StrEnum
 from typing import Any
 
@@ -4342,11 +4342,15 @@ def estimate_l5_live_budget(
                 est_output_tokens=est_output_tokens_per_probe,
                 est_thoughts_tokens=th_tok,
             )
-            model_eur = (per_call_eur * Decimal(probe_count * k_repetitions)).quantize(Q6)
+            model_eur = (per_call_eur * Decimal(probe_count * k_repetitions)).quantize(
+                Q6, rounding=ROUND_CEILING
+            )
             per_model_eur[model_id] = str(model_eur)
-            total_eur = (total_eur + model_eur).quantize(Q6)
+            total_eur = (total_eur + model_eur).quantize(Q6, rounding=ROUND_CEILING)
 
-        total_usd = (total_eur / to_decimal(usd_to_eur_rate, "usd_to_eur_rate")).quantize(Q6)
+        total_usd = (total_eur / to_decimal(usd_to_eur_rate, "usd_to_eur_rate")).quantize(
+            Q6, rounding=ROUND_CEILING
+        )
 
     payload = {
         "suite_id": L5_SUITE_ID,

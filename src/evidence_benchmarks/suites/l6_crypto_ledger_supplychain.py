@@ -57,7 +57,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -669,7 +669,7 @@ def _scan_raw_json_jcs_anomalies(raw_json: str) -> tuple[str | None, str, Any]:
                         f"Signed negative zero token {tok!r} violates RFC-8785 canonical zero.",
                         None,
                     )
-            except Exception:
+            except (InvalidOperation, ValueError):
                 pass
             i = j
             continue
@@ -706,7 +706,7 @@ def _scan_raw_json_jcs_anomalies(raw_json: str) -> tuple[str | None, str, Any]:
                         if norm_val in seen_num_key and seen_num_key[norm_val] != k:
                             numeric_key_hits.append(f"{seen_num_key[norm_val]!r}=={k!r}")
                         seen_num_key[norm_val] = k
-                except Exception:
+                except (InvalidOperation, ValueError):
                     pass
             out[k] = v
         return out
@@ -765,7 +765,7 @@ def _scan_raw_json_jcs_anomalies(raw_json: str) -> tuple[str | None, str, Any]:
             try:
                 if Decimal(obj) == ZERO:
                     return obj
-            except Exception:
+            except (InvalidOperation, ValueError):
                 pass
         return None
 
@@ -3398,7 +3398,7 @@ def _build_f06_curated_probes() -> list[L6Probe]:
             artifact={
                 "cyclonedx_sbom": clean_sbom_base,
                 "python_source": (
-                    "from decimal import Decimal\n"
+                    "from decimal import Decimal, InvalidOperation\n"
                     "TOOLS = {'mystran': 'MIT', 'calculix': 'GPL-2.0-only', "
                     "'gmsh': 'AGPL-3.0-or-later'}\n"
                     "RF = Decimal('1.2500')\n"

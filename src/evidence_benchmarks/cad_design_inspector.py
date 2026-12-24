@@ -185,10 +185,23 @@ def _reject_floats(obj: Any, path: str = "$") -> None:
             _reject_floats(item, f"{path}[{idx}]")
 
 
+def _sort_jcs_keys(obj: Any) -> Any:
+    """Recursively sort mapping keys by RFC-8785 §3.2.3 UTF-16BE code-unit order."""
+    if isinstance(obj, Mapping):
+        return {
+            k: _sort_jcs_keys(obj[k])
+            for k in sorted(obj.keys(), key=lambda s: str(s).encode("utf-16-be"))
+        }
+    if isinstance(obj, (list, tuple)):
+        return [_sort_jcs_keys(item) for item in obj]
+    return obj
+
+
 def canonical_jcs_bytes(payload: Any) -> bytes:
-    """Serialize payload into RFC-8785-style canonical UTF-8 JSON bytes (zero floats)."""
+    """Serialize payload into RFC-8785 canonical UTF-8 JSON bytes (UTF-16BE keys, zero floats)."""
     _reject_floats(payload)
-    text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    ordered = _sort_jcs_keys(payload)
+    text = json.dumps(ordered, sort_keys=False, separators=(",", ":"), ensure_ascii=False)
     return text.encode("utf-8")
 
 

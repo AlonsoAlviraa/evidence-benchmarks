@@ -420,7 +420,7 @@ def test_mgb_spalling_h0_blind_forensic_dossiers_and_anonymization() -> None:
 # ---------------------------------------------------------------------------
 
 
-@settings(max_examples=30, deadline=None)
+@settings(max_examples=30, deadline=None, derandomize=True)
 @given(
     rpm=st.decimals(min_value=Decimal("60"), max_value=Decimal("3600"), places=3),
     num_blades=st.integers(min_value=2, max_value=6),
@@ -438,7 +438,7 @@ def test_hypothesis_rotor_speed_roundtrip_and_bpf(rpm: Decimal, num_blades: int)
     )
 
 
-@settings(max_examples=25, deadline=None)
+@settings(max_examples=25, deadline=None, derandomize=True)
 @given(
     coll=st.decimals(min_value=Decimal("4.0"), max_value=Decimal("14.0"), places=2),
     rpm=st.decimals(min_value=Decimal("600"), max_value=Decimal("2400"), places=1),
@@ -456,7 +456,7 @@ def test_hypothesis_caradonna_tung_bemt_invariants(
     assert abs(r1["energy_per_rev_j"] - TWO_PI * r1["torque_nm"]) <= Decimal("0.01")
 
 
-@settings(max_examples=25, deadline=None)
+@settings(max_examples=25, deadline=None, derandomize=True)
 @given(
     blocks=st.integers(min_value=1, max_value=50),
     scale=st.integers(min_value=2, max_value=5),

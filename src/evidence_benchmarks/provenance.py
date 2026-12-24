@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,7 @@ def _reject_floats(obj: Any, path: str = "$") -> None:
     """Recursively reject any Python float in canonicalized payloads."""
     if isinstance(obj, float):
         raise TypeError(f"JSON float forbidden at {path}: {obj!r}")
-    if isinstance(obj, dict):
+    if isinstance(obj, Mapping):
         for k, v in obj.items():
             if not isinstance(k, str):
                 raise TypeError(f"Canonical JSON keys must be str at {path}; got {type(k)}")
@@ -24,14 +25,12 @@ def _reject_floats(obj: Any, path: str = "$") -> None:
 
 def _sort_jcs_keys(obj: Any) -> Any:
     """Recursively sort mapping keys by RFC-8785 §3.2.3 UTF-16BE code-unit order."""
-    if isinstance(obj, dict):
+    if isinstance(obj, Mapping):
         return {
             k: _sort_jcs_keys(obj[k])
             for k in sorted(obj.keys(), key=lambda s: str(s).encode("utf-16-be"))
         }
-    if isinstance(obj, list):
-        return [_sort_jcs_keys(item) for item in obj]
-    if isinstance(obj, tuple):
+    if isinstance(obj, (list, tuple)):
         return [_sort_jcs_keys(item) for item in obj]
     return obj
 

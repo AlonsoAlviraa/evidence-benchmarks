@@ -1256,7 +1256,8 @@ def run_s38_live_campaign(
                             continue
                         break
 
-                    assert resp is not None
+                    if resp is None:
+                        raise RuntimeError(f"Transport returned no response for case {c.case_id!r}")
                     if resp.transport_error or resp.http_status != 200:
                         verdict = classify_sut_verdict(
                             schema_valid=False,

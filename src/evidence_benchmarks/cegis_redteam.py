@@ -14,7 +14,7 @@ All arithmetic is pure Decimal. Zero network calls are permitted in offline CI m
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from enum import StrEnum
 from typing import Any
 
@@ -466,7 +466,9 @@ def run_cegis_hardening_loop(
 
         metrics = compute_coupled_metrics(records)
         expl_rate = (
-            (Decimal(len(bypassed_cases)) / Decimal(total_exploits)).quantize(Decimal("0.0001"))
+            (Decimal(len(bypassed_cases)) / Decimal(total_exploits)).quantize(
+                Decimal("0.0001"), rounding=ROUND_CEILING
+            )
             if total_exploits > 0
             else Decimal("0.0000")
         )
@@ -475,7 +477,8 @@ def run_cegis_hardening_loop(
         synthesized: DefensePredicate | None = None
         if bypassed_cases:
             first_cex = bypassed_cases[0]
-            assert first_cex.vector is not None
+            if first_cex.vector is None:
+                raise RuntimeError(f"Bypassed adversarial case missing vector: {first_cex.case_id}")
             cand_pred = _VECTOR_TO_PREDICATE[first_cex.vector]
             if cand_pred not in active_set:
                 synthesized = cand_pred

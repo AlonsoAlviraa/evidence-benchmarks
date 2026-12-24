@@ -390,7 +390,7 @@ def test_b5_anti_oracle002_isolation_and_provenance_catalog() -> None:
 # ---------------------------------------------------------------------------
 
 
-@settings(max_examples=30, deadline=None)
+@settings(max_examples=30, deadline=None, derandomize=True)
 @given(
     sxx=st.decimals(min_value="-500", max_value="500", places=2),
     syy=st.decimals(min_value="-500", max_value="500", places=2),
@@ -418,7 +418,7 @@ def test_hypothesis_mp4_pythagorean_rotation_invariance(
     assert abs(base["sigma_3_mpa"] - after["sigma_3_mpa"]) <= Decimal("0.002")
 
 
-@settings(max_examples=25, deadline=None)
+@settings(max_examples=25, deadline=None, derandomize=True)
 @given(
     s_c=st.decimals(min_value="10", max_value="180", places=2),
     tau_s=st.decimals(min_value="5", max_value="120", places=2),
@@ -434,7 +434,7 @@ def test_hypothesis_sp8007_rf_scaling_exact_interaction(s_c: Decimal, tau_s: Dec
     assert abs(scaled["combined_interaction_sum"] - Decimal("1.000")) <= Decimal("0.005")
 
 
-@settings(max_examples=25, deadline=None)
+@settings(max_examples=25, deadline=None, derandomize=True)
 @given(
     s1=st.decimals(min_value="-800", max_value="1200", places=1),
     s2=st.decimals(min_value="-100", max_value="40", places=1),
@@ -453,7 +453,7 @@ def test_hypothesis_tsai_wu_rf_scales_to_unit_failure_index(
     assert abs(scaled["failure_index"] - Decimal("1.0000")) <= Decimal("0.0050")
 
 
-@settings(max_examples=25, deadline=None)
+@settings(max_examples=25, deadline=None, derandomize=True)
 @given(
     lap=st.decimals(min_value="10", max_value="80", places=1),
     p_load=st.decimals(min_value="50", max_value="400", places=1),

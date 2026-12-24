@@ -231,7 +231,10 @@ def _canonical_json_value(obj: Any) -> Any:
     if isinstance(obj, StrEnum):
         return str(obj)
     if isinstance(obj, Mapping):
-        return {str(k): _canonical_json_value(obj[k]) for k in sorted(obj.keys(), key=str)}
+        return {
+            str(k): _canonical_json_value(obj[k])
+            for k in sorted(obj.keys(), key=lambda s: str(s).encode("utf-16-be"))
+        }
     if isinstance(obj, (list, tuple)):
         return [_canonical_json_value(item) for item in obj]
     return obj
@@ -242,7 +245,7 @@ def sha256_jcs(payload: Any) -> str:
     canonical = _canonical_json_value(payload)
     encoded = json.dumps(
         canonical,
-        sort_keys=True,
+        sort_keys=False,
         separators=(",", ":"),
         ensure_ascii=True,
     ).encode("utf-8")

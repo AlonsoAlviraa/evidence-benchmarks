@@ -1330,7 +1330,8 @@ def run_live_external_audit(
         allow_live_network=allow_live_network,
         transport=transport,
     )
-    assert profile is not None
+    if profile is None:
+        raise RuntimeError(f"preflight_check_model returned None for {model_id!r}")
     fn = transport or _default_live_http_transport
     schema = load_compact_verdict_schema(repo_root)
     outcomes: list[LiveAuditCaseOutcome] = []
@@ -1381,7 +1382,8 @@ def run_live_external_audit(
                 continue
             break
 
-        assert resp is not None
+        if resp is None:
+            raise RuntimeError(f"Transport returned no response for case {probe.case_id!r}")
         if resp.transport_error or resp.http_status != 200:
             verdict = classify_sut_verdict(
                 schema_valid=False,

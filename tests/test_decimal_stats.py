@@ -44,7 +44,7 @@ def test_clopper_pearson_exact_vectors() -> None:
     n=st.integers(min_value=1, max_value=80),
     k_frac=st.integers(min_value=0, max_value=100),
 )
-@settings(max_examples=30, deadline=None)
+@settings(max_examples=30, deadline=None, derandomize=True)
 def test_binomial_intervals_monotonic_and_bounded(n: int, k_frac: int) -> None:
     k = (n * k_frac) // 100
     w_lo, w_hi = wilson_interval(k, n)
