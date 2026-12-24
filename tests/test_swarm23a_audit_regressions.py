@@ -6,9 +6,9 @@ import io
 import json
 import sys
 import urllib.error
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import jsonschema
@@ -143,8 +143,15 @@ def test_budget_ledger_preflight_and_summary_include_uncertain_exposure() -> Non
         )
 
 
+@dataclass(frozen=True)
+class _DummyProbe:
+    case_id: str
+    level: str
+    prompt_payload: dict[str, str]
+
+
 def test_reasoning_ceiling_enforced_on_profile_probe_path() -> None:
-    probe = SimpleNamespace(case_id="P1", level="L4", prompt_payload={"x": "1"})
+    probe = _DummyProbe(case_id="P1", level="L4", prompt_payload={"x": "1"})
     for mid in ("gemini-3.8-flash", "gemini-2.5-flash", "gemini-4-helium"):
         prof = MODEL_CATALOG[mid]
         assert prof.thinking_capable is True

@@ -43,7 +43,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, Decimal
+from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, ROUND_UP, Decimal
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -1505,7 +1505,7 @@ def compute_composite_bearing_bypass(
 
         return {
             "sigma_bearing_mpa": _clean_zero(sigma_br, Q3, rounding=ROUND_CEILING),
-            "sigma_bypass_net_mpa": _clean_zero(sigma_byp_net, Q3, rounding=ROUND_CEILING),
+            "sigma_bypass_net_mpa": _clean_zero(sigma_byp_net, Q3, rounding=ROUND_UP),
             "r_bearing": _clean_zero(r_br, Q4, rounding=ROUND_CEILING),
             "r_bypass": _clean_zero(r_byp, Q4, rounding=ROUND_CEILING),
             "interaction_ratio": _clean_zero(gov_ratio, Q4, rounding=ROUND_CEILING),

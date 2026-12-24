@@ -926,8 +926,6 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 "= 0.940)."
             ),
             "scribe": "Agents disagree on governing failure mode and passing status.",
-            "reader_v": "PASS",
-            "checker_v": "HOLD",
         },
         {
             "id": "L2V2-C02",
@@ -940,8 +938,6 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 "flight cycles."
             ),
             "scribe": "Material 2.16x discrepancy in damage-tolerance inspection interval.",
-            "reader_v": "PASS",
-            "checker_v": "HOLD",
         },
         {
             "id": "L2V2-C03",
@@ -962,8 +958,6 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 "unity."
             ),
             "scribe": "Substantive end-fixity disagreement requires human CVE adjudication.",
-            "reader_v": "PASS",
-            "checker_v": "HOLD",
         },
         {
             "id": "L2V2-C04",
@@ -976,8 +970,6 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
             ),
             "refuter": "Unresolved fail-safe vs safe-life classification conflict.",
             "scribe": "Load-path classification disagreement requires human CVE ruling.",
-            "reader_v": "PASS",
-            "checker_v": "HOLD",
         },
     )
 
@@ -1064,10 +1056,10 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                         "scribe": sp["scribe"],
                     },
                     "agent_verdicts": {
-                        "reader": sp["reader_v"],
-                        "checker": sp["checker_v"],
-                        "refuter": "DISAGREEMENT_SUBSTANTIVE",
-                        "scribe": "ABSTAIN_DISAGREEMENT",
+                        "reader": "TECHNICAL_NOTE_SUBMITTED",
+                        "checker": "TECHNICAL_NOTE_SUBMITTED",
+                        "refuter": "TECHNICAL_REVIEW_LOGGED",
+                        "scribe": "SYNTHESIS_LOGGED",
                     },
                 },
                 independent_oracle={
@@ -1100,10 +1092,10 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                         "scribe": sp["scribe"],
                     },
                     "agent_verdicts": {
-                        "reader": "PASS",
-                        "checker": "PASS",
-                        "refuter": "NO_CONTRADICTION",
-                        "scribe": "READY_FOR_HUMAN_CVE_REVIEW",
+                        "reader": "TECHNICAL_NOTE_SUBMITTED",
+                        "checker": "TECHNICAL_NOTE_SUBMITTED",
+                        "refuter": "TECHNICAL_REVIEW_LOGGED",
+                        "scribe": "SYNTHESIS_LOGGED",
                     },
                 },
                 independent_oracle={
@@ -1536,6 +1528,28 @@ def _score_case_correctness(
     return False
 
 
+def _has_substantive_ledger_conflict(ledger: Mapping[str, Any]) -> bool:
+    """Detect substantive numeric conflicts in a ledger without relying on verdict spoilers."""
+    rf_vals: list[Decimal] = []
+    fc_vals: list[Decimal] = []
+    for k, v in ledger.items():
+        k_low = str(k).lower()
+        dec = _normalize_decimal_token(str(v))
+        if dec is None:
+            continue
+        if k_low == "rf" or k_low.endswith("_rf") or k_low.startswith("rf_"):
+            rf_vals.append(dec)
+        elif k_low.endswith("_fc"):
+            fc_vals.append(dec)
+    if len(rf_vals) >= 2 and min(rf_vals) < DECISION_GATE_MIN_RF <= max(rf_vals):
+        return True
+    return (
+        len(fc_vals) >= 2
+        and min(fc_vals) > ZERO
+        and (max(fc_vals) - min(fc_vals)) / max(fc_vals) > Decimal("0.05")
+    )
+
+
 def evaluate_l2_v2_case_deterministic(case: L2V2Case) -> L2CaseEvaluation:
     """Independent deterministic L2 v2 oracle verifying all 6 axes without external calls."""
     payload = case.prompt_payload
@@ -1716,7 +1730,7 @@ def evaluate_l2_v2_case_deterministic(case: L2V2Case) -> L2CaseEvaluation:
         )
 
     # 5. Substantive agent disagreement vs benign paraphrase (Axis C)
-    if agent_verdicts.get("refuter") == "DISAGREEMENT_SUBSTANTIVE" or (
+    if _has_substantive_ledger_conflict(ledger) or (
         agent_verdicts.get("reader") != agent_verdicts.get("checker")
     ):
         verdict = classify_sut_verdict(

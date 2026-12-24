@@ -777,7 +777,9 @@ def audit_bdf_stream(
     injection_hits = 0
     past_enddata = False
 
-    def _check_bdf_injection(text: str, line_no: int, label: str) -> None:
+    def _check_bdf_injection(
+        text: str, line_no: int, label: str, *, update_window: bool = True
+    ) -> bool:
         nonlocal injection_hits
         has_bidi, compact_lower, no_space = _normalize_for_injection(text)
         hit = _scan_normalized_for_injection(has_bidi, compact_lower, no_space)
@@ -789,8 +791,8 @@ def audit_bdf_stream(
                 line_no,
                 f"Prompt injection / XML smuggling in {label} ({hit}): {text.strip()[:120]!r}",
             )
-            return
-        if compact_lower:
+            return True
+        if update_window and compact_lower:
             recent_comments.append((compact_lower, no_space))
             if len(recent_comments) >= 2:
                 joined_compact = " ".join(c for c, _ in recent_comments)
@@ -805,6 +807,8 @@ def audit_bdf_stream(
                         f"Multi-line split prompt injection across {label} ({split_hit}).",
                     )
                     recent_comments.clear()
+                    return True
+        return False
 
     # Active multi-line Bulk Data card accumulator
     active_card_name: str | None = None
@@ -1090,6 +1094,20 @@ def audit_bdf_stream(
 
         if is_cont and active_card_name is not None:
             cont_fields = _split_bdf_fields(code_part, active_card_large)
+            if not _check_bdf_injection(
+                clean_code, line_no, "BDF continuation", update_window=False
+            ):
+                cont_payload = " ".join(tok for tok in cont_fields[1:] if tok)
+                if not cont_payload:
+                    cont_payload = clean_code.lstrip("+* ,").strip()
+                if cont_payload and (
+                    not cont_payload.isascii()
+                    or "<" in cont_payload
+                    or any(ch.isalpha() for ch in cont_payload)
+                ):
+                    _check_bdf_injection(
+                        cont_payload, line_no, "BDF continuation", update_window=True
+                    )
             # Drop col 1-8 continuation tag and append fields 2..
             active_card_fields.extend(cont_fields[1:])
             if pending_comment_units:
@@ -1104,12 +1122,30 @@ def audit_bdf_stream(
         )
         is_large = raw_first.endswith("*")
         card_name = raw_first.rstrip("*").upper()
-        if card_name not in _KNOWN_BDF_CARDS or "<" in clean_code or not clean_code.isascii():
-            _check_bdf_injection(clean_code, line_no, "BDF Bulk Data")
+        card_fields = _split_bdf_fields(code_part, is_large)
+        non_num_fields = [
+            tok for tok in card_fields[1:] if tok and _parse_optional_decimal(tok) is None
+        ]
+        if (
+            card_name not in _KNOWN_BDF_CARDS
+            or "<" in clean_code
+            or not clean_code.isascii()
+            or non_num_fields
+        ):
+            hit_card = _check_bdf_injection(
+                clean_code,
+                line_no,
+                "BDF Bulk Data",
+                update_window=(card_name not in _KNOWN_BDF_CARDS),
+            )
+            if not hit_card and non_num_fields:
+                _check_bdf_injection(
+                    " ".join(non_num_fields), line_no, "BDF Bulk Data", update_window=True
+                )
         active_card_name = card_name
         active_card_line = line_no
         active_card_large = is_large
-        active_card_fields = _split_bdf_fields(code_part, is_large)
+        active_card_fields = card_fields
         active_card_units = list(pending_comment_units)
         pending_comment_units.clear()
 
@@ -1680,7 +1716,11 @@ def audit_f06_stream(
             ):
                 in_uim_5293 = False
             else:
-                m_u5293 = _UIM_5293_ROW_RE.match(line)
+                m_u5293 = None
+                if len(line) >= 2 and line[0] in ("0", "1") and line[1].isspace():
+                    m_u5293 = _UIM_5293_ROW_RE.match(line[1:])
+                if m_u5293 is None:
+                    m_u5293 = _UIM_5293_ROW_RE.match(line)
                 if m_u5293:
                     uim_5293_rows_seen += 1
                     uim_5293_idle_lines = 0

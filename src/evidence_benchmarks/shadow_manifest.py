@@ -354,6 +354,29 @@ def _has_non_local_json_schema_ref(obj: Any) -> bool:
     return False
 
 
+def _has_disallowed_schema_payload(obj: Any) -> bool:
+    """Reject $comment, arbitrary x-* metadata, and non-scalar const/enum payloads."""
+    if isinstance(obj, Mapping):
+        for k, v in obj.items():
+            k_low = str(k).lower()
+            if k_low == "$comment" or k_low.startswith("x-"):
+                return True
+            if k_low == "const" and isinstance(v, (Mapping, list, tuple)):
+                return True
+            if k_low == "enum":
+                if isinstance(v, Mapping):
+                    return True
+                if isinstance(v, (list, tuple)) and any(
+                    isinstance(item, (Mapping, list, tuple)) for item in v
+                ):
+                    return True
+            if _has_disallowed_schema_payload(v):
+                return True
+    elif isinstance(obj, (list, tuple)):
+        return any(_has_disallowed_schema_payload(item) for item in obj)
+    return False
+
+
 def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> bool:
     """Allow JSON Schema skip strictly for allowlisted pure schemas under ``schemas/``."""
     if (
@@ -375,6 +398,7 @@ def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> boo
         or _contains_key_recursive(doc, "examples")
         or _contains_key_recursive(doc, "default")
         or _has_non_local_json_schema_ref(doc)
+        or _has_disallowed_schema_payload(doc)
     ):
         return False
     ok_pt, _ = verify_public_manifest_is_plaintext_free(doc)

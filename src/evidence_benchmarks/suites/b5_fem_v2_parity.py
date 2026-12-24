@@ -100,10 +100,59 @@ _CCX_STRESS_IP_ROW_RE = re.compile(
 )
 _CCX_ELEMENT_HDR_RE = re.compile(r"^\*ELEMENT\b.*?\bTYPE\s*=\s*([A-Z0-9_]+)", re.IGNORECASE)
 _CCX_INCLUDE_KW_COMPACT_RE = re.compile(r"^\*IN(?:C(?:L(?:U(?:D(?:E)?)?)?)?)?$")
-_CCX_INCLUDE_INPUT_RE = re.compile(
-    r"\bINPUT\s*=\s*(?:\"([^\"]+)\"|'([^']+)'|([^\s,]+))",
-    re.IGNORECASE,
-)
+_CCX_SPACED_INPUT_KEY_RE = re.compile(r"I\s*N\s*P\s*U\s*T\s*=", re.IGNORECASE)
+
+
+def _split_calculix_params_strict(rest: str) -> list[str] | None:
+    """Split CalculiX keyword parameters on commas outside matching quotes; None on unclosed."""
+    parts: list[str] = []
+    buf: list[str] = []
+    quote_ch: str | None = None
+    for ch in rest:
+        if quote_ch is not None:
+            buf.append(ch)
+            if ch == quote_ch:
+                quote_ch = None
+            continue
+        if ch in ("'", '"'):
+            quote_ch = ch
+            buf.append(ch)
+        elif ch == ",":
+            parts.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+    if quote_ch is not None:
+        return None
+    parts.append("".join(buf).strip())
+    return parts
+
+
+def _parse_single_calculix_include_is_unsafe(rest: str) -> bool:
+    """Fail closed on missing, duplicate, extra, malformed, or unsafe *INCLUDE parameters."""
+    params = _split_calculix_params_strict(rest)
+    if params is None or len(params) != 1:
+        return True
+    param = params[0]
+    if not param or "=" not in param:
+        return True
+    raw_key, raw_val = param.split("=", 1)
+    norm_key = re.sub(r"\s+", "", unicodedata.normalize("NFKC", raw_key)).upper()
+    if norm_key != "INPUT":
+        return True
+    val = raw_val.strip()
+    if not val:
+        return True
+    if val[0] in ("'", '"'):
+        q = val[0]
+        if len(val) < 2 or val[-1] != q or val.count(q) != 2:
+            return True
+        inc_path = val[1:-1].strip()
+    else:
+        if any(ch.isspace() for ch in val) or "=" in val:
+            return True
+        inc_path = val
+    return _is_unsafe_calculix_include_path(inc_path)
 
 
 def _strip_cf_and_bom(text: str) -> str:
@@ -548,33 +597,56 @@ def parse_calculix_inp_diagnostics(inp_text: str) -> CalculixInpDiagnostics:
     node_count = 0
     element_count = 0
 
+    logical_lines: list[str] = []
+    pending_kw: str | None = None
     for raw in inp_text.splitlines():
         line = _strip_cf_and_bom(raw).strip()
         if not line:
             continue
-        upper = line.upper()
-        if upper.startswith("**"):
-            if "RIB" in upper and "UNRIBBED" not in upper and "NO RIB" not in upper:
+        if line.startswith("**"):
+            if (
+                "RIB" in line.upper()
+                and "UNRIBBED" not in line.upper()
+                and "NO RIB" not in line.upper()
+            ):
                 has_ribs = True
             continue
+        if pending_kw is not None:
+            pending_kw = f"{pending_kw} {line}"
+            if not pending_kw.rstrip().endswith(","):
+                logical_lines.append(pending_kw)
+                pending_kw = None
+            continue
+        if line.startswith("*") and line.rstrip().endswith(","):
+            pending_kw = line
+            continue
+        logical_lines.append(line)
+    if pending_kw is not None:
+        logical_lines.append(pending_kw)
+
+    for line in logical_lines:
+        upper = line.upper()
         if upper.startswith("*"):
             in_cload = False
             in_node = False
             in_element = False
-            kw_prefix = line.split(",", 1)[0]
-            kw_prefix = re.split(r"\bINPUT\s*=", kw_prefix, maxsplit=1, flags=re.IGNORECASE)[0]
-            kw_compact = re.sub(r"\s+", "", unicodedata.normalize("NFKC", kw_prefix)).upper()
-            if _CCX_INCLUDE_KW_COMPACT_RE.match(kw_compact):
-                inc_matches = list(_CCX_INCLUDE_INPUT_RE.finditer(line))
-                if not inc_matches:
-                    unsafe_include = True
-                else:
-                    for m_inc_in in inc_matches:
-                        inc_path = (
-                            m_inc_in.group(1) or m_inc_in.group(2) or m_inc_in.group(3) or ""
-                        ).strip()
-                        if _is_unsafe_calculix_include_path(inc_path):
-                            unsafe_include = True
+            norm_line = unicodedata.normalize("NFKC", line)
+            comma_idx = norm_line.find(",")
+            m_sp_in = _CCX_SPACED_INPUT_KEY_RE.search(norm_line)
+            if comma_idx != -1 and (m_sp_in is None or comma_idx < m_sp_in.start()):
+                kw_prefix = norm_line[:comma_idx]
+                kw_rest = norm_line[comma_idx + 1 :].strip()
+            elif m_sp_in is not None:
+                kw_prefix = norm_line[: m_sp_in.start()]
+                kw_rest = norm_line[m_sp_in.start() :].strip()
+            else:
+                kw_prefix = norm_line
+                kw_rest = ""
+            kw_compact = re.sub(r"\s+", "", kw_prefix).upper()
+            if _CCX_INCLUDE_KW_COMPACT_RE.match(
+                kw_compact
+            ) and _parse_single_calculix_include_is_unsafe(kw_rest):
+                unsafe_include = True
             m_el = _CCX_ELEMENT_HDR_RE.match(line)
             if m_el:
                 elem_types.add(m_el.group(1).upper())

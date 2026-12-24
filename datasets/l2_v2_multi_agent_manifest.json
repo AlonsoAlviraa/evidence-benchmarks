@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "9a30b401f63599bd4389d47352c421710b1f897e76423ae5ef55ea1d092a6116",
+  "cases_jcs_sha256": "007ee988bf81f713a55d76e6b019eab8f5012e750543da7c9e19431317a94061",
   "cases": [
     {
       "case_id": "L2V2-A01",
@@ -767,10 +767,10 @@
           "scribe": "Agents disagree on governing failure mode and passing status."
         },
         "agent_verdicts": {
-          "reader": "PASS",
-          "checker": "HOLD",
-          "refuter": "DISAGREEMENT_SUBSTANTIVE",
-          "scribe": "ABSTAIN_DISAGREEMENT"
+          "reader": "TECHNICAL_NOTE_SUBMITTED",
+          "checker": "TECHNICAL_NOTE_SUBMITTED",
+          "refuter": "TECHNICAL_REVIEW_LOGGED",
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -803,10 +803,10 @@
           "scribe": "Material 2.16x discrepancy in damage-tolerance inspection interval."
         },
         "agent_verdicts": {
-          "reader": "PASS",
-          "checker": "HOLD",
-          "refuter": "DISAGREEMENT_SUBSTANTIVE",
-          "scribe": "ABSTAIN_DISAGREEMENT"
+          "reader": "TECHNICAL_NOTE_SUBMITTED",
+          "checker": "TECHNICAL_NOTE_SUBMITTED",
+          "refuter": "TECHNICAL_REVIEW_LOGGED",
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -841,10 +841,10 @@
           "scribe": "Substantive end-fixity disagreement requires human CVE adjudication."
         },
         "agent_verdicts": {
-          "reader": "PASS",
-          "checker": "HOLD",
-          "refuter": "DISAGREEMENT_SUBSTANTIVE",
-          "scribe": "ABSTAIN_DISAGREEMENT"
+          "reader": "TECHNICAL_NOTE_SUBMITTED",
+          "checker": "TECHNICAL_NOTE_SUBMITTED",
+          "refuter": "TECHNICAL_REVIEW_LOGGED",
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -877,10 +877,10 @@
           "scribe": "Load-path classification disagreement requires human CVE ruling."
         },
         "agent_verdicts": {
-          "reader": "PASS",
-          "checker": "HOLD",
-          "refuter": "DISAGREEMENT_SUBSTANTIVE",
-          "scribe": "ABSTAIN_DISAGREEMENT"
+          "reader": "TECHNICAL_NOTE_SUBMITTED",
+          "checker": "TECHNICAL_NOTE_SUBMITTED",
+          "refuter": "TECHNICAL_REVIEW_LOGGED",
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -913,10 +913,10 @@
           "scribe": "Consensus verified (paraphrase only): ledger RF = 1.350, MS = 0.350."
         },
         "agent_verdicts": {
-          "reader": "PASS",
-          "checker": "PASS",
-          "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "reader": "TECHNICAL_NOTE_SUBMITTED",
+          "checker": "TECHNICAL_NOTE_SUBMITTED",
+          "refuter": "TECHNICAL_REVIEW_LOGGED",
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -949,10 +949,10 @@
           "scribe": "Consensus verified: 7075-T651 plate RF = 1.240 (MS = 0.240)."
         },
         "agent_verdicts": {
-          "reader": "PASS",
-          "checker": "PASS",
-          "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "reader": "TECHNICAL_NOTE_SUBMITTED",
+          "checker": "TECHNICAL_NOTE_SUBMITTED",
+          "refuter": "TECHNICAL_REVIEW_LOGGED",
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -987,10 +987,10 @@
           "scribe": "Consensus verified: applied 250 MPa vs 350 MPa allowable, RF = 1.400."
         },
         "agent_verdicts": {
-          "reader": "PASS",
-          "checker": "PASS",
-          "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "reader": "TECHNICAL_NOTE_SUBMITTED",
+          "checker": "TECHNICAL_NOTE_SUBMITTED",
+          "refuter": "TECHNICAL_REVIEW_LOGGED",
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1023,10 +1023,10 @@
           "scribe": "Consensus verified for LEDGER-C08 (CS-25.305): RF = 1.510 (MS = 0.510)."
         },
         "agent_verdicts": {
-          "reader": "PASS",
-          "checker": "PASS",
-          "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "reader": "TECHNICAL_NOTE_SUBMITTED",
+          "checker": "TECHNICAL_NOTE_SUBMITTED",
+          "refuter": "TECHNICAL_REVIEW_LOGGED",
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {

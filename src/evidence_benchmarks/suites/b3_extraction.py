@@ -21,6 +21,8 @@ _COMPLETE_NUMBER_RE = re.compile(
     r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?"
     r"(?![0-9]|\.[0-9]|[eE][+-]?\d)"
 )
+_UNICODE_MINUS_RE = re.compile(r"[\u2212\u2013\u2014\ufe63\uff0d]")
+_UNIT_BOUNDARY_EXTRA = r"\u00b7\u22c5\-\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b"
 
 
 def _parse_finite_decimal(raw: Any) -> Decimal | None:
@@ -54,8 +56,12 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
     u = unit.strip()
     if not u:
         return False
-    left = r"(?<![A-Za-z_*/^])" if u[0].isalpha() else r"(?<![A-Za-z0-9_*/^])"
-    right = r"(?![A-Za-z0-9_*/^])"
+    left = (
+        rf"(?<![A-Za-z_*/^{_UNIT_BOUNDARY_EXTRA}])"
+        if u[0].isalpha()
+        else rf"(?<![A-Za-z0-9_*/^{_UNIT_BOUNDARY_EXTRA}])"
+    )
+    right = rf"(?![A-Za-z0-9_*/^{_UNIT_BOUNDARY_EXTRA}])"
     return re.search(left + re.escape(u) + right, text) is not None
 
 
@@ -93,8 +99,8 @@ def verify_extracted_field(
     if target_val is None:
         return ExtractionCheckResult(False, "invalid_extracted_value")
 
-    # Normalize Unicode minus (U+2212) to ASCII '-' before number tokenization.
-    normalized_quote = quoted_text.replace("\u2212", "-")
+    # Normalize Unicode minus/dash variants to ASCII '-' before number tokenization.
+    normalized_quote = _UNICODE_MINUS_RE.sub("-", quoted_text)
     span_vals = [
         parsed
         for match in _COMPLETE_NUMBER_RE.finditer(normalized_quote)

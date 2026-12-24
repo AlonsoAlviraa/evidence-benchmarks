@@ -220,7 +220,17 @@ class AstPolicyResult:
     violations: tuple[str, ...]
 
 
-def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
+_AST_IDENTIFIER_FIELDS: frozenset[str] = frozenset(
+    {"name", "arg", "attr", "id", "asname", "rest", "vararg", "kwarg", "module"}
+)
+_BASE_PURE_CONST_CALL_ALLOWLIST: frozenset[str] = frozenset(
+    {"Decimal", "tuple", "frozenset", "int", "str", "bool"}
+)
+
+
+def check_tier1_ast_policy(
+    source_code: str, *, entry_function: str | None = None
+) -> AstPolicyResult:
     """Enforce strict Tier-0/1 AST policy rejecting all known sandbox and float bypasses.
 
     Blocks:
@@ -275,6 +285,154 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
             return _is_int_literal(expr.left) and _is_int_literal(expr.right)
         return False
 
+    rebound_names: set[str] = set()
+    for _n in ast.walk(tree):
+        if isinstance(_n, ast.Name) and isinstance(_n.ctx, ast.Store):
+            rebound_names.add(_n.id)
+        elif isinstance(_n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) or (
+            isinstance(_n, ast.ExceptHandler) and _n.name is not None
+        ):
+            rebound_names.add(_n.name)
+        elif isinstance(_n, ast.arg):
+            rebound_names.add(_n.arg)
+        elif isinstance(_n, ast.Import):
+            for _al in _n.names:
+                rebound_names.add(_al.asname or _al.name.split(".")[0])
+        elif isinstance(_n, ast.ImportFrom):
+            for _al in _n.names:
+                if (
+                    _n.module == "decimal"
+                    and _al.name == "Decimal"
+                    and (_al.asname is None or _al.asname == "Decimal")
+                ):
+                    continue
+                rebound_names.add(_al.asname or _al.name)
+    pure_const_call_allowlist = _BASE_PURE_CONST_CALL_ALLOWLIST - rebound_names
+
+    def _bound_target_names(target: ast.AST) -> set[str]:
+        names: set[str] = set()
+        for sub in ast.walk(target):
+            if isinstance(sub, ast.Name):
+                names.add(sub.id)
+        return names
+
+    def _unwrap_subscript_base(expr: ast.AST) -> ast.AST:
+        cur = expr
+        while isinstance(cur, ast.Subscript):
+            cur = cur.value
+        return cur
+
+    mutable_ctor_aliases: set[str] = set(_MUTABLE_CONSTRUCTOR_NAMES)
+
+    def _expr_refs_mutable_ctor(expr: ast.AST) -> bool:
+        return (isinstance(expr, ast.Name) and expr.id in mutable_ctor_aliases) or (
+            isinstance(expr, ast.Attribute)
+            and isinstance(expr.value, ast.Name)
+            and expr.value.id in mutable_ctor_aliases
+        )
+
+    def _propagate_ctor_alias(target: ast.AST, value: ast.AST) -> bool:
+        if (
+            isinstance(target, (ast.Tuple, ast.List))
+            and isinstance(value, (ast.Tuple, ast.List))
+            and len(target.elts) == len(value.elts)
+            and not any(isinstance(e, (ast.Starred,)) for e in target.elts)
+            and not any(isinstance(e, (ast.Starred,)) for e in value.elts)
+        ):
+            changed_local = False
+            for t_elt, v_elt in zip(target.elts, value.elts, strict=True):
+                if _propagate_ctor_alias(t_elt, v_elt):
+                    changed_local = True
+            return changed_local
+        refs_mut = _expr_refs_mutable_ctor(value) or (
+            isinstance(value, (ast.Tuple, ast.List))
+            and any(_expr_refs_mutable_ctor(e) for e in value.elts)
+        )
+        if not refs_mut:
+            return False
+        changed_local = False
+        for nm in _bound_target_names(target):
+            if nm not in mutable_ctor_aliases:
+                mutable_ctor_aliases.add(nm)
+                changed_local = True
+        return changed_local
+
+    flagged_mutable_subclasses: set[int] = set()
+    _ctor_changed = True
+    while _ctor_changed:
+        _ctor_changed = False
+        for _n in ast.walk(tree):
+            if isinstance(_n, ast.Assign):
+                for _tgt in _n.targets:
+                    if _propagate_ctor_alias(_tgt, _n.value):
+                        _ctor_changed = True
+            elif (isinstance(_n, ast.AnnAssign) and _n.value is not None) or isinstance(
+                _n, ast.NamedExpr
+            ):
+                if _propagate_ctor_alias(_n.target, _n.value):
+                    _ctor_changed = True
+            elif isinstance(_n, ast.ClassDef):
+                for _base in _n.bases:
+                    _base_head = _unwrap_subscript_base(_base)
+                    if _expr_refs_mutable_ctor(_base_head):
+                        if id(_n) not in flagged_mutable_subclasses:
+                            flagged_mutable_subclasses.add(id(_n))
+                            violations.append(
+                                f"line {_n.lineno}: mutable_builtin_subclass_forbidden ({_n.name})"
+                            )
+                        if _n.name not in mutable_ctor_aliases:
+                            mutable_ctor_aliases.add(_n.name)
+                            _ctor_changed = True
+                        break
+
+    def _is_pure_const_expr(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Constant):
+            return not isinstance(expr.value, (float, complex))
+        if isinstance(expr, ast.UnaryOp) and isinstance(
+            expr.op, (ast.UAdd, ast.USub, ast.Not, ast.Invert)
+        ):
+            return _is_pure_const_expr(expr.operand)
+        if isinstance(expr, ast.BinOp) and isinstance(
+            expr.op,
+            (
+                ast.Add,
+                ast.Sub,
+                ast.Mult,
+                ast.FloorDiv,
+                ast.Mod,
+                ast.BitOr,
+                ast.BitAnd,
+                ast.BitXor,
+                ast.LShift,
+                ast.RShift,
+            ),
+        ):
+            return _is_pure_const_expr(expr.left) and _is_pure_const_expr(expr.right)
+        if isinstance(expr, ast.Tuple):
+            return all(_is_pure_const_expr(elt) for elt in expr.elts)
+        if isinstance(expr, ast.Call):
+            return _is_allowlisted_const_call(expr)
+        return False
+
+    def _is_allowlisted_const_call(call_node: ast.Call) -> bool:
+        if any(isinstance(a, ast.Starred) for a in call_node.args):
+            return False
+        if any(kw.arg is None for kw in call_node.keywords):
+            return False
+        fn = call_node.func
+        is_allowed_fn = (isinstance(fn, ast.Name) and fn.id in pure_const_call_allowlist) or (
+            isinstance(fn, ast.Attribute)
+            and isinstance(fn.value, ast.Name)
+            and fn.value.id == "decimal"
+            and fn.attr == "Decimal"
+            and "decimal" not in rebound_names
+        )
+        if not is_allowed_fn:
+            return False
+        return all(_is_pure_const_expr(a) for a in call_node.args) and all(
+            _is_pure_const_expr(kw.value) for kw in call_node.keywords
+        )
+
     def _has_mutable_container(node: ast.AST | None) -> bool:
         if node is None:
             return False
@@ -284,14 +442,53 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
             ):
                 return True
             if isinstance(sub, ast.Call):
-                if isinstance(sub.func, ast.Name) and sub.func.id in _MUTABLE_CONSTRUCTOR_NAMES:
+                if isinstance(sub.func, ast.Name) and sub.func.id in mutable_ctor_aliases:
                     return True
                 if (
                     isinstance(sub.func, ast.Attribute)
                     and isinstance(sub.func.value, ast.Name)
-                    and sub.func.value.id in _MUTABLE_CONSTRUCTOR_NAMES
+                    and sub.func.value.id in mutable_ctor_aliases
                 ):
                     return True
+        return False
+
+    def _check_disallowed_calls(node: ast.AST | None, label: str) -> None:
+        if node is None:
+            return
+        stack: list[ast.AST] = [node]
+        while stack:
+            cur = stack.pop()
+            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                continue
+            if isinstance(cur, ast.Call) and not _is_allowlisted_const_call(cur):
+                violations.append(f"line {cur.lineno}: {label}_non_allowlisted_call_forbidden")
+                continue
+            stack.extend(reversed(list(ast.iter_child_nodes(cur))))
+
+    def _has_mutable_or_non_allowlisted_call(node: ast.AST | None) -> bool:
+        if node is None:
+            return False
+        stack: list[ast.AST] = [node]
+        while stack:
+            cur = stack.pop()
+            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                continue
+            if isinstance(
+                cur, (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)
+            ):
+                return True
+            if isinstance(cur, ast.Call):
+                if isinstance(cur.func, ast.Name) and cur.func.id in mutable_ctor_aliases:
+                    return True
+                if (
+                    isinstance(cur.func, ast.Attribute)
+                    and isinstance(cur.func.value, ast.Name)
+                    and cur.func.value.id in mutable_ctor_aliases
+                ):
+                    return True
+                if not _is_allowlisted_const_call(cur):
+                    return True
+            stack.extend(reversed(list(ast.iter_child_nodes(cur))))
         return False
 
     def _check_expr_mutable_namedexpr(expr: ast.AST | None, label: str) -> None:
@@ -304,29 +501,42 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
     def _check_non_function_scope(stmts: Sequence[ast.stmt], label: str) -> None:
         for stmt in stmts:
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for dec in stmt.decorator_list:
+                    if _has_mutable_container(dec):
+                        violations.append(f"line {dec.lineno}: {label}_mutable_cache_forbidden")
+                    _check_disallowed_calls(dec, label)
                 continue
             if isinstance(stmt, ast.ClassDef):
+                for dec in stmt.decorator_list:
+                    if _has_mutable_container(dec):
+                        violations.append(f"line {dec.lineno}: {label}_mutable_cache_forbidden")
+                    _check_disallowed_calls(dec, label)
                 _check_non_function_scope(stmt.body, "class_level")
                 continue
             if isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
                 if _has_mutable_container(stmt.value):
                     violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
                 _check_expr_mutable_namedexpr(stmt.value, label)
+                _check_disallowed_calls(stmt.value, label)
             elif isinstance(stmt, ast.If):
                 _check_expr_mutable_namedexpr(stmt.test, label)
+                _check_disallowed_calls(stmt.test, label)
                 _check_non_function_scope(stmt.body, label)
                 _check_non_function_scope(stmt.orelse, label)
             elif isinstance(stmt, (ast.For, ast.AsyncFor)):
                 _check_expr_mutable_namedexpr(stmt.iter, label)
+                _check_disallowed_calls(stmt.iter, label)
                 _check_non_function_scope(stmt.body, label)
                 _check_non_function_scope(stmt.orelse, label)
             elif isinstance(stmt, ast.While):
                 _check_expr_mutable_namedexpr(stmt.test, label)
+                _check_disallowed_calls(stmt.test, label)
                 _check_non_function_scope(stmt.body, label)
                 _check_non_function_scope(stmt.orelse, label)
             elif isinstance(stmt, (ast.With, ast.AsyncWith)):
                 for item in stmt.items:
                     _check_expr_mutable_namedexpr(item.context_expr, label)
+                    _check_disallowed_calls(item.context_expr, label)
                 _check_non_function_scope(stmt.body, label)
             elif isinstance(stmt, (ast.Try, ast.TryStar)):
                 _check_non_function_scope(stmt.body, label)
@@ -336,20 +546,16 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
                 _check_non_function_scope(stmt.finalbody, label)
             elif isinstance(stmt, ast.Match):
                 _check_expr_mutable_namedexpr(stmt.subject, label)
+                _check_disallowed_calls(stmt.subject, label)
                 for mc in stmt.cases:
                     _check_expr_mutable_namedexpr(mc.guard, label)
+                    _check_disallowed_calls(mc.guard, label)
                     _check_non_function_scope(mc.body, label)
             else:
                 _check_expr_mutable_namedexpr(stmt, label)
+                _check_disallowed_calls(stmt, label)
 
     _check_non_function_scope(tree.body, "module_level")
-
-    def _bound_target_names(target: ast.AST) -> set[str]:
-        names: set[str] = set()
-        for sub in ast.walk(target):
-            if isinstance(sub, ast.Name):
-                names.add(sub.id)
-        return names
 
     def _iter_direct_body_nodes(
         fn_node: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda,
@@ -379,20 +585,42 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
             direct_nodes.append(cur)
             stack.extend(reversed(list(ast.iter_child_nodes(cur))))
 
-        for cur in direct_nodes:
-            if isinstance(cur, ast.Assign) and _has_mutable_container(cur.value):
-                for tgt in cur.targets:
-                    local_mutables.update(_bound_target_names(tgt))
-            elif (
-                (
-                    isinstance(cur, ast.AnnAssign)
-                    and cur.value is not None
-                    and _has_mutable_container(cur.value)
-                )
-                or (isinstance(cur, ast.NamedExpr) and _has_mutable_container(cur.value))
-                or (isinstance(cur, (ast.For, ast.AsyncFor)) and _has_mutable_container(cur.iter))
-            ):
-                local_mutables.update(_bound_target_names(cur.target))
+        mut_changed = True
+        while mut_changed:
+            mut_changed = False
+            for cur in direct_nodes:
+                if isinstance(cur, ast.Assign):
+                    if _has_mutable_or_non_allowlisted_call(cur.value) or any(
+                        isinstance(s, ast.Name) and s.id in local_mutables
+                        for s in ast.walk(cur.value)
+                    ):
+                        for tgt in cur.targets:
+                            for nm in _bound_target_names(tgt):
+                                if nm not in local_mutables:
+                                    local_mutables.add(nm)
+                                    mut_changed = True
+                elif (isinstance(cur, ast.AnnAssign) and cur.value is not None) or isinstance(
+                    cur, ast.NamedExpr
+                ):
+                    if _has_mutable_or_non_allowlisted_call(cur.value) or any(
+                        isinstance(s, ast.Name) and s.id in local_mutables
+                        for s in ast.walk(cur.value)
+                    ):
+                        for nm in _bound_target_names(cur.target):
+                            if nm not in local_mutables:
+                                local_mutables.add(nm)
+                                mut_changed = True
+                elif isinstance(cur, (ast.For, ast.AsyncFor)) and (
+                    _has_mutable_or_non_allowlisted_call(cur.iter)
+                    or any(
+                        isinstance(s, ast.Name) and s.id in local_mutables
+                        for s in ast.walk(cur.iter)
+                    )
+                ):
+                    for nm in _bound_target_names(cur.target):
+                        if nm not in local_mutables:
+                            local_mutables.add(nm)
+                            mut_changed = True
 
         frozen_mutables = frozenset(local_mutables)
 
@@ -522,8 +750,11 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
         scope_nodes: Sequence[ast.AST],
         param0: str | None,
         annotated_decimal_params: frozenset[str] = frozenset(),
+        all_param_names: frozenset[str] = frozenset(),
     ) -> None:
-        excluded_vars: set[str] = {param0} if param0 is not None else set()
+        excluded_vars: set[str] = set(all_param_names)
+        if param0 is not None:
+            excluded_vars.add(param0)
         assignments: dict[str, list[ast.AST]] = {}
         for sub in scope_nodes:
             if isinstance(sub, (ast.For, ast.AsyncFor)):
@@ -588,6 +819,30 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
                 )
             ):
                 violations.append(f"line {sub.lineno}: non_decimal_pow_may_produce_float")
+            elif (
+                isinstance(sub, ast.AugAssign)
+                and isinstance(sub.op, ast.Div)
+                and not (
+                    _is_known_decimal(sub.target, param0, decimal_vars)
+                    or _is_known_decimal(sub.value, param0, decimal_vars)
+                )
+            ):
+                if _is_int_literal(sub.target) and _is_int_literal(sub.value):
+                    violations.append(f"line {sub.lineno}: int_true_div_produces_float")
+                else:
+                    violations.append(f"line {sub.lineno}: non_decimal_true_div_may_produce_float")
+            elif (
+                isinstance(sub, ast.AugAssign)
+                and isinstance(sub.op, ast.Pow)
+                and not _is_known_decimal(sub.target, param0, decimal_vars)
+                and not (
+                    isinstance(sub.value, ast.Constant)
+                    and isinstance(sub.value.value, int)
+                    and not isinstance(sub.value.value, bool)
+                    and sub.value.value >= 0
+                )
+            ):
+                violations.append(f"line {sub.lineno}: non_decimal_pow_may_produce_float")
 
     mod_direct_nodes: list[ast.AST] = []
     _stack_mod: list[ast.AST] = list(tree.body)
@@ -599,20 +854,55 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
         _stack_mod.extend(reversed(list(ast.iter_child_nodes(_cur))))
     _check_runtime_float_ops(mod_direct_nodes, None)
 
+    top_funcs = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    loaded_names = {
+        n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+    }
+    verified_entrypoint: ast.FunctionDef | ast.AsyncFunctionDef | None = None
+    if entry_function is not None:
+        verified_entrypoint = next(
+            (n for n in top_funcs if n.name == entry_function and n.name not in loaded_names),
+            None,
+        )
+    elif len(top_funcs) == 1 and top_funcs[0].name not in loaded_names:
+        verified_entrypoint = top_funcs[0]
+
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             pos_args = list(node.args.posonlyargs) + list(node.args.args)
-            param0 = pos_args[0].arg if len(pos_args) == 1 else None
             all_args = (
                 pos_args
                 + list(node.args.kwonlyargs)
                 + ([node.args.vararg] if node.args.vararg else [])
                 + ([node.args.kwarg] if node.args.kwarg else [])
             )
-            ann_dec = frozenset(a.arg for a in all_args if _is_decimal_annotation(a.annotation))
-            _check_runtime_float_ops(_iter_direct_body_nodes(node), param0, ann_dec)
+            all_param_names = frozenset(a.arg for a in all_args)
+            if node is verified_entrypoint:
+                param0 = pos_args[0].arg if len(pos_args) == 1 else None
+                ann_dec = frozenset(a.arg for a in all_args if _is_decimal_annotation(a.annotation))
+            else:
+                # Never trust unchecked : Decimal annotations or param0 on helper functions.
+                param0 = None
+                ann_dec = frozenset()
+            _check_runtime_float_ops(
+                _iter_direct_body_nodes(node), param0, ann_dec, all_param_names
+            )
 
     for node in ast.walk(tree):
+        for field_name, field_val in ast.iter_fields(node):
+            if (
+                field_name in _AST_IDENTIFIER_FIELDS
+                and isinstance(field_val, str)
+                and not field_val.isascii()
+            ):
+                lineno = node.lineno if hasattr(node, "lineno") else 0
+                violations.append(f"line {lineno}: non_ascii_identifier_forbidden ({field_val})")
+            elif field_name in ("names", "kwd_attrs") and isinstance(field_val, list):
+                for item in field_val:
+                    if isinstance(item, str) and not item.isascii():
+                        lineno = node.lineno if hasattr(node, "lineno") else 0
+                        violations.append(f"line {lineno}: non_ascii_identifier_forbidden ({item})")
+
         if isinstance(node, ast.Constant) and isinstance(node.value, (float, complex)):
             violations.append(
                 f"line {node.lineno}: float_or_complex_literal_forbidden ({node.value!r})"
@@ -625,35 +915,14 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
             violations.append(f"line {node.lineno}: global_or_nonlocal_cache_forbidden")
         elif isinstance(node, ast.MatchClass):
             violations.append(f"line {node.lineno}: match_class_introspection_forbidden")
-        elif isinstance(node, ast.ClassDef):
-            if not node.name.isascii():
-                violations.append(
-                    f"line {node.lineno}: non_ascii_identifier_forbidden ({node.name})"
-                )
-        elif isinstance(node, ast.ExceptHandler):
-            if node.name is not None and not node.name.isascii():
-                violations.append(
-                    f"line {node.lineno}: non_ascii_identifier_forbidden ({node.name})"
-                )
-        elif isinstance(node, ast.arg):
-            if not node.arg.isascii():
-                violations.append(
-                    f"line {node.lineno}: non_ascii_identifier_forbidden ({node.arg})"
-                )
-        elif isinstance(node, ast.keyword):
-            if node.arg is not None and not node.arg.isascii():
-                violations.append(
-                    f"line {node.lineno}: non_ascii_identifier_forbidden ({node.arg})"
-                )
         elif isinstance(node, ast.Lambda):
             for default in list(node.args.defaults) + [
                 d for d in node.args.kw_defaults if d is not None
             ]:
                 if _has_mutable_container(default):
                     violations.append(f"line {node.lineno}: mutable_default_cache_forbidden")
+                _check_disallowed_calls(default, "default_arg")
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if not node.name.isascii():
-                violations.append(f"line {node.lineno}: non_ascii_identifier_forbidden")
             for default in list(node.args.defaults) + [
                 d for d in node.args.kw_defaults if d is not None
             ]:
@@ -661,11 +930,8 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
                     violations.append(
                         f"line {node.lineno}: mutable_default_cache_forbidden ({node.name})"
                     )
+                _check_disallowed_calls(default, "default_arg")
         elif isinstance(node, ast.Attribute):
-            if not node.attr.isascii():
-                violations.append(
-                    f"line {node.lineno}: non_ascii_identifier_forbidden ({node.attr})"
-                )
             if isinstance(node.ctx, (ast.Store, ast.Del)):
                 violations.append(f"line {node.lineno}: attribute_mutation_forbidden ({node.attr})")
             if node.attr in FORBIDDEN_AST_ATTRS or node.attr.startswith("__"):
@@ -675,9 +941,7 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
                     f"line {node.lineno}: format_introspection_forbidden ({node.attr})"
                 )
         elif isinstance(node, ast.Name):
-            if not node.id.isascii():
-                violations.append(f"line {node.lineno}: non_ascii_identifier_forbidden ({node.id})")
-            elif node.id in FORBIDDEN_AST_ATTRS:
+            if node.id in FORBIDDEN_AST_ATTRS:
                 violations.append(f"line {node.lineno}: forbidden_dunder_name ({node.id})")
             elif node.id in FORBIDDEN_AST_CALLS:
                 violations.append(f"line {node.lineno}: forbidden_builtin_reference ({node.id})")
@@ -686,27 +950,16 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
                 violations.append(f"line {node.lineno}: forbidden_call ({node.func.id})")
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                if not alias.name.isascii():
-                    violations.append(
-                        f"line {node.lineno}: non_ascii_identifier_forbidden ({alias.name})"
-                    )
                 if alias.name not in ALLOWED_IMPORTS:
                     violations.append(f"line {node.lineno}: import_not_in_allowlist ({alias.name})")
-                if alias.asname is not None:
-                    if not alias.asname.isascii():
-                        violations.append(
-                            f"line {node.lineno}: non_ascii_import_alias ({alias.asname})"
-                        )
-                    elif alias.asname in FORBIDDEN_AST_ATTRS or alias.asname in FORBIDDEN_AST_CALLS:
-                        violations.append(
-                            f"line {node.lineno}: forbidden_import_alias ({alias.asname})"
-                        )
+                if alias.asname is not None and (
+                    alias.asname in FORBIDDEN_AST_ATTRS or alias.asname in FORBIDDEN_AST_CALLS
+                ):
+                    violations.append(
+                        f"line {node.lineno}: forbidden_import_alias ({alias.asname})"
+                    )
         elif isinstance(node, ast.ImportFrom):
             mod_name = node.module or ""
-            if not mod_name.isascii():
-                violations.append(
-                    f"line {node.lineno}: non_ascii_identifier_forbidden ({mod_name})"
-                )
             if node.level != 0:
                 violations.append(f"line {node.lineno}: relative_import_forbidden ({mod_name})")
             allowed_syms = ALLOWED_IMPORT_FROM_SYMBOLS.get(mod_name)
@@ -714,27 +967,17 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
                 violations.append(f"line {node.lineno}: import_from_not_in_allowlist ({mod_name})")
             else:
                 for alias in node.names:
-                    if not alias.name.isascii():
-                        violations.append(
-                            f"line {node.lineno}: non_ascii_identifier_forbidden ({alias.name})"
-                        )
                     if alias.name == "*" or alias.name not in allowed_syms:
                         violations.append(
                             f"line {node.lineno}: import_symbol_not_in_allowlist "
                             f"({mod_name}.{alias.name})"
                         )
-                    if alias.asname is not None:
-                        if not alias.asname.isascii():
-                            violations.append(
-                                f"line {node.lineno}: non_ascii_import_alias ({alias.asname})"
-                            )
-                        elif (
-                            alias.asname in FORBIDDEN_AST_ATTRS
-                            or alias.asname in FORBIDDEN_AST_CALLS
-                        ):
-                            violations.append(
-                                f"line {node.lineno}: forbidden_import_alias ({alias.asname})"
-                            )
+                    if alias.asname is not None and (
+                        alias.asname in FORBIDDEN_AST_ATTRS or alias.asname in FORBIDDEN_AST_CALLS
+                    ):
+                        violations.append(
+                            f"line {node.lineno}: forbidden_import_alias ({alias.asname})"
+                        )
 
     return AstPolicyResult(passed=(len(violations) == 0), violations=tuple(violations))
 
@@ -869,7 +1112,7 @@ def evaluate_candidate_in_sandbox(
     tol = to_decimal(abs_tol, "abs_tol")
     mem_cap = to_decimal(max_peak_memory_kib, "max_peak_memory_kib")
     lat_cap = to_decimal(max_p99_latency_ms, "max_p99_latency_ms")
-    ast_res = check_tier1_ast_policy(candidate_source)
+    ast_res = check_tier1_ast_policy(candidate_source, entry_function=entry_function)
     pub_tot_all = sum(1 for c in cases if c.split == "public_dev")
     shd_tot_all = sum(1 for c in cases if c.split == "shadow_holdout")
     met_tot_all = sum(1 for c in cases if c.split == "metamorphic")
@@ -1181,11 +1424,13 @@ class EigGateResult:
 
 
 def _scan_src_scripts_invariants(repo_root: Path) -> tuple[int, tuple[str, ...], tuple[str, ...]]:
-    """Read-only AST scan across src/ and scripts/ for zero float and zero evidence_* imports."""
+    """Read-only AST scan across src/, scripts/, and tools/ for zero float & zero evidence_*."""
     scanned_files = 0
     float_violations: list[str] = []
     sut_import_violations: list[str] = []
-    scan_roots = [p for p in (repo_root / "src", repo_root / "scripts") if p.is_dir()]
+    scan_roots = [
+        p for p in (repo_root / "src", repo_root / "scripts", repo_root / "tools") if p.is_dir()
+    ]
     for scan_root in scan_roots:
         for py_file in sorted(scan_root.rglob("*.py")):
             scanned_files += 1

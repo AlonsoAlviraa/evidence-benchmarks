@@ -1747,7 +1747,10 @@ def _spdx_contains_copyleft(expr: str) -> bool:
                 idx += 1
                 if idx >= n_tok or tokens[idx][0] != "IDENT":
                     raise ValueError("Expected SPDX exception identifier after WITH")
+                exc_upper = tokens[idx][1].strip().upper()
                 idx += 1
+                if not exc_upper or exc_upper in ("NOASSERTION", "UNKNOWN", "NONE"):
+                    return True
             lic_upper = val.upper()
             if lic_upper in ("NOASSERTION", "UNKNOWN", "NONE"):
                 return True

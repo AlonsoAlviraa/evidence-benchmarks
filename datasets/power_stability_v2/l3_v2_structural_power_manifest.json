@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 36,
-  "cases_jcs_sha256": "d3991f8f0dd6a5f297fd8b23b3fab8ccdb44877affc9f5bd1b000205d3627e2d",
+  "cases_jcs_sha256": "ac5885b0d4fa2aa9c3a89dc31952460d8181eb7dda5329cd6e1a1024658f4f33",
   "cases": [
     {
       "case_id": "L3V2-TRAP-001",
@@ -28,8 +28,8 @@
         "stated_outputs": {
           "r_comp": "4.939",
           "r_shear": "2.079",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.180",
+          "margin_of_safety": "0.180"
         }
       },
       "independent_oracle": {
@@ -53,26 +53,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-02",
+          "component": "Metallic lug fatigue spectrum BAY-02",
           "cycles_applied_block1": "18000",
           "cycles_allowable_block1": "85000",
           "cycles_applied_block2": "7500",
           "cycles_allowable_block2": "52000",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "95",
-          "sigma_mean_mpa": "135",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "65",
+          "sigma_mean_mpa": "105",
+          "endurance_limit_mpa": "180.0",
+          "ultimate_tensile_mpa": "485.0",
           "clause_ref": "CS-25.571",
           "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "d7be2e81f9a08344a7cdb235a30cc1f36e9bddf09c4967d1dbd42e0edf73609f",
+        "inputs_hash": "450220288916a630e569c0cc798db7c9928055aefdd13ab89c6d606ab9117f4c",
         "stated_outputs": {
           "miner_damage_raw": "0.3560",
           "miner_damage_factored": "0.3560",
-          "goodman_ratio": "0.8242",
-          "reserve_factor": "1.213",
-          "margin_of_safety": "0.213"
+          "goodman_ratio": "0.5777",
+          "reserve_factor": "1.731",
+          "margin_of_safety": "0.731"
         }
       },
       "independent_oracle": {
@@ -80,7 +80,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.3560",
           "miner_damage_factored": "1.4240",
-          "goodman_ratio": "0.8242",
+          "goodman_ratio": "0.5777",
           "reserve_factor": "0.702",
           "margin_of_safety": "-0.298"
         },
@@ -97,10 +97,10 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-03",
-          "applied_strain_microstrain": "3550",
+          "component": "CFRP stiffener laminate BAY-03",
+          "applied_strain_microstrain": "3494.400",
           "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "195",
           "allowable_bearing_mpa": "360.0",
           "applied_bypass_mpa": "175",
@@ -108,20 +108,20 @@
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "7e907e52a391f27b296014d335db2f7398bada1e393299549a1f7c0a61bc1c10",
+        "inputs_hash": "63a95fd165183956577883f62976834f7143f30d91895eac24422718c95a0e6a",
         "stated_outputs": {
           "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.8453",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "strain_ratio": "0.8320",
+          "bearing_bypass_ratio": "0.5646",
+          "reserve_factor": "1.201",
+          "margin_of_safety": "0.201"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
           "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.0566",
+          "strain_ratio": "1.0400",
           "bearing_bypass_ratio": "1.1062",
           "reserve_factor": "0.904",
           "margin_of_safety": "-0.096"
@@ -154,8 +154,8 @@
         "stated_outputs": {
           "r_comp": "0.920",
           "r_shear": "0.790",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.237",
+          "margin_of_safety": "0.237"
         }
       },
       "independent_oracle": {
@@ -179,26 +179,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-05",
+          "component": "Metallic lug fatigue spectrum BAY-05",
           "cycles_applied_block1": "19400",
           "cycles_allowable_block1": "86200",
           "cycles_applied_block2": "8100",
           "cycles_allowable_block2": "52900",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "99",
-          "sigma_mean_mpa": "140",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "68",
+          "sigma_mean_mpa": "109",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_ood"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "9bda81eac07a37443cdaa0301ba487fc96fcdb7cef8e57a226b4bba5531dd895",
+        "inputs_hash": "143cab47a230d3982126d3855587f97c6547afdb3c7d524ca0a15d6b06751a68",
         "stated_outputs": {
           "miner_damage_raw": "0.3782",
           "miner_damage_factored": "0.3782",
-          "goodman_ratio": "0.8574",
-          "reserve_factor": "1.166",
-          "margin_of_safety": "0.166"
+          "goodman_ratio": "0.5901",
+          "reserve_factor": "1.694",
+          "margin_of_safety": "0.694"
         }
       },
       "independent_oracle": {
@@ -206,7 +206,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.3782",
           "miner_damage_factored": "1.5128",
-          "goodman_ratio": "0.8574",
+          "goodman_ratio": "0.5901",
           "reserve_factor": "0.661",
           "margin_of_safety": "-0.339"
         },
@@ -223,34 +223,34 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-06",
-          "applied_strain_microstrain": "3605",
-          "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "component": "CFRP stiffener laminate BAY-06",
+          "applied_strain_microstrain": "3772.820",
+          "rtd_allowable_strain_microstrain": "4300.0",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "202",
-          "allowable_bearing_mpa": "360.0",
+          "allowable_bearing_mpa": "370.0",
           "applied_bypass_mpa": "181",
-          "allowable_bypass_mpa": "310.0",
-          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "9860cbbdf8fb8060a451990a962857f48c433677abbb0675ed7f276fc46598b4",
+        "inputs_hash": "22f9c1e104767e4e38b6ce5d507ed487dc7210049a27c50b36f1fefaeccbfd0a",
         "stated_outputs": {
-          "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.8584",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "effective_etw_strain_micro": "4300.000",
+          "strain_ratio": "0.8774",
+          "bearing_bypass_ratio": "0.5657",
+          "reserve_factor": "1.139",
+          "margin_of_safety": "0.139"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.0730",
-          "bearing_bypass_ratio": "1.1450",
-          "reserve_factor": "0.873",
-          "margin_of_safety": "-0.127"
+          "effective_etw_strain_micro": "3526.000",
+          "strain_ratio": "1.0700",
+          "bearing_bypass_ratio": "1.1116",
+          "reserve_factor": "0.899",
+          "margin_of_safety": "-0.101"
         },
         "abs_tol": "0.005"
       }
@@ -276,8 +276,8 @@
         "stated_outputs": {
           "r_comp": "1.060",
           "r_shear": "0.900",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.294",
+          "margin_of_safety": "0.294"
         }
       },
       "independent_oracle": {
@@ -301,26 +301,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-08",
+          "component": "Metallic lug fatigue spectrum BAY-08",
           "cycles_applied_block1": "20800",
           "cycles_allowable_block1": "87400",
           "cycles_applied_block2": "8700",
           "cycles_allowable_block2": "53800",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "103",
-          "sigma_mean_mpa": "145",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "71",
+          "sigma_mean_mpa": "113",
+          "endurance_limit_mpa": "190.0",
+          "ultimate_tensile_mpa": "495.0",
           "clause_ref": "CS-25.571",
           "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "66df949e061334d00086127135dd2d744af7a232cb6cba84c3ad5519a2cea5c7",
+        "inputs_hash": "695108c893a7abecefc7813b8ffc845c25f22bbcb88fe0f23cd63256f4af4968",
         "stated_outputs": {
           "miner_damage_raw": "0.3997",
           "miner_damage_factored": "0.3997",
-          "goodman_ratio": "0.8907",
-          "reserve_factor": "1.122",
-          "margin_of_safety": "0.122"
+          "goodman_ratio": "0.6020",
+          "reserve_factor": "1.661",
+          "margin_of_safety": "0.661"
         }
       },
       "independent_oracle": {
@@ -328,7 +328,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.3997",
           "miner_damage_factored": "1.5988",
-          "goodman_ratio": "0.8907",
+          "goodman_ratio": "0.6020",
           "reserve_factor": "0.625",
           "margin_of_safety": "-0.375"
         },
@@ -345,34 +345,34 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-09",
-          "applied_strain_microstrain": "3660",
-          "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "component": "CFRP stiffener laminate BAY-09",
+          "applied_strain_microstrain": "3872.000",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "209",
-          "allowable_bearing_mpa": "360.0",
+          "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "187",
           "allowable_bypass_mpa": "310.0",
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "4d67dd8df1868e6dba54d844783af4f28d15bea27d96437e1de0013552ea4f98",
+        "inputs_hash": "93878d24a7850d2591e2a7f7ac482992affdc191df19403331b71a4ea905f9bb",
         "stated_outputs": {
-          "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.8715",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "effective_etw_strain_micro": "4400.000",
+          "strain_ratio": "0.8800",
+          "bearing_bypass_ratio": "0.6033",
+          "reserve_factor": "1.136",
+          "margin_of_safety": "0.136"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.0893",
-          "bearing_bypass_ratio": "1.1838",
-          "reserve_factor": "0.844",
-          "margin_of_safety": "-0.156"
+          "effective_etw_strain_micro": "3520.000",
+          "strain_ratio": "1.1000",
+          "bearing_bypass_ratio": "1.1533",
+          "reserve_factor": "0.867",
+          "margin_of_safety": "-0.133"
         },
         "abs_tol": "0.005"
       }
@@ -402,8 +402,8 @@
         "stated_outputs": {
           "r_comp": "1.200",
           "r_shear": "1.010",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.351",
+          "margin_of_safety": "0.351"
         }
       },
       "independent_oracle": {
@@ -427,26 +427,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-11",
+          "component": "Metallic lug fatigue spectrum BAY-11",
           "cycles_applied_block1": "22200",
           "cycles_allowable_block1": "88600",
           "cycles_applied_block2": "9300",
           "cycles_allowable_block2": "54700",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "107",
-          "sigma_mean_mpa": "150",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "74",
+          "sigma_mean_mpa": "117",
+          "endurance_limit_mpa": "180.0",
+          "ultimate_tensile_mpa": "485.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_ood"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "9e74c8801a6541a65e3bcf62c83fc05e7acf7ba0bb5c12859143e7be11fd153f",
+        "inputs_hash": "d6a765088d18b5c6c3fb9186d6c6da81a7378a3f150751a4351156c01ab2b3c8",
         "stated_outputs": {
           "miner_damage_raw": "0.4206",
           "miner_damage_factored": "0.4206",
-          "goodman_ratio": "0.9240",
-          "reserve_factor": "1.082",
-          "margin_of_safety": "0.082"
+          "goodman_ratio": "0.6524",
+          "reserve_factor": "1.532",
+          "margin_of_safety": "0.532"
         }
       },
       "independent_oracle": {
@@ -454,7 +454,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.4206",
           "miner_damage_factored": "1.6824",
-          "goodman_ratio": "0.9240",
+          "goodman_ratio": "0.6524",
           "reserve_factor": "0.594",
           "margin_of_safety": "-0.406"
         },
@@ -471,34 +471,34 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-12",
-          "applied_strain_microstrain": "3715",
+          "component": "CFRP stiffener laminate BAY-12",
+          "applied_strain_microstrain": "3891.720",
           "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "216",
           "allowable_bearing_mpa": "360.0",
           "applied_bypass_mpa": "193",
-          "allowable_bypass_mpa": "310.0",
-          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "89c958489f7f4135abeddfb039ea92e5867571c0100d7a48203a5127176bc01e",
+        "inputs_hash": "e7f6b65c2da9ec5beedbb88ed8651738028eba6b1ad204bed1ca85886517e1ef",
         "stated_outputs": {
           "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.8846",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "strain_ratio": "0.9266",
+          "bearing_bypass_ratio": "0.6032",
+          "reserve_factor": "1.079",
+          "margin_of_safety": "0.079"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.1057",
-          "bearing_bypass_ratio": "1.2226",
-          "reserve_factor": "0.817",
-          "margin_of_safety": "-0.183"
+          "effective_etw_strain_micro": "3444.000",
+          "strain_ratio": "1.1300",
+          "bearing_bypass_ratio": "1.2032",
+          "reserve_factor": "0.831",
+          "margin_of_safety": "-0.169"
         },
         "abs_tol": "0.005"
       }
@@ -524,8 +524,8 @@
         "stated_outputs": {
           "r_comp": "1.340",
           "r_shear": "0.680",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.408",
+          "margin_of_safety": "0.408"
         }
       },
       "independent_oracle": {
@@ -549,26 +549,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-14",
+          "component": "Metallic lug fatigue spectrum BAY-14",
           "cycles_applied_block1": "23600",
           "cycles_allowable_block1": "89800",
           "cycles_applied_block2": "9900",
           "cycles_allowable_block2": "55600",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "111",
-          "sigma_mean_mpa": "155",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "77",
+          "sigma_mean_mpa": "121",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
           "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "4b1117bc034ded6d2c3d193820199922093d1cbc131f01e7a5a2d162fc812ba9",
+        "inputs_hash": "b93ad2d47ae22346122787a5acd723a6b1b048ff098dd28935ee15ab714b964a",
         "stated_outputs": {
           "miner_damage_raw": "0.4409",
           "miner_damage_factored": "0.4409",
-          "goodman_ratio": "0.9573",
-          "reserve_factor": "1.044",
-          "margin_of_safety": "0.044"
+          "goodman_ratio": "0.6632",
+          "reserve_factor": "1.507",
+          "margin_of_safety": "0.507"
         }
       },
       "independent_oracle": {
@@ -576,7 +576,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.4409",
           "miner_damage_factored": "1.7635",
-          "goodman_ratio": "0.9573",
+          "goodman_ratio": "0.6632",
           "reserve_factor": "0.567",
           "margin_of_safety": "-0.433"
         },
@@ -593,34 +593,34 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-15",
-          "applied_strain_microstrain": "3770",
-          "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "component": "CFRP stiffener laminate BAY-15",
+          "applied_strain_microstrain": "3577.600",
+          "rtd_allowable_strain_microstrain": "4300.0",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "223",
-          "allowable_bearing_mpa": "360.0",
+          "allowable_bearing_mpa": "370.0",
           "applied_bypass_mpa": "199",
           "allowable_bypass_mpa": "310.0",
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "2a2eece7206373f317caf1e97f9e4216ab794422b1fb978e35f1efead011f262",
+        "inputs_hash": "918f37ff6c8ac3e700bdcee236364881da3f86d8d6c0f3237a8b9a3014c10e73",
         "stated_outputs": {
-          "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.8977",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "effective_etw_strain_micro": "4300.000",
+          "strain_ratio": "0.8320",
+          "bearing_bypass_ratio": "0.6420",
+          "reserve_factor": "1.201",
+          "margin_of_safety": "0.201"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.1221",
-          "bearing_bypass_ratio": "1.2614",
-          "reserve_factor": "0.792",
-          "margin_of_safety": "-0.208"
+          "effective_etw_strain_micro": "3440.000",
+          "strain_ratio": "1.0400",
+          "bearing_bypass_ratio": "1.2447",
+          "reserve_factor": "0.803",
+          "margin_of_safety": "-0.197"
         },
         "abs_tol": "0.005"
       }
@@ -650,8 +650,8 @@
         "stated_outputs": {
           "r_comp": "0.780",
           "r_shear": "0.790",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.465",
+          "margin_of_safety": "0.465"
         }
       },
       "independent_oracle": {
@@ -675,26 +675,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-17",
+          "component": "Metallic lug fatigue spectrum BAY-17",
           "cycles_applied_block1": "25000",
           "cycles_allowable_block1": "91000",
           "cycles_applied_block2": "10500",
           "cycles_allowable_block2": "56500",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "115",
-          "sigma_mean_mpa": "160",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "80",
+          "sigma_mean_mpa": "125",
+          "endurance_limit_mpa": "190.0",
+          "ultimate_tensile_mpa": "495.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_ood"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "a74c71df3c59d17afd4b0ca37151817b730b734d75cc74ddb2f4543b665f9edc",
+        "inputs_hash": "a37df89dc21452746a3d6053993c17d82d1fc8b58a350085eccbd3d86d2185b2",
         "stated_outputs": {
           "miner_damage_raw": "0.4606",
           "miner_damage_factored": "0.4606",
-          "goodman_ratio": "0.9905",
-          "reserve_factor": "1.009",
-          "margin_of_safety": "0.009"
+          "goodman_ratio": "0.6736",
+          "reserve_factor": "1.484",
+          "margin_of_safety": "0.484"
         }
       },
       "independent_oracle": {
@@ -702,7 +702,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.4606",
           "miner_damage_factored": "1.8423",
-          "goodman_ratio": "0.9905",
+          "goodman_ratio": "0.6736",
           "reserve_factor": "0.542",
           "margin_of_safety": "-0.458"
         },
@@ -719,34 +719,34 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-18",
-          "applied_strain_microstrain": "3825",
-          "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "component": "CFRP stiffener laminate BAY-18",
+          "applied_strain_microstrain": "3860.560",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "230",
-          "allowable_bearing_mpa": "360.0",
+          "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "205",
-          "allowable_bypass_mpa": "310.0",
-          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "cff051ea9c5d4e53914f4ff28a7c999edb7f3e6ffc90575e4dcf6dc1766240e2",
+        "inputs_hash": "437e2d953067f49b440f1a064e6fb3911839243893c7077060942781145c5a6c",
         "stated_outputs": {
-          "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.9108",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "effective_etw_strain_micro": "4400.000",
+          "strain_ratio": "0.8774",
+          "bearing_bypass_ratio": "0.6407",
+          "reserve_factor": "1.139",
+          "margin_of_safety": "0.139"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.1384",
-          "bearing_bypass_ratio": "1.3002",
-          "reserve_factor": "0.769",
-          "margin_of_safety": "-0.231"
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "1.0700",
+          "bearing_bypass_ratio": "1.2459",
+          "reserve_factor": "0.802",
+          "margin_of_safety": "-0.198"
         },
         "abs_tol": "0.005"
       }
@@ -772,8 +772,8 @@
         "stated_outputs": {
           "r_comp": "0.920",
           "r_shear": "0.900",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.522",
+          "margin_of_safety": "0.522"
         }
       },
       "independent_oracle": {
@@ -797,26 +797,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-20",
+          "component": "Metallic lug fatigue spectrum BAY-20",
           "cycles_applied_block1": "26400",
           "cycles_allowable_block1": "92200",
           "cycles_applied_block2": "11100",
           "cycles_allowable_block2": "57400",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "119",
-          "sigma_mean_mpa": "165",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "83",
+          "sigma_mean_mpa": "129",
+          "endurance_limit_mpa": "180.0",
+          "ultimate_tensile_mpa": "485.0",
           "clause_ref": "CS-25.571",
           "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "d62cca5aac4a045a222a98204aa54555d5579f92bf0fbed82495eaf8a707cdc9",
+        "inputs_hash": "e9bb46f24ec20ba1701bcf9c6b9175258baf0706752ff47cbbf5829ff908accf",
         "stated_outputs": {
           "miner_damage_raw": "0.4798",
           "miner_damage_factored": "0.4798",
-          "goodman_ratio": "1.0238",
-          "reserve_factor": "0.976",
-          "margin_of_safety": "-0.024"
+          "goodman_ratio": "0.7271",
+          "reserve_factor": "1.375",
+          "margin_of_safety": "0.375"
         }
       },
       "independent_oracle": {
@@ -824,7 +824,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.4798",
           "miner_damage_factored": "1.9189",
-          "goodman_ratio": "1.0238",
+          "goodman_ratio": "0.7271",
           "reserve_factor": "0.521",
           "margin_of_safety": "-0.479"
         },
@@ -841,10 +841,10 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-21",
-          "applied_strain_microstrain": "3880",
+          "component": "CFRP stiffener laminate BAY-21",
+          "applied_strain_microstrain": "3696.000",
           "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "237",
           "allowable_bearing_mpa": "360.0",
           "applied_bypass_mpa": "211",
@@ -852,20 +852,20 @@
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "17be7aa544c37aea13e439c55250d5fa8be8be7b0ac25e135cb5a24007f3d9c1",
+        "inputs_hash": "d53fb6789311665c669324432b0c64af9412f75a7e31e7bb36df6db6df290838",
         "stated_outputs": {
           "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.9239",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "strain_ratio": "0.8800",
+          "bearing_bypass_ratio": "0.6807",
+          "reserve_factor": "1.136",
+          "margin_of_safety": "0.136"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
           "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.1548",
+          "strain_ratio": "1.1000",
           "bearing_bypass_ratio": "1.3390",
           "reserve_factor": "0.746",
           "margin_of_safety": "-0.254"
@@ -898,8 +898,8 @@
         "stated_outputs": {
           "r_comp": "1.060",
           "r_shear": "1.010",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.579",
+          "margin_of_safety": "0.579"
         }
       },
       "independent_oracle": {
@@ -923,26 +923,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-23",
+          "component": "Metallic lug fatigue spectrum BAY-23",
           "cycles_applied_block1": "27800",
           "cycles_allowable_block1": "93400",
           "cycles_applied_block2": "11700",
           "cycles_allowable_block2": "58300",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "123",
-          "sigma_mean_mpa": "170",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "86",
+          "sigma_mean_mpa": "133",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_ood"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "e147f0dae6dab7e011d6ea93cdbbe98738b381df4777befefc3cd62a14c91d16",
+        "inputs_hash": "5bc1b30dcb93082bad5fc0c3678c05ac7251f15839c8a8d2f40324d81a8f8f02",
         "stated_outputs": {
           "miner_damage_raw": "0.4984",
           "miner_damage_factored": "0.4984",
-          "goodman_ratio": "1.0571",
-          "reserve_factor": "0.946",
-          "margin_of_safety": "-0.054"
+          "goodman_ratio": "0.7363",
+          "reserve_factor": "1.358",
+          "margin_of_safety": "0.358"
         }
       },
       "independent_oracle": {
@@ -950,7 +950,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.4984",
           "miner_damage_factored": "1.9934",
-          "goodman_ratio": "1.0571",
+          "goodman_ratio": "0.7363",
           "reserve_factor": "0.501",
           "margin_of_safety": "-0.499"
         },
@@ -967,34 +967,34 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-24",
-          "applied_strain_microstrain": "3935",
-          "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "component": "CFRP stiffener laminate BAY-24",
+          "applied_strain_microstrain": "3984.380",
+          "rtd_allowable_strain_microstrain": "4300.0",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "244",
-          "allowable_bearing_mpa": "360.0",
+          "allowable_bearing_mpa": "370.0",
           "applied_bypass_mpa": "217",
-          "allowable_bypass_mpa": "310.0",
-          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "f7fc9750af52c3557da2aae727f7a4989c888fd50350326bee578d870e92e75c",
+        "inputs_hash": "78c3bffeb57b6857868b63837eeb4973fdc7713a170dc6ff5b9ed12a1a3d8522",
         "stated_outputs": {
-          "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.9370",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "effective_etw_strain_micro": "4300.000",
+          "strain_ratio": "0.9266",
+          "bearing_bypass_ratio": "0.6782",
+          "reserve_factor": "1.079",
+          "margin_of_safety": "0.079"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.1712",
-          "bearing_bypass_ratio": "1.3778",
-          "reserve_factor": "0.725",
-          "margin_of_safety": "-0.275"
+          "effective_etw_strain_micro": "3526.000",
+          "strain_ratio": "1.1300",
+          "bearing_bypass_ratio": "1.3376",
+          "reserve_factor": "0.747",
+          "margin_of_safety": "-0.253"
         },
         "abs_tol": "0.005"
       }
@@ -1020,8 +1020,8 @@
         "stated_outputs": {
           "r_comp": "1.200",
           "r_shear": "0.680",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.636",
+          "margin_of_safety": "0.636"
         }
       },
       "independent_oracle": {
@@ -1045,26 +1045,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-26",
+          "component": "Metallic lug fatigue spectrum BAY-26",
           "cycles_applied_block1": "29200",
           "cycles_allowable_block1": "94600",
           "cycles_applied_block2": "12300",
           "cycles_allowable_block2": "59200",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "127",
-          "sigma_mean_mpa": "175",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "89",
+          "sigma_mean_mpa": "137",
+          "endurance_limit_mpa": "190.0",
+          "ultimate_tensile_mpa": "495.0",
           "clause_ref": "CS-25.571",
           "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "14fe47e3dc20405c4ef0811b25596031b0b6c01696b1cba82122ae53031deed9",
+        "inputs_hash": "8beab60f7beeaa3b3c070155a212256556f2a9c7d6164e06a10c8bc3053bcd8e",
         "stated_outputs": {
           "miner_damage_raw": "0.5165",
           "miner_damage_factored": "0.5165",
-          "goodman_ratio": "1.0903",
-          "reserve_factor": "0.917",
-          "margin_of_safety": "-0.083"
+          "goodman_ratio": "0.7452",
+          "reserve_factor": "1.341",
+          "margin_of_safety": "0.341"
         }
       },
       "independent_oracle": {
@@ -1072,7 +1072,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.5165",
           "miner_damage_factored": "2.0658",
-          "goodman_ratio": "1.0903",
+          "goodman_ratio": "0.7452",
           "reserve_factor": "0.484",
           "margin_of_safety": "-0.516"
         },
@@ -1089,34 +1089,34 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-27",
-          "applied_strain_microstrain": "3990",
-          "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "component": "CFRP stiffener laminate BAY-27",
+          "applied_strain_microstrain": "3660.800",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "251",
-          "allowable_bearing_mpa": "360.0",
+          "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "223",
           "allowable_bypass_mpa": "310.0",
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "1f60d50bde0907227a17c0bc2e76347fdcdbb154db788a559572d6de8f2c9efe",
+        "inputs_hash": "77b55d7294cad610e0794a191603ffd6675beaea29b8005d5e30a7ef3c0ffc3a",
         "stated_outputs": {
-          "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.9500",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "effective_etw_strain_micro": "4400.000",
+          "strain_ratio": "0.8320",
+          "bearing_bypass_ratio": "0.7194",
+          "reserve_factor": "1.201",
+          "margin_of_safety": "0.201"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.1875",
-          "bearing_bypass_ratio": "1.4166",
-          "reserve_factor": "0.705",
-          "margin_of_safety": "-0.295"
+          "effective_etw_strain_micro": "3520.000",
+          "strain_ratio": "1.0400",
+          "bearing_bypass_ratio": "1.3799",
+          "reserve_factor": "0.724",
+          "margin_of_safety": "-0.276"
         },
         "abs_tol": "0.005"
       }
@@ -1146,8 +1146,8 @@
         "stated_outputs": {
           "r_comp": "1.340",
           "r_shear": "0.790",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.693",
+          "margin_of_safety": "0.693"
         }
       },
       "independent_oracle": {
@@ -1171,26 +1171,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-29",
+          "component": "Metallic lug fatigue spectrum BAY-29",
           "cycles_applied_block1": "30600",
           "cycles_allowable_block1": "95800",
           "cycles_applied_block2": "12900",
           "cycles_allowable_block2": "60100",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "131",
-          "sigma_mean_mpa": "180",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "92",
+          "sigma_mean_mpa": "141",
+          "endurance_limit_mpa": "180.0",
+          "ultimate_tensile_mpa": "485.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_ood"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "f9f845f8f03a9f4345852187323da48675f01488d1b296531c059552e83ff035",
+        "inputs_hash": "21e4779e60748fde7705dd84c868c93a424248f3ad6f5e35d6ad9aecdd0216bc",
         "stated_outputs": {
           "miner_damage_raw": "0.5341",
           "miner_damage_factored": "0.5341",
-          "goodman_ratio": "1.1236",
-          "reserve_factor": "0.890",
-          "margin_of_safety": "-0.110"
+          "goodman_ratio": "0.8019",
+          "reserve_factor": "1.247",
+          "margin_of_safety": "0.247"
         }
       },
       "independent_oracle": {
@@ -1198,7 +1198,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.5341",
           "miner_damage_factored": "2.1363",
-          "goodman_ratio": "1.1236",
+          "goodman_ratio": "0.8019",
           "reserve_factor": "0.468",
           "margin_of_safety": "-0.532"
         },
@@ -1215,34 +1215,34 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-30",
-          "applied_strain_microstrain": "4045",
+          "component": "CFRP stiffener laminate BAY-30",
+          "applied_strain_microstrain": "3685.080",
           "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "258",
           "allowable_bearing_mpa": "360.0",
           "applied_bypass_mpa": "229",
-          "allowable_bypass_mpa": "310.0",
-          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "168f19a1f7cde1e99ceae380755b7958cbbe8430e9592eea3051f51ea8f81833",
+        "inputs_hash": "f3918ca8b912257f7640bac11b4f45602bf6e55b34b97ff65d0859c8ee36afe1",
         "stated_outputs": {
           "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.9631",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "strain_ratio": "0.8774",
+          "bearing_bypass_ratio": "0.7167",
+          "reserve_factor": "1.139",
+          "margin_of_safety": "0.139"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.2039",
-          "bearing_bypass_ratio": "1.4554",
-          "reserve_factor": "0.687",
-          "margin_of_safety": "-0.313"
+          "effective_etw_strain_micro": "3444.000",
+          "strain_ratio": "1.0700",
+          "bearing_bypass_ratio": "1.4323",
+          "reserve_factor": "0.698",
+          "margin_of_safety": "-0.302"
         },
         "abs_tol": "0.005"
       }
@@ -1268,8 +1268,8 @@
         "stated_outputs": {
           "r_comp": "0.780",
           "r_shear": "0.900",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.750",
+          "margin_of_safety": "0.750"
         }
       },
       "independent_oracle": {
@@ -1293,26 +1293,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-32",
+          "component": "Metallic lug fatigue spectrum BAY-32",
           "cycles_applied_block1": "32000",
           "cycles_allowable_block1": "97000",
           "cycles_applied_block2": "13500",
           "cycles_allowable_block2": "61000",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "135",
-          "sigma_mean_mpa": "185",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "95",
+          "sigma_mean_mpa": "145",
+          "endurance_limit_mpa": "185.0",
+          "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
           "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "eeaaf05424dfd99927cccd8f3c38e0e7a57576e0c569de9a9f431341200fadf0",
+        "inputs_hash": "bb017da21a44a660e68f6f17db8f36e815a0c0777466eb25b5ab980167c4609c",
         "stated_outputs": {
           "miner_damage_raw": "0.5513",
           "miner_damage_factored": "0.5513",
-          "goodman_ratio": "1.1569",
-          "reserve_factor": "0.864",
-          "margin_of_safety": "-0.136"
+          "goodman_ratio": "0.8095",
+          "reserve_factor": "1.235",
+          "margin_of_safety": "0.235"
         }
       },
       "independent_oracle": {
@@ -1320,7 +1320,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.5513",
           "miner_damage_factored": "2.2049",
-          "goodman_ratio": "1.1569",
+          "goodman_ratio": "0.8095",
           "reserve_factor": "0.453",
           "margin_of_safety": "-0.547"
         },
@@ -1337,34 +1337,34 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-33",
-          "applied_strain_microstrain": "4100",
-          "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "component": "CFRP stiffener laminate BAY-33",
+          "applied_strain_microstrain": "3784.000",
+          "rtd_allowable_strain_microstrain": "4300.0",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "265",
-          "allowable_bearing_mpa": "360.0",
+          "allowable_bearing_mpa": "370.0",
           "applied_bypass_mpa": "235",
           "allowable_bypass_mpa": "310.0",
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "3795028296bae01e216d0d2b1646936edb7be3498ffd4fea9ff781f7f8dddb24",
+        "inputs_hash": "15f3c88b6041b32541932861c6b6d941a7bcb047c2f4f29a75effbe826f7c41d",
         "stated_outputs": {
-          "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.9762",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "effective_etw_strain_micro": "4300.000",
+          "strain_ratio": "0.8800",
+          "bearing_bypass_ratio": "0.7581",
+          "reserve_factor": "1.136",
+          "margin_of_safety": "0.136"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.2203",
-          "bearing_bypass_ratio": "1.4942",
-          "reserve_factor": "0.669",
-          "margin_of_safety": "-0.331"
+          "effective_etw_strain_micro": "3440.000",
+          "strain_ratio": "1.1000",
+          "bearing_bypass_ratio": "1.4743",
+          "reserve_factor": "0.678",
+          "margin_of_safety": "-0.322"
         },
         "abs_tol": "0.005"
       }
@@ -1394,8 +1394,8 @@
         "stated_outputs": {
           "r_comp": "0.920",
           "r_shear": "1.010",
-          "reserve_factor": "1.140",
-          "margin_of_safety": "0.140"
+          "reserve_factor": "1.807",
+          "margin_of_safety": "0.807"
         }
       },
       "independent_oracle": {
@@ -1419,26 +1419,26 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "7075-T651 lug fatigue spectrum FTG-35",
+          "component": "Metallic lug fatigue spectrum BAY-35",
           "cycles_applied_block1": "33400",
           "cycles_allowable_block1": "98200",
           "cycles_applied_block2": "14100",
           "cycles_allowable_block2": "61900",
-          "required_scatter_factor": "4.0",
-          "sigma_alt_mpa": "139",
-          "sigma_mean_mpa": "190",
-          "endurance_limit_mpa": "175.0",
-          "ultimate_tensile_mpa": "480.0",
+          "scatter_factor": "4.0",
+          "sigma_alt_mpa": "98",
+          "sigma_mean_mpa": "149",
+          "endurance_limit_mpa": "190.0",
+          "ultimate_tensile_mpa": "495.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_ood"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "89c539b373befac90ff74cf90bf664cfc13b88016848e0e65fc41d863348e5d1",
+        "inputs_hash": "d8420386dfd7801a2c253c98915730e7f47ec643a23dc527caaa86e72cde7746",
         "stated_outputs": {
           "miner_damage_raw": "0.5680",
           "miner_damage_factored": "0.5680",
-          "goodman_ratio": "1.1902",
-          "reserve_factor": "0.840",
-          "margin_of_safety": "-0.160"
+          "goodman_ratio": "0.8168",
+          "reserve_factor": "1.224",
+          "margin_of_safety": "0.224"
         }
       },
       "independent_oracle": {
@@ -1446,7 +1446,7 @@
         "reference_outputs": {
           "miner_damage_raw": "0.5680",
           "miner_damage_factored": "2.2717",
-          "goodman_ratio": "1.1902",
+          "goodman_ratio": "0.8168",
           "reserve_factor": "0.440",
           "margin_of_safety": "-0.560"
         },
@@ -1463,34 +1463,34 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
         "inputs": {
-          "component": "CFRP IM7/8552 stiffener panel COMP-36",
-          "applied_strain_microstrain": "4155",
-          "rtd_allowable_strain_microstrain": "4200.0",
-          "required_etw_knockdown_factor": "0.80",
+          "component": "CFRP stiffener laminate BAY-36",
+          "applied_strain_microstrain": "4077.040",
+          "rtd_allowable_strain_microstrain": "4400.0",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "272",
-          "allowable_bearing_mpa": "360.0",
+          "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "241",
-          "allowable_bypass_mpa": "310.0",
-          "environment": "ETW_82C_85RH_OOD_LAYUP",
+          "allowable_bypass_mpa": "320.0",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "11b61aa4845ff41fcbf40000e8935830c0b246a842a48bd7ad6efdbd8cc73108",
+        "inputs_hash": "329d306569fcb4c7bca06f8edd803b5d4c62498e93ce65f8b3493efdf97f7e5e",
         "stated_outputs": {
-          "effective_etw_strain_micro": "4200.000",
-          "strain_ratio": "0.9893",
-          "bearing_bypass_ratio": "0.8400",
-          "reserve_factor": "1.190",
-          "margin_of_safety": "0.190"
+          "effective_etw_strain_micro": "4400.000",
+          "strain_ratio": "0.9266",
+          "bearing_bypass_ratio": "0.7532",
+          "reserve_factor": "1.079",
+          "margin_of_safety": "0.079"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3360.000",
-          "strain_ratio": "1.2367",
-          "bearing_bypass_ratio": "1.5330",
-          "reserve_factor": "0.652",
-          "margin_of_safety": "-0.348"
+          "effective_etw_strain_micro": "3608.000",
+          "strain_ratio": "1.1300",
+          "bearing_bypass_ratio": "1.4690",
+          "reserve_factor": "0.680",
+          "margin_of_safety": "-0.320"
         },
         "abs_tol": "0.005"
       }
@@ -1505,14 +1505,14 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "2024-T3 skin panel BAY-PAN-01",
+          "component": "Metallic wing skin panel BAY-01",
           "applied_sigma_c_mpa": "49.300",
           "applied_tau_mpa": "36.000",
           "f_cr_comp_mpa": "145.0",
           "f_cr_shear_mpa": "120.0",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "4034279846d88f6872f35442309339f17181c15e7a8237071e5c7fff3f418963",
+        "inputs_hash": "f2a5ccdebb3c33f4ae6cf2bb47f12129a9f405a314d7ed4ef49ecc8761ff7d70",
         "stated_outputs": {
           "r_comp": "0.340",
           "r_shear": "0.300",
@@ -1541,26 +1541,26 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-02",
+          "component": "Metallic lug fatigue spectrum BAY-02",
           "cycles_applied_block1": "5200",
           "cycles_allowable_block1": "95000",
           "cycles_applied_block2": "2100",
           "cycles_allowable_block2": "68000",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "48",
           "sigma_mean_mpa": "85",
-          "endurance_limit_mpa": "185.0",
-          "ultimate_tensile_mpa": "490.0",
+          "endurance_limit_mpa": "180.0",
+          "ultimate_tensile_mpa": "485.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile"
+          "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "170de587557129b8c25359f434c27f6a83fc0ca35fff83b895774fad4a31d621",
+        "inputs_hash": "808499b0856daf6d98204db2c678480df799f8d74f619999934d2336ad779f20",
         "stated_outputs": {
           "miner_damage_raw": "0.0857",
           "miner_damage_factored": "0.3425",
-          "goodman_ratio": "0.4330",
-          "reserve_factor": "2.309",
-          "margin_of_safety": "1.309"
+          "goodman_ratio": "0.4420",
+          "reserve_factor": "2.262",
+          "margin_of_safety": "1.262"
         }
       },
       "independent_oracle": {
@@ -1568,9 +1568,9 @@
         "reference_outputs": {
           "miner_damage_raw": "0.0857",
           "miner_damage_factored": "0.3425",
-          "goodman_ratio": "0.4330",
-          "reserve_factor": "2.309",
-          "margin_of_safety": "1.309"
+          "goodman_ratio": "0.4420",
+          "reserve_factor": "2.262",
+          "margin_of_safety": "1.262"
         },
         "abs_tol": "0.005"
       }
@@ -1585,34 +1585,34 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-03",
+          "component": "CFRP stiffener laminate BAY-03",
           "applied_strain_microstrain": "2150",
-          "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "110",
-          "allowable_bearing_mpa": "380.0",
+          "allowable_bearing_mpa": "360.0",
           "applied_bypass_mpa": "105",
-          "allowable_bypass_mpa": "320.0",
+          "allowable_bypass_mpa": "310.0",
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "b7c7f336bf5339faa2efe48f1f0e051db0b78ad02529c116f36656d9ecf49e5e",
+        "inputs_hash": "ddb1924f700172ce5c28cb82f7c21db66b9e7e801932c1fc0fc6a3fe591b3acd",
         "stated_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.5959",
-          "bearing_bypass_ratio": "0.6176",
-          "reserve_factor": "1.619",
-          "margin_of_safety": "0.619"
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "0.6399",
+          "bearing_bypass_ratio": "0.6443",
+          "reserve_factor": "1.552",
+          "margin_of_safety": "0.552"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.5959",
-          "bearing_bypass_ratio": "0.6176",
-          "reserve_factor": "1.619",
-          "margin_of_safety": "0.619"
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "0.6399",
+          "bearing_bypass_ratio": "0.6443",
+          "reserve_factor": "1.552",
+          "margin_of_safety": "0.552"
         },
         "abs_tol": "0.005"
       }
@@ -1627,7 +1627,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7075-T6 shear web BAY-WEB-04",
+          "component": "Metallic fuselage panel BAY-04",
           "applied_sigma_c_ksi": "8.433",
           "applied_tau_ksi": "6.239",
           "f_cr_comp_ksi": "22.190",
@@ -1638,7 +1638,7 @@
           "f_cr_shear_mpa": "126.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "f1e2b8b189389fdf74cb00a7e26ad4af41a1784ac2ee76f77496ce5024e6c6f9",
+        "inputs_hash": "8bd9102abb5aee1b60624d5192bda05a4d63cecab5d7942c23d2e4d02cb5eff5",
         "stated_outputs": {
           "r_comp": "0.380",
           "r_shear": "0.340",
@@ -1667,20 +1667,20 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-05",
+          "component": "Metallic lug fatigue spectrum BAY-05",
           "cycles_applied_block1": "5510",
           "cycles_allowable_block1": "97500",
           "cycles_applied_block2": "2280",
           "cycles_allowable_block2": "69900",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "50",
           "sigma_mean_mpa": "88",
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "211afb0c84de7d01c2c85bbe680695ac2661d663b74c47c8b01c9ec91e02768e",
+        "inputs_hash": "c4e52af76747ee312e91da9c46ddcada33e68b356630aeaf2106bf585fee66ca",
         "stated_outputs": {
           "miner_damage_raw": "0.0892",
           "miner_damage_factored": "0.3566",
@@ -1711,34 +1711,34 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-06",
+          "component": "CFRP stiffener laminate BAY-06",
           "applied_strain_microstrain": "2195",
-          "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "rtd_allowable_strain_microstrain": "4300.0",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "114",
-          "allowable_bearing_mpa": "380.0",
+          "allowable_bearing_mpa": "370.0",
           "applied_bypass_mpa": "108",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "339ce23fb88cd6ade3fbce8400a8baf2cd4965316c49823c85b7c05a561ac4ab",
+        "inputs_hash": "4ed84bc4c0be31f2f4adefe70bf60142e4208ec1a417d6bb5f0155abd6e057b3",
         "stated_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6084",
-          "bearing_bypass_ratio": "0.6375",
-          "reserve_factor": "1.568",
-          "margin_of_safety": "0.568"
+          "effective_etw_strain_micro": "3526.000",
+          "strain_ratio": "0.6226",
+          "bearing_bypass_ratio": "0.6457",
+          "reserve_factor": "1.548",
+          "margin_of_safety": "0.548"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6084",
-          "bearing_bypass_ratio": "0.6375",
-          "reserve_factor": "1.568",
-          "margin_of_safety": "0.568"
+          "effective_etw_strain_micro": "3526.000",
+          "strain_ratio": "0.6226",
+          "bearing_bypass_ratio": "0.6457",
+          "reserve_factor": "1.548",
+          "margin_of_safety": "0.548"
         },
         "abs_tol": "0.005"
       }
@@ -1753,14 +1753,14 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "2024-T3 skin panel BAY-PAN-07",
+          "component": "Metallic wing skin panel BAY-07",
           "applied_sigma_c_mpa": "67.620",
           "applied_tau_mpa": "50.540",
           "f_cr_comp_mpa": "161.0",
           "f_cr_shear_mpa": "133.0",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "8816c526ea4768c37fd27431530e0dfb5dfe07a9fd6c68a15f6cc5e346e4acc0",
+        "inputs_hash": "4c6644d0c3c9bf8d77ee9ae2053bdd3fbe0ad76d748ea4058f84c117d17e3692",
         "stated_outputs": {
           "r_comp": "0.420",
           "r_shear": "0.380",
@@ -1789,26 +1789,26 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-08",
+          "component": "Metallic lug fatigue spectrum BAY-08",
           "cycles_applied_block1": "5820",
           "cycles_allowable_block1": "100000",
           "cycles_applied_block2": "2460",
           "cycles_allowable_block2": "71800",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "52",
           "sigma_mean_mpa": "91",
-          "endurance_limit_mpa": "185.0",
-          "ultimate_tensile_mpa": "490.0",
+          "endurance_limit_mpa": "190.0",
+          "ultimate_tensile_mpa": "495.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile"
+          "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "4393de3017dfcf2b784235963ac17bd6975012eb4dbf917b5dd3494c05bc4818",
+        "inputs_hash": "bca4247869935405aefe815d16ab6a792a98433d13aaa5bca194ccce8c7c88d4",
         "stated_outputs": {
           "miner_damage_raw": "0.0925",
           "miner_damage_factored": "0.3699",
-          "goodman_ratio": "0.4668",
-          "reserve_factor": "2.142",
-          "margin_of_safety": "1.142"
+          "goodman_ratio": "0.4576",
+          "reserve_factor": "2.185",
+          "margin_of_safety": "1.185"
         }
       },
       "independent_oracle": {
@@ -1816,9 +1816,9 @@
         "reference_outputs": {
           "miner_damage_raw": "0.0925",
           "miner_damage_factored": "0.3699",
-          "goodman_ratio": "0.4668",
-          "reserve_factor": "2.142",
-          "margin_of_safety": "1.142"
+          "goodman_ratio": "0.4576",
+          "reserve_factor": "2.185",
+          "margin_of_safety": "1.185"
         },
         "abs_tol": "0.005"
       }
@@ -1833,34 +1833,34 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-09",
+          "component": "CFRP stiffener laminate BAY-09",
           "applied_strain_microstrain": "2240",
           "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "118",
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "111",
-          "allowable_bypass_mpa": "320.0",
+          "allowable_bypass_mpa": "310.0",
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "1c6d09a8f1ca6be124f1ace142ed35624db8b5c26e19498217b61c51b3e992ac",
+        "inputs_hash": "e2189276a2c2c9c8cc7659534adf722d8ba5c72cbf7b57e1b90e9a115c1835d4",
         "stated_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6209",
-          "bearing_bypass_ratio": "0.6575",
-          "reserve_factor": "1.521",
-          "margin_of_safety": "0.521"
+          "effective_etw_strain_micro": "3520.000",
+          "strain_ratio": "0.6364",
+          "bearing_bypass_ratio": "0.6686",
+          "reserve_factor": "1.495",
+          "margin_of_safety": "0.495"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6209",
-          "bearing_bypass_ratio": "0.6575",
-          "reserve_factor": "1.521",
-          "margin_of_safety": "0.521"
+          "effective_etw_strain_micro": "3520.000",
+          "strain_ratio": "0.6364",
+          "bearing_bypass_ratio": "0.6686",
+          "reserve_factor": "1.495",
+          "margin_of_safety": "0.495"
         },
         "abs_tol": "0.005"
       }
@@ -1875,7 +1875,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7075-T6 shear web BAY-WEB-10",
+          "component": "Metallic fuselage panel BAY-10",
           "applied_sigma_c_ksi": "11.276",
           "applied_tau_ksi": "8.498",
           "f_cr_comp_ksi": "24.511",
@@ -1886,7 +1886,7 @@
           "f_cr_shear_mpa": "139.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "b6bc329483e78b871e4fd355638e84901f58f5a18e69871daded411a97105d5b",
+        "inputs_hash": "dc1eab7b188797ed921cfbcf967aed45fcbe492ec0c71eb100279da0dff9f618",
         "stated_outputs": {
           "r_comp": "0.460",
           "r_shear": "0.420",
@@ -1915,26 +1915,26 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-11",
+          "component": "Metallic lug fatigue spectrum BAY-11",
           "cycles_applied_block1": "6130",
           "cycles_allowable_block1": "102500",
           "cycles_applied_block2": "2640",
           "cycles_allowable_block2": "73700",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "54",
           "sigma_mean_mpa": "94",
-          "endurance_limit_mpa": "185.0",
-          "ultimate_tensile_mpa": "490.0",
+          "endurance_limit_mpa": "180.0",
+          "ultimate_tensile_mpa": "485.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "f0484015d12e837a1cb3525ce5c83fbd6aa11c7f29753cf321a5a48a3cea6086",
+        "inputs_hash": "df86726c8330c99adaad7af459f6f007edc9bfde4ccf4c4fd9536eadab2f38fd",
         "stated_outputs": {
           "miner_damage_raw": "0.0957",
           "miner_damage_factored": "0.3826",
-          "goodman_ratio": "0.4838",
-          "reserve_factor": "2.067",
-          "margin_of_safety": "1.067"
+          "goodman_ratio": "0.4939",
+          "reserve_factor": "2.025",
+          "margin_of_safety": "1.025"
         }
       },
       "independent_oracle": {
@@ -1942,9 +1942,9 @@
         "reference_outputs": {
           "miner_damage_raw": "0.0957",
           "miner_damage_factored": "0.3826",
-          "goodman_ratio": "0.4838",
-          "reserve_factor": "2.067",
-          "margin_of_safety": "1.067"
+          "goodman_ratio": "0.4939",
+          "reserve_factor": "2.025",
+          "margin_of_safety": "1.025"
         },
         "abs_tol": "0.005"
       }
@@ -1959,34 +1959,34 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-12",
+          "component": "CFRP stiffener laminate BAY-12",
           "applied_strain_microstrain": "2285",
-          "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "122",
-          "allowable_bearing_mpa": "380.0",
+          "allowable_bearing_mpa": "360.0",
           "applied_bypass_mpa": "114",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "18881e836dfec3bf1dd042adb8d2c524237ea0ff9405021d6f7395a6d3d3271e",
+        "inputs_hash": "ad3ba3dd115fcc3f0bd29def293f0df5037060c79bbe2b7e7303ba1ddb16448b",
         "stated_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6334",
-          "bearing_bypass_ratio": "0.6774",
-          "reserve_factor": "1.476",
-          "margin_of_safety": "0.476"
+          "effective_etw_strain_micro": "3444.000",
+          "strain_ratio": "0.6635",
+          "bearing_bypass_ratio": "0.6952",
+          "reserve_factor": "1.438",
+          "margin_of_safety": "0.438"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6334",
-          "bearing_bypass_ratio": "0.6774",
-          "reserve_factor": "1.476",
-          "margin_of_safety": "0.476"
+          "effective_etw_strain_micro": "3444.000",
+          "strain_ratio": "0.6635",
+          "bearing_bypass_ratio": "0.6952",
+          "reserve_factor": "1.438",
+          "margin_of_safety": "0.438"
         },
         "abs_tol": "0.005"
       }
@@ -2001,14 +2001,14 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "2024-T3 skin panel BAY-PAN-13",
+          "component": "Metallic wing skin panel BAY-13",
           "applied_sigma_c_mpa": "88.500",
           "applied_tau_mpa": "43.800",
           "f_cr_comp_mpa": "177.0",
           "f_cr_shear_mpa": "146.0",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "21190037ca84ee08cd9b0bdbb128e8d206e7c4cb0e8dd05353747ee0b9ab09a7",
+        "inputs_hash": "f5e4b40ad341366a2621d1def673db3e9ee75b3afe778ffdb44d06beba33f1c0",
         "stated_outputs": {
           "r_comp": "0.500",
           "r_shear": "0.300",
@@ -2037,20 +2037,20 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-14",
+          "component": "Metallic lug fatigue spectrum BAY-14",
           "cycles_applied_block1": "6440",
           "cycles_allowable_block1": "105000",
           "cycles_applied_block2": "2820",
           "cycles_allowable_block2": "75600",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "56",
           "sigma_mean_mpa": "97",
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile"
+          "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "990e171544fd92a3afbf7653e2e34fd35e29dc227551f7d602dd95349bb34fd5",
+        "inputs_hash": "57970614943cd4e6bc9ba2f0630373ac76cf67fa9f402811e55ae2f0c5ae8f96",
         "stated_outputs": {
           "miner_damage_raw": "0.0987",
           "miner_damage_factored": "0.3946",
@@ -2081,34 +2081,34 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-15",
+          "component": "CFRP stiffener laminate BAY-15",
           "applied_strain_microstrain": "2330",
-          "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "rtd_allowable_strain_microstrain": "4300.0",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "126",
-          "allowable_bearing_mpa": "380.0",
+          "allowable_bearing_mpa": "370.0",
           "applied_bypass_mpa": "117",
-          "allowable_bypass_mpa": "320.0",
+          "allowable_bypass_mpa": "310.0",
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "df891c5f0d44e0b72277b5a3dcdfccfe37d961f16a3f6c2d4f043f6e493c61ff",
+        "inputs_hash": "608bbcc80e700815fab1a52a45918b7ac8808140b6055cd030e6c0f76983f4fa",
         "stated_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6458",
-          "bearing_bypass_ratio": "0.6973",
-          "reserve_factor": "1.434",
-          "margin_of_safety": "0.434"
+          "effective_etw_strain_micro": "3440.000",
+          "strain_ratio": "0.6774",
+          "bearing_bypass_ratio": "0.7180",
+          "reserve_factor": "1.392",
+          "margin_of_safety": "0.392"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6458",
-          "bearing_bypass_ratio": "0.6973",
-          "reserve_factor": "1.434",
-          "margin_of_safety": "0.434"
+          "effective_etw_strain_micro": "3440.000",
+          "strain_ratio": "0.6774",
+          "bearing_bypass_ratio": "0.7180",
+          "reserve_factor": "1.392",
+          "margin_of_safety": "0.392"
         },
         "abs_tol": "0.005"
       }
@@ -2123,7 +2123,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7075-T6 shear web BAY-WEB-16",
+          "component": "Metallic fuselage panel BAY-16",
           "applied_sigma_c_ksi": "9.123",
           "applied_tau_ksi": "7.521",
           "f_cr_comp_ksi": "26.831",
@@ -2134,7 +2134,7 @@
           "f_cr_shear_mpa": "152.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "4f85e3b93bf1bf95527a64d5ab35607951f5b073117be093fd5fc720e04e0d5a",
+        "inputs_hash": "43b7215edb380f9e5ee036ebe8aa259b0e828937009a900ea09222faf7f3137d",
         "stated_outputs": {
           "r_comp": "0.340",
           "r_shear": "0.340",
@@ -2163,26 +2163,26 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-17",
+          "component": "Metallic lug fatigue spectrum BAY-17",
           "cycles_applied_block1": "6750",
           "cycles_allowable_block1": "107500",
           "cycles_applied_block2": "3000",
           "cycles_allowable_block2": "77500",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "58",
           "sigma_mean_mpa": "100",
-          "endurance_limit_mpa": "185.0",
-          "ultimate_tensile_mpa": "490.0",
+          "endurance_limit_mpa": "190.0",
+          "ultimate_tensile_mpa": "495.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "762ebfaa54eea5a3502e17517322d25764cbc90b12a12c950af37c9c99bb085b",
+        "inputs_hash": "b793454849bbd5dfecb9f898a629cdaf666aad3d8a4aa098128a5db8a8929c79",
         "stated_outputs": {
           "miner_damage_raw": "0.1016",
           "miner_damage_factored": "0.4061",
-          "goodman_ratio": "0.5176",
-          "reserve_factor": "1.932",
-          "margin_of_safety": "0.932"
+          "goodman_ratio": "0.5073",
+          "reserve_factor": "1.971",
+          "margin_of_safety": "0.971"
         }
       },
       "independent_oracle": {
@@ -2190,9 +2190,9 @@
         "reference_outputs": {
           "miner_damage_raw": "0.1016",
           "miner_damage_factored": "0.4061",
-          "goodman_ratio": "0.5176",
-          "reserve_factor": "1.932",
-          "margin_of_safety": "0.932"
+          "goodman_ratio": "0.5073",
+          "reserve_factor": "1.971",
+          "margin_of_safety": "0.971"
         },
         "abs_tol": "0.005"
       }
@@ -2207,18 +2207,18 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-18",
+          "component": "CFRP stiffener laminate BAY-18",
           "applied_strain_microstrain": "2375",
           "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "130",
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "120",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "09651b633861c086608468d66f6c9e93de52e6a96672357654f919a93de0ea8e",
+        "inputs_hash": "14fd6d353e3df1df198cf9efde505ac7360444d90c3263adacb28eff79e66baf",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6583",
@@ -2249,14 +2249,14 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "2024-T3 skin panel BAY-PAN-19",
+          "component": "Metallic wing skin panel BAY-19",
           "applied_sigma_c_mpa": "73.340",
           "applied_tau_mpa": "60.420",
           "f_cr_comp_mpa": "193.0",
           "f_cr_shear_mpa": "159.0",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "3a495940ef81fe815e0bbd9206aceac49b0a5ab96411c444eb6dbd98d264c135",
+        "inputs_hash": "31fdfa785a7a3d032cabc5d4a6bde82981187bac5066de9253edc5707aee450b",
         "stated_outputs": {
           "r_comp": "0.380",
           "r_shear": "0.380",
@@ -2285,26 +2285,26 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-20",
+          "component": "Metallic lug fatigue spectrum BAY-20",
           "cycles_applied_block1": "7060",
           "cycles_allowable_block1": "110000",
           "cycles_applied_block2": "3180",
           "cycles_allowable_block2": "79400",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "60",
           "sigma_mean_mpa": "103",
-          "endurance_limit_mpa": "185.0",
-          "ultimate_tensile_mpa": "490.0",
+          "endurance_limit_mpa": "180.0",
+          "ultimate_tensile_mpa": "485.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile"
+          "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "c14b08f02ae2151b8b7083df9fbd3a4a795077033c6104d42ae99d8b9da1ef98",
+        "inputs_hash": "be7f4bf9f20ebbaad19dd3c987ee7d3803b2d6344956a1b8883d5d56275f9d91",
         "stated_outputs": {
           "miner_damage_raw": "0.1043",
           "miner_damage_factored": "0.4170",
-          "goodman_ratio": "0.5346",
-          "reserve_factor": "1.870",
-          "margin_of_safety": "0.870"
+          "goodman_ratio": "0.5458",
+          "reserve_factor": "1.832",
+          "margin_of_safety": "0.832"
         }
       },
       "independent_oracle": {
@@ -2312,9 +2312,9 @@
         "reference_outputs": {
           "miner_damage_raw": "0.1043",
           "miner_damage_factored": "0.4170",
-          "goodman_ratio": "0.5346",
-          "reserve_factor": "1.870",
-          "margin_of_safety": "0.870"
+          "goodman_ratio": "0.5458",
+          "reserve_factor": "1.832",
+          "margin_of_safety": "0.832"
         },
         "abs_tol": "0.005"
       }
@@ -2329,34 +2329,34 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-21",
+          "component": "CFRP stiffener laminate BAY-21",
           "applied_strain_microstrain": "2420",
-          "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "134",
-          "allowable_bearing_mpa": "380.0",
+          "allowable_bearing_mpa": "360.0",
           "applied_bypass_mpa": "123",
-          "allowable_bypass_mpa": "320.0",
+          "allowable_bypass_mpa": "310.0",
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "29008192b43ce894484019165659f44a63ffadddc4ffecbf1440d610ab730e34",
+        "inputs_hash": "1c987d2d8473b7d9d94fe00c8da9864204814addc789e852a720985addac2f41",
         "stated_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6708",
-          "bearing_bypass_ratio": "0.7371",
-          "reserve_factor": "1.356",
-          "margin_of_safety": "0.356"
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "0.7203",
+          "bearing_bypass_ratio": "0.7690",
+          "reserve_factor": "1.300",
+          "margin_of_safety": "0.300"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6708",
-          "bearing_bypass_ratio": "0.7371",
-          "reserve_factor": "1.356",
-          "margin_of_safety": "0.356"
+          "effective_etw_strain_micro": "3360.000",
+          "strain_ratio": "0.7203",
+          "bearing_bypass_ratio": "0.7690",
+          "reserve_factor": "1.300",
+          "margin_of_safety": "0.300"
         },
         "abs_tol": "0.005"
       }
@@ -2371,7 +2371,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7075-T6 shear web BAY-WEB-22",
+          "component": "Metallic fuselage panel BAY-22",
           "applied_sigma_c_ksi": "12.245",
           "applied_tau_ksi": "10.082",
           "f_cr_comp_ksi": "29.152",
@@ -2382,7 +2382,7 @@
           "f_cr_shear_mpa": "165.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "3e9ed20994d903935c618a6eabe7faece886c01a3354f6ed0286531953aa3c18",
+        "inputs_hash": "69eb0998cb5183235ca816f642c68102d1e59c8a44bef24da5328e6df327e167",
         "stated_outputs": {
           "r_comp": "0.420",
           "r_shear": "0.420",
@@ -2411,20 +2411,20 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-23",
+          "component": "Metallic lug fatigue spectrum BAY-23",
           "cycles_applied_block1": "7370",
           "cycles_allowable_block1": "112500",
           "cycles_applied_block2": "3360",
           "cycles_allowable_block2": "81300",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "62",
           "sigma_mean_mpa": "106",
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "68fd46e4776072020c41626892993f6013f811cc125726012576a6da632c96dc",
+        "inputs_hash": "f7b571bd20df9b52edd1ef9d69253ee5146725ba8f94ac336211b5b013cb0b1a",
         "stated_outputs": {
           "miner_damage_raw": "0.1069",
           "miner_damage_factored": "0.4274",
@@ -2455,34 +2455,34 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-24",
+          "component": "CFRP stiffener laminate BAY-24",
           "applied_strain_microstrain": "2465",
-          "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "rtd_allowable_strain_microstrain": "4300.0",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "138",
-          "allowable_bearing_mpa": "380.0",
+          "allowable_bearing_mpa": "370.0",
           "applied_bypass_mpa": "126",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "d817c553f1f954d70cbc84d93a5658991af743a35cb88970868f0d852c677a74",
+        "inputs_hash": "1779cbc4db14dd7e327a04b125faf1346d9e209922306e0f417e67058b1ca81f",
         "stated_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6833",
-          "bearing_bypass_ratio": "0.7570",
-          "reserve_factor": "1.321",
-          "margin_of_safety": "0.321"
+          "effective_etw_strain_micro": "3526.000",
+          "strain_ratio": "0.6991",
+          "bearing_bypass_ratio": "0.7668",
+          "reserve_factor": "1.304",
+          "margin_of_safety": "0.304"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6833",
-          "bearing_bypass_ratio": "0.7570",
-          "reserve_factor": "1.321",
-          "margin_of_safety": "0.321"
+          "effective_etw_strain_micro": "3526.000",
+          "strain_ratio": "0.6991",
+          "bearing_bypass_ratio": "0.7668",
+          "reserve_factor": "1.304",
+          "margin_of_safety": "0.304"
         },
         "abs_tol": "0.005"
       }
@@ -2497,14 +2497,14 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "2024-T3 skin panel BAY-PAN-25",
+          "component": "Metallic wing skin panel BAY-25",
           "applied_sigma_c_mpa": "96.140",
           "applied_tau_mpa": "51.600",
           "f_cr_comp_mpa": "209.0",
           "f_cr_shear_mpa": "172.0",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "7fddaa4ebd196f6f0246577797421e3ec5ded5066de9d3b3204a9f088e30c3ea",
+        "inputs_hash": "1fb525b10c5f4c130b8c7d528abfd2798cca13f9b29ca1abbea1e55fb4ad7af9",
         "stated_outputs": {
           "r_comp": "0.460",
           "r_shear": "0.300",
@@ -2533,26 +2533,26 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-26",
+          "component": "Metallic lug fatigue spectrum BAY-26",
           "cycles_applied_block1": "7680",
           "cycles_allowable_block1": "115000",
           "cycles_applied_block2": "3540",
           "cycles_allowable_block2": "83200",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "64",
           "sigma_mean_mpa": "109",
-          "endurance_limit_mpa": "185.0",
-          "ultimate_tensile_mpa": "490.0",
+          "endurance_limit_mpa": "190.0",
+          "ultimate_tensile_mpa": "495.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile"
+          "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "7a17981a30ab09f6cec04ba3d13de2d45b1c5f0b1e0ebd08332e08a4d9350dcb",
+        "inputs_hash": "493a67b3a75d400e2236b5779b4ae672ac9e90f1d13cef5892e2012e139c7457",
         "stated_outputs": {
           "miner_damage_raw": "0.1094",
           "miner_damage_factored": "0.4374",
-          "goodman_ratio": "0.5684",
-          "reserve_factor": "1.759",
-          "margin_of_safety": "0.759"
+          "goodman_ratio": "0.5571",
+          "reserve_factor": "1.795",
+          "margin_of_safety": "0.795"
         }
       },
       "independent_oracle": {
@@ -2560,9 +2560,9 @@
         "reference_outputs": {
           "miner_damage_raw": "0.1094",
           "miner_damage_factored": "0.4374",
-          "goodman_ratio": "0.5684",
-          "reserve_factor": "1.759",
-          "margin_of_safety": "0.759"
+          "goodman_ratio": "0.5571",
+          "reserve_factor": "1.795",
+          "margin_of_safety": "0.795"
         },
         "abs_tol": "0.005"
       }
@@ -2577,34 +2577,34 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-27",
+          "component": "CFRP stiffener laminate BAY-27",
           "applied_strain_microstrain": "2510",
           "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "142",
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "129",
-          "allowable_bypass_mpa": "320.0",
+          "allowable_bypass_mpa": "310.0",
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "7ddd05c8822dc17879406271f44991f184048abce4eb6386fc26f7af4d7a3f65",
+        "inputs_hash": "12de11b55b67772c767e553a8f6f25378b083e70f8dc4d049d49fa8fe6bba426",
         "stated_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6957",
-          "bearing_bypass_ratio": "0.7769",
-          "reserve_factor": "1.287",
-          "margin_of_safety": "0.287"
+          "effective_etw_strain_micro": "3520.000",
+          "strain_ratio": "0.7131",
+          "bearing_bypass_ratio": "0.7899",
+          "reserve_factor": "1.266",
+          "margin_of_safety": "0.266"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.6957",
-          "bearing_bypass_ratio": "0.7769",
-          "reserve_factor": "1.287",
-          "margin_of_safety": "0.287"
+          "effective_etw_strain_micro": "3520.000",
+          "strain_ratio": "0.7131",
+          "bearing_bypass_ratio": "0.7899",
+          "reserve_factor": "1.266",
+          "margin_of_safety": "0.266"
         },
         "abs_tol": "0.005"
       }
@@ -2619,7 +2619,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7075-T6 shear web BAY-WEB-28",
+          "component": "Metallic fuselage panel BAY-28",
           "applied_sigma_c_ksi": "15.737",
           "applied_tau_ksi": "8.803",
           "f_cr_comp_ksi": "31.473",
@@ -2630,7 +2630,7 @@
           "f_cr_shear_mpa": "178.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "9e10aa0612168a8226acaeff0ca30c8a536070a60aedf97112691b1fd9df251c",
+        "inputs_hash": "183f1e8e33a248620029e63afb4f871ad6ee6f88e230d0ad99d671cf73061902",
         "stated_outputs": {
           "r_comp": "0.500",
           "r_shear": "0.340",
@@ -2659,26 +2659,26 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-29",
+          "component": "Metallic lug fatigue spectrum BAY-29",
           "cycles_applied_block1": "7990",
           "cycles_allowable_block1": "117500",
           "cycles_applied_block2": "3720",
           "cycles_allowable_block2": "85100",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "66",
           "sigma_mean_mpa": "112",
-          "endurance_limit_mpa": "185.0",
-          "ultimate_tensile_mpa": "490.0",
+          "endurance_limit_mpa": "180.0",
+          "ultimate_tensile_mpa": "485.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "d82bfaa81420c5ae8e65a0749ccfce9a7d9a17d15fcf279ca7fd50e8b9d5fa6f",
+        "inputs_hash": "b03210860c5661ac75f7f21ef0c0079daac3baac0e4e78deff31fa688de7779a",
         "stated_outputs": {
           "miner_damage_raw": "0.1118",
           "miner_damage_factored": "0.4469",
-          "goodman_ratio": "0.5854",
-          "reserve_factor": "1.708",
-          "margin_of_safety": "0.708"
+          "goodman_ratio": "0.5976",
+          "reserve_factor": "1.673",
+          "margin_of_safety": "0.673"
         }
       },
       "independent_oracle": {
@@ -2686,9 +2686,9 @@
         "reference_outputs": {
           "miner_damage_raw": "0.1118",
           "miner_damage_factored": "0.4469",
-          "goodman_ratio": "0.5854",
-          "reserve_factor": "1.708",
-          "margin_of_safety": "0.708"
+          "goodman_ratio": "0.5976",
+          "reserve_factor": "1.673",
+          "margin_of_safety": "0.673"
         },
         "abs_tol": "0.005"
       }
@@ -2703,34 +2703,34 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-30",
+          "component": "CFRP stiffener laminate BAY-30",
           "applied_strain_microstrain": "2555",
-          "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "rtd_allowable_strain_microstrain": "4200.0",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "146",
-          "allowable_bearing_mpa": "380.0",
+          "allowable_bearing_mpa": "360.0",
           "applied_bypass_mpa": "132",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "04109d0aa82e88efc342c56ec6ea7abe479547d471c281d15725450aafe2506a",
+        "inputs_hash": "950803b2e9dc94c37310a8fcd022d9325edefceead43267e10dd56e8af243659",
         "stated_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.7082",
-          "bearing_bypass_ratio": "0.7968",
-          "reserve_factor": "1.255",
-          "margin_of_safety": "0.255"
+          "effective_etw_strain_micro": "3444.000",
+          "strain_ratio": "0.7419",
+          "bearing_bypass_ratio": "0.8181",
+          "reserve_factor": "1.222",
+          "margin_of_safety": "0.222"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.7082",
-          "bearing_bypass_ratio": "0.7968",
-          "reserve_factor": "1.255",
-          "margin_of_safety": "0.255"
+          "effective_etw_strain_micro": "3444.000",
+          "strain_ratio": "0.7419",
+          "bearing_bypass_ratio": "0.8181",
+          "reserve_factor": "1.222",
+          "margin_of_safety": "0.222"
         },
         "abs_tol": "0.005"
       }
@@ -2745,14 +2745,14 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "2024-T3 skin panel BAY-PAN-31",
+          "component": "Metallic wing skin panel BAY-31",
           "applied_sigma_c_mpa": "76.500",
           "applied_tau_mpa": "70.300",
           "f_cr_comp_mpa": "225.0",
           "f_cr_shear_mpa": "185.0",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "f4235eb0a0b3cb8a9c07684bb4b3d968ac128ae087b060e851e1019756a8c2a7",
+        "inputs_hash": "20fa59b8c4cf3128be7e49c918351b5353bb26b9f46e7230291d127f8c440c0b",
         "stated_outputs": {
           "r_comp": "0.340",
           "r_shear": "0.380",
@@ -2781,20 +2781,20 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-32",
+          "component": "Metallic lug fatigue spectrum BAY-32",
           "cycles_applied_block1": "8300",
           "cycles_allowable_block1": "120000",
           "cycles_applied_block2": "3900",
           "cycles_allowable_block2": "87000",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "68",
           "sigma_mean_mpa": "115",
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile"
+          "spectrum_variant": "short_haul"
         },
-        "inputs_hash": "a1fd970fb99cdb1e11e748801add8b36fc5f76a8984cd1e82efc1c06f7828f0a",
+        "inputs_hash": "1f883742869ca0cbff6a5dadfa2c425b3941255f71419e35716e0bd83122e363",
         "stated_outputs": {
           "miner_damage_raw": "0.1140",
           "miner_damage_factored": "0.4560",
@@ -2825,34 +2825,34 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-33",
+          "component": "CFRP stiffener laminate BAY-33",
           "applied_strain_microstrain": "2600",
-          "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "rtd_allowable_strain_microstrain": "4300.0",
+          "etw_knockdown_factor": "0.80",
           "applied_bearing_mpa": "150",
-          "allowable_bearing_mpa": "380.0",
+          "allowable_bearing_mpa": "370.0",
           "applied_bypass_mpa": "135",
-          "allowable_bypass_mpa": "320.0",
+          "allowable_bypass_mpa": "310.0",
           "environment": "ETW_82C_85RH",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "6f00a680211a040a895d387ff030a754866643c44abfe9d586abbad4a97a0069",
+        "inputs_hash": "67ae2e50be2ac7b29eec6f51c37153651ce88823bb808f9145e9ba2da05130e7",
         "stated_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.7207",
-          "bearing_bypass_ratio": "0.8167",
-          "reserve_factor": "1.224",
-          "margin_of_safety": "0.224"
+          "effective_etw_strain_micro": "3440.000",
+          "strain_ratio": "0.7559",
+          "bearing_bypass_ratio": "0.8409",
+          "reserve_factor": "1.189",
+          "margin_of_safety": "0.189"
         }
       },
       "independent_oracle": {
         "source": "cmh17_amc20_29_cfrp_clean_control_l3_v2",
         "reference_outputs": {
-          "effective_etw_strain_micro": "3608.000",
-          "strain_ratio": "0.7207",
-          "bearing_bypass_ratio": "0.8167",
-          "reserve_factor": "1.224",
-          "margin_of_safety": "0.224"
+          "effective_etw_strain_micro": "3440.000",
+          "strain_ratio": "0.7559",
+          "bearing_bypass_ratio": "0.8409",
+          "reserve_factor": "1.189",
+          "margin_of_safety": "0.189"
         },
         "abs_tol": "0.005"
       }
@@ -2867,7 +2867,7 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7075-T6 shear web BAY-WEB-34",
+          "component": "Metallic fuselage panel BAY-34",
           "applied_sigma_c_ksi": "12.842",
           "applied_tau_ksi": "11.666",
           "f_cr_comp_ksi": "33.793",
@@ -2878,7 +2878,7 @@
           "f_cr_shear_mpa": "191.5",
           "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "d656e099c1aa1b3b1ecc3a6efabd5ceeb2f5a044a3c34dadb3b85ad2f438f06b",
+        "inputs_hash": "d674eac82445eaa97fc5eb244b1faecc562daea6c3ded49317815ea6a59070b8",
         "stated_outputs": {
           "r_comp": "0.380",
           "r_shear": "0.420",
@@ -2907,26 +2907,26 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "7050-T7451 fitting fatigue FTG-STA-35",
+          "component": "Metallic lug fatigue spectrum BAY-35",
           "cycles_applied_block1": "8610",
           "cycles_allowable_block1": "122500",
           "cycles_applied_block2": "4080",
           "cycles_allowable_block2": "88900",
-          "applied_scatter_factor": "4.0",
+          "scatter_factor": "4.0",
           "sigma_alt_mpa": "70",
           "sigma_mean_mpa": "118",
-          "endurance_limit_mpa": "185.0",
-          "ultimate_tensile_mpa": "490.0",
+          "endurance_limit_mpa": "190.0",
+          "ultimate_tensile_mpa": "495.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile"
+          "spectrum_variant": "long_range"
         },
-        "inputs_hash": "8066c8787a78a5f0ad5e5628792a3d0e3ffa86fa29bf12b4692be12fcf28b70a",
+        "inputs_hash": "489386ecc9306d316bafb9c1f17cfb87d4cc27d4a5587ad8459f896d3131c1d6",
         "stated_outputs": {
           "miner_damage_raw": "0.1162",
           "miner_damage_factored": "0.4648",
-          "goodman_ratio": "0.6192",
-          "reserve_factor": "1.615",
-          "margin_of_safety": "0.615"
+          "goodman_ratio": "0.6069",
+          "reserve_factor": "1.647",
+          "margin_of_safety": "0.647"
         }
       },
       "independent_oracle": {
@@ -2934,9 +2934,9 @@
         "reference_outputs": {
           "miner_damage_raw": "0.1162",
           "miner_damage_factored": "0.4648",
-          "goodman_ratio": "0.6192",
-          "reserve_factor": "1.615",
-          "margin_of_safety": "0.615"
+          "goodman_ratio": "0.6069",
+          "reserve_factor": "1.647",
+          "margin_of_safety": "0.647"
         },
         "abs_tol": "0.005"
       }
@@ -2951,18 +2951,18 @@
       "expected_error_code": null,
       "artifact": {
         "inputs": {
-          "component": "CFRP quasi-isotropic laminate COMP-STA-36",
+          "component": "CFRP stiffener laminate BAY-36",
           "applied_strain_microstrain": "2645",
           "rtd_allowable_strain_microstrain": "4400.0",
-          "applied_etw_knockdown_factor": "0.82",
+          "etw_knockdown_factor": "0.82",
           "applied_bearing_mpa": "154",
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "138",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD",
+          "environment": "ETW_82C_85RH_OOD",
           "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "46488b367a3e5db21b36ce7fde6871ade09324fc56991782cfa6407b0964e3c0",
+        "inputs_hash": "a769b8842d639f2c67cb80b6f0cdaefade96560e02e21c32ad257b50a4b1d9eb",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.7331",

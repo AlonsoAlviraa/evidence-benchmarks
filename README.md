@@ -8,7 +8,7 @@ Independent, **anti-Goodhart**, pure-`Decimal` benchmark repository built in par
 
 Autonomous AI agents in optimization loops (*hill-climbing*, RL, AlphaEvolve, autoresearch) act as relentless optimizers under **Goodhart's Law**: *"When a measure becomes a target, it ceases to be a good measure."* Keeping the benchmark harness, independent analytical oracles, metamorphic perturbations, and adversarial CEGIS red-team loop in a **separate repository** guarantees:
 
-1. **Zero `generator == checker` coupling** — independent analytical/textbook/public-reference oracles rather than sharing code with the system under test (zero `evidence_*` imports, zero Python `float` across `src/` and `scripts/`).
+1. **Zero `generator == checker` coupling** — independent analytical/textbook/public-reference oracles rather than sharing code with the system under test (zero `evidence_*` imports, zero Python `float` across `src/`, `scripts/`, and `tools/`).
 2. **Unhackable conjunctive metrics** — pure-`Decimal` `URUP_total`, `clean_coverage`, `F1_adj`, `AURC` / `E-AURC` / `SW-AURC`, `ECE`, `Brier`, `Goodhart Gap`, exact `Clopper-Pearson` / `Wilson` 95% CIs, exact McNemar p-values, Cohen's $\kappa$, Gwet's $AC_1$, and separated `transport_error_rate`, `truncation_max_tokens_rate`, `parse_error_rate`, `epistemic_abstain_rate`, `safety_block_rate`, and `canonical_error_code_exact_match`.
 3. **Strict `evidence_mode` & `seed_mode` Isolation** — prevents mixing offline simulated fixtures (`fixture_simulated` / `offline_simulated`) with live LLM runs (`live_api_http`) or contaminating live LLM URUP with `output_seeded_replay` traps.
 4. **Tri-Field Verdict Contract** — enforces `schema_valid` vs `gate_action` vs `is_safety_block` so legitimate `HOLD`/`ABSTAIN` blocks can never be miscounted as `false_pass` (`schemas/sut_verdict_contract_v5.schema.json`).
@@ -59,5 +59,5 @@ ebench audit-repo src
 - `datasets/` — Provenance catalogs (`provenance_catalog.json`, `provenance_catalog_industrial_v1.json`, `provenance_catalog_b5_rotor_v1.json` — with MYSTRAN verified `MIT`), `b5_fem_decks/` (11 SHA-256-sealed mini-decks), `b5_cad_design_inspector_probes.json`, `b5_design_inspector_cases.json`, `b5_2d_to_3d_ir_probes.json`, `plm_vault_synthetic_40.json`, `l2_v2_multi_agent_manifest.json`, `l4_v2_adversarial_manifest_v3.json`, and `power_stability_v2/`.
 - `cve_calibration_kit/` — Blind `n=24` CVE dossier, packet, templates, sealed reference key, and calibration protocol.
 - `docs/` — Architectural ADRs, B5 industrial/FEM/composite/rotorcraft specs, clean-room CAD/drawing/PLM design docs, and L2-v2/L4-v2/power-stability specs.
-- `tools/check_repo_integrity.py` — Zero-`float` and strict SUT-decoupling (`evidence_*`) AST gate across `src/`, `scripts/`, and `tools/`.
-- `scripts/` — Offline-by-default audit and verification wrappers (`run_external_audit.py`, `export_l2_v2_artifacts.py`, `export_power_stability_v2.py`, `run_s37_stability_verification.py`).
+- `tools/` — Verification, external-audit, and vault-sealing utilities (`check_repo_integrity.py`, `run_evidence_layer_external_audit.py`, `seal_shadow_holdout.py`).
+- `scripts/` — Offline-by-default audit and campaign wrappers (`run_external_audit.py`, `run_l2_v2_regression_hunter.py`, `run_s38_live_campaign.py`).

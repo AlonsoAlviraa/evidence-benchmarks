@@ -434,9 +434,36 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "code",
         "codeop",
         "runpy",
+        "types",
+        "nt",
+        "posix",
+        "pty",
+        "pdb",
+        "_posixsubprocess",
+        "_winapi",
     }
 )
-_DIRECT_EXEC_MODULES: frozenset[str] = frozenset({"code", "codeop", "runpy", "ctypes"})
+_DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
+    {
+        "code",
+        "codeop",
+        "runpy",
+        "ctypes",
+        "types",
+        "nt",
+        "posix",
+        "pty",
+        "pdb",
+        "_posixsubprocess",
+        "_winapi",
+    }
+)
+_FORBIDDEN_REFLECTION_NAMES: frozenset[str] = frozenset(
+    {"globals", "locals", "vars", "breakpoint", "memoryview", "__builtins__"}
+)
+_KEYS_ALLOWED_CONSUMERS: frozenset[str] = frozenset(
+    {"list", "tuple", "set", "frozenset", "sorted", "len"}
+)
 _OS_EXEC_FUNCS: frozenset[str] = frozenset(
     {
         "system",
@@ -1050,6 +1077,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     attrgetter_aliases: set[str] = set()
     methodcaller_aliases: set[str] = set()
     getattr_aliases: set[str] = {"getattr"}
+    setattr_aliases: set[str] = {"setattr"}
+    delattr_aliases: set[str] = {"delattr"}
     os_aliases: set[str] = {"os"}
     re_aliases: set[str] = {"re", "regex"}
     has_ast_parse = False
@@ -1130,11 +1159,27 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         if alias.name in _SUBPROCESS_CALL_FUNCS:
                             exec_func_aliases.discard(bound)
                     elif root == "builtins":
-                        if alias.name in ("exec", "eval", "compile", "__import__"):
+                        if alias.name in (
+                            "exec",
+                            "eval",
+                            "compile",
+                            "__import__",
+                            "globals",
+                            "locals",
+                            "vars",
+                            "breakpoint",
+                            "memoryview",
+                            "setattr",
+                            "delattr",
+                        ):
                             exec_func_aliases.add(bound)
                             exec_lines.append(node.lineno)
                         elif alias.name == "getattr":
                             getattr_aliases.add(bound)
+                        elif alias.name == "setattr":
+                            setattr_aliases.add(bound)
+                        elif alias.name == "delattr":
+                            delattr_aliases.add(bound)
                     elif root == "importlib":
                         if is_loader_mod:
                             exec_func_aliases.add(bound)
@@ -1305,7 +1350,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     # while blocking indirect bridges (e.g. `dataclasses.sys.modules`), subscripting,
     # `.get`/`.values`/`.items`, mutations, and bare assignment/return.
     _readonly_iter_wrappers: frozenset[str] = frozenset(
-        {"tuple", "list", "set", "frozenset", "sorted", "iter"}
+        {"tuple", "list", "set", "frozenset", "sorted", "iter", "len"}
     )
 
     def _is_direct_sys_modules_ref(expr: ast.AST) -> bool:
@@ -1327,7 +1372,21 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         ):
             recv = _n.func.value
             if _is_direct_sys_modules_ref(recv):
-                benign_sys_modules_nodes.add(id(recv))
+                parent = parent_map.get(id(_n))
+                is_direct_iter = (
+                    isinstance(parent, (ast.For, ast.AsyncFor, ast.comprehension))
+                    and parent.iter is _n
+                )
+                is_direct_consumer = (
+                    isinstance(parent, ast.Call)
+                    and isinstance(parent.func, ast.Name)
+                    and parent.func.id in _KEYS_ALLOWED_CONSUMERS
+                    and len(parent.args) == 1
+                    and parent.args[0] is _n
+                    and not parent.keywords
+                )
+                if is_direct_iter or is_direct_consumer:
+                    benign_sys_modules_nodes.add(id(recv))
         elif isinstance(
             _n, (ast.For, ast.AsyncFor, ast.comprehension)
         ) and _is_direct_sys_modules_ref(_n.iter):
@@ -1347,17 +1406,52 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             (node.id in sys_modules_aliases and id(node) not in benign_sys_modules_nodes)
             or node.id in ("eval", "exec", "compile", "__import__")
             or node.id in exec_func_aliases
+            or node.id in _FORBIDDEN_REFLECTION_NAMES
+            or node.id in (setattr_aliases | delattr_aliases)
         ):
             has_exec_capability = True
             exec_lines.append(node.lineno)
+        elif isinstance(node, ast.Name) and node.id in (
+            getattr_aliases | attrgetter_aliases | methodcaller_aliases
+        ):
+            parent = parent_map.get(id(node))
+            if not (isinstance(parent, ast.Call) and parent.func is node):
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
         elif isinstance(node, ast.Attribute):
             if (
                 isinstance(node.value, ast.Name)
                 and node.value.id in (builtins_aliases | _REFLECTION_ROOTS)
-                and node.attr in ("exec", "eval", "compile", "__import__")
+                and node.attr
+                in (
+                    "exec",
+                    "eval",
+                    "compile",
+                    "__import__",
+                    "globals",
+                    "locals",
+                    "vars",
+                    "breakpoint",
+                    "memoryview",
+                    "setattr",
+                    "delattr",
+                )
             ):
                 has_exec_capability = True
                 exec_lines.append(node.lineno)
+            elif (
+                isinstance(node.value, ast.Name)
+                and node.value.id in (builtins_aliases | _REFLECTION_ROOTS)
+                and node.attr == "getattr"
+            ) or (
+                isinstance(node.value, ast.Name)
+                and node.value.id in operator_aliases
+                and node.attr in ("attrgetter", "methodcaller")
+            ):
+                parent = parent_map.get(id(node))
+                if not (isinstance(parent, ast.Call) and parent.func is node):
+                    has_exec_capability = True
+                    exec_lines.append(node.lineno)
             elif node.attr == "modules":
                 is_indirect_sys_modules = (
                     isinstance(node.value, ast.Attribute) and node.value.attr == "sys"

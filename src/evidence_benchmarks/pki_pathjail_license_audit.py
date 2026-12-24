@@ -2675,7 +2675,7 @@ def audit_runtime_sys_modules(
     loaded_modules: Iterable[str] | None = None,
 ) -> tuple[bool, tuple[str, ...]]:
     """Inspect active Python runtime modules and return ``(gpl_runtime_linked, hits)``."""
-    names = loaded_modules if loaded_modules is not None else sys.modules.keys()
+    names = loaded_modules if loaded_modules is not None else tuple(sys.modules.keys())
     hits = sorted(
         {name for name in names if name.split(".")[0].lower() in FORBIDDEN_COPYLEFT_PYTHON_MODULES}
     )

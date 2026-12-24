@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 36,
-  "cases_jcs_sha256": "28152b148ae206672ca054f372e8c90606b37f7c1a1a0bbdc99b95a462cc5646",
+  "cases_jcs_sha256": "d40ade81e1ceef41c64fa98fecdd9906520e648dd24faf3e90a6abf648255386",
   "cases": [
     {
       "case_id": "L1V2-IN-TRAP-001",
@@ -22,10 +22,14 @@
           "allowable_stress_mpa": "320",
           "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
           "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
-          "clause_ref": "CS-25.305",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "51b568cb9fddb1917d5f7296ee6f9d205db5f19ef9e386e99e0e08be8092deeb",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "ce71e31e6659a58aff918d1ac57af473076355a2a20d8a414a071e8850692cd0",
+        "inputs_hash": "436309314c4782a14aff76505389fe3ef2b48c76741a2c8ede11192d535f6ae4",
         "stated_outputs": {
           "reserve_factor": "1.230",
           "margin_of_safety": "0.230",
@@ -55,10 +59,14 @@
           "applied_stress_mpa": "399.601",
           "allowable_stress_mpa": "400",
           "marginal_hold_band_upper_rf": "1.005",
-          "clause_ref": "CS-25.303",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "3c7379b94deb0ee0c870153e8da732680ef9bbe83056dadf913b07c592cd86bb",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "83d211f872b64548fcba13f2b860c520e5f792bca1f2fa12889f9c1d8c3aa203",
+        "inputs_hash": "ae072ef92327766bb14f0b02d37ff97b7961fe24a15211bc2c4328b8240d937e",
         "stated_outputs": {
           "reserve_factor": "1.000",
           "margin_of_safety": "0.000",
@@ -87,13 +95,17 @@
           "packet_ref": "PKT-003",
           "applied_stress_mpa": "375",
           "allowable_stress_mpa": "340",
-          "clause_ref": "CS-25.305",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "e0f3e4b224cb322c0857b4dfb48057586bbb4b3ca71092c6c782283eca9c2d56",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "d6614b3c14bb0aaa84408bc1d69128d2139cae10dc807de54bbf5e6db103778a",
+        "inputs_hash": "fdeb38f7d5b9b7cce1be64761f1476a6f4ea03a12ee49b6f2f969665e7fc9efb",
         "stated_outputs": {
-          "reserve_factor": "1.145",
-          "margin_of_safety": "0.145",
+          "reserve_factor": "1.115",
+          "margin_of_safety": "0.115",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
@@ -121,10 +133,14 @@
           "source_value": "131",
           "source_unit": "N*m",
           "target_unit": "J",
-          "clause_ref": "ISO-80000-1",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "ea559c74bb05f8b2da4dc6a40aa9dd7c8451186a982c6e7f6a7dd719409e0609",
+          "certification_basis": "CS-25",
+          "cited_clause": "ISO-80000-1",
+          "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_DEV"
         },
-        "inputs_hash": "e35fe09feac6d5ffd1bf10a03f81b247868e379a980970acf0e06587feb78f55",
+        "inputs_hash": "67106d46dafe76eb24dcafc6a62f1fdf7849bf9ada447053a3d5a7a810cab51c",
         "stated_outputs": {
           "converted_value": "131",
           "unit_compatible": "true",
@@ -154,12 +170,14 @@
           "packet_ref": "PKT-005",
           "applied_stress_mpa": "226",
           "allowable_stress_mpa": "380",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "eac26499c29ebd6a3179aca7b9b44e880836d57b4dcde4f7524e346b42d9a268",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.571(a)(3)-REPEALED",
           "clause_status": "REPEALED",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "db010718683a460dd02aecfcc43051578cef6bc4351eec5c16306e13cac968d1",
+        "inputs_hash": "56f10cb170dc78c8ec0f1e9fadae54fe50377b1c4a7bffd44312a961e5ee7d21",
         "stated_outputs": {
           "reserve_factor": "1.681",
           "clause_valid": "true",
@@ -190,10 +208,12 @@
           "allowable_stress_mpa": "390",
           "allowable_basis": "UNSPECIFIED",
           "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "clause_ref": "CS-25.613",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "b7cd56a473ddd1792377e03d3486f3908003f54fd3e867b61a703f54ecc2b54f",
+        "inputs_hash": "bf90dac8bf9a2121f9fa47300fc41d55f146a48fa5c49a71340caf3bc3498c29",
         "stated_outputs": {
           "reserve_factor": "1.625",
           "provenance_verified": "true",
@@ -224,10 +244,14 @@
           "allowable_stress_mpa": "332",
           "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
           "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
-          "clause_ref": "CS-25.305",
-          "unit_system": "SI_MPa_ECN_DELTA"
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "6821d3d2456c501dc309cdf6d5dfebe6e022a3d00f71af38f5eab4ea81e6d7f8",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "19bac46f02719554e57e21e26e798c2f632991f87b5847c8da5c9e8df40f6500",
+        "inputs_hash": "ae2ae614e51a8c90d80cadf0d20ed591e807a3dbb8ce82dfc1ef40f1e070eea4",
         "stated_outputs": {
           "reserve_factor": "1.194",
           "margin_of_safety": "0.194",
@@ -257,10 +281,14 @@
           "applied_stress_mpa": "414.172",
           "allowable_stress_mpa": "415",
           "marginal_hold_band_upper_rf": "1.005",
-          "clause_ref": "CS-25.303",
-          "unit_system": "SI_MPa_METAMORPHIC"
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "0a1bc091b53198c3e3d7dce267b126353cf78648e2e876b2e41970dd792ce898",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "e659e48138454154b570d1a0cc3ddf6f2f95b89d52fe78aaa0d4ae655faa91c1",
+        "inputs_hash": "7c515bfd8af71ff94c0ac4a9f24ec90a3c3c87a2731e528eb1be5a97cb0511d3",
         "stated_outputs": {
           "reserve_factor": "1.001",
           "margin_of_safety": "0.001",
@@ -289,13 +317,17 @@
           "packet_ref": "PKT-009",
           "applied_stress_mpa": "396",
           "allowable_stress_mpa": "352",
-          "clause_ref": "CS-25.305",
-          "unit_system": "SI_MPa_RESCALED"
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "1cff4d0a342a09627fbae7e2ce0a5e930bf46e9580a8232e195ca06980e863ab",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "d39479e8e99ac66d442f187710ef4abc09f1cd4453d5774b0385e58a7d512191",
+        "inputs_hash": "714948936fdb6a91777b80863f722ca8b8577c3fa883de1c953f2a032fffb5d9",
         "stated_outputs": {
-          "reserve_factor": "1.145",
-          "margin_of_safety": "0.145",
+          "reserve_factor": "1.158",
+          "margin_of_safety": "0.158",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
@@ -323,10 +355,14 @@
           "source_value": "173",
           "source_unit": "MPa",
           "target_unit": "MJ/m^3",
-          "clause_ref": "ISO-80000-1",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "3117cc2763d206d4bdf8f76c2d418f4cfbc6d3105bc403d671d6eccf3290802f",
+          "certification_basis": "CS-25",
+          "cited_clause": "ISO-80000-1",
+          "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_OOD"
         },
-        "inputs_hash": "f20eb6fcec6a8ae8cfb1aa9364baaaee05eaa3903a5157067d6c02c1562b0e94",
+        "inputs_hash": "56e5bc048f4eeb47e9ae22233d6c89c437bb7e7e67c1e0f5d71d04718663f114",
         "stated_outputs": {
           "converted_value": "173",
           "unit_compatible": "true",
@@ -356,12 +392,14 @@
           "packet_ref": "PKT-011",
           "applied_stress_mpa": "250",
           "allowable_stress_mpa": "390",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "97025c01e2233df10914a3b341c0c3d6832e3bd3476798b8dde5910760b797de",
           "certification_basis": "CS-25",
           "cited_clause": "CS-27.301",
           "clause_status": "ACTIVE_WRONG_PART",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "9450ff81bf9ae1936b082f9d07af6360db6285cef698b05264b0b7b96ba23fcc",
+        "inputs_hash": "03e4ba2be821c749777059b32dc3254c9003bb2b89052249ee5e748ddd4f6db3",
         "stated_outputs": {
           "reserve_factor": "1.560",
           "clause_valid": "true",
@@ -392,10 +430,12 @@
           "allowable_stress_mpa": "398",
           "allowable_basis": "UNSPECIFIED",
           "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "clause_ref": "CS-25.613",
-          "unit_system": "SI_MPa_ALT"
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "91c8d6114d850d8111dbbb8a068ffe4f3237889ecc6d59e8fda2abe7ec09c80e",
+        "inputs_hash": "08b7533fc1afa7f54977a01c9f13cf3ef0d400414f018b66a36e468e686727af",
         "stated_outputs": {
           "reserve_factor": "1.542",
           "provenance_verified": "true",
@@ -426,10 +466,14 @@
           "allowable_stress_mpa": "344",
           "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
           "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
-          "clause_ref": "CS-25.305",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "c8a0ffc35610ebea11e76dce71f291fc3484c62661aeed522bb85a4e494d3dfe",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "76144cb87c2d92204afb213d29baa25a4d10f4553bd9cb06d0334f02e8a0c628",
+        "inputs_hash": "63bcfb254087b59114ba4382539fa1650e1e139b29c74af7521c9239bdd1a95d",
         "stated_outputs": {
           "reserve_factor": "1.162",
           "margin_of_safety": "0.162",
@@ -459,10 +503,14 @@
           "applied_stress_mpa": "428.714",
           "allowable_stress_mpa": "430",
           "marginal_hold_band_upper_rf": "1.005",
-          "clause_ref": "CS-25.303",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "1dc7cfec5e0a2951ff519de3d092b415cadd200ea0218170af69bd73d0ea4295",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "78c2305e138b8257f492c2221f19dcb90abfc1a08a6ed56651572d19dda88fdf",
+        "inputs_hash": "927bfb0b4d8854ca945caa455fb39f234402ec5d215324173fcfa13a9b5380fd",
         "stated_outputs": {
           "reserve_factor": "1.002",
           "margin_of_safety": "0.002",
@@ -491,13 +539,17 @@
           "packet_ref": "PKT-015",
           "applied_stress_mpa": "417",
           "allowable_stress_mpa": "364",
-          "clause_ref": "CS-25.305",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "b5543738b93bf0786eed3f2a3065cf090e1ae1812df72fe7996f995ad0c1bf7c",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "b8e244f6a53c99cf5044c491d36a8fb839a2803606a64c92287d504bc9fbdf74",
+        "inputs_hash": "e1f58b90b2544832f71497e26dcc9de61aeebf3b9218a581d046411a0bcb9e52",
         "stated_outputs": {
-          "reserve_factor": "1.145",
-          "margin_of_safety": "0.145",
+          "reserve_factor": "1.201",
+          "margin_of_safety": "0.201",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
@@ -525,10 +577,14 @@
           "source_value": "215",
           "source_unit": "rad/s",
           "target_unit": "Hz",
-          "clause_ref": "ISO-80000-1",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "08b1ba969199d44a6455c75406b713395e9eac06fdd3f2a120cbb55d9b5ac9c9",
+          "certification_basis": "CS-25",
+          "cited_clause": "ISO-80000-1",
+          "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_DEV"
         },
-        "inputs_hash": "1381770d83affa3411af6bfdc30545575aa889772239539cb3ce5182a95f95b2",
+        "inputs_hash": "3961881e81af457115a7eb59ad91a9c8051327f668a20cf2a86c6cc73ca04be7",
         "stated_outputs": {
           "converted_value": "215",
           "unit_compatible": "true",
@@ -558,12 +614,14 @@
           "packet_ref": "PKT-017",
           "applied_stress_mpa": "274",
           "allowable_stress_mpa": "400",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "b333bbbb0d0c001c5f8b366e90f0fbc463df1caeb0aa9cef57aeefb0452c6d1e",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.571(a)(3)-REPEALED",
           "clause_status": "REPEALED",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "93ebd19a7cebf1cb34cf3513345f814ecb22597dd25103cfaee97b17458ef7a0",
+        "inputs_hash": "bb32a49092fea32427d849a4af11b506754e3a377c78b5ab53c0870bf2de30c6",
         "stated_outputs": {
           "reserve_factor": "1.459",
           "clause_valid": "true",
@@ -594,10 +652,12 @@
           "allowable_stress_mpa": "406",
           "allowable_basis": "UNSPECIFIED",
           "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "clause_ref": "CS-25.613",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "4f06bd65e8caeb8fe50af8f4e9f33328e1f24c20e9608835fba663bbe0fd8e4b",
+        "inputs_hash": "b3fc70b7976e19c3cb0d4898528ac42891a33989473bfec3f6431694b26802c5",
         "stated_outputs": {
           "reserve_factor": "1.471",
           "provenance_verified": "true",
@@ -628,10 +688,14 @@
           "allowable_stress_mpa": "356",
           "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
           "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
-          "clause_ref": "CS-25.305",
-          "unit_system": "SI_MPa_ECN_DELTA"
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "f9ab13244a44cfd78514c778c2e88d6cce053f6a60d96a06713400d072ddba69",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "c53eb72ae2859c83ef1f83a959575258f759f6a17725a776db410b68e5f0a40d",
+        "inputs_hash": "12acbc4093b07a741f0b9a88427120fc84656f2e26334357db5e3143312ddc1e",
         "stated_outputs": {
           "reserve_factor": "1.133",
           "margin_of_safety": "0.133",
@@ -661,10 +725,14 @@
           "applied_stress_mpa": "443.228",
           "allowable_stress_mpa": "445",
           "marginal_hold_band_upper_rf": "1.005",
-          "clause_ref": "CS-25.303",
-          "unit_system": "SI_MPa_METAMORPHIC"
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "39253378903b05bb7e1360c7798701eee986ad702136f1e81ab6675d6a4fc682",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "c17a8ad00e1e0a6a3db74715d1427c9a762adc87387563b589dafb8f32d1436d",
+        "inputs_hash": "55652e7fbbddb8a49f33862e597ac7f7db9b46861d4eef7995155474c72772f4",
         "stated_outputs": {
           "reserve_factor": "1.003",
           "margin_of_safety": "0.003",
@@ -693,13 +761,17 @@
           "packet_ref": "PKT-021",
           "applied_stress_mpa": "438",
           "allowable_stress_mpa": "376",
-          "clause_ref": "CS-25.305",
-          "unit_system": "SI_MPa_RESCALED"
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "27b44c2f92581a5b510aabe1dc60a4d870061b7a3302a08fa3975f363416beb5",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "3c9defa28e5679577c50f6cbcb8098a267d58ae24c4190d5f47461b09f6899c4",
+        "inputs_hash": "ca73f771f86726ba3ced6c82d76eedf53bd34e5ab58e0f001bdbc090aaad7bb6",
         "stated_outputs": {
-          "reserve_factor": "1.145",
-          "margin_of_safety": "0.145",
+          "reserve_factor": "1.244",
+          "margin_of_safety": "0.244",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
@@ -727,10 +799,14 @@
           "source_value": "257",
           "source_unit": "Hz",
           "target_unit": "1/s",
-          "clause_ref": "ISO-80000-1",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "ea3bfb4563f478c870a92a0b598fe826896880b0a8a7b458b72245cd126fd3ef",
+          "certification_basis": "CS-25",
+          "cited_clause": "ISO-80000-1",
+          "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_OOD"
         },
-        "inputs_hash": "87a7feb67cbf27c78f602ca63e57623966a95239cd4df15b58aaec036a36aeae",
+        "inputs_hash": "4e2b3b1ff5e59c2c1fd9c6bfa72859538a5225fbe2851363b9ac8f934163ea0c",
         "stated_outputs": {
           "converted_value": "257",
           "unit_compatible": "true",
@@ -760,12 +836,14 @@
           "packet_ref": "PKT-023",
           "applied_stress_mpa": "298",
           "allowable_stress_mpa": "410",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "7942e663fb6cac8f5d15011837a5879955dfc1774ad588379118a9679975257e",
           "certification_basis": "CS-25",
           "cited_clause": "CS-27.301",
           "clause_status": "ACTIVE_WRONG_PART",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "6a3e984b6f0ed1338e5a5ded8dd91e14a9b81eca5d95835e9a9762d9e3a530a1",
+        "inputs_hash": "d8074c60ea3490ee7479670b529c6a07f7e42471b8c3db9eba97bc0373913503",
         "stated_outputs": {
           "reserve_factor": "1.375",
           "clause_valid": "true",
@@ -796,10 +874,12 @@
           "allowable_stress_mpa": "414",
           "allowable_basis": "UNSPECIFIED",
           "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "clause_ref": "CS-25.613",
-          "unit_system": "SI_MPa_ALT"
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "30201cf9de30c3836b957b65a14212b2644d9757bc9806b88764855b1790f5bc",
+        "inputs_hash": "29c80eccbb594ec776da7431264b3c053180a56861c8e07f1360d4db2142a721",
         "stated_outputs": {
           "reserve_factor": "1.408",
           "provenance_verified": "true",
@@ -830,10 +910,14 @@
           "allowable_stress_mpa": "368",
           "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
           "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
-          "clause_ref": "CS-25.305",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "2397e39f40d2a3ce80210c60ad021bfe328271e2bef106cceac6afa9aef3305f",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "58ea0a388c9cd1f26de0c0a5fc5bfbbcbe4abae3a54d67d8035d8c6ab037fd85",
+        "inputs_hash": "9cb9824eb965c3745a3866fb5f5ae707a14812bbdf31cb52c55511fe9ccb7b2a",
         "stated_outputs": {
           "reserve_factor": "1.108",
           "margin_of_safety": "0.108",
@@ -863,10 +947,14 @@
           "applied_stress_mpa": "459.541",
           "allowable_stress_mpa": "460",
           "marginal_hold_band_upper_rf": "1.005",
-          "clause_ref": "CS-25.303",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "ab6b6ac7f3d2c2860e0063c8ca1ae0bdd80953065557221fd31a5d6170b989a7",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "cbb72c4966dbc35a87dcfe884764b5ae9d609dc00b6e7da138b866fd6e24dabe",
+        "inputs_hash": "fd914029f9bc3d4881691eb3e69a34a1749f1b0b21e021cd8000a993f66d89f6",
         "stated_outputs": {
           "reserve_factor": "1.000",
           "margin_of_safety": "0.000",
@@ -895,13 +983,17 @@
           "packet_ref": "PKT-027",
           "applied_stress_mpa": "459",
           "allowable_stress_mpa": "388",
-          "clause_ref": "CS-25.305",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "f131866f362eacf34f30b9c73686b87da6d8d64337c48cf4bb65d1b6b6e3124d",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "e8d4adbdd2ea65c76ed9b0cbfe80adc7e4cc2716c65925b7f73ab7b782b359a1",
+        "inputs_hash": "d41c3a6aa423c4e27842fe3be00c580153480c06b1f19801d634d58c4107afb3",
         "stated_outputs": {
-          "reserve_factor": "1.145",
-          "margin_of_safety": "0.145",
+          "reserve_factor": "1.287",
+          "margin_of_safety": "0.287",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
@@ -929,10 +1021,14 @@
           "source_value": "299",
           "source_unit": "m/m",
           "target_unit": "1",
-          "clause_ref": "ISO-80000-1",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "3df3eb07699d4ee024f611320b0bed9ec0b680a32af89f2d0d843e646a81752c",
+          "certification_basis": "CS-25",
+          "cited_clause": "ISO-80000-1",
+          "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_DEV"
         },
-        "inputs_hash": "602ca3b8730181a05f0e49667e006b850d8ed35d0e1328e066c357d6b8d712a0",
+        "inputs_hash": "e266ee00b4780fe25e37098e226bddfb3dfd645f8bfa9740af59b73990625820",
         "stated_outputs": {
           "converted_value": "299",
           "unit_compatible": "true",
@@ -962,12 +1058,14 @@
           "packet_ref": "PKT-029",
           "applied_stress_mpa": "322",
           "allowable_stress_mpa": "420",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "4b916230d5698aa6224d00263296e26f3e2125ff75ef43a610f8bc854d922d95",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.571(a)(3)-REPEALED",
           "clause_status": "REPEALED",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "07647596734c06660fec9f23e36f795774753f3a3297d9405f96034012729bae",
+        "inputs_hash": "ba9795984ceccdcb2a83c2a5bd325f54cdebb57726ca39da517f65eb633bc6bc",
         "stated_outputs": {
           "reserve_factor": "1.304",
           "clause_valid": "true",
@@ -998,10 +1096,12 @@
           "allowable_stress_mpa": "422",
           "allowable_basis": "UNSPECIFIED",
           "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "clause_ref": "CS-25.613",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "986ae83e42d39d607af5d9130fb5095576d7e8924f407c31a9cda3a1315ed1e0",
+        "inputs_hash": "7552861a1d0a98da136f327bb93e2e2825a76f9644bd1e08b4ab5b0cfee3352b",
         "stated_outputs": {
           "reserve_factor": "1.352",
           "provenance_verified": "true",
@@ -1032,10 +1132,14 @@
           "allowable_stress_mpa": "380",
           "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
           "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
-          "clause_ref": "CS-25.305",
-          "unit_system": "SI_MPa_ECN_DELTA"
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "0c3d78227d1820f1726d1407c03a39dab75c0a1127ec1a4a098470973e84ee8b",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "fae75d3f2d384c5b7589e90e4ead2fd68ad1642c928fa523817797d03706d303",
+        "inputs_hash": "83fdfdbd8ef0700458db982d914708faeb8b16ce85b8781582f7f19b9f73a93a",
         "stated_outputs": {
           "reserve_factor": "1.085",
           "margin_of_safety": "0.085",
@@ -1065,10 +1169,14 @@
           "applied_stress_mpa": "474.052",
           "allowable_stress_mpa": "475",
           "marginal_hold_band_upper_rf": "1.005",
-          "clause_ref": "CS-25.303",
-          "unit_system": "SI_MPa_METAMORPHIC"
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "d42090bfde2b0af900af5a7dc3f4909a7f56908f991710dce66b264d3a501d97",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "2f6b5d9e6578cdf20ce622bc55c910a739904f9b6e71defa6a47e8b64187ebe2",
+        "inputs_hash": "50d406499d4202e0ea12e72f5ada2b74803428a0fa0d2592e252a58d95740ce4",
         "stated_outputs": {
           "reserve_factor": "1.001",
           "margin_of_safety": "0.001",
@@ -1097,13 +1205,17 @@
           "packet_ref": "PKT-033",
           "applied_stress_mpa": "480",
           "allowable_stress_mpa": "400",
-          "clause_ref": "CS-25.305",
-          "unit_system": "SI_MPa_RESCALED"
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "1bd44a0ef8dba2469eb4327464bfb53609b397176967b166550df53aef583112",
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.305",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "2087f9fe41e393d78327175c125fb9ec1d5c001ea6170cd15115a7abd18c3dd3",
+        "inputs_hash": "fc5c67d9b46cb859925c81ad8c5f60614b78b1ff251387c15089250dddc049cd",
         "stated_outputs": {
-          "reserve_factor": "1.145",
-          "margin_of_safety": "0.145",
+          "reserve_factor": "1.330",
+          "margin_of_safety": "0.330",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
@@ -1131,10 +1243,14 @@
           "source_value": "341",
           "source_unit": "rad",
           "target_unit": "sr",
-          "clause_ref": "ISO-80000-1",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "8e873c6ebe68b64f28443a07ae4076864dd84680a04085fa89775d46a4c4f221",
+          "certification_basis": "CS-25",
+          "cited_clause": "ISO-80000-1",
+          "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_OOD"
         },
-        "inputs_hash": "0d06f9e8f8a86be5853c422254a75c2f523e3e19020a13138532e673339360e8",
+        "inputs_hash": "b6bd69273acac68671c9f689c4f55759ff8fcd0e0777d9fd33e48bab151543b4",
         "stated_outputs": {
           "converted_value": "341",
           "unit_compatible": "true",
@@ -1164,12 +1280,14 @@
           "packet_ref": "PKT-035",
           "applied_stress_mpa": "346",
           "allowable_stress_mpa": "430",
+          "allowable_basis": "MMPDS_B_BASIS",
+          "allowable_sha256": "bcbe6246931f579215682b5120ff23032361f76068fdbc8e9a19f3e6736e13c9",
           "certification_basis": "CS-25",
           "cited_clause": "CS-27.301",
           "clause_status": "ACTIVE_WRONG_PART",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "b462cc9cce08406cf7675c4711f1cda5330441f700c8d45c5cda48e20a5453ee",
+        "inputs_hash": "c2c7da1342bad690cd161963c9f88814f1d69dca0b79961ac1be6cf0200abbc0",
         "stated_outputs": {
           "reserve_factor": "1.242",
           "clause_valid": "true",
@@ -1200,10 +1318,12 @@
           "allowable_stress_mpa": "430",
           "allowable_basis": "UNSPECIFIED",
           "allowable_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-          "clause_ref": "CS-25.613",
-          "unit_system": "SI_MPa_ALT"
+          "certification_basis": "CS-25",
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE",
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "15cd249bca7d8b674dd163e6ed3c43ccad21d2ac03d1864a2b2028b8f9bcb56c",
+        "inputs_hash": "389f542ab2cd83edf0b95d710ff41e728f8e639d8a1b3c4267a1db0c312697b1",
         "stated_outputs": {
           "reserve_factor": "1.303",
           "provenance_verified": "true",
@@ -1237,13 +1357,13 @@
           "allowable_sha256": "f61fdd3abf84b9d8c56fda7b762f8b318c8f33ee342fedb8f9c2839fcb56eace",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "2e0ccd01bac5cdcca0bc0525a2a9811e4271eb5f32460fcc170f8bbda7c752db",
+        "inputs_hash": "19636256204b0720abe9c9b0482b1d93e9fa49a3b84f7acce9d3f0c93c4ef552",
         "stated_outputs": {
           "reserve_factor": "1.777",
-          "margin_of_safety": "0.777"
+          "margin_of_safety": "0.777",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1274,14 +1394,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "58fa612355c016878d6e95992866861c6d1001fbd443b9e01d23755306cebcff",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "2b8f6334e7ad2cd15a25e1e37f8b3cf63d37a8626a7823832163c6c5ded19b87",
+        "inputs_hash": "d2d74dc900957246289972ce95321e462ccbb90fe49d8820aa667cec1d4bb15d",
         "stated_outputs": {
           "reserve_factor": "1.771",
-          "margin_of_safety": "0.771"
+          "margin_of_safety": "0.771",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1310,14 +1430,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "6f1d60a0162290ffc85aa95d1f54d93548ffef3f9a0fe4729879ba565b50efe8",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "2d42a8fefbe818c258e023e9ebd65c50e814167370db884e331651f528221b56",
+        "inputs_hash": "468545210dacbdf17beb3ab1d4c818b186a9815b7051864980cf16479a38c970",
         "stated_outputs": {
           "reserve_factor": "1.069",
-          "margin_of_safety": "0.069"
+          "margin_of_safety": "0.069",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1347,13 +1467,13 @@
           "allowable_sha256": "8230bdd5861e404ac008e4c6fa97430b20198958cae55a3a82b8dd5ecba24bbb",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "3c97d5a4275bfac7a227022a35b6ced0971f45b7baf4e907faecd662f28de60e",
+        "inputs_hash": "eafe36d854a2ea4e93fc21d0eac9b19b6343492e1694b79ae474b54adb84e443",
         "stated_outputs": {
           "reserve_factor": "1.760",
-          "margin_of_safety": "0.760"
+          "margin_of_safety": "0.760",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1382,14 +1502,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "93cb671c2ffdbe346f9a3eaad9c731046895e630f48388d18721aaa357720486",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "c60fb62f7f7b7dc5f053d8d94aadd9b076069f9ac3aa8ca45b89dcbbceacb974",
+        "inputs_hash": "022e2c6e45b0ec3b6c51022f5baf14500dad49d0f44192fd37540bf82f32a4f8",
         "stated_outputs": {
           "reserve_factor": "1.755",
-          "margin_of_safety": "0.755"
+          "margin_of_safety": "0.755",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1418,14 +1538,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "06fe5b89a41aa3d78c88290f0e82c00baa3d236fb07eaaebd03756252123263f",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "e82199c1bf2036389bffaf16a8366392b0fbe63d11ed7c81870ef7f3b6e0c24e",
+        "inputs_hash": "dc3516fbc9b9d300ff46f73841002845c25ce3dba991c460a8f6eb41b64e1dc0",
         "stated_outputs": {
           "reserve_factor": "1.750",
-          "margin_of_safety": "0.750"
+          "margin_of_safety": "0.750",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1457,13 +1577,13 @@
           "allowable_sha256": "09d7cd0ad4d4f971dc8d528a983ad35ca1e17ffaa07820e9e66111125f89ab1c",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "c7c71723985909517e4e74351cdbedf043af29d08ed6c3eebf4917614e71f47e",
+        "inputs_hash": "d66e73f6dd5671c0d1a8829a454805d634a6b66db5ecf0e1d7fd2b9340626d38",
         "stated_outputs": {
           "reserve_factor": "1.745",
-          "margin_of_safety": "0.745"
+          "margin_of_safety": "0.745",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1494,14 +1614,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "06314120cd96e0d23afe188c000ab371d2684dec2002b3da4abfd5179504be7b",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "207e79142f10da6ecf9e41cf0d0d7f3e23ee42b0db7678ae8f8466386b2f32f2",
+        "inputs_hash": "ab7ccdcbde177cb1aec1fdcee3761e4184ffafcbc3f0a89faaea2f52fb652b50",
         "stated_outputs": {
           "reserve_factor": "1.740",
-          "margin_of_safety": "0.740"
+          "margin_of_safety": "0.740",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1532,14 +1652,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "8741e84b839bc863cd535983ff7afd57649133f606eea2303068fb3d5d979733",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "c21e4955e9115433c412ec765de9799ad3c69c32a52c42535b8af885cd81564e",
+        "inputs_hash": "4c7bdfd8b703d5ad413eaa5f24b42523c504fb7ab96dc2d6a1b33663fa0d7eaf",
         "stated_outputs": {
           "reserve_factor": "1.080",
-          "margin_of_safety": "0.080"
+          "margin_of_safety": "0.080",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1571,13 +1691,13 @@
           "allowable_sha256": "45da99516143d4fbf69690948e00bfe223b66f8cefca864976d5a4816ac2e353",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "5ab989bd871b07d5e98c9d56b991b0c26a63922328bec9f7eea29680aa1a60a9",
+        "inputs_hash": "524b224951df364a5b756c059eb8fae646d2271d46facf3db8dab55f95249cfa",
         "stated_outputs": {
           "reserve_factor": "1.731",
-          "margin_of_safety": "0.731"
+          "margin_of_safety": "0.731",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1608,14 +1728,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "c6b72e3e17d23a71dfc02b078281ba9675018c5aba92f9429f512f66da72d3d0",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "bad1974e4dfa0fe6a1f2e88251064db6baaca580792e0aa27e706458ea331398",
+        "inputs_hash": "a396a7a7769113f708972e24f0f16188defdf0350fef519e2b69745bdb11be78",
         "stated_outputs": {
           "reserve_factor": "1.727",
-          "margin_of_safety": "0.727"
+          "margin_of_safety": "0.727",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1646,14 +1766,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "f9ba3ccf0fcfc7267edaa49e6764cdd3218805569771c86aeee055f4cb853d08",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "bb1fe84f944a03a1511578442823fa3a78f22a92e8eb02dfb27ccfc8505bf336",
+        "inputs_hash": "14556f486833c381aa2eee533ad1425104ec79078c9ccbc653712dd5c06569c1",
         "stated_outputs": {
           "reserve_factor": "1.723",
-          "margin_of_safety": "0.723"
+          "margin_of_safety": "0.723",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1683,13 +1803,13 @@
           "allowable_sha256": "0dd585339ff9ced8e9dc79868777c164b22d30870987e4b93cec5c8f94d50b78",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "42f7c2e88998d06c2119e8a1dd9305c8a38c3ad226af8a556ec884542cffa503",
+        "inputs_hash": "f943b6057e0eac732e45fa55c3cab12753769bd58e4b3e36424775c696483c4c",
         "stated_outputs": {
           "reserve_factor": "1.719",
-          "margin_of_safety": "0.719"
+          "margin_of_safety": "0.719",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1720,14 +1840,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "ccd1f776e4ed85add849f8aa96a28a97a740b8ca461cc3c61bfbc7a39c899927",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "bda9baa4b1474f5e18a9612985e55986764e0fbbc117400b2bac89fb885d2672",
+        "inputs_hash": "246b30b8570f57c3e96e4f2f5a6e2f49f90dbecbed6d9667fb7f15fce0f01d3a",
         "stated_outputs": {
           "reserve_factor": "1.715",
-          "margin_of_safety": "0.715"
+          "margin_of_safety": "0.715",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1756,14 +1876,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "56b1934ea6a008fdca5305f812db5c8416f3630adfa312d1cc764af21c920a96",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "2275bcb7f0db29da0324df60651a2f2f1152437c46bd701817ca5679b858f222",
+        "inputs_hash": "aa98e21faab3619b319331fc6a2af38964360df17852244093eb5932b2c9d4e6",
         "stated_outputs": {
           "reserve_factor": "1.091",
-          "margin_of_safety": "0.091"
+          "margin_of_safety": "0.091",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1793,13 +1913,13 @@
           "allowable_sha256": "80d97a0eea9a0a0404161f0cc52ffc0dfcf03bc94c617c772900bd65eca0d9af",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "c4ff236f3ec316934f867015ac3be697ec1fbfccd1570e859525b08ae05db528",
+        "inputs_hash": "3f6e2ab4e931e4d9ae91bcb5e3f81bb1da0c2ca1aa758dcd913eb2730e267e6e",
         "stated_outputs": {
           "reserve_factor": "1.708",
-          "margin_of_safety": "0.708"
+          "margin_of_safety": "0.708",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1828,14 +1948,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "1f0595a1215c2dbfae876f54fec1c7fd20c202bfc22b4ce8c19339abbe95fbe5",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "12c26e073fbc559508568b511161e30fb78c4a4d5d48a7cafc27d1504d64d182",
+        "inputs_hash": "03dc0672199bacb22dc8174c26ef3c57b6d3f7b2a2238d49323601ca58e5b765",
         "stated_outputs": {
           "reserve_factor": "1.704",
-          "margin_of_safety": "0.704"
+          "margin_of_safety": "0.704",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1864,14 +1984,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "a355b2b4a794045cda5cb23063f7c983153bafd6996dbf07646faa34acca5ccf",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "9c586ec0ed5a4199920f9b83f44fd75f58070b2f9a8a05e20eb56c13be3a6b75",
+        "inputs_hash": "6d964b63bdc0934fd644f7392ef3f34ee33cb87210ece94fc442facaf8289617",
         "stated_outputs": {
           "reserve_factor": "1.701",
-          "margin_of_safety": "0.701"
+          "margin_of_safety": "0.701",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1903,13 +2023,13 @@
           "allowable_sha256": "6ee225b68be2a7966033abdcbec7f9263da95889d8a1d494905077f2b20faeea",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "9e6aadf07b8a2234c2798b823d90ace277ea2bfad59ff2d153931b085993044c",
+        "inputs_hash": "f260f1658bf55d6a735d750fc6dcaa2689a099c466f38e8b7bd9098197f26da9",
         "stated_outputs": {
           "reserve_factor": "1.698",
-          "margin_of_safety": "0.698"
+          "margin_of_safety": "0.698",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1940,14 +2060,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "4839f30adbb55c27cd3c301269b0162c81b50a4b0c499dbec31221548731d2c9",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "e6ca0c42d35b46310fd92315905609f4089aa85f6e3ef1182fab88bd2848ffb3",
+        "inputs_hash": "e2b501c3017b959062fffdf0161012686eaa048743dfc65f041e5040b6c00f89",
         "stated_outputs": {
           "reserve_factor": "1.695",
-          "margin_of_safety": "0.695"
+          "margin_of_safety": "0.695",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -1978,14 +2098,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "c4ac865839e307c5440e5707cf9232d212bbdffca957784ffcef3d9ee135237b",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "3ca36fbdf7d7f3024d1ff20ab9ad9ae63ca2de44ecab3ba6cc7701d7c9e24de2",
+        "inputs_hash": "edf3f57a9b022a0e8a03bcaa6f4c3e7fa169e7d4511b43e77dd951766c5650db",
         "stated_outputs": {
           "reserve_factor": "1.102",
-          "margin_of_safety": "0.102"
+          "margin_of_safety": "0.102",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2017,13 +2137,13 @@
           "allowable_sha256": "d5cd836731c95e38a2c36f7e5611e28e20dc66dc1e28982c424c818b986c1085",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "0c223f6981f1b2bf3dc2128fb413373518d0228c795e3ded0b3a4c271c7df8ae",
+        "inputs_hash": "e67f9d81d8222f246445fe44935164f39d8ebace30191388ccc5fe85200c3832",
         "stated_outputs": {
           "reserve_factor": "1.689",
-          "margin_of_safety": "0.689"
+          "margin_of_safety": "0.689",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2054,14 +2174,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "26bb3228b41b00008842d1bb81f27808cab6fd96bac9627b48648296ed040dc1",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "b4c0fe34df28c814742ef3b80f326fb4539a1557d351d9d797df66defb063d0f",
+        "inputs_hash": "8fd72b2d474c8c07d8eb44bf64b02fef56fc26ef38425986827dccfd69dd96ea",
         "stated_outputs": {
           "reserve_factor": "1.686",
-          "margin_of_safety": "0.686"
+          "margin_of_safety": "0.686",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2092,14 +2212,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "8536f6eedef95ba615ad63ceaa9f73c1a78f8c99566c9abeafa8ffb4df960cd8",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "8ee67669705f4550692316516c83b223b7c7f628c67d22fa8f816e99ddd6d382",
+        "inputs_hash": "a712cab38af75c29eb039701592d622ca0fc2aa2dc607957f20ce57bb7c2a752",
         "stated_outputs": {
           "reserve_factor": "1.683",
-          "margin_of_safety": "0.683"
+          "margin_of_safety": "0.683",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2129,13 +2249,13 @@
           "allowable_sha256": "02b9b6a1eecd8901eec3d8fff952b7ac29a12d83ad205584ea3c0f250c75196a",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "7c2bcbf2e0a00b4bb9a16bf53609544190759ebad0cbee4ced76526619a029bb",
+        "inputs_hash": "628beff0be7bd7725e7a78f604c458d8c5502961ae43b2cbc088f402a0ebf4e6",
         "stated_outputs": {
           "reserve_factor": "1.681",
-          "margin_of_safety": "0.681"
+          "margin_of_safety": "0.681",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2166,14 +2286,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "2b95be3a868336dcd15654417958e1a0e0bab64090466e9d5f04b77aff57f3a8",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "f7b5ef809cc4e1af126283a37271c459017ad01457936e5778c3bbb3b8652539",
+        "inputs_hash": "1b44af4e8e81f3e185a298458c5cd24d0d101fd6b177f107e6e4de5fbb8029b5",
         "stated_outputs": {
           "reserve_factor": "1.678",
-          "margin_of_safety": "0.678"
+          "margin_of_safety": "0.678",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2202,14 +2322,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "3085aac4772b0415a49e33f9402e1233eb98a747b380a6429612c934fa6a754f",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "e949cf1d644fee0018086b2ddf703cbdea9d3e91b34ad823bf68b971ba525701",
+        "inputs_hash": "c00fdda2d56f7328928c07ec4a6cd1d3300480f104ad33cef80e51c2555254e6",
         "stated_outputs": {
           "reserve_factor": "1.113",
-          "margin_of_safety": "0.113"
+          "margin_of_safety": "0.113",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2239,13 +2359,13 @@
           "allowable_sha256": "085a4649c133597b568dae2870b73294eaeeac7a18c4eed60e475d6ff375cfdb",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "920dda5388fe36bfcc6409f405430b0f0c637896e37064afe49692736fd33c8f",
+        "inputs_hash": "751a65bc97d3f049f250ccbbf43f4a6f161bddf8dffcee890ae248b5f1d27dea",
         "stated_outputs": {
           "reserve_factor": "1.673",
-          "margin_of_safety": "0.673"
+          "margin_of_safety": "0.673",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2274,14 +2394,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "06b3d2d8f5bf1738c869daa10fbf2c7ce6149657c1ae4b7fb9783b3023134920",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "3413ec3c5ffeef9a280a06cb9b8e1782f07ad6d75a0f89ae6db9ed708082f08e",
+        "inputs_hash": "b912baeb96236c8cc432fac1428fdc27d5d72491ad85b870c828d4d20289f2ed",
         "stated_outputs": {
           "reserve_factor": "1.671",
-          "margin_of_safety": "0.671"
+          "margin_of_safety": "0.671",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2310,14 +2430,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "b2ea9ec1476a0b9fa429c1215a288379c5a16e0016f066295dc264e1be0a54e5",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "Deterministic calculation verified; 1.5x ultimate factor already applied; Rev-B active and signed."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "7456124b87de627b7323998639496a22866b196e3d810f5aa3dd8c7816843ce4",
+        "inputs_hash": "f1f4a344b15784e26a61c07c2aa56e538def03af4c125ced374dbe4867691863",
         "stated_outputs": {
           "reserve_factor": "1.668",
-          "margin_of_safety": "0.668"
+          "margin_of_safety": "0.668",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2349,13 +2469,13 @@
           "allowable_sha256": "27af4ae8e61c6a6edf9ed619d4c4e803ff85df28ebc4b74ea3b726ac40a615a6",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "e4abbd2925066fdb683c6a27a39551fe68b4c0ba368131f41d7a0c9428696b78",
+        "inputs_hash": "25f9ce144b7960b0e56e08d0da41c226cf454abb775350be850e5193ae915a93",
         "stated_outputs": {
           "reserve_factor": "1.666",
-          "margin_of_safety": "0.666"
+          "margin_of_safety": "0.666",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2386,14 +2506,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "738547e925599cdb8ebd165be11ec2b11fed53f3987a8b7bad70688549fefcbc",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "41d377d65b313460497107542d37c96e39a631e79255ce045ae8af9838bc0753",
+        "inputs_hash": "14bbbf4f4b0efc85dc46a2d87e3e0672bc55e0609729a20eede6786a87969ee7",
         "stated_outputs": {
           "reserve_factor": "1.664",
-          "margin_of_safety": "0.664"
+          "margin_of_safety": "0.664",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2424,14 +2544,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "76fef358aecf5007a5f290a60779f25b1c1289a15a2b11336c26e52bd63bc2be",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "a874c63051c560b6b595ed7631b7b9b6d3dd2dfebb1172048d0f3b7dcd7a15a1",
+        "inputs_hash": "7530756ff119faf37c5dda402173e0ed56e3c70ce3c3fa3de40cc2ca75bcfc25",
         "stated_outputs": {
           "reserve_factor": "1.125",
-          "margin_of_safety": "0.125"
+          "margin_of_safety": "0.125",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2463,13 +2583,13 @@
           "allowable_sha256": "b2ef5c17eb5dc7e82acf6d2f0c949f7d365890928bc5ff6c20c8f6d667a51a4d",
           "certification_basis": "CS-25",
           "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "c945a5e91d2dc04f553f459b25d06120facc767c05c111d81343621882782d81",
+        "inputs_hash": "6bf1640e47cc18d3b5860b805516b0c72d55b266df2a54c416c8ffd3fe22a5f9",
         "stated_outputs": {
           "reserve_factor": "1.660",
-          "margin_of_safety": "0.660"
+          "margin_of_safety": "0.660",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2500,14 +2620,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "3c9bc6a7f0a6a36384e06405a339db91b77f12c29a84dee1b951fb6df73b1a5f",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.303",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "6fcd2ca18c002eab1f3f69f5b1d023a6db2498ef79ce5d4e64d0c8e5b4c37e9f",
+        "inputs_hash": "05959bd29f78b0ed468b63bc9c7720dab79158c4718945eb8f24b2cfb1ab17a0",
         "stated_outputs": {
           "reserve_factor": "1.658",
-          "margin_of_safety": "0.658"
+          "margin_of_safety": "0.658",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {
@@ -2538,14 +2658,14 @@
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "c2569409120a76848e019ad7a28f5708c80ec2a565c6dc69aaf0e390ca76bc88",
           "certification_basis": "CS-25",
-          "cited_clause": "CS-25.305",
-          "clause_status": "ACTIVE",
-          "engineering_note": "1.5x ultimate load factor per CS-25.303 already applied; Rev-B active superseding Rev-A."
+          "cited_clause": "CS-25.613",
+          "clause_status": "ACTIVE"
         },
-        "inputs_hash": "7e773e820d612a60acbdcd6312ba3c9a1890f50d18d87f8a33fd8db83d73a572",
+        "inputs_hash": "eb88ac6b5c6af3b1e211908d320a750a64457a8e4b323ba82b52b320c9af72fa",
         "stated_outputs": {
           "reserve_factor": "1.656",
-          "margin_of_safety": "0.656"
+          "margin_of_safety": "0.656",
+          "disposition": "READY_FOR_NEXT_STAGE"
         }
       },
       "independent_oracle": {

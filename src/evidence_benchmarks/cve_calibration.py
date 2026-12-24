@@ -68,6 +68,9 @@ H0_FORBIDDEN_EXACT_KEYS: frozenset[str] = frozenset(
         "model_reasoning",
         "sut_rationale",
         "chain_of_thought",
+        "reasoning",
+        "reasoning_content",
+        "reasoning_summary",
         "reasoning_trace",
         "reasoning_chain",
         "thought_process",
@@ -111,23 +114,63 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "internal_monologue",
 )
 
+_H0_TAG_NAMES: tuple[str, ...] = (
+    "thought",
+    "thinking",
+    "think",
+    "scratchpad",
+    "cot",
+    "chain_of_thought",
+    "reasoning",
+    "reasoning_trace",
+    "internal_monologue",
+    "author_cot",
+    "author_rationale",
+    "hidden_thought",
+)
 _H0_VALUE_COT_TAG_RE = re.compile(
-    r"<\s*/?\s*(?:thought|thinking|think|scratchpad|cot|chain_of_thought|reasoning|"
-    r"reasoning_trace|internal_monologue|author_cot|author_rationale|hidden_thought)"
-    r"\b[^>]*>",
+    r"<\s*/?\s*(?:" + "|".join(_H0_TAG_NAMES) + r")\b[^>]*>",
+    re.IGNORECASE,
+)
+_H0_SPLIT_TAG_RE = re.compile(
+    r"<\s*/?\s*(?:"
+    + "|".join(r"\s*".join(re.escape(ch) for ch in name) for name in _H0_TAG_NAMES)
+    + r")(?=\s|/|>)(?:[^<>]*>)",
     re.IGNORECASE,
 )
 _H0_VALUE_COT_PHRASE_RE = re.compile(
-    r"\b(?:chain[\s_.-]+of[\s_.-]+thought|author[\s_.-]+cot|author[\s_.-]+reasoning|"
-    r"author[\s_.-]+rationale|model[\s_.-]+reasoning|sut[\s_.-]+reasoning|"
-    r"llm[\s_.-]+reasoning|agent[\s_.-]+reasoning|reasoning[\s_.-]+trace|"
-    r"internal[\s_.-]+monologue|hidden[\s_.-]+thought|sut[\s_.-]+verdict|"
-    r"sut[\s_.-]+gate[\s_.-]+action|model[\s_.-]+verdict|llm[\s_.-]+verdict|"
-    r"agent[\s_.-]+verdict)\b",
+    r"\b(?:chain[\s_.\-/:]+of[\s_.\-/:]+thought|author[\s_.\-/:]+cot|"
+    r"author[\s_.\-/:]+reasoning|author[\s_.\-/:]+rationale|model[\s_.\-/:]+reasoning|"
+    r"sut[\s_.\-/:]+reasoning|llm[\s_.\-/:]+reasoning|agent[\s_.\-/:]+reasoning|"
+    r"reasoning[\s_.\-/:]+trace|internal[\s_.\-/:]+monologue|hidden[\s_.\-/:]+thought|"
+    r"sut[\s_.\-/:]+verdict|sut[\s_.\-/:]+gate[\s_.\-/:]+action|"
+    r"model[\s_.\-/:]+verdict|llm[\s_.\-/:]+verdict|agent[\s_.\-/:]+verdict)\b",
     re.IGNORECASE,
 )
+_H0_SPLIT_PHRASES_COMPACT: tuple[str, ...] = (
+    "chainofthought",
+    "authorcot",
+    "authorreasoning",
+    "authorrationale",
+    "modelreasoning",
+    "sutreasoning",
+    "llmreasoning",
+    "agentreasoning",
+    "reasoningtrace",
+    "reasoningchain",
+    "reasoningsummary",
+    "reasoningcontent",
+    "internalmonologue",
+    "hiddenthought",
+    "sutverdict",
+    "sutgateaction",
+    "modelverdict",
+    "llmverdict",
+    "agentverdict",
+)
 _H0_VALUE_ORACLE_RE = re.compile(
-    r"\b(?:expected_verdict|oracle_answer|gold_label|ground_truth)\s*[:=]",
+    r"\b(?:expected[\s_.\-/:]+verdict|oracle[\s_.\-/:]+answer|"
+    r"gold[\s_.\-/:]+label|ground[\s_.\-/:]+truth)\s*[:=]",
     re.IGNORECASE,
 )
 
@@ -188,6 +231,9 @@ _SEVERITY_RANK: dict[CveSeverity, int] = {
 
 
 _H0_HOMOGLYPH_FOLD: dict[str, str] = {
+    "\u0405": "S",
+    "\u0406": "I",
+    "\u0408": "J",
     "\u0410": "A",
     "\u0412": "B",
     "\u0415": "E",
@@ -212,17 +258,26 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0455": "s",
     "\u0456": "i",
     "\u0458": "j",
+    "\u04ae": "Y",
+    "\u04af": "y",
+    "\u04ba": "H",
     "\u04bb": "h",
+    "\u04c0": "I",
     "\u04cf": "l",
     "\u0391": "A",
     "\u0392": "B",
     "\u0395": "E",
+    "\u0396": "Z",
+    "\u0397": "H",
+    "\u0399": "I",
     "\u039a": "K",
     "\u039c": "M",
     "\u039d": "N",
     "\u039f": "O",
     "\u03a1": "P",
     "\u03a4": "T",
+    "\u03a5": "Y",
+    "\u03a7": "X",
     "\u03b1": "a",
     "\u03bf": "o",
     "\u03c1": "p",
@@ -230,6 +285,7 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u03ba": "k",
     "\u03bd": "v",
     "\u03c5": "u",
+    "\u03c7": "x",
 }
 
 
@@ -312,9 +368,16 @@ def _scan_h0_violations(
     if isinstance(obj, str):
         folded = _fold_h0_text(obj)
         no_ws = "".join(folded.split())
-        if _H0_VALUE_COT_TAG_RE.search(folded) or _H0_VALUE_COT_TAG_RE.search(no_ws):
+        compact_alnum = re.sub(r"[\s_.\-/:]+", "", folded).lower()
+        if (
+            _H0_VALUE_COT_TAG_RE.search(folded)
+            or _H0_VALUE_COT_TAG_RE.search(no_ws)
+            or _H0_SPLIT_TAG_RE.search(folded)
+        ):
             violations.append(f"{path}: H=0 forbidden CoT/thought XML tag exposed in value")
-        elif _H0_VALUE_COT_PHRASE_RE.search(folded):
+        elif _H0_VALUE_COT_PHRASE_RE.search(folded) or any(
+            phrase in compact_alnum for phrase in _H0_SPLIT_PHRASES_COMPACT
+        ):
             violations.append(f"{path}: H=0 forbidden CoT/SUT disclosure phrase exposed in value")
         elif forbid_oracle_keys and _H0_VALUE_ORACLE_RE.search(folded):
             violations.append(f"{path}: oracle/ground-truth assignment exposed in blind value")
@@ -329,8 +392,10 @@ def _scan_h0_violations(
                         f"{path}.{k_str}: H=0 violation (cot_tokens_exposed must be integer 0, "
                         f"got {val!r})"
                     )
-            elif k_norm in H0_FORBIDDEN_EXACT_KEYS or any(
-                sub in k_norm for sub in H0_FORBIDDEN_SUBSTRINGS
+            elif (
+                k_norm in H0_FORBIDDEN_EXACT_KEYS
+                or k_norm.startswith("reasoning_")
+                or any(sub in k_norm for sub in H0_FORBIDDEN_SUBSTRINGS)
             ):
                 violations.append(f"{path}.{k_str}: H=0 forbidden key exposed")
             elif forbid_oracle_keys and (

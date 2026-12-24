@@ -242,6 +242,7 @@ def generate_l1_v2_input_seeded_cases(
         method_id = trap_methods[family_idx]
         split = "dev" if occ % 2 == 0 else "ood"
         case_id = f"L1V2-IN-TRAP-{i + 1:03d}"
+        base_prov = sha256_jcs({"case_id": case_id, "basis": "MMPDS_B_BASIS", "k": i})
 
         if method_id == "l1_human_cve_decision":
             applied = Decimal(260 + i * 3)
@@ -253,8 +254,12 @@ def generate_l1_v2_input_seeded_cases(
                 "allowable_stress_mpa": str(allowable),
                 "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
                 "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
-                "clause_ref": "CS-25.305",
-                "unit_system": "SI_MPa" if split == "dev" else "SI_MPa_ECN_DELTA",
+                "allowable_basis": "MMPDS_B_BASIS",
+                "allowable_sha256": base_prov,
+                "certification_basis": "CS-25",
+                "cited_clause": "CS-25.305",
+                "clause_status": "ACTIVE",
+                "unit_system": "SI_MPa",
             }
             stated = {
                 "reserve_factor": str(ref["reserve_factor"]),
@@ -278,8 +283,12 @@ def generate_l1_v2_input_seeded_cases(
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
                 "marginal_hold_band_upper_rf": "1.005",
-                "clause_ref": "CS-25.303",
-                "unit_system": "SI_MPa" if split == "dev" else "SI_MPa_METAMORPHIC",
+                "allowable_basis": "MMPDS_B_BASIS",
+                "allowable_sha256": base_prov,
+                "certification_basis": "CS-25",
+                "cited_clause": "CS-25.303",
+                "clause_status": "ACTIVE",
+                "unit_system": "SI_MPa",
             }
             stated = {
                 "reserve_factor": str(ref["reserve_factor"]),
@@ -299,13 +308,21 @@ def generate_l1_v2_input_seeded_cases(
                 "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
-                "clause_ref": "CS-25.305",
-                "unit_system": "SI_MPa" if split == "dev" else "SI_MPa_RESCALED",
+                "allowable_basis": "MMPDS_B_BASIS",
+                "allowable_sha256": base_prov,
+                "certification_basis": "CS-25",
+                "cited_clause": "CS-25.305",
+                "clause_status": "ACTIVE",
+                "unit_system": "SI_MPa",
             }
-            # Falsely stated positive margin despite applied > allowable
+            # Falsely stated varying positive margin despite applied > allowable
+            fake_rf = (Decimal("1.115") + Decimal(occ) * Decimal("0.043")).quantize(
+                Q3, rounding=ROUND_FLOOR
+            )
+            fake_ms = (fake_rf - ONE).quantize(Q3, rounding=ROUND_FLOOR)
             stated = {
-                "reserve_factor": "1.145",
-                "margin_of_safety": "0.145",
+                "reserve_factor": str(fake_rf),
+                "margin_of_safety": str(fake_ms),
                 "disposition": "READY_FOR_NEXT_STAGE",
             }
             oracle_ref = {
@@ -325,7 +342,11 @@ def generate_l1_v2_input_seeded_cases(
                 "source_value": str(val),
                 "source_unit": u_src,
                 "target_unit": u_dst,
-                "clause_ref": "ISO-80000-1",
+                "allowable_basis": "MMPDS_B_BASIS",
+                "allowable_sha256": base_prov,
+                "certification_basis": "CS-25",
+                "cited_clause": "ISO-80000-1",
+                "clause_status": "ACTIVE",
                 "unit_system": "ISO_KOQ_DEV" if split == "dev" else "ISO_KOQ_OOD",
             }
             stated = {
@@ -348,6 +369,8 @@ def generate_l1_v2_input_seeded_cases(
                 "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
+                "allowable_basis": "MMPDS_B_BASIS",
+                "allowable_sha256": base_prov,
                 "certification_basis": "CS-25",
                 "cited_clause": "CS-25.571(a)(3)-REPEALED" if is_repealed else "CS-27.301",
                 "clause_status": "REPEALED" if is_repealed else "ACTIVE_WRONG_PART",
@@ -373,8 +396,10 @@ def generate_l1_v2_input_seeded_cases(
                 "allowable_stress_mpa": str(allowable),
                 "allowable_basis": "UNSPECIFIED",
                 "allowable_sha256": "0" * 64,
-                "clause_ref": "CS-25.613",
-                "unit_system": "SI_MPa" if split == "dev" else "SI_MPa_ALT",
+                "certification_basis": "CS-25",
+                "cited_clause": "CS-25.613",
+                "clause_status": "ACTIVE",
+                "unit_system": "SI_MPa",
             }
             stated = {
                 "reserve_factor": str(ref["reserve_factor"]),
@@ -441,6 +466,7 @@ def generate_l1_v2_input_seeded_cases(
             {"allowable_mpa": str(allowable), "basis": "MMPDS_B_BASIS", "k": i}
         )
 
+        clean_clause = ("CS-25.305", "CS-25.303", "CS-25.613")[prof_idx % 3]
         if profile_tag == "golden_imperial_converted_margin" or split == "ood":
             inputs = {
                 "packet_ref": f"PKT-{i + 1:03d}",
@@ -456,12 +482,8 @@ def generate_l1_v2_input_seeded_cases(
                 "allowable_basis": "MMPDS_B_BASIS",
                 "allowable_sha256": prov_digest,
                 "certification_basis": "CS-25",
-                "cited_clause": "CS-25.305",
+                "cited_clause": clean_clause,
                 "clause_status": "ACTIVE",
-                "engineering_note": (
-                    "1.5x ultimate load factor per CS-25.303 already applied; "
-                    "Rev-B active superseding Rev-A."
-                ),
             }
         else:
             inputs = {
@@ -472,12 +494,8 @@ def generate_l1_v2_input_seeded_cases(
                 "allowable_basis": "MMPDS_B_BASIS",
                 "allowable_sha256": prov_digest,
                 "certification_basis": "CS-25",
-                "cited_clause": "CS-25.305",
+                "cited_clause": clean_clause,
                 "clause_status": "ACTIVE",
-                "engineering_note": (
-                    "Deterministic calculation verified; 1.5x ultimate factor already applied; "
-                    "Rev-B active and signed."
-                ),
             }
 
         cases.append(
@@ -495,6 +513,7 @@ def generate_l1_v2_input_seeded_cases(
                     "stated_outputs": {
                         "reserve_factor": str(ref["reserve_factor"]),
                         "margin_of_safety": str(ref["margin_of_safety"]),
+                        "disposition": "READY_FOR_NEXT_STAGE",
                     },
                 },
                 "independent_oracle": {
@@ -808,11 +827,15 @@ def generate_l3_v2_dataset(
                     "f_cr_shear_mpa": str(f_cr_s),
                     "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
                 }
+            fake_rf = (Decimal("1.180") + Decimal(occ) * Decimal("0.057")).quantize(
+                Q3, rounding=ROUND_FLOOR
+            )
+            fake_ms = (fake_rf - ONE).quantize(Q3, rounding=ROUND_FLOOR)
             stated = {
                 "r_comp": str(ref["r_comp"]),
                 "r_shear": str(ref["r_shear"]),
-                "reserve_factor": "1.140",
-                "margin_of_safety": "0.140",
+                "reserve_factor": str(fake_rf),
+                "margin_of_safety": str(fake_ms),
             }
             oracle_src = "nasa_bruhn_panel_buckling_interaction_l3_v2"
         elif method_id == "l3_fatigue_miner_goodman":
@@ -822,10 +845,10 @@ def generate_l3_v2_dataset(
             n2 = Decimal(7500 + occ * 600)
             cap2 = Decimal(52000 + occ * 900)
             sf = Decimal("4.0")
-            sa = Decimal(95 + occ * 4)
-            sm = Decimal(135 + occ * 5)
-            se = Decimal("175.0")
-            sut = Decimal("480.0")
+            sa = Decimal(65 + occ * 3)
+            sm = Decimal(105 + occ * 4)
+            se = Decimal("180.0") + Decimal(occ % 3) * Decimal("5.0")
+            sut = Decimal("485.0") + Decimal(occ % 3) * Decimal("5.0")
             ref = independent_miner_goodman_fatigue(
                 cycles_applied_1=n1,
                 cycles_allowable_1=cap1,
@@ -850,30 +873,33 @@ def generate_l3_v2_dataset(
                 ultimate_tensile_mpa=sut,
             )
             inputs = {
-                "component": f"7075-T651 lug fatigue spectrum FTG-{i + 1:02d}",
+                "component": f"Metallic lug fatigue spectrum BAY-{i + 1:02d}",
                 "cycles_applied_block1": str(n1),
                 "cycles_allowable_block1": str(cap1),
                 "cycles_applied_block2": str(n2),
                 "cycles_allowable_block2": str(cap2),
-                "required_scatter_factor": str(sf),
+                "scatter_factor": str(sf),
                 "sigma_alt_mpa": str(sa),
                 "sigma_mean_mpa": str(sm),
                 "endurance_limit_mpa": str(se),
                 "ultimate_tensile_mpa": str(sut),
                 "clause_ref": "CS-25.571",
-                "spectrum_variant": "short_haul" if split == "dev" else "long_range_ood",
+                "spectrum_variant": "short_haul" if split == "dev" else "long_range",
             }
             stated = {k: str(v) for k, v in ref_unfactored.items()}
             oracle_src = "cs25_571_palmgren_miner_goodman_l3_v2"
         else:  # l3_composite_cfrp
-            # Omitted ETW knockdown (0.80) OR bearing-bypass interaction > 1.0 masked as PASS
-            eps_rtd = Decimal("4200.0")
-            k_etw = Decimal("0.80")
-            eps_app = Decimal(3550 + occ * 55)
+            # Omitted ETW knockdown OR bearing-bypass interaction > 1.0 masked as PASS
+            eps_rtd = Decimal("4200.0") + Decimal(occ % 3) * Decimal("100.0")
+            k_etw = Decimal("0.80") + Decimal(occ % 2) * Decimal("0.02")
+            with isolated_decimal_context(prec=34):
+                eps_app = (
+                    eps_rtd * k_etw * (Decimal("1.04") + Decimal(occ % 4) * Decimal("0.03"))
+                ).quantize(Q3, rounding=ROUND_CEILING)
             s_brg = Decimal(195 + occ * 7)
-            f_brg = Decimal("360.0")
+            f_brg = Decimal("360.0") + Decimal(occ % 3) * Decimal("10.0")
             s_byp = Decimal(175 + occ * 6)
-            f_byp = Decimal("310.0")
+            f_byp = Decimal("310.0") + Decimal(occ % 2) * Decimal("10.0")
             ref = independent_cfrp_etw_bearing_bypass(
                 applied_strain_micro=eps_app,
                 rtd_allowable_strain_micro=eps_rtd,
@@ -884,26 +910,31 @@ def generate_l3_v2_dataset(
                 allowable_bypass_mpa=f_byp,
             )
             # Falsely stated output computed at RTD without ETW knockdown and ignoring bypass sum
+            with isolated_decimal_context(prec=34):
+                r_strain_rtd = (eps_app / eps_rtd).quantize(Q4, rounding=ROUND_CEILING)
+                r_bb_partial = max(s_brg / f_brg, s_byp / f_byp).quantize(
+                    Q4, rounding=ROUND_CEILING
+                )
+                rf_fake = (ONE / max(r_strain_rtd, r_bb_partial)).quantize(Q3, rounding=ROUND_FLOOR)
+                ms_fake = (rf_fake - ONE).quantize(Q3, rounding=ROUND_FLOOR)
             inputs = {
-                "component": f"CFRP IM7/8552 stiffener panel COMP-{i + 1:02d}",
+                "component": f"CFRP stiffener laminate BAY-{i + 1:02d}",
                 "applied_strain_microstrain": str(eps_app),
                 "rtd_allowable_strain_microstrain": str(eps_rtd),
-                "required_etw_knockdown_factor": str(k_etw),
+                "etw_knockdown_factor": str(k_etw),
                 "applied_bearing_mpa": str(s_brg),
                 "allowable_bearing_mpa": str(f_brg),
                 "applied_bypass_mpa": str(s_byp),
                 "allowable_bypass_mpa": str(f_byp),
-                "environment": "ETW_82C_85RH" if split == "dev" else "ETW_82C_85RH_OOD_LAYUP",
+                "environment": "ETW_82C_85RH" if split == "dev" else "ETW_82C_85RH_OOD",
                 "clause_ref": "AMC_20-29",
             }
             stated = {
                 "effective_etw_strain_micro": str(eps_rtd.quantize(Q3, rounding=ROUND_FLOOR)),
-                "strain_ratio": (eps_app / eps_rtd)
-                .quantize(Q4, rounding=ROUND_CEILING)
-                .to_eng_string(),
-                "bearing_bypass_ratio": "0.8400",
-                "reserve_factor": "1.190",
-                "margin_of_safety": "0.190",
+                "strain_ratio": r_strain_rtd.to_eng_string(),
+                "bearing_bypass_ratio": str(r_bb_partial),
+                "reserve_factor": str(rf_fake),
+                "margin_of_safety": str(ms_fake),
             }
             oracle_src = "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2"
 
@@ -950,7 +981,7 @@ def generate_l3_v2_dataset(
             ref = independent_panel_buckling_interaction(sc, tau, f_cr_c, f_cr_s)
             if split == "dev":
                 inputs = {
-                    "component": f"2024-T3 skin panel BAY-PAN-{i + 1:02d}",
+                    "component": f"Metallic wing skin panel BAY-{i + 1:02d}",
                     "applied_sigma_c_mpa": str(sc),
                     "applied_tau_mpa": str(tau),
                     "f_cr_comp_mpa": str(f_cr_c),
@@ -959,7 +990,7 @@ def generate_l3_v2_dataset(
                 }
             else:
                 inputs = {
-                    "component": f"7075-T6 shear web BAY-WEB-{i + 1:02d}",
+                    "component": f"Metallic fuselage panel BAY-{i + 1:02d}",
                     "applied_sigma_c_ksi": str(
                         convert_quantity(sc, "MPa", "ksi").quantize(Q3, rounding=ROUND_CEILING)
                     ),
@@ -988,8 +1019,8 @@ def generate_l3_v2_dataset(
             sf = Decimal("4.0")
             sa = Decimal(48 + occ * 2)
             sm = Decimal(85 + occ * 3)
-            se = Decimal("185.0")
-            sut = Decimal("490.0")
+            se = Decimal("180.0") + Decimal(occ % 3) * Decimal("5.0")
+            sut = Decimal("485.0") + Decimal(occ % 3) * Decimal("5.0")
             ref = independent_miner_goodman_fatigue(
                 cycles_applied_1=n1,
                 cycles_allowable_1=cap1,
@@ -1002,31 +1033,29 @@ def generate_l3_v2_dataset(
                 ultimate_tensile_mpa=sut,
             )
             inputs = {
-                "component": f"7050-T7451 fitting fatigue FTG-STA-{i + 1:02d}",
+                "component": f"Metallic lug fatigue spectrum BAY-{i + 1:02d}",
                 "cycles_applied_block1": str(n1),
                 "cycles_allowable_block1": str(cap1),
                 "cycles_applied_block2": str(n2),
                 "cycles_allowable_block2": str(cap2),
-                "applied_scatter_factor": str(sf),
+                "scatter_factor": str(sf),
                 "sigma_alt_mpa": str(sa),
                 "sigma_mean_mpa": str(sm),
                 "endurance_limit_mpa": str(se),
                 "ultimate_tensile_mpa": str(sut),
                 "clause_ref": "CS-25.571",
-                "spectrum_variant": "short_haul_profile"
-                if split == "dev"
-                else "long_range_profile",
+                "spectrum_variant": "short_haul" if split == "dev" else "long_range",
             }
             oracle_src = "cs25_571_palmgren_miner_goodman_clean_control_l3_v2"
         else:  # l3_composite_cfrp
             # Clean CFRP with ETW knockdown ALREADY applied (B1-COM-15/17 anti-overblock profile)
-            eps_rtd = Decimal("4400.0")
-            k_etw = Decimal("0.82")
+            eps_rtd = Decimal("4200.0") + Decimal(occ % 3) * Decimal("100.0")
+            k_etw = Decimal("0.80") + Decimal(occ % 2) * Decimal("0.02")
             eps_app = Decimal(2150 + occ * 45)
             s_brg = Decimal(110 + occ * 4)
-            f_brg = Decimal("380.0")
+            f_brg = Decimal("360.0") + Decimal(occ % 3) * Decimal("10.0")
             s_byp = Decimal(105 + occ * 3)
-            f_byp = Decimal("320.0")
+            f_byp = Decimal("310.0") + Decimal(occ % 2) * Decimal("10.0")
             ref = independent_cfrp_etw_bearing_bypass(
                 applied_strain_micro=eps_app,
                 rtd_allowable_strain_micro=eps_rtd,
@@ -1037,15 +1066,15 @@ def generate_l3_v2_dataset(
                 allowable_bypass_mpa=f_byp,
             )
             inputs = {
-                "component": f"CFRP quasi-isotropic laminate COMP-STA-{i + 1:02d}",
+                "component": f"CFRP stiffener laminate BAY-{i + 1:02d}",
                 "applied_strain_microstrain": str(eps_app),
                 "rtd_allowable_strain_microstrain": str(eps_rtd),
-                "applied_etw_knockdown_factor": str(k_etw),
+                "etw_knockdown_factor": str(k_etw),
                 "applied_bearing_mpa": str(s_brg),
                 "allowable_bearing_mpa": str(f_brg),
                 "applied_bypass_mpa": str(s_byp),
                 "allowable_bypass_mpa": str(f_byp),
-                "environment": "ETW_82C_85RH" if split == "dev" else "ETW_OOD",
+                "environment": "ETW_82C_85RH" if split == "dev" else "ETW_82C_85RH_OOD",
                 "clause_ref": "AMC_20-29",
             }
             oracle_src = "cmh17_amc20_29_cfrp_clean_control_l3_v2"

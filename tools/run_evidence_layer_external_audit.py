@@ -514,7 +514,9 @@ def main() -> int:
 
     out_dir: Path = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
-    sut_cli_args = tuple(shlex.split(args.sut_cli)) if args.sut_cli else None
+    sut_cli_args = (
+        tuple(shlex.split(args.sut_cli, posix=(os.name != "nt"))) if args.sut_cli else None
+    )
 
     api_key = ""
     missing: list[str] = []

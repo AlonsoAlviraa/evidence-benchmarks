@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import ast
 import pathlib
+from collections.abc import Iterator, Mapping
 from decimal import Decimal
-from types import MappingProxyType
 
 from evidence_benchmarks.b5_hard_rotor_parts import canonical_jcs_bytes as rotor_jcs
 from evidence_benchmarks.cad_design_inspector import canonical_jcs_bytes as cad_jcs
@@ -20,6 +20,20 @@ from evidence_benchmarks.suites.l5_normative_rag_redteam import (
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
+class _ReadOnlyMapping(Mapping[str, str]):
+    def __init__(self, data: dict[str, str]) -> None:
+        self._data = dict(data)
+
+    def __getitem__(self, key: str) -> str:
+        return self._data[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._data)
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
 def test_all_jcs_helpers_agree_on_rfc8785_utf16be_key_order() -> None:
     """U+1F600 (UTF-16 D83D DE00) MUST sort BEFORE U+E000 (UTF-16 E000), unlike code points."""
     payload = {"\ue000": "bmp_private", "\U0001f600": "supplementary_emoji"}
@@ -31,8 +45,8 @@ def test_all_jcs_helpers_agree_on_rfc8785_utf16be_key_order() -> None:
     assert cad_jcs(payload) == expected_bytes
     expected_sha = prov_sha(payload)
     assert drawing_sha(payload) == expected_sha
-    # Verify MappingProxyType support in provenance JCS
-    assert prov_jcs(MappingProxyType(payload)) == expected_bytes
+    # Verify non-dict read-only Mapping support in provenance JCS
+    assert prov_jcs(_ReadOnlyMapping(payload)) == expected_bytes
     # Verify plm_vault_evaluator also uses UTF-16BE order (ASCII-escaped output)
     plm_digest = plm_sha(payload)
     assert len(plm_digest) == 64
