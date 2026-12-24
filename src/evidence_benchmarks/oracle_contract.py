@@ -67,6 +67,7 @@ FORBIDDEN_AST_CALLS: frozenset[str] = frozenset(
         "vars",
         "float",
         "complex",
+        "pow",
         "type",
         "dir",
         "object",
@@ -156,7 +157,20 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
         if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, (ast.UAdd, ast.USub)):
             return _is_int_literal(expr.operand)
         if isinstance(expr, ast.BinOp) and isinstance(
-            expr.op, (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod)
+            expr.op,
+            (
+                ast.Add,
+                ast.Sub,
+                ast.Mult,
+                ast.FloorDiv,
+                ast.Mod,
+                ast.Pow,
+                ast.LShift,
+                ast.RShift,
+                ast.BitOr,
+                ast.BitAnd,
+                ast.BitXor,
+            ),
         ):
             return _is_int_literal(expr.left) and _is_int_literal(expr.right)
         return False
@@ -198,13 +212,12 @@ def check_tier1_ast_policy(source_code: str) -> AstPolicyResult:
             if _is_int_literal(node.left) and _is_int_literal(node.right):
                 violations.append(f"line {node.lineno}: int_true_div_produces_float")
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
-            if (
-                _is_int_literal(node.left)
-                and isinstance(node.right, ast.UnaryOp)
-                and isinstance(node.right.op, ast.USub)
-                and _is_int_literal(node.right.operand)
-            ):
-                violations.append(f"line {node.lineno}: int_neg_pow_produces_float")
+            if _is_int_literal(node.left) and _is_int_literal(node.right):
+                if isinstance(node.right, ast.Constant) and isinstance(node.right.value, int):
+                    if node.right.value < 0:
+                        violations.append(f"line {node.lineno}: int_neg_pow_produces_float")
+                else:
+                    violations.append(f"line {node.lineno}: int_expr_pow_may_produce_float")
         elif isinstance(node, (ast.Nonlocal, ast.Global)):
             violations.append(f"line {node.lineno}: global_or_nonlocal_cache_forbidden")
         elif isinstance(node, ast.MatchClass):

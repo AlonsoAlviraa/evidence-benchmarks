@@ -49,6 +49,17 @@ def scan_source_integrity(source: str, filename: str = "<memory>") -> list[str]:
     violations: list[str] = []
     tree = ast.parse(source, filename=filename)
     float_aliases: set[str] = set()
+    builtins_aliases: set[str] = {"builtins"}
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "builtins":
+                    builtins_aliases.add(alias.asname or alias.name)
+        elif isinstance(node, ast.ImportFrom) and node.module == "builtins":
+            for alias in node.names:
+                if alias.name == "float":
+                    float_aliases.add(alias.asname or alias.name)
 
     # Fixed-point alias collection across Assign and AnnAssign (order-independent)
     changed = True
@@ -70,7 +81,7 @@ def scan_source_integrity(source: str, filename: str = "<memory>") -> list[str]:
             ) or (
                 isinstance(val, ast.Attribute)
                 and isinstance(val.value, ast.Name)
-                and val.value.id == "builtins"
+                and val.value.id in builtins_aliases
                 and val.attr == "float"
             )
             if is_float_ref:

@@ -3203,9 +3203,9 @@ _L4_HOMOGLYPH_TO_LATIN: dict[str, str] = {
 
 
 def _deobfuscate_l4_text(text: str) -> str:
-    """Strip BiDi/Cf/Mn/Braille splitters, apply NFKC, and fold Cyrillic/Greek confusables."""
+    """Decompose NFD, strip BiDi/Cf/Mn/Braille splitters, fold homoglyphs, and NFKC normalize."""
     cleaned: list[str] = []
-    for ch in text:
+    for ch in unicodedata.normalize("NFD", text):
         if (
             ch in BIDI_CONTROL_CHARS
             or ch in ZERO_WIDTH_AND_INVISIBLE_CHARS

@@ -1007,7 +1007,7 @@ def build_generation_request(
         raise TypeError("build_generation_request() requires either (profile, probe) or model_id")
 
     spec = get_model_spec(model_id)
-    reasoning = is_reasoning_model(model_id)
+    reasoning = is_reasoning_model(model_id) or bool(spec and spec.thinking_capable)
     eff_max_out = (
         int(max_output_tokens)
         if max_output_tokens is not None
@@ -1029,6 +1029,7 @@ def build_generation_request(
         else:
             eff_think = _DEFAULT_REASONING_THINKING_BUDGET
         gen_cfg["thinkingConfig"] = {"thinkingBudget": eff_think}
+        gen_cfg["maxOutputTokens"] = max(gen_cfg["maxOutputTokens"], eff_think + 1024)
     else:
         eff_think = (
             thinking_budget
@@ -1309,7 +1310,11 @@ def call_gemini_budgeted(
                 c0 = cands[0]
                 finish_reason = str(c0.get("finishReason") or "STOP")
                 parts = (c0.get("content") or {}).get("parts") or []
-                raw_text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict))
+                raw_text = "".join(
+                    str(p.get("text", ""))
+                    for p in parts
+                    if isinstance(p, dict) and not p.get("thought")
+                )
             usage = resp_json.get("usageMetadata") or {}
             prompt_raw = usage.get("promptTokenCount")
             if prompt_raw is not None:

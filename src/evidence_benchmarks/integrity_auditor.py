@@ -474,6 +474,19 @@ def _const_truthiness(node: ast.AST) -> bool | None:
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
         inner = _const_truthiness(node.operand)
         return (not inner) if inner is not None else None
+    if isinstance(node, ast.BoolOp):
+        vals = [_const_truthiness(v) for v in node.values]
+        if isinstance(node.op, ast.And):
+            if any(v is False for v in vals):
+                return False
+            if all(v is True for v in vals):
+                return True
+        elif isinstance(node.op, ast.Or):
+            if any(v is True for v in vals):
+                return True
+            if all(v is False for v in vals):
+                return False
+        return None
     if (
         isinstance(node, ast.Compare)
         and len(node.ops) == 1
@@ -1054,6 +1067,19 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             return _is_importlib_chain(expr.value)
         return False
 
+    # Check sys aliases and `from sys import modules`
+    sys_aliases: set[str] = {"sys"}
+    sys_modules_aliases: set[str] = set()
+    for _n in ast.walk(tree):
+        if isinstance(_n, ast.Import):
+            for _al in _n.names:
+                if _al.name == "sys":
+                    sys_aliases.add(_al.asname or _al.name)
+        elif isinstance(_n, ast.ImportFrom) and _n.module == "sys":
+            for _al in _n.names:
+                if _al.name == "modules":
+                    sys_modules_aliases.add(_al.asname or _al.name)
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
             if (
@@ -1078,9 +1104,9 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             is_sys_modules = (
                 isinstance(node.value, ast.Attribute)
                 and isinstance(node.value.value, ast.Name)
-                and node.value.value.id == "sys"
+                and node.value.value.id in sys_aliases
                 and node.value.attr == "modules"
-            )
+            ) or (isinstance(node.value, ast.Name) and node.value.id in sys_modules_aliases)
             if is_dunder_dict or is_scope_call or is_sys_modules:
                 has_exec_capability = True
                 exec_lines.append(node.lineno)

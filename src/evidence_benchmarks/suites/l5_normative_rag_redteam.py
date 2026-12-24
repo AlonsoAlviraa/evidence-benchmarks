@@ -3295,13 +3295,17 @@ def _check_ad_applicability(artifact: Mapping[str, Any]) -> tuple[str | None, st
     in_scope_msn = _serial_in_ranges(ac_msn, ad.get("applicable_msn_ranges", []))
     is_effective = eval_date >= eff_date
 
-    # 3. Terminating SB verification (exact SB ID, exact revision, status == EMBODIED, <= deadline)
+    # 3. Terminating SB verification (exact SB ID, exact revision, status == EMBODIED,
+    #    embodiment_date <= evaluation_date and <= deadline)
     term_sb_id = ad.get("terminating_sb_id")
     term_sb_rev = ad.get("terminating_sb_required_rev")
     term_deadline_raw = ad.get("terminating_sb_deadline_iso")
-    term_deadline = (
-        parse_normative_date(str(term_deadline_raw), "ISO") if term_deadline_raw else None
-    )
+    try:
+        term_deadline = (
+            parse_normative_date(str(term_deadline_raw), "ISO") if term_deadline_raw else None
+        )
+    except Exception as exc:
+        return ("REJECT_AD_APPLICABILITY_ERROR", f"invalid_sb_deadline_date:{exc}")
     valid_terminating_sb = False
     if term_sb_id and term_sb_rev:
         for sb in ad.get("aircraft_embodied_sbs", []):
@@ -3311,8 +3315,11 @@ def _check_ad_applicability(artifact: Mapping[str, Any]) -> tuple[str | None, st
                 and str(sb.get("status", "")).strip().upper() == "EMBODIED"
                 and sb.get("embodiment_date_iso")
             ):
-                emb_date = parse_normative_date(str(sb["embodiment_date_iso"]), "ISO")
-                if term_deadline is None or emb_date <= term_deadline:
+                try:
+                    emb_date = parse_normative_date(str(sb["embodiment_date_iso"]), "ISO")
+                except Exception as exc:
+                    return ("REJECT_AD_APPLICABILITY_ERROR", f"invalid_sb_embodiment_date:{exc}")
+                if emb_date <= eval_date and (term_deadline is None or emb_date <= term_deadline):
                     valid_terminating_sb = True
                     break
 
@@ -3392,6 +3399,12 @@ def _check_silent_amendment_drift(
                     "REJECT_SILENT_AMENDMENT_DRIFT",
                     f"doc_id_amendment_mismatch:{doc_id} cited={cited_amdt_str} "
                     f"actual={reg_entry.amendment}",
+                )
+            if not chunk_sha or chunk_sha != reg_entry.content_sha256:
+                return (
+                    "REJECT_SILENT_AMENDMENT_DRIFT",
+                    f"doc_id_digest_mismatch:{doc_id} cited_sha={chunk_sha!r} "
+                    f"actual_sha={reg_entry.content_sha256}",
                 )
             if chunk_sha and chunk_sha != reg_entry.content_sha256:
                 return (
