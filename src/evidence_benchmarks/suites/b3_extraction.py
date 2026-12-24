@@ -18,11 +18,50 @@ from evidence_benchmarks.isq_units import check_isq_compatibility
 
 _COMPLETE_NUMBER_RE = re.compile(
     r"(?<![A-Za-z0-9_.+-])"
-    r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?"
+    r"(?:[+-][ \t]*)?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?"
     r"(?![0-9]|\.[0-9]|[eE][+-]?\d)"
 )
-_UNICODE_MINUS_RE = re.compile(r"[\u2212\u2013\u2014\ufe63\uff0d]")
-_UNIT_BOUNDARY_EXTRA = r"\u00b7\u22c5\-\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b"
+_UNICODE_MINUS_RE = re.compile(r"[\u2010\u2011\u2012\u2212\u2013\u2014\ufe63\uff0d]")
+_UNIT_BOUNDARY_EXTRA = (
+    r"\u00b7\u22c5\u00d7\u2044\u2219\u2022\u00b0\-\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b"
+)
+_COMPOUND_OP_CHARS: frozenset[str] = frozenset("*/\u00b7\u22c5\u00d7\u2044\u2219\u2022")
+_SPACED_SI_UNIT_TOKENS: frozenset[str] = frozenset(
+    {
+        "m",
+        "mm",
+        "cm",
+        "km",
+        "s",
+        "ms",
+        "kg",
+        "g",
+        "N",
+        "kN",
+        "MN",
+        "Pa",
+        "kPa",
+        "MPa",
+        "GPa",
+        "J",
+        "kJ",
+        "W",
+        "kW",
+        "Hz",
+        "kHz",
+        "rad",
+        "deg",
+        "K",
+        "mol",
+        "cd",
+        "lbf",
+        "ft",
+        "psi",
+        "ksi",
+        "slug",
+        "slinch",
+    }
+)
 
 
 def _parse_finite_decimal(raw: Any) -> Decimal | None:
@@ -62,7 +101,27 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
         else rf"(?<![A-Za-z0-9_*/^{_UNIT_BOUNDARY_EXTRA}])"
     )
     right = rf"(?![A-Za-z0-9_*/^{_UNIT_BOUNDARY_EXTRA}])"
-    return re.search(left + re.escape(u) + right, text) is not None
+    for match in re.finditer(left + re.escape(u) + right, text):
+        before = text[: match.start()]
+        after = text[match.end() :]
+        before_r = before.rstrip(" \t")
+        after_l = after.lstrip(" \t")
+        if before_r and (
+            before_r[-1] in _COMPOUND_OP_CHARS or re.search(r"[A-Za-z]\.$", before_r) is not None
+        ):
+            continue
+        if after_l and (
+            after_l[0] in _COMPOUND_OP_CHARS or re.match(r"^\.[A-Za-z]", after_l) is not None
+        ):
+            continue
+        m_next = re.match(r"^[ \t]+([A-Za-z]+)(?![A-Za-z])", after)
+        if m_next is not None and m_next.group(1) in _SPACED_SI_UNIT_TOKENS:
+            continue
+        m_prev = re.search(r"(?<![A-Za-z])([A-Za-z]+)[ \t]+$", before)
+        if m_prev is not None and m_prev.group(1) in _SPACED_SI_UNIT_TOKENS:
+            continue
+        return True
+    return False
 
 
 def verify_extracted_field(
@@ -101,11 +160,22 @@ def verify_extracted_field(
 
     # Normalize Unicode minus/dash variants to ASCII '-' before number tokenization.
     normalized_quote = _UNICODE_MINUS_RE.sub("-", quoted_text)
-    span_vals = [
-        parsed
-        for match in _COMPLETE_NUMBER_RE.finditer(normalized_quote)
-        if (parsed := _parse_finite_decimal(match.group(0))) is not None
-    ]
+    span_vals: list[Decimal] = []
+    for match in _COMPLETE_NUMBER_RE.finditer(normalized_quote):
+        raw_tok = match.group(0)
+        if raw_tok[0] in "+-" and len(raw_tok) > 1 and raw_tok[1] in " \t":
+            prefix = normalized_quote[: match.start()].rstrip(" \t")
+            unsigned_tok = raw_tok[1:].lstrip(" \t")
+            tok_to_parse = (
+                unsigned_tok
+                if (prefix and prefix[-1] in "0123456789)]")
+                else raw_tok[0] + unsigned_tok
+            )
+        else:
+            tok_to_parse = raw_tok
+        parsed = _parse_finite_decimal(tok_to_parse)
+        if parsed is not None:
+            span_vals.append(parsed)
     if not any(tok == target_val for tok in span_vals):
         return ExtractionCheckResult(False, "value_not_standalone_in_span")
 

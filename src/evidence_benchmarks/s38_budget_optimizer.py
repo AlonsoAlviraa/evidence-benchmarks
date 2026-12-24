@@ -45,7 +45,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -1106,13 +1106,7 @@ def evaluate_s38_budget_matrix(
             pareto_ids.add(cand.plan_id)
 
     final_plans = tuple(
-        S38PlanEvaluation(
-            **{
-                **p.__dict__,
-                "pareto_optimal_under_cap": (p.plan_id in pareto_ids),
-            }
-        )
-        for p in raw_plans
+        replace(p, pareto_optimal_under_cap=(p.plan_id in pareto_ids)) for p in raw_plans
     )
 
     feasible_final = [p for p in final_plans if p.feasible_under_cap]

@@ -628,11 +628,13 @@ def test_ver_eb2_012_scan_roots_include_tools(tmp_path: Path) -> None:
 
 
 def test_lows_shlex_bearing_bypass_spdx_with_and_readme() -> None:
-    # LOW 1: shlex.split uses posix=(os.name != "nt")
+    # LOW 1: _parse_sut_cli_args uses shlex.split with posix=(os.name != "nt")
     ext_tool_src = (REPO_ROOT / "tools" / "run_evidence_layer_external_audit.py").read_text(
         encoding="utf-8"
     )
-    assert 'shlex.split(args.sut_cli, posix=(os.name != "nt"))' in ext_tool_src
+    assert "def _parse_sut_cli_args(" in ext_tool_src
+    assert 'posix=(os.name != "nt")' in ext_tool_src
+    assert "shlex.split(" in ext_tool_src
 
     # LOW 2: ROUND_UP away from zero for negative signed sigma_bypass_net_mpa
     res_neg = compute_composite_bearing_bypass(

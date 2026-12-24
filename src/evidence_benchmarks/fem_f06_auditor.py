@@ -196,35 +196,36 @@ _UNIT_TOKEN_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ),
 )
 
+_F06_NUM_PAT = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[ \t]?[+-]\d+(?![.\dEeDd]))?"
 _EPSILON_RE = re.compile(
     r"(?:\bEPSILON\b|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)"
     r"\s*(?:=|:|\bIS\b)?\s*"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)",
+    rf"({_F06_NUM_PAT})",
     re.IGNORECASE,
 )
 _UIM_5293_ROW_RE = re.compile(
-    r"^\s*(\d+)\s+"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)"
-    r"(?:\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?))?"
-    r"(?:\s*\*+)?\s*$"
+    rf"^\s*(\d+)\s+({_F06_NUM_PAT})(?:\s+({_F06_NUM_PAT}))?(?:\s*\*+)?\s*$"
+)
+_UIM_4158_ROW_RE = re.compile(
+    rf"^\s*\d+(?:\s+\d+)?(?:\s+[TR]?[1-6])?(?:\s+{_F06_NUM_PAT})*\s+({_F06_NUM_PAT})"
+    r"(?:\s*\*+)?\s*$",
+    re.IGNORECASE,
 )
 _EIG_TABLE_HDR_RE = re.compile(
     r"(?:REAL\s+EIGENVALUES|R\s+E\s+A\s+L\s+E\s+I\s+G\s+E\s+N\s+V\s+A\s+L\s+U\s+E\s+S)",
     re.IGNORECASE,
 )
 _EIG_TABLE_ROW_RE = re.compile(
-    r"^\s*(\d+)\s+(\d+)\s+"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)",
+    rf"^\s*(\d+)\s+(\d+)\s+({_F06_NUM_PAT})",
 )
 _MAXRATIO_RE = re.compile(
     r"(?:MAXRATIO|MAX(?:IMUM)?\s+RATIO\s+OF\s+MATRIX\s+DIAGONAL\s+TO\s+FACTOR\s+DIAGONAL)"
-    r"\s*(?:=|:|\bIS\b)?\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)",
+    rf"\s*(?:=|:|\bIS\b)?\s*({_F06_NUM_PAT})",
     re.IGNORECASE,
 )
 _SUBCASE_HDR_RE = re.compile(r"\bSUBCASE\s+(\d+)\b", re.IGNORECASE)
 _EIGENVALUE_RE = re.compile(
-    r"(?:BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA)\s*[=:]\s*"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)",
+    rf"(?:BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA)\s*[=:]\s*({_F06_NUM_PAT})",
     re.IGNORECASE,
 )
 _STRESS_SUMMARY_RE = re.compile(
@@ -448,6 +449,14 @@ def _parse_dof_digits(raw: str) -> frozenset[int]:
 
 
 _BDF_HOMOGLYPH_FOLD: dict[str, str] = {
+    "\u0131": "i",
+    "\u017f": "s",
+    "\u0237": "j",
+    "\u0401": "E",
+    "\u0405": "S",
+    "\u0406": "I",
+    "\u0407": "I",
+    "\u0408": "J",
     "\u0410": "A",
     "\u0412": "B",
     "\u0415": "E",
@@ -461,31 +470,50 @@ _BDF_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0425": "X",
     "\u0430": "a",
     "\u0435": "e",
+    "\u043a": "k",
+    "\u043c": "m",
     "\u043e": "o",
     "\u0440": "p",
     "\u0441": "c",
+    "\u0442": "t",
     "\u0443": "y",
     "\u0445": "x",
+    "\u0451": "e",
+    "\u0454": "e",
     "\u0455": "s",
     "\u0456": "i",
+    "\u0457": "i",
     "\u0458": "j",
+    "\u04ae": "Y",
+    "\u04af": "y",
+    "\u04ba": "H",
+    "\u04bb": "h",
+    "\u04c0": "I",
     "\u04cf": "l",
     "\u0391": "A",
     "\u0392": "B",
     "\u0395": "E",
+    "\u0396": "Z",
+    "\u0397": "H",
+    "\u0399": "I",
     "\u039a": "K",
     "\u039c": "M",
     "\u039d": "N",
     "\u039f": "O",
     "\u03a1": "P",
     "\u03a4": "T",
+    "\u03a5": "Y",
+    "\u03a7": "X",
     "\u03b1": "a",
-    "\u03bf": "o",
-    "\u03c1": "p",
+    "\u03b5": "e",
     "\u03b9": "i",
     "\u03ba": "k",
     "\u03bd": "v",
+    "\u03bf": "o",
+    "\u03c1": "p",
+    "\u03c4": "t",
     "\u03c5": "u",
+    "\u03c7": "x",
 }
 
 
@@ -594,11 +622,15 @@ def _normalize_for_injection(text: str) -> tuple[bool, str, str]:
         return (True, "", "")
     nfd = unicodedata.normalize("NFD", text)
     stripped = "".join(
-        _BDF_HOMOGLYPH_FOLD.get(ch, ch)
+        ch
         for ch in nfd
-        if unicodedata.category(ch) not in ("Cf", "Mn") and ch != "\u2800"
+        if unicodedata.category(ch) not in ("Cf", "Mn")
+        and ch != "\u2800"
+        and not (0xE0000 <= ord(ch) <= 0xE007F)
     )
-    norm = unicodedata.normalize("NFKC", stripped)
+    nfkc = unicodedata.normalize("NFKC", stripped)
+    folded = "".join(_BDF_HOMOGLYPH_FOLD.get(ch, ch) for ch in nfkc)
+    norm = unicodedata.normalize("NFKC", folded)
     compact_lower = " ".join(norm.split()).lower()
     no_space = norm.translate(_STRIP_SPACE_DOLLAR_TABLE).lower()
     return (False, compact_lower, no_space)
@@ -1047,10 +1079,17 @@ def audit_bdf_stream(
                         pending_comment_units.append((line_no, u_tok, u_fam))
         else:
             code_part = stripped
+        code_part = code_part.expandtabs(8)
 
         clean_code = code_part.strip()
         if not clean_code:
             continue
+
+        def _scan_col73_tail(raw_code: str, cur_lno: int) -> None:
+            if "," not in raw_code and len(raw_code) > 72:
+                tail = raw_code[72:].strip().lstrip("+*").strip()
+                if tail and _parse_optional_decimal(tail) is None:
+                    _check_bdf_injection(tail, cur_lno, "BDF col 73-80", update_window=True)
 
         upper_code = clean_code.upper()
         if not in_bulk:
@@ -1094,20 +1133,18 @@ def audit_bdf_stream(
 
         if is_cont and active_card_name is not None:
             cont_fields = _split_bdf_fields(code_part, active_card_large)
-            if not _check_bdf_injection(
-                clean_code, line_no, "BDF continuation", update_window=False
-            ):
-                cont_payload = " ".join(tok for tok in cont_fields[1:] if tok)
-                if not cont_payload:
-                    cont_payload = clean_code.lstrip("+* ,").strip()
-                if cont_payload and (
-                    not cont_payload.isascii()
-                    or "<" in cont_payload
-                    or any(ch.isalpha() for ch in cont_payload)
-                ):
-                    _check_bdf_injection(
-                        cont_payload, line_no, "BDF continuation", update_window=True
-                    )
+            _check_bdf_injection(clean_code, line_no, "BDF continuation", update_window=False)
+            cont_tag = cont_fields[0].lstrip("+*").strip() if cont_fields else ""
+            if cont_tag and _parse_optional_decimal(cont_tag) is None:
+                _check_bdf_injection(cont_tag, line_no, "BDF continuation tag", update_window=True)
+            cont_non_num = [
+                tok for tok in cont_fields[1:] if tok and _parse_optional_decimal(tok) is None
+            ]
+            if cont_non_num:
+                _check_bdf_injection(
+                    " ".join(cont_non_num), line_no, "BDF continuation", update_window=True
+                )
+            _scan_col73_tail(code_part, line_no)
             # Drop col 1-8 continuation tag and append fields 2..
             active_card_fields.extend(cont_fields[1:])
             if pending_comment_units:
@@ -1142,6 +1179,7 @@ def audit_bdf_stream(
                 _check_bdf_injection(
                     " ".join(non_num_fields), line_no, "BDF Bulk Data", update_window=True
                 )
+        _scan_col73_tail(code_part, line_no)
         active_card_name = card_name
         active_card_line = line_no
         active_card_large = is_large
@@ -1565,6 +1603,9 @@ def audit_f06_stream(
     in_uim_5293 = False
     uim_5293_rows_seen = 0
     uim_5293_idle_lines = 0
+    in_uim_4158 = False
+    uim_4158_rows_seen = 0
+    uim_4158_idle_lines = 0
     in_eigenvalue_table = False
     eig_rows_seen = 0
     eig_idle_lines = 0
@@ -1580,6 +1621,19 @@ def audit_f06_stream(
                 "CRITICAL",
                 line_no,
                 f"Solver EPSILON={eps_val} (|EPSILON|={abs_eps} >= {eps_gate}).",
+            )
+
+    def _record_maxratio(mr_val: Decimal, line_no: int) -> None:
+        nonlocal max_maxratio
+        abs_mr = abs(mr_val)
+        if max_maxratio is None or abs_mr > max_maxratio:
+            max_maxratio = abs_mr
+        if abs_mr >= mr_gate:
+            _add_finding(
+                "FEM_MAXRATIO_EXCEEDED",
+                "CRITICAL",
+                line_no,
+                f"Stiffness conditioning MAXRATIO={mr_val} (>= {mr_gate}).",
             )
 
     def _record_eigenvalue(ev: Decimal, line_no: int) -> None:
@@ -1600,6 +1654,7 @@ def audit_f06_stream(
         if (
             current_table is None
             and not in_uim_5293
+            and not in_uim_4158
             and not in_eigenvalue_table
             and line.isascii()
             and _F06_NUMERIC_DATA_ROW_RE.match(line) is not None
@@ -1666,6 +1721,7 @@ def audit_f06_stream(
         if m_sub:
             current_subcase = int(m_sub.group(1))
             in_uim_5293 = False
+            in_uim_4158 = False
             if eig_rows_seen > 0:
                 in_eigenvalue_table = False
 
@@ -1673,11 +1729,13 @@ def audit_f06_stream(
         if "OLOAD" in upper and "RESULTANT" in upper:
             current_table = "OLOAD"
             in_uim_5293 = False
+            in_uim_4158 = False
             in_eigenvalue_table = False
             continue
         if "SPCFORCE" in upper and "RESULTANT" in upper:
             current_table = "SPCFORCE"
             in_uim_5293 = False
+            in_uim_4158 = False
             in_eigenvalue_table = False
             continue
 
@@ -1717,8 +1775,19 @@ def audit_f06_stream(
                 in_uim_5293 = False
             else:
                 m_u5293 = None
-                if len(line) >= 2 and line[0] in ("0", "1") and line[1].isspace():
-                    m_u5293 = _UIM_5293_ROW_RE.match(line[1:])
+                if len(line) >= 2 and line[0] in ("0", "1", "+") and line[1].isspace():
+                    m_asa = _UIM_5293_ROW_RE.match(line[1:])
+                    if m_asa is not None and (
+                        line[0] in ("0", "+")
+                        or (
+                            int(m_asa.group(1)) >= 1
+                            and (
+                                m_asa.group(3) is not None
+                                or any(c in m_asa.group(2) for c in ".EeDd+-")
+                            )
+                        )
+                    ):
+                        m_u5293 = m_asa
                 if m_u5293 is None:
                     m_u5293 = _UIM_5293_ROW_RE.match(line)
                 if m_u5293:
@@ -1746,21 +1815,55 @@ def audit_f06_stream(
             uim_5293_rows_seen = 0
             uim_5293_idle_lines = 0
 
-        # MAXRATIO extraction
+        # MAXRATIO extraction (inline and tabular UIM 4158)
+        matched_inline_mr = False
         m_mr = _MAXRATIO_RE.search(line)
         if m_mr:
             mr_val = _parse_optional_decimal(m_mr.group(1))
             if mr_val is not None:
-                abs_mr = abs(mr_val)
-                if max_maxratio is None or abs_mr > max_maxratio:
-                    max_maxratio = abs_mr
-                if abs_mr >= mr_gate:
-                    _add_finding(
-                        "FEM_MAXRATIO_EXCEEDED",
-                        "CRITICAL",
-                        line_no,
-                        f"Stiffness conditioning MAXRATIO={mr_val} (>= {mr_gate}).",
-                    )
+                matched_inline_mr = True
+                _record_maxratio(mr_val, line_no)
+
+        if in_uim_4158 and not matched_inline_mr:
+            if (
+                "USER INFORMATION MESSAGE" in upper
+                or "USER WARNING MESSAGE" in upper
+                or "USER FATAL MESSAGE" in upper
+                or "SYSTEM FATAL MESSAGE" in upper
+                or "END OF JOB" in upper
+            ):
+                in_uim_4158 = False
+            else:
+                m_u4158 = None
+                if len(line) >= 2 and line[0] in ("0", "1", "+") and line[1].isspace():
+                    m_u4158 = _UIM_4158_ROW_RE.match(line[1:])
+                if m_u4158 is None:
+                    m_u4158 = _UIM_4158_ROW_RE.match(line)
+                if m_u4158:
+                    uim_4158_rows_seen += 1
+                    uim_4158_idle_lines = 0
+                    mr_val = _parse_optional_decimal(m_u4158.group(1))
+                    if mr_val is not None:
+                        _record_maxratio(mr_val, line_no)
+                elif not line.strip():
+                    uim_4158_idle_lines += 1
+                elif any(tok in upper for tok in ("MATRIX DIAGONAL", "FACTOR DIAGONAL", "RATIO")):
+                    uim_4158_idle_lines = 0
+                elif uim_4158_rows_seen > 0:
+                    in_uim_4158 = False
+                else:
+                    uim_4158_idle_lines += 1
+                if uim_4158_idle_lines > 6:
+                    in_uim_4158 = False
+        if not matched_inline_mr and (
+            "USER INFORMATION MESSAGE 4158" in upper
+            or "UIM 4158" in upper
+            or ("FACTOR DIAGONAL" in upper and "RATIO" in upper)
+            or ("MATRIX DIAGONAL" in upper and "RATIO" in upper)
+        ):
+            in_uim_4158 = True
+            uim_4158_rows_seen = 0
+            uim_4158_idle_lines = 0
 
         # Solver message classification (benign USER INFORMATION MESSAGE NEVER fails!)
         if (
@@ -1822,8 +1925,22 @@ def audit_f06_stream(
                 in_eigenvalue_table = False
             else:
                 m_erow = None
-                if len(line) >= 2 and line[0] in ("0", "1") and line[1].isspace():
-                    m_erow = _EIG_TABLE_ROW_RE.match(line[1:])
+                if len(line) >= 2 and line[0] in ("0", "1", "+") and line[1].isspace():
+                    m_asa_e = _EIG_TABLE_ROW_RE.match(line[1:])
+                    if m_asa_e is not None:
+                        c1 = int(m_asa_e.group(1))
+                        c2 = int(m_asa_e.group(2))
+                        c3 = m_asa_e.group(3)
+                        trailing_after_asa = line[1:][m_asa_e.end() :].strip()
+                        if line[0] in ("0", "+"):
+                            if c1 >= 1 and c2 >= 1:
+                                m_erow = m_asa_e
+                        elif (
+                            c1 >= 1
+                            and c2 >= 1
+                            and (any(c in c3 for c in ".EeDd+-") or not trailing_after_asa)
+                        ):
+                            m_erow = m_asa_e
                 if m_erow is None:
                     m_erow = _EIG_TABLE_ROW_RE.match(line)
                 if m_erow:

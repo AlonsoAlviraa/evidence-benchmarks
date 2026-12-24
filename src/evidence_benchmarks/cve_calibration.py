@@ -23,6 +23,7 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import unicodedata
@@ -73,9 +74,14 @@ H0_FORBIDDEN_EXACT_KEYS: frozenset[str] = frozenset(
         "reasoning_summary",
         "reasoning_trace",
         "reasoning_chain",
+        "thought",
         "thought_process",
         "thoughts",
         "thoughts_tokens",
+        "thinking",
+        "deliberation",
+        "rationale",
+        "monologue",
         "internal_monologue",
         "scratchpad",
         "sut_verdict",
@@ -98,6 +104,7 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "reasoning_trace",
     "reasoning_steps",
     "_reasoning",
+    "reasoning_",
     "author_reasoning",
     "author_rationale",
     "author_thought",
@@ -105,13 +112,41 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "scratchpad",
     "internal_thought",
     "hidden_thought",
+    "_thought",
+    "thought_",
+    "thinking",
+    "deliberation",
+    "monologue",
     "cot_summary",
     "cot_trace",
+    "_cot",
+    "cot_",
     "sut_verdict",
     "sut_gate_action",
     "author_cot",
     "thought_process",
     "internal_monologue",
+)
+_H0_FORBIDDEN_KEY_PREFIXES: tuple[str, ...] = (
+    "thinking",
+    "cot_",
+    "thought_",
+    "reasoning_",
+    "deliberation_",
+    "monologue_",
+    "scratchpad_",
+    "rationale_",
+)
+_H0_FORBIDDEN_KEY_SUFFIXES: tuple[str, ...] = (
+    "_cot",
+    "_thought",
+    "_thoughts",
+    "_thinking",
+    "_reasoning",
+    "_deliberation",
+    "_monologue",
+    "_scratchpad",
+    "_rationale",
 )
 
 _H0_TAG_NAMES: tuple[str, ...] = (
@@ -124,6 +159,9 @@ _H0_TAG_NAMES: tuple[str, ...] = (
     "reasoning",
     "reasoning_trace",
     "internal_monologue",
+    "deliberation",
+    "monologue",
+    "rationale",
     "author_cot",
     "author_rationale",
     "hidden_thought",
@@ -133,9 +171,9 @@ _H0_VALUE_COT_TAG_RE = re.compile(
     re.IGNORECASE,
 )
 _H0_SPLIT_TAG_RE = re.compile(
-    r"<\s*/?\s*(?:"
-    + "|".join(r"\s*".join(re.escape(ch) for ch in name) for name in _H0_TAG_NAMES)
-    + r")(?=\s|/|>)(?:[^<>]*>)",
+    r"<\s*/?\s*(?:[a-z0-9]+[-_\s]+)?(?:"
+    + "|".join(r"[-_\s]*".join(re.escape(ch) for ch in name) for name in _H0_TAG_NAMES)
+    + r")(?=[-_\s/>])(?:[^<>]*>)",
     re.IGNORECASE,
 )
 _H0_VALUE_COT_PHRASE_RE = re.compile(
@@ -152,21 +190,53 @@ _H0_SPLIT_PHRASES_COMPACT: tuple[str, ...] = (
     "authorcot",
     "authorreasoning",
     "authorrationale",
+    "authorthoughts",
+    "authorexplanation",
+    "authordeliberation",
     "modelreasoning",
+    "modelrationale",
+    "modeldeliberation",
     "sutreasoning",
+    "sutrationale",
     "llmreasoning",
     "agentreasoning",
     "reasoningtrace",
     "reasoningchain",
     "reasoningsummary",
     "reasoningcontent",
+    "chainofreasoning",
+    "thoughtprocess",
+    "thinkingprocess",
+    "thinkingtrace",
+    "thinkingcontent",
+    "internaldeliberation",
     "internalmonologue",
     "hiddenthought",
+    "scratchpad",
+    "cottrace",
+    "cotsummary",
     "sutverdict",
     "sutgateaction",
     "modelverdict",
     "llmverdict",
     "agentverdict",
+)
+_H0_ORACLE_COMPACT_TOKENS: tuple[str, ...] = (
+    "expectedverdict",
+    "expectedoutcome",
+    "expectederrorcode",
+    "expectedseverity",
+    "oracleanswer",
+    "goldlabel",
+    "groundtruth",
+    "independentoracle",
+    "referenceoutputs",
+    "iscriticalsafetydefect",
+    "istrap",
+    "mustblock",
+    "injectedfault",
+    "trapcategory",
+    "faultinjected",
 )
 _H0_VALUE_ORACLE_RE = re.compile(
     r"\b(?:expected[\s_.\-/:]+verdict|oracle[\s_.\-/:]+answer|"
@@ -231,8 +301,13 @@ _SEVERITY_RANK: dict[CveSeverity, int] = {
 
 
 _H0_HOMOGLYPH_FOLD: dict[str, str] = {
+    "\u0131": "i",
+    "\u017f": "s",
+    "\u0237": "j",
+    "\u0401": "E",
     "\u0405": "S",
     "\u0406": "I",
+    "\u0407": "I",
     "\u0408": "J",
     "\u0410": "A",
     "\u0412": "B",
@@ -255,8 +330,11 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0442": "t",
     "\u0443": "y",
     "\u0445": "x",
+    "\u0451": "e",
+    "\u0454": "e",
     "\u0455": "s",
     "\u0456": "i",
+    "\u0457": "i",
     "\u0458": "j",
     "\u04ae": "Y",
     "\u04af": "y",
@@ -279,11 +357,13 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u03a5": "Y",
     "\u03a7": "X",
     "\u03b1": "a",
+    "\u03b5": "e",
     "\u03bf": "o",
     "\u03c1": "p",
     "\u03b9": "i",
     "\u03ba": "k",
     "\u03bd": "v",
+    "\u03c4": "t",
     "\u03c5": "u",
     "\u03c7": "x",
 }
@@ -337,16 +417,33 @@ def load_json_file_no_floats(path: Path) -> Any:
 
 
 def _fold_h0_text(raw: str) -> str:
-    """Fold Cyrillic/Greek confusables and strip Cf/Mn/Braille/Tag chars for H=0 scanning."""
-    nfd = unicodedata.normalize("NFD", raw)
+    """Unescape HTML entities (up to 3 passes), strip Cf/Mn/Tags, and fold homoglyphs."""
+    cur = raw
+    for _ in range(3):
+        nfd = unicodedata.normalize("NFD", cur)
+        stripped = "".join(
+            ch
+            for ch in nfd
+            if unicodedata.category(ch) not in ("Cf", "Mn")
+            and ch != "\u2800"
+            and not (0xE0000 <= ord(ch) <= 0xE007F)
+        )
+        nfkc = unicodedata.normalize("NFKC", stripped)
+        unescaped = html.unescape(nfkc)
+        if unescaped == cur:
+            break
+        cur = unescaped
+    nfd_final = unicodedata.normalize("NFD", cur)
     cleaned = "".join(
-        _H0_HOMOGLYPH_FOLD.get(ch, ch)
-        for ch in nfd
+        ch
+        for ch in nfd_final
         if unicodedata.category(ch) not in ("Cf", "Mn")
         and ch != "\u2800"
         and not (0xE0000 <= ord(ch) <= 0xE007F)
     )
-    return unicodedata.normalize("NFKC", cleaned)
+    nfkc_final = unicodedata.normalize("NFKC", cleaned)
+    folded = "".join(_H0_HOMOGLYPH_FOLD.get(ch, ch) for ch in nfkc_final)
+    return unicodedata.normalize("NFKC", folded)
 
 
 def _normalize_key(raw: str) -> str:
@@ -379,7 +476,10 @@ def _scan_h0_violations(
             phrase in compact_alnum for phrase in _H0_SPLIT_PHRASES_COMPACT
         ):
             violations.append(f"{path}: H=0 forbidden CoT/SUT disclosure phrase exposed in value")
-        elif forbid_oracle_keys and _H0_VALUE_ORACLE_RE.search(folded):
+        elif forbid_oracle_keys and (
+            _H0_VALUE_ORACLE_RE.search(folded)
+            or any(tok in compact_alnum for tok in _H0_ORACLE_COMPACT_TOKENS)
+        ):
             violations.append(f"{path}: oracle/ground-truth assignment exposed in blind value")
         return
     if isinstance(obj, Mapping):
@@ -392,9 +492,12 @@ def _scan_h0_violations(
                         f"{path}.{k_str}: H=0 violation (cot_tokens_exposed must be integer 0, "
                         f"got {val!r})"
                     )
+            elif k_norm == "rationale_valid" and isinstance(val, bool):
+                pass
             elif (
                 k_norm in H0_FORBIDDEN_EXACT_KEYS
-                or k_norm.startswith("reasoning_")
+                or k_norm.startswith(_H0_FORBIDDEN_KEY_PREFIXES)
+                or k_norm.endswith(_H0_FORBIDDEN_KEY_SUFFIXES)
                 or any(sub in k_norm for sub in H0_FORBIDDEN_SUBSTRINGS)
             ):
                 violations.append(f"{path}.{k_str}: H=0 forbidden key exposed")

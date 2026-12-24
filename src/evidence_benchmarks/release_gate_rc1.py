@@ -23,7 +23,6 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 
 from __future__ import annotations
 
-import ast
 import json
 import tempfile
 from collections import Counter
@@ -44,11 +43,11 @@ from evidence_benchmarks.live_external_audit import (
     preflight_check_model,
 )
 from evidence_benchmarks.oracle_contract import (
-    FORBIDDEN_SUT_ROOTS,
     VERIFICATION_AUTOMATED_FAILED,
     VERIFICATION_AUTOMATED_VERIFIED,
     VERIFICATION_HUMAN_REQUIRED,
     run_eig_20_checklist,
+    scan_source_integrity_split,
 )
 from evidence_benchmarks.paired_regression_diff import analyze_paired_campaign_diff
 from evidence_benchmarks.provenance import sha256_file, sha256_jcs
@@ -265,12 +264,6 @@ def _make_check(
     )
 
 
-def _is_forbidden_sut_root(module_root: str) -> bool:
-    return module_root in FORBIDDEN_SUT_ROOTS or (
-        module_root.startswith("evidence_") and module_root != "evidence_benchmarks"
-    )
-
-
 def check_zero_float_and_sut_decoupling(repo_root: Path) -> ReleaseGateCheck:
     """RC1-01: Verify 0 Python/JSON floats and 0 forbidden ``evidence_*`` SUT imports."""
     root = repo_root.resolve()
@@ -285,22 +278,11 @@ def check_zero_float_and_sut_decoupling(repo_root: Path) -> ReleaseGateCheck:
         for py_file in sorted(sub_dir.rglob("*.py")):
             rel = py_file.relative_to(root).as_posix()
             py_scanned.append(rel)
-            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=rel)
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Constant) and isinstance(node.value, float):
-                    float_violations.append(f"{rel}:{node.lineno}:float_literal:{node.value!r}")
-                elif isinstance(node, ast.Call):
-                    if isinstance(node.func, ast.Name) and node.func.id == "float":
-                        float_violations.append(f"{rel}:{node.lineno}:float_call")
-                elif isinstance(node, ast.Import):
-                    for alias in node.names:
-                        mod_root = alias.name.split(".")[0]
-                        if _is_forbidden_sut_root(mod_root):
-                            sut_violations.append(f"{rel}:{node.lineno}:import:{alias.name}")
-                elif isinstance(node, ast.ImportFrom):
-                    mod_root = (node.module or "").split(".")[0]
-                    if _is_forbidden_sut_root(mod_root):
-                        sut_violations.append(f"{rel}:{node.lineno}:from:{node.module}")
+            f_hits, s_hits = scan_source_integrity_split(
+                py_file.read_text(encoding="utf-8"), filename=rel
+            )
+            float_violations.extend(f_hits)
+            sut_violations.extend(s_hits)
 
     json_checked = 0
     json_float_errors: list[str] = []

@@ -430,6 +430,8 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "shutil",
         "pickle",
         "marshal",
+        "zipimport",
+        "pkgutil",
         "builtins",
         "code",
         "codeop",
@@ -450,12 +452,56 @@ _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
         "runpy",
         "ctypes",
         "types",
+        "pickle",
+        "marshal",
+        "zipimport",
+        "pkgutil",
         "nt",
         "posix",
         "pty",
         "pdb",
         "_posixsubprocess",
         "_winapi",
+    }
+)
+_SENSITIVE_VALUE_MODULES: frozenset[str] = frozenset(
+    {"builtins", "sys", "operator", "os", "importlib", "ctypes", "subprocess"}
+)
+_DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
+    {
+        "_getframe",
+        "_current_frames",
+        "settrace",
+        "setprofile",
+        "addaudithook",
+        "f_builtins",
+        "f_globals",
+        "f_locals",
+        "f_back",
+        "f_code",
+        "tb_frame",
+        "gi_frame",
+        "gi_code",
+        "cr_frame",
+        "cr_code",
+        "ag_frame",
+        "ag_code",
+        "__mro__",
+        "__subclasses__",
+        "__bases__",
+        "__base__",
+        "__globals__",
+        "__builtins__",
+        "__closure__",
+        "__code__",
+        "__loader__",
+        "__spec__",
+        "__dict__",
+        "__traceback__",
+        "get_objects",
+        "get_referrers",
+        "currentframe",
+        "stack",
     }
 )
 _FORBIDDEN_REFLECTION_NAMES: frozenset[str] = frozenset(
@@ -1101,12 +1147,38 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 return True
         return False
 
-    # First pass: collect import bindings so later checks resolve aliases regardless of walk order.
+    # First pass: collect import bindings and all shadowed/bound names in the module.
+    sensitive_module_bindings: set[str] = set()
+    shadowed_names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            shadowed_names.add(node.name)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            shadowed_names.add(node.id)
+        elif isinstance(node, ast.ExceptHandler) and node.name is not None:
+            shadowed_names.add(node.name)
+        elif isinstance(node, ast.arg):
+            shadowed_names.add(node.arg)
+        elif isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name is not None:
+            shadowed_names.add(node.name)
+        elif isinstance(node, ast.MatchMapping) and node.rest is not None:
+            shadowed_names.add(node.rest)
+        elif isinstance(node, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)):
+            shadowed_names.add(node.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                shadowed_names.add(alias.asname or alias.name.split(".")[0])
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                shadowed_names.add(alias.asname or alias.name)
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 root = alias.name.split(".")[0]
                 bound = alias.asname or root
+                if root in _SENSITIVE_VALUE_MODULES:
+                    sensitive_module_bindings.add(bound)
                 if root == "ast":
                     ast_aliases.add(bound)
                 if root == "os":
@@ -1131,13 +1203,20 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         importlib_aliases.add(bound)
                         importlib_aliases.add("importlib")
                         if alias.name in ("importlib.machinery", "importlib.util") or (
-                            alias.name.startswith(("importlib.machinery.", "importlib.util."))
+                            alias.name.startswith(
+                                ("importlib.machinery.", "importlib.util.", "importlib._")
+                            )
                         ):
                             exec_lines.append(node.lineno)
                             importlib_loader_aliases.add(bound)
         elif isinstance(node, ast.ImportFrom):
             mod_name = node.module or ""
             root = mod_name.split(".")[0]
+            for alias in node.names:
+                if alias.name in _DANGEROUS_INTROSPECTION_ATTRS:
+                    has_exec_capability = True
+                    exec_func_aliases.add(alias.asname or alias.name)
+                    exec_lines.append(node.lineno)
             if root in _EXECUTION_IMPORTS:
                 has_exec_capability = True
                 if root in _DIRECT_EXEC_MODULES:
@@ -1145,7 +1224,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 is_loader_mod = mod_name in (
                     "importlib.machinery",
                     "importlib.util",
-                ) or mod_name.startswith(("importlib.machinery.", "importlib.util."))
+                ) or mod_name.startswith(("importlib.machinery.", "importlib.util.", "importlib._"))
                 if root == "importlib" and is_loader_mod:
                     exec_lines.append(node.lineno)
                 for alias in node.names:
@@ -1185,7 +1264,11 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                             exec_func_aliases.add(bound)
                             importlib_loader_aliases.add(bound)
                             exec_lines.append(node.lineno)
-                        elif alias.name in _IMPORTLIB_DYNAMIC_FUNCS or alias.name == "*":
+                        elif (
+                            alias.name in _IMPORTLIB_DYNAMIC_FUNCS
+                            or alias.name == "*"
+                            or alias.name.startswith("_bootstrap")
+                        ):
                             exec_func_aliases.add(bound)
                             exec_lines.append(node.lineno)
                         elif alias.name in ("util", "machinery"):
@@ -1226,7 +1309,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     def _is_importlib_chain(expr: ast.AST) -> bool:
         if isinstance(expr, ast.Name) and expr.id in importlib_aliases:
             return True
-        if isinstance(expr, ast.Attribute) and expr.attr in ("util", "machinery"):
+        if isinstance(expr, ast.Attribute) and expr.attr in (
+            "util",
+            "machinery",
+            "_bootstrap",
+            "_bootstrap_external",
+        ):
             return _is_importlib_chain(expr.value)
         return False
 
@@ -1235,7 +1323,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             return True
         return (
             isinstance(expr, ast.Attribute)
-            and expr.attr in ("util", "machinery")
+            and expr.attr in ("util", "machinery", "_bootstrap", "_bootstrap_external")
             and (_is_importlib_chain(expr.value) or _is_importlib_loader_chain(expr.value))
         )
 
@@ -1381,6 +1469,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     isinstance(parent, ast.Call)
                     and isinstance(parent.func, ast.Name)
                     and parent.func.id in _KEYS_ALLOWED_CONSUMERS
+                    and parent.func.id not in shadowed_names
                     and len(parent.args) == 1
                     and parent.args[0] is _n
                     and not parent.keywords
@@ -1395,6 +1484,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             isinstance(_n, ast.Call)
             and isinstance(_n.func, ast.Name)
             and _n.func.id in _readonly_iter_wrappers
+            and _n.func.id not in shadowed_names
             and len(_n.args) == 1
             and not _n.keywords
             and _is_direct_sys_modules_ref(_n.args[0])
@@ -1411,6 +1501,15 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         ):
             has_exec_capability = True
             exec_lines.append(node.lineno)
+        elif (
+            isinstance(node, ast.Name)
+            and node.id in sensitive_module_bindings
+            and isinstance(node.ctx, ast.Load)
+        ):
+            parent = parent_map.get(id(node))
+            if not (isinstance(parent, ast.Attribute) and parent.value is node):
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
         elif isinstance(node, ast.Name) and node.id in (
             getattr_aliases | attrgetter_aliases | methodcaller_aliases
         ):
@@ -1420,6 +1519,34 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 exec_lines.append(node.lineno)
         elif isinstance(node, ast.Attribute):
             if (
+                node.attr in _DANGEROUS_INTROSPECTION_ATTRS
+                or (
+                    isinstance(node.value, ast.Name)
+                    and node.value.id in os_aliases
+                    and node.attr in _OS_EXEC_FUNCS
+                )
+                or (
+                    (_is_importlib_chain(node.value) and node.attr in _IMPORTLIB_DYNAMIC_FUNCS)
+                    or _is_importlib_loader_chain(node.value)
+                    or (
+                        _is_importlib_chain(node.value)
+                        and node.attr in ("util", "machinery", "_bootstrap", "_bootstrap_external")
+                    )
+                    or (isinstance(node.value, ast.Name) and node.value.id in ctypes_aliases)
+                )
+            ):
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
+            elif (
+                isinstance(node.value, ast.Name)
+                and node.value.id in subprocess_aliases
+                and node.attr in _SUBPROCESS_CALL_FUNCS
+            ):
+                parent = parent_map.get(id(node))
+                if not (isinstance(parent, ast.Call) and parent.func is node):
+                    has_exec_capability = True
+                    exec_lines.append(node.lineno)
+            elif (
                 isinstance(node.value, ast.Name)
                 and node.value.id in (builtins_aliases | _REFLECTION_ROOTS)
                 and node.attr

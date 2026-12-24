@@ -27,7 +27,7 @@ import json
 import math
 import sys
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any
@@ -1843,12 +1843,10 @@ def _mark_pareto_frontiers(
     updated: list[CampaignSchedulePlan] = []
     for p in plans:
         updated.append(
-            CampaignSchedulePlan(
-                **{
-                    **p.__dict__,
-                    "pareto_optimal_all_feasible": p.plan_id in all_pareto_ids,
-                    "pareto_optimal_safe_8192": p.plan_id in safe_pareto_ids,
-                }
+            replace(
+                p,
+                pareto_optimal_all_feasible=p.plan_id in all_pareto_ids,
+                pareto_optimal_safe_8192=p.plan_id in safe_pareto_ids,
             )
         )
     return tuple(updated)

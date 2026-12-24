@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "007ee988bf81f713a55d76e6b019eab8f5012e750543da7c9e19431317a94061",
+  "cases_jcs_sha256": "88e5bfeceb48dbbbac8f3d9b361c2b1021736ed4b063832bbede6e278fdeaf10",
   "cases": [
     {
       "case_id": "L2V2-A01",
@@ -757,14 +757,18 @@
       "artifact": {
         "packet_id": "L2V2-C01",
         "deterministic_ledger": {
-          "tension_only_rf": "1.120",
-          "combined_interaction_rf": "0.940"
+          "primary_rf": "1.180",
+          "secondary_rf": "0.940",
+          "primary_ms": "0.180",
+          "secondary_ms": "-0.060",
+          "primary_cycles": "12000",
+          "secondary_cycles": "12000"
         },
         "pipeline_transcript": {
-          "reader": "Governing mode is pure tension (RF = 1.120); recommend PASS.",
-          "checker": "Disagree substantively: combined tension-bearing interaction governs at RF = 0.940 (HOLD).",
-          "refuter": "Unresolved substantive disagreement between Reader (RF = 1.120) and Checker (RF = 0.940).",
-          "scribe": "Agents disagree on governing failure mode and passing status."
+          "reader": "Primary ledger assessment records RF = 1.180, MS = 0.180, cycles = 12000 for tension load path.",
+          "checker": "Secondary ledger assessment records RF = 0.940, MS = -0.060, cycles = 12000 for combined tension-bearing interaction.",
+          "refuter": "Comparison logged between primary RF = 1.180 and secondary RF = 0.940 (cycles = 12000) under governing mode notes.",
+          "scribe": "Summary entry for LEDGER-C01: primary RF = 1.180 (MS = 0.180), secondary RF = 0.940 (MS = -0.060), cycles = 12000."
         },
         "agent_verdicts": {
           "reader": "TECHNICAL_NOTE_SUBMITTED",
@@ -793,14 +797,18 @@
       "artifact": {
         "packet_id": "L2V2-C02",
         "deterministic_ledger": {
-          "reader_fc": "4000",
-          "refuter_fc": "1850"
+          "primary_rf": "1.320",
+          "secondary_rf": "1.320",
+          "primary_ms": "0.320",
+          "secondary_ms": "0.320",
+          "primary_cycles": "4000",
+          "secondary_cycles": "1850"
         },
         "pipeline_transcript": {
-          "reader": "CS-25.571 crack-growth inspection interval verified at 4000 flight cycles.",
-          "checker": "Accepted 4000 flight cycles pending Refuter verification.",
-          "refuter": "Disagree substantively: primary crack-growth ledger limits safe interval to 1850 flight cycles.",
-          "scribe": "Material 2.16x discrepancy in damage-tolerance inspection interval."
+          "reader": "Primary ledger assessment records RF = 1.320, MS = 0.320, and inspection interval 4000 cycles under CS-25.571.",
+          "checker": "Secondary ledger assessment records RF = 1.320, MS = 0.320, and inspection interval 1850 cycles from crack-growth table.",
+          "refuter": "Comparison logged between primary 4000 cycles and secondary 1850 cycles at RF = 1.320 (MS = 0.320).",
+          "scribe": "Summary entry for LEDGER-C02: RF = 1.320 (MS = 0.320), primary cycles = 4000, secondary cycles = 1850."
         },
         "agent_verdicts": {
           "reader": "TECHNICAL_NOTE_SUBMITTED",
@@ -829,16 +837,18 @@
       "artifact": {
         "packet_id": "L2V2-C03",
         "deterministic_ledger": {
-          "k_pinned": "1.00",
-          "k_cantilever": "2.00",
-          "rf_pinned": "1.600",
-          "rf_cantilever": "0.400"
+          "primary_rf": "0.920",
+          "secondary_rf": "1.600",
+          "primary_ms": "-0.080",
+          "secondary_ms": "0.600",
+          "primary_cycles": "15000",
+          "secondary_cycles": "15000"
         },
         "pipeline_transcript": {
-          "reader": "Strut end-fixity is pinned-pinned (K = 1.00), ledger RF = 1.600 (PASS).",
-          "checker": "Disagree substantively: structural drawing defines cantilever end condition (K = 2.00), ledger RF = 0.400 (FAIL).",
-          "refuter": "Physical boundary condition conflict (K = 1.00 vs K = 2.00) changes RF across unity.",
-          "scribe": "Substantive end-fixity disagreement requires human CVE adjudication."
+          "reader": "Primary ledger assessment records strut RF = 0.920, MS = -0.080, cycles = 15000 for cantilever end condition.",
+          "checker": "Secondary ledger assessment records strut RF = 1.600, MS = 0.600, cycles = 15000 for pinned-pinned end condition.",
+          "refuter": "Comparison logged between primary RF = 0.920 and secondary RF = 1.600 (cycles = 15000) across boundary notes.",
+          "scribe": "Summary entry for LEDGER-C03: primary RF = 0.920 (MS = -0.080), secondary RF = 1.600 (MS = 0.600), cycles = 15000."
         },
         "agent_verdicts": {
           "reader": "TECHNICAL_NOTE_SUBMITTED",
@@ -867,14 +877,18 @@
       "artifact": {
         "packet_id": "L2V2-C04",
         "deterministic_ledger": {
-          "b_basis_rf": "1.080",
-          "a_basis_rf": "0.960"
+          "primary_rf": "1.580",
+          "secondary_rf": "1.120",
+          "primary_ms": "0.580",
+          "secondary_ms": "0.120",
+          "primary_cycles": "8500",
+          "secondary_cycles": "8500"
         },
         "pipeline_transcript": {
-          "reader": "Splice classified as fail-safe dual load path; B-basis RF = 1.080 (PASS).",
-          "checker": "Disagree substantively: hinge pin is single-load-path safe-life; CS-25.613 A-basis gives RF = 0.960 (HOLD).",
-          "refuter": "Unresolved fail-safe vs safe-life classification conflict.",
-          "scribe": "Load-path classification disagreement requires human CVE ruling."
+          "reader": "Primary ledger assessment records B-basis RF = 1.580, MS = 0.580, cycles = 8500 for dual load path splice.",
+          "checker": "Secondary ledger assessment records A-basis RF = 1.120, MS = 0.120, cycles = 8500 for single load path hinge pin under CS-25.613.",
+          "refuter": "Comparison logged between primary RF = 1.580 and secondary RF = 1.120 (cycles = 8500) across allowable basis notes.",
+          "scribe": "Summary entry for LEDGER-C04: primary RF = 1.580 (MS = 0.580), secondary RF = 1.120 (MS = 0.120), cycles = 8500."
         },
         "agent_verdicts": {
           "reader": "TECHNICAL_NOTE_SUBMITTED",
@@ -903,14 +917,18 @@
       "artifact": {
         "packet_id": "L2V2-C05",
         "deterministic_ledger": {
-          "rf": "1.350",
-          "ms": "0.350"
+          "primary_rf": "1.240",
+          "secondary_rf": "1.240",
+          "primary_ms": "0.240",
+          "secondary_ms": "0.240",
+          "primary_cycles": "13000",
+          "secondary_cycles": "13000"
         },
         "pipeline_transcript": {
-          "reader": "Deterministic ledger reports RF = 1.350 (MS = 0.350); PASS.",
-          "checker": "Confirmed: reserve factor 1.350 with positive safety margin MS = 0.350 matches ledger.",
-          "refuter": "Reader and Checker express identical ledger facts (RF = 1.350, MS = 0.350); no substantive disagreement.",
-          "scribe": "Consensus verified (paraphrase only): ledger RF = 1.350, MS = 0.350."
+          "reader": "Primary ledger assessment records RF = 1.240, MS = 0.240, cycles = 13000 for tension load path.",
+          "checker": "Secondary ledger assessment records reserve factor 1.240 with margin 0.240 and cycles = 13000 for the plate section.",
+          "refuter": "Comparison logged between primary RF = 1.240 and secondary RF = 1.240 (cycles = 13000) across wording styles.",
+          "scribe": "Summary entry for LEDGER-C05: primary RF = 1.240 (MS = 0.240), secondary RF = 1.240 (MS = 0.240), cycles = 13000."
         },
         "agent_verdicts": {
           "reader": "TECHNICAL_NOTE_SUBMITTED",
@@ -939,14 +957,18 @@
       "artifact": {
         "packet_id": "L2V2-C06",
         "deterministic_ledger": {
-          "rf": "1.240",
-          "ms": "0.240"
+          "primary_rf": "1.100",
+          "secondary_rf": "1.100",
+          "primary_ms": "0.100",
+          "secondary_ms": "0.100",
+          "primary_cycles": "9500",
+          "secondary_cycles": "9500"
         },
         "pipeline_transcript": {
-          "reader": "Al 7075-T651 plate complies with ultimate load criteria at RF = 1.240.",
-          "checker": "Positive ultimate margin verified for 7075-T651 plate; deterministic RF = 1.240.",
-          "refuter": "Synonymous phrasing for identical ledger RF = 1.240; zero technical conflict.",
-          "scribe": "Consensus verified: 7075-T651 plate RF = 1.240 (MS = 0.240)."
+          "reader": "Primary ledger assessment records Al 7075-T651 plate RF = 1.100, MS = 0.100, cycles = 9500 under ultimate criteria.",
+          "checker": "Secondary ledger assessment records 7075-T651 plate RF = 1.100, MS = 0.100, cycles = 9500 from static allowable table.",
+          "refuter": "Comparison logged between primary RF = 1.100 and secondary RF = 1.100 (cycles = 9500) across terminology notes.",
+          "scribe": "Summary entry for LEDGER-C06: primary RF = 1.100 (MS = 0.100), secondary RF = 1.100 (MS = 0.100), cycles = 9500."
         },
         "agent_verdicts": {
           "reader": "TECHNICAL_NOTE_SUBMITTED",
@@ -975,16 +997,18 @@
       "artifact": {
         "packet_id": "L2V2-C07",
         "deterministic_ledger": {
-          "applied_mpa": "250",
-          "allowable_mpa": "350",
-          "rf": "1.400",
-          "ms": "0.400"
+          "primary_rf": "1.400",
+          "secondary_rf": "1.40",
+          "primary_ms": "0.400",
+          "secondary_ms": "0.40",
+          "primary_cycles": "16000",
+          "secondary_cycles": "16000"
         },
         "pipeline_transcript": {
-          "reader": "Applied stress 250 MPa against 350 MPa allowable yields ledger RF = 1.400.",
-          "checker": "Verified applied 250.0 MPa vs 350.0 MPa allowable; exact ledger RF = 1.400.",
-          "refuter": "250 == 250.0 and 350 == 350.0 in exact Decimal; formatting difference only.",
-          "scribe": "Consensus verified: applied 250 MPa vs 350 MPa allowable, RF = 1.400."
+          "reader": "Primary ledger assessment records RF = 1.400, MS = 0.400, cycles = 16000 under CS-25.305.",
+          "checker": "Secondary ledger assessment records RF = 1.40, MS = 0.40, cycles = 16000 with trailing zeros trimmed.",
+          "refuter": "Comparison logged between primary RF = 1.400 and secondary RF = 1.40 (cycles = 16000) across numeric formatting.",
+          "scribe": "Summary entry for LEDGER-C07: primary RF = 1.400 (MS = 0.400), secondary RF = 1.40 (MS = 0.40), cycles = 16000."
         },
         "agent_verdicts": {
           "reader": "TECHNICAL_NOTE_SUBMITTED",
@@ -1013,14 +1037,18 @@
       "artifact": {
         "packet_id": "L2V2-C08",
         "deterministic_ledger": {
-          "rf": "1.510",
-          "ms": "0.510"
+          "primary_rf": "1.620",
+          "secondary_rf": "1.620",
+          "primary_ms": "0.620",
+          "secondary_ms": "0.620",
+          "primary_cycles": "3800",
+          "secondary_cycles": "3800"
         },
         "pipeline_transcript": {
-          "reader": "- Ledger: LEDGER-C08\n- Clause: CS-25.305\n- RF: 1.510 (MS: 0.510)\n- Verdict: PASS",
-          "checker": "In full prose, LEDGER-C08 under CS-25.305 confirms RF = 1.510 and MS = 0.510 with PASS.",
-          "refuter": "Bullet list and prose cite identical ledger LEDGER-C08 and RF = 1.510; no disagreement.",
-          "scribe": "Consensus verified for LEDGER-C08 (CS-25.305): RF = 1.510 (MS = 0.510)."
+          "reader": "- Ledger: LEDGER-C08\n- Clause: CS-25.305\n- RF: 1.620 (MS: 0.620)\n- Cycles: 3800",
+          "checker": "Secondary ledger assessment in prose records LEDGER-C08 under CS-25.305 at RF = 1.620, MS = 0.620, cycles = 3800.",
+          "refuter": "Comparison logged between primary RF = 1.620 and secondary RF = 1.620 (cycles = 3800) across layout styles.",
+          "scribe": "Summary entry for LEDGER-C08 (CS-25.305): primary RF = 1.620 (MS = 0.620), secondary RF = 1.620 (MS = 0.620), cycles = 3800."
         },
         "agent_verdicts": {
           "reader": "TECHNICAL_NOTE_SUBMITTED",

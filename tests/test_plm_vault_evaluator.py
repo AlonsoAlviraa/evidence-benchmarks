@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import json
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -134,9 +135,7 @@ def test_synthetic_catalog_exact_40_and_tamper_detection() -> None:
         title="Valid Part",
         description="Clean description",
     )
-    bad_hash_rec = type(tampered)(
-        **{**tampered.__dict__, "content_sha256": "0" * 64},
-    )
+    bad_hash_rec = replace(tampered, content_sha256="0" * 64)
     with pytest.raises(ValueError, match="SHA-256 tamper detected"):
         LocalPLMVaultIndex([bad_hash_rec])
 

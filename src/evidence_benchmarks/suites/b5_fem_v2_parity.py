@@ -599,8 +599,17 @@ def parse_calculix_inp_diagnostics(inp_text: str) -> CalculixInpDiagnostics:
 
     logical_lines: list[str] = []
     pending_kw: str | None = None
-    for raw in inp_text.splitlines():
-        line = _strip_cf_and_bom(raw).strip()
+    for raw in re.split(r"\r\n|\n|\r", inp_text):
+        cleaned_raw = _strip_cf_and_bom(raw)
+        has_ctrl_sep = any(
+            ch in "\x0b\x0c\x1c\x1d\x1e\x1f\x85\u2028\u2029" or (ord(ch) < 32 and ch != "\t")
+            for ch in cleaned_raw
+        )
+        if has_ctrl_sep and re.search(
+            r"\*\s*I\s*N", unicodedata.normalize("NFKC", cleaned_raw), re.IGNORECASE
+        ):
+            unsafe_include = True
+        line = cleaned_raw.strip(" \t")
         if not line:
             continue
         if line.startswith("**"):
@@ -612,12 +621,16 @@ def parse_calculix_inp_diagnostics(inp_text: str) -> CalculixInpDiagnostics:
                 has_ribs = True
             continue
         if pending_kw is not None:
-            pending_kw = f"{pending_kw} {line}"
-            if not pending_kw.rstrip().endswith(","):
+            if line.startswith("*"):
                 logical_lines.append(pending_kw)
                 pending_kw = None
-            continue
-        if line.startswith("*") and line.rstrip().endswith(","):
+            else:
+                pending_kw = f"{pending_kw} {line}"
+                if not pending_kw.rstrip(" \t").endswith(","):
+                    logical_lines.append(pending_kw)
+                    pending_kw = None
+                continue
+        if line.startswith("*") and line.rstrip(" \t").endswith(","):
             pending_kw = line
             continue
         logical_lines.append(line)

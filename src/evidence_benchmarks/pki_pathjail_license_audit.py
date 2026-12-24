@@ -1776,7 +1776,11 @@ class ReferencePathJail:
         import stat as _stat
 
         resolved = self.resolve(raw_path, must_exist=True)
-        flags = os.O_RDONLY | (os.O_NOFOLLOW if hasattr(os, "O_NOFOLLOW") else 0)
+        try:
+            no_follow = os.O_NOFOLLOW
+        except AttributeError:
+            no_follow = 0
+        flags = os.O_RDONLY | no_follow
         try:
             fd = os.open(resolved, flags)
         except OSError as exc:

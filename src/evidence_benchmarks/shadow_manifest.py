@@ -354,27 +354,220 @@ def _has_non_local_json_schema_ref(obj: Any) -> bool:
     return False
 
 
-def _has_disallowed_schema_payload(obj: Any) -> bool:
-    """Reject $comment, arbitrary x-* metadata, and non-scalar const/enum payloads."""
-    if isinstance(obj, Mapping):
-        for k, v in obj.items():
-            k_low = str(k).lower()
-            if k_low == "$comment" or k_low.startswith("x-"):
+_ALLOWED_JSON_SCHEMA_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "$schema",
+        "$id",
+        "$ref",
+        "$defs",
+        "definitions",
+        "title",
+        "description",
+        "type",
+        "properties",
+        "patternProperties",
+        "additionalProperties",
+        "required",
+        "dependentRequired",
+        "dependentSchemas",
+        "items",
+        "prefixItems",
+        "contains",
+        "minItems",
+        "maxItems",
+        "uniqueItems",
+        "minProperties",
+        "maxProperties",
+        "minLength",
+        "maxLength",
+        "pattern",
+        "format",
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "multipleOf",
+        "enum",
+        "const",
+        "allOf",
+        "anyOf",
+        "oneOf",
+        "not",
+        "if",
+        "then",
+        "else",
+        "propertyNames",
+    }
+)
+_SCHEMA_MAP_KEYWORDS: frozenset[str] = frozenset(
+    {"properties", "$defs", "definitions", "patternProperties", "dependentSchemas"}
+)
+_SCHEMA_LIST_NODE_KEYWORDS: frozenset[str] = frozenset({"allOf", "anyOf", "oneOf", "prefixItems"})
+_SCHEMA_BOOL_OR_NODE_KEYWORDS: frozenset[str] = frozenset({"additionalProperties", "items"})
+_SCHEMA_NODE_KEYWORDS: frozenset[str] = frozenset(
+    {"contains", "not", "if", "then", "else", "propertyNames"}
+)
+_SCHEMA_STRING_MAX_LEN: dict[str, int] = {
+    "description": 512,
+    "title": 256,
+    "pattern": 160,
+    "const": 128,
+    "enum_item": 128,
+    "$id": 160,
+    "$ref": 160,
+    "format": 64,
+    "$schema": 128,
+}
+_SCHEMA_SMUGGLE_TOKEN_RE = re.compile(
+    r"(?:expected_verdict|oracle_answer|ground_truth|gold_label|private_seed|secret_seed|"
+    r"holdout_record|holdout_case|holdout_payload|holdout_data|raw_payload|"
+    r"independent_oracle|reference_outputs|case_id\s*[:=]|"
+    r"(?:holdout|oracle|secret|expected)\s*[:=])",
+    re.IGNORECASE,
+)
+_SCHEMA_LONG_ENCODED_RE = re.compile(r"[A-Za-z0-9+/=_-]{48,}")
+_SCHEMA_PROP_KEY_RE = re.compile(r"^[A-Za-z0-9_$-]{1,128}$")
+_SCHEMA_LOCAL_REF_RE = re.compile(r"^#/[A-Za-z0-9_$/-]+$")
+_SCHEMA_JSON_BRACKET_RE = re.compile(r"\{[^{}]*\}|\[[^\[\]]*\]")
+_SCHEMA_JSON_HINT_RE = re.compile(r'\{"|\["|":|\':|data:|base64,', re.IGNORECASE)
+_SCHEMA_MAX_DEPTH = 24
+_SCHEMA_MAX_ENUM_ITEMS = 64
+
+
+def _is_smuggled_schema_string(val: str, kind: str) -> bool:
+    """Return True if a schema string field violates length, encoding, or smuggling guards."""
+    max_len = _SCHEMA_STRING_MAX_LEN.get(kind, 128)
+    if len(val) > max_len or "\n" in val or "\r" in val:
+        return True
+    if kind == "$ref":
+        return _SCHEMA_LOCAL_REF_RE.match(val) is None
+    if kind == "$id":
+        return "?" in val or "#" in val or "{" in val or "[" in val
+    if _SCHEMA_SMUGGLE_TOKEN_RE.search(val):
+        return True
+    if kind != "pattern":
+        stripped = val.strip()
+        if stripped.startswith(("{", "[")) or _SCHEMA_JSON_HINT_RE.search(val):
+            return True
+        if _SCHEMA_LONG_ENCODED_RE.search(val):
+            return True
+        for match in _SCHEMA_JSON_BRACKET_RE.finditer(val):
+            cand = match.group(0)
+            try:
+                parsed = json.loads(cand)
+            except (json.JSONDecodeError, ValueError):
+                continue
+            if isinstance(parsed, (dict, list)):
                 return True
-            if k_low == "const" and isinstance(v, (Mapping, list, tuple)):
-                return True
-            if k_low == "enum":
-                if isinstance(v, Mapping):
-                    return True
-                if isinstance(v, (list, tuple)) and any(
-                    isinstance(item, (Mapping, list, tuple)) for item in v
-                ):
-                    return True
-            if _has_disallowed_schema_payload(v):
-                return True
-    elif isinstance(obj, (list, tuple)):
-        return any(_has_disallowed_schema_payload(item) for item in obj)
+    elif _SCHEMA_JSON_HINT_RE.search(val) or _SCHEMA_LONG_ENCODED_RE.search(val):
+        return True
     return False
+
+
+def _validate_pure_schema_node(node: Any, *, depth: int = 0) -> bool:
+    """Structurally validate a JSON Schema Draft 2020-12 node against a strict allowlist."""
+    if depth > _SCHEMA_MAX_DEPTH or not isinstance(node, Mapping):
+        return False
+    for raw_k, val in node.items():
+        if not isinstance(raw_k, str) or raw_k not in _ALLOWED_JSON_SCHEMA_KEYWORDS:
+            return False
+        if raw_k in _SCHEMA_MAP_KEYWORDS:
+            if not isinstance(val, Mapping):
+                return False
+            for mk, mv in val.items():
+                if (
+                    not isinstance(mk, str)
+                    or len(mk) > 128
+                    or mk.lower() in FORBIDDEN_PLAINTEXT_MANIFEST_KEYS
+                ):
+                    return False
+                if raw_k == "patternProperties":
+                    if _is_smuggled_schema_string(mk, "pattern"):
+                        return False
+                elif _SCHEMA_PROP_KEY_RE.match(mk) is None:
+                    return False
+                if not _validate_pure_schema_node(mv, depth=depth + 1):
+                    return False
+        elif raw_k == "dependentRequired":
+            if not isinstance(val, Mapping):
+                return False
+            for dk, dv in val.items():
+                if (
+                    not isinstance(dk, str)
+                    or _SCHEMA_PROP_KEY_RE.match(dk) is None
+                    or not isinstance(dv, list)
+                    or not all(
+                        isinstance(it, str) and _SCHEMA_PROP_KEY_RE.match(it) is not None
+                        for it in dv
+                    )
+                ):
+                    return False
+        elif raw_k in _SCHEMA_LIST_NODE_KEYWORDS:
+            if not isinstance(val, list) or not all(
+                _validate_pure_schema_node(it, depth=depth + 1) for it in val
+            ):
+                return False
+        elif raw_k in _SCHEMA_BOOL_OR_NODE_KEYWORDS:
+            if isinstance(val, bool):
+                continue
+            if not _validate_pure_schema_node(val, depth=depth + 1):
+                return False
+        elif raw_k in _SCHEMA_NODE_KEYWORDS:
+            if not _validate_pure_schema_node(val, depth=depth + 1):
+                return False
+        elif raw_k == "const":
+            if isinstance(val, (Mapping, list, tuple, float)):
+                return False
+            if isinstance(val, str) and _is_smuggled_schema_string(val, "const"):
+                return False
+        elif raw_k == "enum":
+            if not isinstance(val, list) or len(val) > _SCHEMA_MAX_ENUM_ITEMS:
+                return False
+            for item in val:
+                if isinstance(item, (Mapping, list, tuple, float)):
+                    return False
+                if isinstance(item, str) and _is_smuggled_schema_string(item, "enum_item"):
+                    return False
+        elif raw_k == "required":
+            if not isinstance(val, list) or not all(
+                isinstance(it, str) and _SCHEMA_PROP_KEY_RE.match(it) is not None for it in val
+            ):
+                return False
+        elif raw_k == "type":
+            if isinstance(val, str):
+                if val not in ("object", "array", "string", "number", "integer", "boolean", "null"):
+                    return False
+            elif isinstance(val, list):
+                if not all(
+                    isinstance(it, str)
+                    and it in ("object", "array", "string", "number", "integer", "boolean", "null")
+                    for it in val
+                ):
+                    return False
+            else:
+                return False
+        elif raw_k in _SCHEMA_STRING_MAX_LEN:
+            if not isinstance(val, str) or _is_smuggled_schema_string(val, raw_k):
+                return False
+        elif raw_k in (
+            "minItems",
+            "maxItems",
+            "minProperties",
+            "maxProperties",
+            "minLength",
+            "maxLength",
+        ):
+            if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+                return False
+        elif raw_k == "uniqueItems":
+            if not isinstance(val, bool):
+                return False
+        elif raw_k in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"):
+            if isinstance(val, (bool, float)) or not isinstance(val, int):
+                return False
+        else:
+            return False
+    return True
 
 
 def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> bool:
@@ -395,10 +588,8 @@ def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> boo
         return False
     if (
         _contains_key_recursive(doc, "cases")
-        or _contains_key_recursive(doc, "examples")
-        or _contains_key_recursive(doc, "default")
         or _has_non_local_json_schema_ref(doc)
-        or _has_disallowed_schema_payload(doc)
+        or not _validate_pure_schema_node(doc)
     ):
         return False
     ok_pt, _ = verify_public_manifest_is_plaintext_free(doc)

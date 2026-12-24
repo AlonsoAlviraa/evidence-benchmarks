@@ -1751,6 +1751,8 @@ def _spdx_contains_copyleft(expr: str) -> bool:
                 idx += 1
                 if not exc_upper or exc_upper in ("NOASSERTION", "UNKNOWN", "NONE"):
                     return True
+                if any(marker in exc_upper for marker in COPYLEFT_SPDX_MARKERS):
+                    return True
             lic_upper = val.upper()
             if lic_upper in ("NOASSERTION", "UNKNOWN", "NONE"):
                 return True

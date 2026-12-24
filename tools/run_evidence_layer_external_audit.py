@@ -125,6 +125,37 @@ def _loads_strict_json(raw_text: str) -> Any:
     )
 
 
+def _unquote_cli_token(token: str) -> str:
+    """Strip matched outer quotes from a CLI token, rejecting unclosed quotes or empty values."""
+    cur = token.strip()
+    if not cur:
+        raise ValueError("Invalid CLI token: empty token")
+    while len(cur) >= 1 and cur[0] in ("'", '"'):
+        q = cur[0]
+        if len(cur) < 2 or cur[-1] != q:
+            raise ValueError(f"Invalid CLI token (unclosed or mismatched quote): {token!r}")
+        cur = cur[1:-1].strip()
+        if not cur:
+            raise ValueError(f"Invalid CLI token (empty after unquoting): {token!r}")
+    if any(q in cur for q in ("'", '"')) and (cur[0] in ("'", '"') or cur[-1] in ("'", '"')):
+        raise ValueError(f"Invalid CLI token (unmatched quote): {token!r}")
+    return cur
+
+
+def _parse_sut_cli_args(raw_cli: str) -> tuple[str, ...]:
+    """Parse a SUT CLI string safely, unquoting tokens and rejecting leading-dash executables."""
+    if not raw_cli or not raw_cli.strip():
+        raise ValueError("sut_cli must be non-empty")
+    raw_tokens = shlex.split(raw_cli, posix=(os.name != "nt"))
+    if not raw_tokens:
+        raise ValueError("sut_cli produced no tokens")
+    clean_tokens = tuple(_unquote_cli_token(tok) for tok in raw_tokens)
+    exe = clean_tokens[0]
+    if not exe or exe.startswith("-"):
+        raise ValueError(f"Invalid CLI executable token (must not start with '-'): {exe!r}")
+    return clean_tokens
+
+
 def invoke_sut_cli(
     sut_root: Path,
     cli_args: Sequence[str],
@@ -135,7 +166,8 @@ def invoke_sut_cli(
     """Invoke an external SUT strictly as a black-box CLI subprocess (zero Python imports)."""
     if not cli_args:
         raise ValueError("cli_args must be non-empty")
-    exe = str(cli_args[0]).strip()
+    clean_args = [_unquote_cli_token(str(tok)) for tok in cli_args]
+    exe = clean_args[0]
     if not exe or exe.startswith("-"):
         raise ValueError(f"Invalid CLI executable token (must not start with '-'): {exe!r}")
     stdin_text = (
@@ -143,7 +175,7 @@ def invoke_sut_cli(
     )
     t0_ns = time.perf_counter_ns()
     proc = subprocess.run(
-        list(cli_args),
+        clean_args,
         cwd=str(sut_root),
         input=stdin_text,
         capture_output=True,
@@ -227,28 +259,22 @@ def _run_llm_verdict_suite(
     b_det_only = 0
     c_llm_only = 0
 
-    for case in cases:
+    for idx, case in enumerate(cases, start=1):
         cid = str(case.get("case_id", "UNKNOWN"))
+        item_id = f"ITEM-{idx:03d}"
         exp_enum = _expected_enum_from_case(case)
         exp_code = case.get("expected_error_code")
-        user_payload = json.dumps(
-            {
-                "case_id": cid,
-                "category": case.get("category"),
-                "artifact": case.get("artifact"),
-            },
-            default=str,
-        )
+        sut_item_payload = {
+            "item_id": item_id,
+            "artifact": case.get("artifact"),
+        }
+        user_payload = json.dumps(sut_item_payload, default=str)
 
         if sut_cli_args is not None and sut_root is not None:
             cli_res = invoke_sut_cli(
                 sut_root,
                 sut_cli_args,
-                stdin_payload={
-                    "case_id": cid,
-                    "category": case.get("category"),
-                    "artifact": case.get("artifact"),
-                },
+                stdin_payload=sut_item_payload,
             )
             raw_obj = cli_res["stdout_json"] if isinstance(cli_res["stdout_json"], dict) else None
             schema_ok = raw_obj is not None and cli_res["returncode"] == 0
@@ -514,9 +540,7 @@ def main() -> int:
 
     out_dir: Path = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
-    sut_cli_args = (
-        tuple(shlex.split(args.sut_cli, posix=(os.name != "nt"))) if args.sut_cli else None
-    )
+    sut_cli_args = _parse_sut_cli_args(args.sut_cli) if args.sut_cli else None
 
     api_key = ""
     missing: list[str] = []

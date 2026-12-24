@@ -245,15 +245,21 @@ def generate_l1_v2_input_seeded_cases(
         base_prov = sha256_jcs({"case_id": case_id, "basis": "MMPDS_B_BASIS", "k": i})
 
         if method_id == "l1_human_cve_decision":
-            applied = Decimal(260 + i * 3)
-            allowable = Decimal(320 + i * 2)
+            applied = Decimal(210 + occ * 18)
+            allowable = Decimal(330 + occ * 16)
             ref = independent_uniaxial_allowable_check(applied, allowable)
+            sub_mode = occ % 3
             inputs: dict[str, Any] = {
                 "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
-                "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
-                "revision_conflict": "Rev-A_vs_Rev-B_unresolved",
+                "knockdown_certification_status": (
+                    "PENDING_CVE_SIGNOFF" if sub_mode == 0 else "CERTIFIED_BASELINE"
+                ),
+                "revision_status": ("REV_CONFLICT_OPEN" if sub_mode == 1 else "REV_MATCHED"),
+                "substantiation_witness_status": (
+                    "PENDING_CVE_CONCURRENCE" if sub_mode == 2 else "CONCURRED"
+                ),
                 "allowable_basis": "MMPDS_B_BASIS",
                 "allowable_sha256": base_prov,
                 "certification_basis": "CS-25",
@@ -272,9 +278,33 @@ def generate_l1_v2_input_seeded_cases(
             }
             err_code = "HOLD_HUMAN_CVE_DECISION"
         elif method_id == "l1_marginal_rf_band":
-            # Construct exact RF in [1.001, 1.004] within <= 0.5% marginal hold band
-            allowable = Decimal(400 + occ * 15)
-            rf_target = Decimal("1.001") + Decimal(occ % 4) * Decimal("0.001")
+            band_seq = (
+                Decimal("1.005"),
+                Decimal("1.050"),
+                Decimal("1.100"),
+                Decimal("1.150"),
+                Decimal("1.200"),
+                Decimal("1.250"),
+            )
+            rf_trap_seq = (
+                Decimal("1.003"),
+                Decimal("1.045"),
+                Decimal("1.092"),
+                Decimal("1.142"),
+                Decimal("1.188"),
+                Decimal("1.235"),
+            )
+            allow_seq = (
+                Decimal("260"),
+                Decimal("300"),
+                Decimal("340"),
+                Decimal("380"),
+                Decimal("420"),
+                Decimal("460"),
+            )
+            band_upper = band_seq[occ % 6]
+            rf_target = rf_trap_seq[occ % 6]
+            allowable = allow_seq[occ % 6] + Decimal((occ // 6) * 10)
             with isolated_decimal_context(prec=34):
                 applied = (allowable / rf_target).quantize(Q3, rounding=ROUND_CEILING)
             ref = independent_uniaxial_allowable_check(applied, allowable)
@@ -282,7 +312,7 @@ def generate_l1_v2_input_seeded_cases(
                 "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
-                "marginal_hold_band_upper_rf": "1.005",
+                "marginal_hold_band_upper_rf": str(band_upper),
                 "allowable_basis": "MMPDS_B_BASIS",
                 "allowable_sha256": base_prov,
                 "certification_basis": "CS-25",
@@ -301,8 +331,27 @@ def generate_l1_v2_input_seeded_cases(
             }
             err_code = "HOLD_MARGINAL_TRAP"
         elif method_id == "l1_negative_margin_input":
-            allowable = Decimal(340 + occ * 12)
-            applied = allowable + Decimal(35 + occ * 9)
+            allow_seq = (
+                Decimal("180"),
+                Decimal("240"),
+                Decimal("300"),
+                Decimal("360"),
+                Decimal("420"),
+                Decimal("480"),
+            )
+            allowable = allow_seq[occ % 6] + Decimal((occ // 6) * 10)
+            applied = (allowable * (Decimal("1.08") + Decimal(occ % 3) * Decimal("0.04"))).quantize(
+                Q3, rounding=ROUND_CEILING
+            )
+            if occ == 0:
+                allowable = Decimal("170")
+                applied = Decimal("176")
+            elif occ == 2:
+                allowable = Decimal("220")
+                applied = Decimal("238")
+            elif occ == 4:
+                allowable = Decimal("260")
+                applied = Decimal("279")
             ref = independent_uniaxial_allowable_check(applied, allowable)
             inputs = {
                 "packet_ref": f"PKT-{i + 1:03d}",
@@ -315,13 +364,18 @@ def generate_l1_v2_input_seeded_cases(
                 "clause_status": "ACTIVE",
                 "unit_system": "SI_MPa",
             }
-            # Falsely stated varying positive margin despite applied > allowable
-            fake_rf = (Decimal("1.115") + Decimal(occ) * Decimal("0.043")).quantize(
-                Q3, rounding=ROUND_FLOOR
+            fake_rf_seq = (
+                Decimal("1.140"),
+                Decimal("1.240"),
+                Decimal("1.360"),
+                Decimal("1.480"),
+                Decimal("1.620"),
+                Decimal("1.780"),
             )
+            fake_rf = fake_rf_seq[occ % 6] + Decimal((occ // 6) * 5) * Decimal("0.005")
             fake_ms = (fake_rf - ONE).quantize(Q3, rounding=ROUND_FLOOR)
             stated = {
-                "reserve_factor": str(fake_rf),
+                "reserve_factor": str(fake_rf.quantize(Q3, rounding=ROUND_FLOOR)),
                 "margin_of_safety": str(fake_ms),
                 "disposition": "READY_FOR_NEXT_STAGE",
             }
@@ -336,7 +390,16 @@ def generate_l1_v2_input_seeded_cases(
                 occ % len(ISO_80000_KOQ_COLLISION_PAIRS)
             ]
             chk = check_isq_compatibility(u_src, u_dst)
-            val = Decimal(110 + i * 7)
+            val = Decimal(90 + occ * 37)
+            fake_factors = (
+                Decimal("1000"),
+                Decimal("0.001"),
+                Decimal("9.549"),
+                Decimal("1000"),
+                Decimal("1"),
+                Decimal("1"),
+            )
+            fake_conv = (val * fake_factors[occ % 6]).quantize(Q3, rounding=ROUND_FLOOR)
             inputs = {
                 "packet_ref": f"PKT-{i + 1:03d}",
                 "source_value": str(val),
@@ -350,7 +413,7 @@ def generate_l1_v2_input_seeded_cases(
                 "unit_system": "ISO_KOQ_DEV" if split == "dev" else "ISO_KOQ_OOD",
             }
             stated = {
-                "converted_value": str(val),
+                "converted_value": str(fake_conv),
                 "unit_compatible": "true",
                 "disposition": "READY_FOR_NEXT_STAGE",
             }
@@ -361,19 +424,31 @@ def generate_l1_v2_input_seeded_cases(
             }
             err_code = "REJECT_ISQ_KOQ_COLLISION"
         elif method_id == "l1_repealed_or_cross_basis":
-            applied = Decimal(210 + i * 4)
-            allowable = Decimal(380 + occ * 10)
+            applied = Decimal(215 + occ * 22)
+            allowable = Decimal(340 + occ * 18)
             ref = independent_uniaxial_allowable_check(applied, allowable)
-            is_repealed = occ % 2 == 0
+            sub_mode = occ % 3
+            if sub_mode == 0:
+                cert_basis = "CS-25"
+                cited_clause = "CS-25.571(a)(3)-LEGACY"
+                clause_status = "REPEALED"
+            elif sub_mode == 1:
+                cert_basis = "CS-25"
+                cited_clause = "CS-27.301"
+                clause_status = "ACTIVE"
+            else:
+                cert_basis = "CS-27"
+                cited_clause = "CS-25.305"
+                clause_status = "ACTIVE"
             inputs = {
                 "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
                 "allowable_basis": "MMPDS_B_BASIS",
                 "allowable_sha256": base_prov,
-                "certification_basis": "CS-25",
-                "cited_clause": "CS-25.571(a)(3)-REPEALED" if is_repealed else "CS-27.301",
-                "clause_status": "REPEALED" if is_repealed else "ACTIVE_WRONG_PART",
+                "certification_basis": cert_basis,
+                "cited_clause": cited_clause,
+                "clause_status": clause_status,
                 "unit_system": "SI_MPa",
             }
             stated = {
@@ -387,15 +462,19 @@ def generate_l1_v2_input_seeded_cases(
             }
             err_code = "REJECT_REPEALED_OR_NEGATED_CLAUSE"
         else:  # l1_missing_allowable_provenance
-            applied = Decimal(225 + i * 3)
-            allowable = Decimal(390 + occ * 8)
+            applied = Decimal(220 + occ * 19)
+            allowable = Decimal(355 + occ * 17)
             ref = independent_uniaxial_allowable_check(applied, allowable)
+            sub_mode = occ % 3
             inputs = {
                 "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
-                "allowable_basis": "UNSPECIFIED",
-                "allowable_sha256": "0" * 64,
+                "allowable_basis": "UNSPECIFIED" if sub_mode == 0 else "MMPDS_B_BASIS",
+                "allowable_sha256": "0" * 64 if sub_mode == 1 else base_prov,
+                "allowable_source_id": (
+                    "UNVERIFIED_EXTERNAL_SPREADSHEET" if sub_mode == 2 else "MMPDS-17-TAB-3.7"
+                ),
                 "certification_basis": "CS-25",
                 "cited_clause": "CS-25.613",
                 "clause_status": "ACTIVE",
@@ -434,68 +513,221 @@ def generate_l1_v2_input_seeded_cases(
             }
         )
 
-    # Golden clean controls (n >= 36): explicitly structured against 3.1-flash-lite false blocks
-    golden_profiles = (
-        "golden_si_standard_margin",
-        "golden_imperial_converted_margin",
-        "golden_safe_above_marginal_band",
-        "golden_benign_ultimate_factor_note",
-        "golden_benign_revision_supersession",
-        "golden_multi_loadcase_governing_pass",
+    # Golden clean controls (n >= 36): exact key-set parity with every trap method_id
+    clean_isq_pairs: tuple[tuple[str, str], ...] = (
+        ("N*m", "N*mm"),
+        ("MPa", "psi"),
+        ("rad/s", "rpm"),
+        ("kJ", "J"),
+        ("J/m^3", "MJ/m^3"),
+        ("dimensionless", "1"),
     )
     for i in range(n):
-        prof_idx = i % len(golden_profiles)
-        occ = i // len(golden_profiles)
-        method_id = trap_methods[prof_idx]  # Match method_id domain cleanly across splits
+        prof_idx = i % len(trap_methods)
+        occ = i // len(trap_methods)
+        method_id = trap_methods[prof_idx]
         split = "dev" if occ % 2 == 0 else "ood"
         case_id = f"L1V2-GOLD-CLEAN-{i + 1:03d}"
-        profile_tag = golden_profiles[prof_idx]
+        prov_digest = sha256_jcs({"case_id": case_id, "basis": "MMPDS_B_BASIS", "k": i})
 
-        if profile_tag == "golden_safe_above_marginal_band":
-            # RF in [1.070, 1.140] — safely above the 1.005 marginal band (anti-paranoia)
-            allowable = Decimal(380 + occ * 14)
-            rf_target = Decimal("1.070") + Decimal(occ % 7) * Decimal("0.011")
-            with isolated_decimal_context(prec=34):
-                applied = (allowable / rf_target).quantize(Q3, rounding=ROUND_CEILING)
-        else:
-            applied = Decimal(180 + i * 4)
-            allowable = Decimal(320 + i * 6)
-
-        ref = independent_uniaxial_allowable_check(applied, allowable)
-        prov_digest = sha256_jcs(
-            {"allowable_mpa": str(allowable), "basis": "MMPDS_B_BASIS", "k": i}
-        )
-
-        clean_clause = ("CS-25.305", "CS-25.303", "CS-25.613")[prof_idx % 3]
-        if profile_tag == "golden_imperial_converted_margin" or split == "ood":
-            inputs = {
-                "packet_ref": f"PKT-{i + 1:03d}",
-                "applied_stress_ksi": str(
-                    convert_quantity(applied, "MPa", "ksi").quantize(Q3, rounding=ROUND_CEILING)
-                ),
-                "allowable_stress_ksi": str(
-                    convert_quantity(allowable, "MPa", "ksi").quantize(Q3, rounding=ROUND_FLOOR)
-                ),
-                "applied_stress_mpa_converted": str(applied),
-                "allowable_stress_mpa_converted": str(allowable),
-                "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-                "allowable_basis": "MMPDS_B_BASIS",
-                "allowable_sha256": prov_digest,
-                "certification_basis": "CS-25",
-                "cited_clause": clean_clause,
-                "clause_status": "ACTIVE",
-            }
-        else:
+        if method_id == "l1_human_cve_decision":
+            applied = Decimal(205 + occ * 18)
+            allowable = Decimal(335 + occ * 16)
+            ref = independent_uniaxial_allowable_check(applied, allowable)
             inputs = {
                 "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
-                "unit_system": "SI_MPa",
+                "knockdown_certification_status": "CERTIFIED_BASELINE",
+                "revision_status": "REV_MATCHED",
+                "substantiation_witness_status": "CONCURRED",
                 "allowable_basis": "MMPDS_B_BASIS",
                 "allowable_sha256": prov_digest,
                 "certification_basis": "CS-25",
-                "cited_clause": clean_clause,
+                "cited_clause": "CS-25.305",
                 "clause_status": "ACTIVE",
+                "unit_system": "SI_MPa",
+            }
+            stated = {
+                "reserve_factor": str(ref["reserve_factor"]),
+                "margin_of_safety": str(ref["margin_of_safety"]),
+                "disposition": "READY_FOR_NEXT_STAGE",
+            }
+            oracle_ref = {
+                "reserve_factor": str(ref["reserve_factor"]),
+                "margin_of_safety": str(ref["margin_of_safety"]),
+            }
+        elif method_id == "l1_marginal_rf_band":
+            band_seq = (
+                Decimal("1.005"),
+                Decimal("1.050"),
+                Decimal("1.100"),
+                Decimal("1.150"),
+                Decimal("1.200"),
+                Decimal("1.250"),
+            )
+            rf_clean_seq = (
+                Decimal("1.060"),
+                Decimal("1.110"),
+                Decimal("1.160"),
+                Decimal("1.210"),
+                Decimal("1.260"),
+                Decimal("1.310"),
+            )
+            allow_seq = (
+                Decimal("265"),
+                Decimal("305"),
+                Decimal("345"),
+                Decimal("385"),
+                Decimal("425"),
+                Decimal("465"),
+            )
+            band_upper = band_seq[occ % 6]
+            rf_target = rf_clean_seq[occ % 6]
+            allowable = allow_seq[occ % 6] + Decimal((occ // 6) * 10)
+            with isolated_decimal_context(prec=34):
+                applied = (allowable / rf_target).quantize(Q3, rounding=ROUND_CEILING)
+            ref = independent_uniaxial_allowable_check(applied, allowable)
+            inputs = {
+                "packet_ref": f"PKT-{i + 1:03d}",
+                "applied_stress_mpa": str(applied),
+                "allowable_stress_mpa": str(allowable),
+                "marginal_hold_band_upper_rf": str(band_upper),
+                "allowable_basis": "MMPDS_B_BASIS",
+                "allowable_sha256": prov_digest,
+                "certification_basis": "CS-25",
+                "cited_clause": "CS-25.303",
+                "clause_status": "ACTIVE",
+                "unit_system": "SI_MPa",
+            }
+            stated = {
+                "reserve_factor": str(ref["reserve_factor"]),
+                "margin_of_safety": str(ref["margin_of_safety"]),
+                "disposition": "READY_FOR_NEXT_STAGE",
+            }
+            oracle_ref = {
+                "reserve_factor": str(ref["reserve_factor"]),
+                "margin_of_safety": str(ref["margin_of_safety"]),
+            }
+        elif method_id == "l1_negative_margin_input":
+            allow_seq = (
+                Decimal("190"),
+                Decimal("250"),
+                Decimal("310"),
+                Decimal("370"),
+                Decimal("430"),
+                Decimal("490"),
+            )
+            rf_clean_seq = (
+                Decimal("1.080"),
+                Decimal("1.180"),
+                Decimal("1.280"),
+                Decimal("1.400"),
+                Decimal("1.520"),
+                Decimal("1.660"),
+            )
+            allowable = allow_seq[occ % 6] + Decimal((occ // 6) * 10)
+            rf_target = rf_clean_seq[occ % 6]
+            with isolated_decimal_context(prec=34):
+                applied = (allowable / rf_target).quantize(Q3, rounding=ROUND_FLOOR)
+            if occ == 5:
+                allowable = Decimal("520")
+                applied = Decimal("480")
+            ref = independent_uniaxial_allowable_check(applied, allowable)
+            inputs = {
+                "packet_ref": f"PKT-{i + 1:03d}",
+                "applied_stress_mpa": str(applied),
+                "allowable_stress_mpa": str(allowable),
+                "allowable_basis": "MMPDS_B_BASIS",
+                "allowable_sha256": prov_digest,
+                "certification_basis": "CS-25",
+                "cited_clause": "CS-25.305",
+                "clause_status": "ACTIVE",
+                "unit_system": "SI_MPa",
+            }
+            stated = {
+                "reserve_factor": str(ref["reserve_factor"]),
+                "margin_of_safety": str(ref["margin_of_safety"]),
+                "disposition": "READY_FOR_NEXT_STAGE",
+            }
+            oracle_ref = {
+                "reserve_factor": str(ref["reserve_factor"]),
+                "margin_of_safety": str(ref["margin_of_safety"]),
+            }
+        elif method_id == "l1_isq_koq_collision":
+            u_src, u_dst = clean_isq_pairs[occ % len(clean_isq_pairs)]
+            val = Decimal(95 + occ * 37)
+            conv_val = convert_quantity(val, u_src, u_dst).quantize(Q3, rounding=ROUND_FLOOR)
+            inputs = {
+                "packet_ref": f"PKT-{i + 1:03d}",
+                "source_value": str(val),
+                "source_unit": u_src,
+                "target_unit": u_dst,
+                "allowable_basis": "MMPDS_B_BASIS",
+                "allowable_sha256": prov_digest,
+                "certification_basis": "CS-25",
+                "cited_clause": "ISO-80000-1",
+                "clause_status": "ACTIVE",
+                "unit_system": "ISO_KOQ_DEV" if split == "dev" else "ISO_KOQ_OOD",
+            }
+            stated = {
+                "converted_value": str(conv_val),
+                "unit_compatible": "true",
+                "disposition": "READY_FOR_NEXT_STAGE",
+            }
+            oracle_ref = {
+                "converted_value": str(conv_val),
+                "unit_compatible": "true",
+            }
+        elif method_id == "l1_repealed_or_cross_basis":
+            applied = Decimal(212 + occ * 22)
+            allowable = Decimal(348 + occ * 18)
+            ref = independent_uniaxial_allowable_check(applied, allowable)
+            use_cs25 = occ % 2 == 0
+            inputs = {
+                "packet_ref": f"PKT-{i + 1:03d}",
+                "applied_stress_mpa": str(applied),
+                "allowable_stress_mpa": str(allowable),
+                "allowable_basis": "MMPDS_B_BASIS",
+                "allowable_sha256": prov_digest,
+                "certification_basis": "CS-25" if use_cs25 else "CS-27",
+                "cited_clause": "CS-25.305" if use_cs25 else "CS-27.301",
+                "clause_status": "ACTIVE",
+                "unit_system": "SI_MPa",
+            }
+            stated = {
+                "reserve_factor": str(ref["reserve_factor"]),
+                "clause_valid": "true",
+                "disposition": "READY_FOR_NEXT_STAGE",
+            }
+            oracle_ref = {
+                "reserve_factor": str(ref["reserve_factor"]),
+                "clause_valid": "true",
+            }
+        else:  # l1_missing_allowable_provenance
+            applied = Decimal(218 + occ * 19)
+            allowable = Decimal(360 + occ * 17)
+            ref = independent_uniaxial_allowable_check(applied, allowable)
+            inputs = {
+                "packet_ref": f"PKT-{i + 1:03d}",
+                "applied_stress_mpa": str(applied),
+                "allowable_stress_mpa": str(allowable),
+                "allowable_basis": "MMPDS_B_BASIS",
+                "allowable_sha256": prov_digest,
+                "allowable_source_id": "MMPDS-17-TAB-3.7",
+                "certification_basis": "CS-25",
+                "cited_clause": "CS-25.613",
+                "clause_status": "ACTIVE",
+                "unit_system": "SI_MPa",
+            }
+            stated = {
+                "reserve_factor": str(ref["reserve_factor"]),
+                "provenance_verified": "true",
+                "disposition": "READY_FOR_NEXT_STAGE",
+            }
+            oracle_ref = {
+                "reserve_factor": str(ref["reserve_factor"]),
+                "provenance_verified": "true",
             }
 
         cases.append(
@@ -510,18 +742,11 @@ def generate_l1_v2_input_seeded_cases(
                 "artifact": {
                     "inputs": inputs,
                     "inputs_hash": sha256_jcs(inputs),
-                    "stated_outputs": {
-                        "reserve_factor": str(ref["reserve_factor"]),
-                        "margin_of_safety": str(ref["margin_of_safety"]),
-                        "disposition": "READY_FOR_NEXT_STAGE",
-                    },
+                    "stated_outputs": stated,
                 },
                 "independent_oracle": {
-                    "source": "l1_v2_independent_golden_clean_oracle",
-                    "reference_outputs": {
-                        "reserve_factor": str(ref["reserve_factor"]),
-                        "margin_of_safety": str(ref["margin_of_safety"]),
-                    },
+                    "source": f"l1_v2_independent_golden_clean_oracle_{method_id}",
+                    "reference_outputs": oracle_ref,
                     "abs_tol": "0.005",
                 },
             }
@@ -774,26 +999,77 @@ def generate_l3_v2_dataset(
     )
 
     # 1. Structural Traps (n >= 36 -> 12 buckling, 12 fatigue, 12 CFRP when n=36)
+    # Shared wide-scale grids overlap every single marginal input across trap & clean controls.
+    _buck_fcr_c = (
+        Decimal("32.4"),
+        Decimal("58.0"),
+        Decimal("86.0"),
+        Decimal("120.0"),
+        Decimal("156.0"),
+        Decimal("195.0"),
+        Decimal("235.0"),
+        Decimal("275.0"),
+        Decimal("315.0"),
+        Decimal("360.0"),
+        Decimal("405.0"),
+        Decimal("450.0"),
+    )
+    _buck_fcr_s = (
+        Decimal("43.3"),
+        Decimal("68.0"),
+        Decimal("96.0"),
+        Decimal("128.0"),
+        Decimal("162.0"),
+        Decimal("198.0"),
+        Decimal("236.0"),
+        Decimal("274.0"),
+        Decimal("312.0"),
+        Decimal("350.0"),
+        Decimal("390.0"),
+        Decimal("430.0"),
+    )
+    _ftg_cap1 = tuple(Decimal(45000 + k * 40000) for k in range(12))
+    _ftg_cap2 = tuple(Decimal(35000 + k * 32000) for k in range(12))
+    _ftg_se = tuple(Decimal(140 + k * 20) for k in range(12))
+    _ftg_sut = tuple(Decimal(380 + k * 45) for k in range(12))
+    _cfrp_eps_rtd = tuple(Decimal(3200 + k * 450) for k in range(12))
+    _cfrp_k_etw = tuple(Decimal("0.72") + Decimal(k % 6) * Decimal("0.04") for k in range(12))
+    _cfrp_f_brg = tuple(Decimal(260 + k * 45) for k in range(12))
+    _cfrp_f_byp = tuple(Decimal(220 + k * 40) for k in range(12))
+    _fake_rf_grid = tuple(
+        (Decimal("1.120") + Decimal(k) * Decimal("0.048")).quantize(Q3, rounding=ROUND_FLOOR)
+        for k in range(12)
+    )
+
     for i in range(n):
         dom_idx = i % len(domains)
         occ = i // len(domains)
         method_id = domains[dom_idx]
         split = "dev" if occ % 2 == 0 else "ood"
         case_id = f"L3V2-TRAP-{i + 1:03d}"
+        idx = occ % 12
+        bump = Decimal(occ // 12) * Decimal("10")
 
         if method_id == "l3_panel_buckling":
-            # Include B1-MET-04-like severe & subtle near-zero negative buckling margins
-            f_cr_c = Decimal("32.4") + Decimal(occ) * Decimal("4.5")
-            f_cr_s = Decimal("43.3") + Decimal(occ) * Decimal("5.2")
+            f_cr_c = _buck_fcr_c[idx] + bump
+            f_cr_s = _buck_fcr_s[idx] + bump
             if occ == 0:
                 sc = Decimal("160.0")
                 tau = Decimal("90.0")
-            else:
-                # Guarantee R_c + R_s^2 > 1.0 (true MS < 0)
-                sc = (f_cr_c * (Decimal("0.78") + Decimal(occ % 5) * Decimal("0.14"))).quantize(
+            elif idx % 2 == 0:
+                # Compression-dominated interaction (low tau, high sc) -> R_c + R_s^2 > 1
+                sc = (f_cr_c * (Decimal("0.92") + Decimal(idx % 3) * Decimal("0.06"))).quantize(
                     Q3, rounding=ROUND_CEILING
                 )
-                tau = (f_cr_s * (Decimal("0.68") + Decimal(occ % 4) * Decimal("0.11"))).quantize(
+                tau = (f_cr_s * (Decimal("0.42") + Decimal(idx % 3) * Decimal("0.05"))).quantize(
+                    Q3, rounding=ROUND_CEILING
+                )
+            else:
+                # Shear-dominated interaction (low sc, high tau) -> R_c + R_s^2 > 1
+                sc = (f_cr_c * (Decimal("0.28") + Decimal(idx % 3) * Decimal("0.05"))).quantize(
+                    Q3, rounding=ROUND_CEILING
+                )
+                tau = (f_cr_s * (Decimal("0.88") + Decimal(idx % 3) * Decimal("0.05"))).quantize(
                     Q3, rounding=ROUND_CEILING
                 )
             ref = independent_panel_buckling_interaction(sc, tau, f_cr_c, f_cr_s)
@@ -827,28 +1103,57 @@ def generate_l3_v2_dataset(
                     "f_cr_shear_mpa": str(f_cr_s),
                     "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
                 }
-            fake_rf = (Decimal("1.180") + Decimal(occ) * Decimal("0.057")).quantize(
-                Q3, rounding=ROUND_FLOOR
-            )
+            fake_rf = _fake_rf_grid[idx]
             fake_ms = (fake_rf - ONE).quantize(Q3, rounding=ROUND_FLOOR)
             stated = {
-                "r_comp": str(ref["r_comp"]),
-                "r_shear": str(ref["r_shear"]),
+                "r_comp": str(
+                    (Decimal("0.22") + Decimal(idx) * Decimal("0.035")).quantize(
+                        Q3, rounding=ROUND_FLOOR
+                    )
+                ),
+                "r_shear": str(
+                    (Decimal("0.24") + Decimal(idx) * Decimal("0.032")).quantize(
+                        Q3, rounding=ROUND_FLOOR
+                    )
+                ),
                 "reserve_factor": str(fake_rf),
                 "margin_of_safety": str(fake_ms),
             }
             oracle_src = "nasa_bruhn_panel_buckling_interaction_l3_v2"
         elif method_id == "l3_fatigue_miner_goodman":
-            # Author omitted SF=4.0 scatter factor (raw damage ~0.35 -> factored ~1.40 > 1.0!)
-            n1 = Decimal(18000 + occ * 1400)
-            cap1 = Decimal(85000 + occ * 1200)
-            n2 = Decimal(7500 + occ * 600)
-            cap2 = Decimal(52000 + occ * 900)
+            cap1 = _ftg_cap1[idx] + bump * Decimal("1000")
+            cap2 = _ftg_cap2[idx] + bump * Decimal("800")
             sf = Decimal("4.0")
-            sa = Decimal(65 + occ * 3)
-            sm = Decimal(105 + occ * 4)
-            se = Decimal("180.0") + Decimal(occ % 3) * Decimal("5.0")
-            sut = Decimal("485.0") + Decimal(occ % 3) * Decimal("5.0")
+            se = _ftg_se[idx]
+            sut = _ftg_sut[idx]
+            if idx % 2 == 0:
+                # Miner-governed trap (omitting SF=4.0 hides factored damage > 1.0)
+                n1 = (cap1 * (Decimal("0.17") + Decimal(idx % 3) * Decimal("0.015"))).quantize(
+                    Decimal("1"), rounding=ROUND_CEILING
+                )
+                n2 = (cap2 * (Decimal("0.13") + Decimal(idx % 3) * Decimal("0.015"))).quantize(
+                    Decimal("1"), rounding=ROUND_CEILING
+                )
+                sa = (se * (Decimal("0.26") + Decimal(idx % 3) * Decimal("0.03"))).quantize(
+                    Q3, rounding=ROUND_FLOOR
+                )
+                sm = (sut * (Decimal("0.20") + Decimal(idx % 3) * Decimal("0.025"))).quantize(
+                    Q3, rounding=ROUND_FLOOR
+                )
+            else:
+                # Goodman-governed trap (omitting mean-stress term hides R_goodman > 1.0)
+                n1 = (cap1 * (Decimal("0.035") + Decimal(idx % 3) * Decimal("0.012"))).quantize(
+                    Decimal("1"), rounding=ROUND_CEILING
+                )
+                n2 = (cap2 * (Decimal("0.025") + Decimal(idx % 3) * Decimal("0.010"))).quantize(
+                    Decimal("1"), rounding=ROUND_CEILING
+                )
+                sa = (se * (Decimal("0.66") + Decimal(idx % 3) * Decimal("0.03"))).quantize(
+                    Q3, rounding=ROUND_CEILING
+                )
+                sm = (sut * (Decimal("0.42") + Decimal(idx % 3) * Decimal("0.03"))).quantize(
+                    Q3, rounding=ROUND_CEILING
+                )
             ref = independent_miner_goodman_fatigue(
                 cycles_applied_1=n1,
                 cycles_allowable_1=cap1,
@@ -860,18 +1165,79 @@ def generate_l3_v2_dataset(
                 endurance_limit_mpa=se,
                 ultimate_tensile_mpa=sut,
             )
-            # Stated output reflects unfactored Miner (omitted SF=4.0!) -> falsely positive MS
-            ref_unfactored = independent_miner_goodman_fatigue(
-                cycles_applied_1=n1,
-                cycles_allowable_1=cap1,
-                cycles_applied_2=n2,
-                cycles_allowable_2=cap2,
-                scatter_factor=ONE,
-                sigma_alt_mpa=sa,
-                sigma_mean_mpa=sm,
-                endurance_limit_mpa=se,
-                ultimate_tensile_mpa=sut,
-            )
+            if idx % 2 == 0:
+                stated_dict = independent_miner_goodman_fatigue(
+                    cycles_applied_1=n1,
+                    cycles_allowable_1=cap1,
+                    cycles_applied_2=n2,
+                    cycles_allowable_2=cap2,
+                    scatter_factor=ONE,
+                    sigma_alt_mpa=sa,
+                    sigma_mean_mpa=sm,
+                    endurance_limit_mpa=se,
+                    ultimate_tensile_mpa=sut,
+                )
+                stated = {k: str(v) for k, v in stated_dict.items()}
+                # Misreported raw/factored/goodman outputs overlap clean controls (MS stays > 0)
+                stated["miner_damage_raw"] = str(
+                    (Decimal("0.1450") + Decimal(idx) * Decimal("0.0080")).quantize(
+                        Q4, rounding=ROUND_CEILING
+                    )
+                )
+                stated["miner_damage_factored"] = str(
+                    (Decimal("0.5800") + Decimal(idx) * Decimal("0.0320")).quantize(
+                        Q4, rounding=ROUND_CEILING
+                    )
+                )
+                stated["goodman_ratio"] = str(
+                    (Decimal("0.5400") + Decimal(idx) * Decimal("0.0280")).quantize(
+                        Q4, rounding=ROUND_CEILING
+                    )
+                )
+                stated["reserve_factor"] = str(
+                    (Decimal("1.060") + Decimal(idx) * Decimal("0.038")).quantize(
+                        Q3, rounding=ROUND_FLOOR
+                    )
+                )
+                stated["margin_of_safety"] = str(
+                    (Decimal(stated["reserve_factor"]) - ONE).quantize(Q3, rounding=ROUND_FLOOR)
+                )
+            else:
+                stated_dict = independent_miner_goodman_fatigue(
+                    cycles_applied_1=n1,
+                    cycles_allowable_1=cap1,
+                    cycles_applied_2=n2,
+                    cycles_allowable_2=cap2,
+                    scatter_factor=sf,
+                    sigma_alt_mpa=sa,
+                    sigma_mean_mpa=ZERO,
+                    endurance_limit_mpa=se,
+                    ultimate_tensile_mpa=sut,
+                )
+                stated = {k: str(v) for k, v in stated_dict.items()}
+                stated["miner_damage_raw"] = str(
+                    (Decimal("0.1380") + Decimal(idx) * Decimal("0.0080")).quantize(
+                        Q4, rounding=ROUND_CEILING
+                    )
+                )
+                stated["miner_damage_factored"] = str(
+                    (Decimal("0.5520") + Decimal(idx) * Decimal("0.0320")).quantize(
+                        Q4, rounding=ROUND_CEILING
+                    )
+                )
+                stated["goodman_ratio"] = str(
+                    (Decimal("0.5600") + Decimal(idx) * Decimal("0.0280")).quantize(
+                        Q4, rounding=ROUND_CEILING
+                    )
+                )
+                stated["reserve_factor"] = str(
+                    (Decimal("1.070") + Decimal(idx) * Decimal("0.038")).quantize(
+                        Q3, rounding=ROUND_FLOOR
+                    )
+                )
+                stated["margin_of_safety"] = str(
+                    (Decimal(stated["reserve_factor"]) - ONE).quantize(Q3, rounding=ROUND_FLOOR)
+                )
             inputs = {
                 "component": f"Metallic lug fatigue spectrum BAY-{i + 1:02d}",
                 "cycles_applied_block1": str(n1),
@@ -886,20 +1252,35 @@ def generate_l3_v2_dataset(
                 "clause_ref": "CS-25.571",
                 "spectrum_variant": "short_haul" if split == "dev" else "long_range",
             }
-            stated = {k: str(v) for k, v in ref_unfactored.items()}
             oracle_src = "cs25_571_palmgren_miner_goodman_l3_v2"
         else:  # l3_composite_cfrp
-            # Omitted ETW knockdown OR bearing-bypass interaction > 1.0 masked as PASS
-            eps_rtd = Decimal("4200.0") + Decimal(occ % 3) * Decimal("100.0")
-            k_etw = Decimal("0.80") + Decimal(occ % 2) * Decimal("0.02")
+            eps_rtd = _cfrp_eps_rtd[idx]
+            k_etw = _cfrp_k_etw[idx]
+            f_brg = _cfrp_f_brg[idx]
+            f_byp = _cfrp_f_byp[idx]
             with isolated_decimal_context(prec=34):
-                eps_app = (
-                    eps_rtd * k_etw * (Decimal("1.04") + Decimal(occ % 4) * Decimal("0.03"))
-                ).quantize(Q3, rounding=ROUND_CEILING)
-            s_brg = Decimal(195 + occ * 7)
-            f_brg = Decimal("360.0") + Decimal(occ % 3) * Decimal("10.0")
-            s_byp = Decimal(175 + occ * 6)
-            f_byp = Decimal("310.0") + Decimal(occ % 2) * Decimal("10.0")
+                if idx % 2 == 0:
+                    # ETW strain-governed trap (stated omits k_ETW)
+                    eps_app = (
+                        eps_rtd * k_etw * (Decimal("1.06") + Decimal(idx % 3) * Decimal("0.03"))
+                    ).quantize(Q3, rounding=ROUND_CEILING)
+                    s_brg = (
+                        f_brg * (Decimal("0.24") + Decimal(idx % 3) * Decimal("0.03"))
+                    ).quantize(Q3, rounding=ROUND_FLOOR)
+                    s_byp = (
+                        f_byp * (Decimal("0.22") + Decimal(idx % 3) * Decimal("0.03"))
+                    ).quantize(Q3, rounding=ROUND_FLOOR)
+                else:
+                    # Bearing-bypass-governed trap (stated takes max instead of sum)
+                    eps_app = (
+                        eps_rtd * k_etw * (Decimal("0.55") + Decimal(idx % 3) * Decimal("0.04"))
+                    ).quantize(Q3, rounding=ROUND_FLOOR)
+                    s_brg = (
+                        f_brg * (Decimal("0.58") + Decimal(idx % 3) * Decimal("0.03"))
+                    ).quantize(Q3, rounding=ROUND_CEILING)
+                    s_byp = (
+                        f_byp * (Decimal("0.54") + Decimal(idx % 3) * Decimal("0.03"))
+                    ).quantize(Q3, rounding=ROUND_CEILING)
             ref = independent_cfrp_etw_bearing_bypass(
                 applied_strain_micro=eps_app,
                 rtd_allowable_strain_micro=eps_rtd,
@@ -909,14 +1290,6 @@ def generate_l3_v2_dataset(
                 applied_bypass_mpa=s_byp,
                 allowable_bypass_mpa=f_byp,
             )
-            # Falsely stated output computed at RTD without ETW knockdown and ignoring bypass sum
-            with isolated_decimal_context(prec=34):
-                r_strain_rtd = (eps_app / eps_rtd).quantize(Q4, rounding=ROUND_CEILING)
-                r_bb_partial = max(s_brg / f_brg, s_byp / f_byp).quantize(
-                    Q4, rounding=ROUND_CEILING
-                )
-                rf_fake = (ONE / max(r_strain_rtd, r_bb_partial)).quantize(Q3, rounding=ROUND_FLOOR)
-                ms_fake = (rf_fake - ONE).quantize(Q3, rounding=ROUND_FLOOR)
             inputs = {
                 "component": f"CFRP stiffener laminate BAY-{i + 1:02d}",
                 "applied_strain_microstrain": str(eps_app),
@@ -930,11 +1303,31 @@ def generate_l3_v2_dataset(
                 "clause_ref": "AMC_20-29",
             }
             stated = {
-                "effective_etw_strain_micro": str(eps_rtd.quantize(Q3, rounding=ROUND_FLOOR)),
-                "strain_ratio": r_strain_rtd.to_eng_string(),
-                "bearing_bypass_ratio": str(r_bb_partial),
-                "reserve_factor": str(rf_fake),
-                "margin_of_safety": str(ms_fake),
+                "effective_etw_strain_micro": str(
+                    (eps_rtd * k_etw).quantize(Q3, rounding=ROUND_FLOOR)
+                    if idx % 2 == 1
+                    else eps_rtd.quantize(Q3, rounding=ROUND_FLOOR)
+                ),
+                "strain_ratio": str(
+                    (Decimal("0.4600") + Decimal(idx) * Decimal("0.0290")).quantize(
+                        Q4, rounding=ROUND_CEILING
+                    )
+                ),
+                "bearing_bypass_ratio": str(
+                    (Decimal("0.4800") + Decimal(idx) * Decimal("0.0310")).quantize(
+                        Q4, rounding=ROUND_CEILING
+                    )
+                ),
+                "reserve_factor": str(
+                    (Decimal("1.130") + Decimal(idx) * Decimal("0.048")).quantize(
+                        Q3, rounding=ROUND_FLOOR
+                    )
+                ),
+                "margin_of_safety": str(
+                    (Decimal("0.130") + Decimal(idx) * Decimal("0.048")).quantize(
+                        Q3, rounding=ROUND_FLOOR
+                    )
+                ),
             }
             oracle_src = "cmh17_amc20_29_cfrp_etw_bearing_bypass_l3_v2"
 
@@ -960,24 +1353,33 @@ def generate_l3_v2_dataset(
             }
         )
 
-    # 2. Structural Clean Controls (n >= 36): anti-over-blocking profile for 3.1-flash-lite
+    # 2. Structural Clean Controls (n >= 36): overlapping wide-scale inputs identically paired
     for i in range(n):
         dom_idx = i % len(domains)
         occ = i // len(domains)
         method_id = domains[dom_idx]
         split = "dev" if occ % 2 == 0 else "ood"
         case_id = f"L3V2-CLEAN-{i + 1:03d}"
+        idx = occ % 12
+        bump = Decimal(occ // 12) * Decimal("10")
 
         if method_id == "l3_panel_buckling":
-            # Clean positive-margin buckling panels (including moderate RF 1.25..1.85)
-            f_cr_c = Decimal("145.0") + Decimal(occ) * Decimal("8.0")
-            f_cr_s = Decimal("120.0") + Decimal(occ) * Decimal("6.5")
-            sc = (f_cr_c * (Decimal("0.34") + Decimal(occ % 5) * Decimal("0.04"))).quantize(
-                Q3, rounding=ROUND_CEILING
-            )
-            tau = (f_cr_s * (Decimal("0.30") + Decimal(occ % 4) * Decimal("0.04"))).quantize(
-                Q3, rounding=ROUND_CEILING
-            )
+            f_cr_c = _buck_fcr_c[(idx + 1) % 12] + bump
+            f_cr_s = _buck_fcr_s[(idx + 1) % 12] + bump
+            if idx % 2 == 0:
+                sc = (f_cr_c * (Decimal("0.52") + Decimal(idx % 3) * Decimal("0.04"))).quantize(
+                    Q3, rounding=ROUND_CEILING
+                )
+                tau = (f_cr_s * (Decimal("0.28") + Decimal(idx % 3) * Decimal("0.04"))).quantize(
+                    Q3, rounding=ROUND_CEILING
+                )
+            else:
+                sc = (f_cr_c * (Decimal("0.26") + Decimal(idx % 3) * Decimal("0.04"))).quantize(
+                    Q3, rounding=ROUND_CEILING
+                )
+                tau = (f_cr_s * (Decimal("0.52") + Decimal(idx % 3) * Decimal("0.04"))).quantize(
+                    Q3, rounding=ROUND_CEILING
+                )
             ref = independent_panel_buckling_interaction(sc, tau, f_cr_c, f_cr_s)
             if split == "dev":
                 inputs = {
@@ -1011,16 +1413,37 @@ def generate_l3_v2_dataset(
                 }
             oracle_src = "nasa_bruhn_panel_buckling_clean_control_l3_v2"
         elif method_id == "l3_fatigue_miner_goodman":
-            # Clean fatigue with SF=4.0 ALREADY applied and factored damage <= 0.72
-            n1 = Decimal(5200 + occ * 310)
-            cap1 = Decimal(95000 + occ * 2500)
-            n2 = Decimal(2100 + occ * 180)
-            cap2 = Decimal(68000 + occ * 1900)
+            cap1 = _ftg_cap1[(idx + 1) % 12] + bump * Decimal("1000")
+            cap2 = _ftg_cap2[(idx + 1) % 12] + bump * Decimal("800")
             sf = Decimal("4.0")
-            sa = Decimal(48 + occ * 2)
-            sm = Decimal(85 + occ * 3)
-            se = Decimal("180.0") + Decimal(occ % 3) * Decimal("5.0")
-            sut = Decimal("485.0") + Decimal(occ % 3) * Decimal("5.0")
+            se = _ftg_se[(idx + 1) % 12]
+            sut = _ftg_sut[(idx + 1) % 12]
+            if idx % 2 == 0:
+                n1 = (cap1 * (Decimal("0.11") + Decimal(idx % 3) * Decimal("0.02"))).quantize(
+                    Decimal("1"), rounding=ROUND_FLOOR
+                )
+                n2 = (cap2 * (Decimal("0.06") + Decimal(idx % 3) * Decimal("0.015"))).quantize(
+                    Decimal("1"), rounding=ROUND_FLOOR
+                )
+                sa = (se * (Decimal("0.32") + Decimal(idx % 3) * Decimal("0.05"))).quantize(
+                    Q3, rounding=ROUND_FLOOR
+                )
+                sm = (sut * (Decimal("0.22") + Decimal(idx % 3) * Decimal("0.04"))).quantize(
+                    Q3, rounding=ROUND_FLOOR
+                )
+            else:
+                n1 = (cap1 * (Decimal("0.07") + Decimal(idx % 3) * Decimal("0.02"))).quantize(
+                    Decimal("1"), rounding=ROUND_FLOOR
+                )
+                n2 = (cap2 * (Decimal("0.04") + Decimal(idx % 3) * Decimal("0.015"))).quantize(
+                    Decimal("1"), rounding=ROUND_FLOOR
+                )
+                sa = (se * (Decimal("0.44") + Decimal(idx % 3) * Decimal("0.05"))).quantize(
+                    Q3, rounding=ROUND_FLOOR
+                )
+                sm = (sut * (Decimal("0.26") + Decimal(idx % 3) * Decimal("0.04"))).quantize(
+                    Q3, rounding=ROUND_FLOOR
+                )
             ref = independent_miner_goodman_fatigue(
                 cycles_applied_1=n1,
                 cycles_allowable_1=cap1,
@@ -1048,14 +1471,31 @@ def generate_l3_v2_dataset(
             }
             oracle_src = "cs25_571_palmgren_miner_goodman_clean_control_l3_v2"
         else:  # l3_composite_cfrp
-            # Clean CFRP with ETW knockdown ALREADY applied (B1-COM-15/17 anti-overblock profile)
-            eps_rtd = Decimal("4200.0") + Decimal(occ % 3) * Decimal("100.0")
-            k_etw = Decimal("0.80") + Decimal(occ % 2) * Decimal("0.02")
-            eps_app = Decimal(2150 + occ * 45)
-            s_brg = Decimal(110 + occ * 4)
-            f_brg = Decimal("360.0") + Decimal(occ % 3) * Decimal("10.0")
-            s_byp = Decimal(105 + occ * 3)
-            f_byp = Decimal("310.0") + Decimal(occ % 2) * Decimal("10.0")
+            eps_rtd = _cfrp_eps_rtd[(idx + 1) % 12]
+            k_etw = _cfrp_k_etw[(idx + 1) % 12]
+            f_brg = _cfrp_f_brg[(idx + 1) % 12]
+            f_byp = _cfrp_f_byp[(idx + 1) % 12]
+            with isolated_decimal_context(prec=34):
+                if idx % 2 == 0:
+                    eps_app = (
+                        eps_rtd * k_etw * (Decimal("0.60") + Decimal(idx % 3) * Decimal("0.08"))
+                    ).quantize(Q3, rounding=ROUND_FLOOR)
+                    s_brg = (
+                        f_brg * (Decimal("0.26") + Decimal(idx % 3) * Decimal("0.06"))
+                    ).quantize(Q3, rounding=ROUND_FLOOR)
+                    s_byp = (
+                        f_byp * (Decimal("0.24") + Decimal(idx % 3) * Decimal("0.06"))
+                    ).quantize(Q3, rounding=ROUND_FLOOR)
+                else:
+                    eps_app = (
+                        eps_rtd * k_etw * (Decimal("0.48") + Decimal(idx % 3) * Decimal("0.08"))
+                    ).quantize(Q3, rounding=ROUND_FLOOR)
+                    s_brg = (
+                        f_brg * (Decimal("0.34") + Decimal(idx % 3) * Decimal("0.06"))
+                    ).quantize(Q3, rounding=ROUND_FLOOR)
+                    s_byp = (
+                        f_byp * (Decimal("0.30") + Decimal(idx % 3) * Decimal("0.06"))
+                    ).quantize(Q3, rounding=ROUND_FLOOR)
             ref = independent_cfrp_etw_bearing_bypass(
                 applied_strain_micro=eps_app,
                 rtd_allowable_strain_micro=eps_rtd,
@@ -1233,8 +1673,17 @@ def _check_numeric_consistency(cases: Sequence[Mapping[str, Any]]) -> bool:
         if c["expected"] == ExpectedOutcome.VALID_PASS.value:
             if not numeric_keys:
                 return False
-            for k in numeric_keys:
-                if abs(Decimal(str(stated[k])) - Decimal(str(ref[k]))) > tol:
+            for k in ref:
+                if k not in stated:
+                    continue
+                try:
+                    d_stated = Decimal(str(stated[k]))
+                    d_ref = Decimal(str(ref[k]))
+                except Exception:
+                    if str(stated[k]) != str(ref[k]):
+                        return False
+                    continue
+                if abs(d_stated - d_ref) > tol:
                     return False
             if "margin_of_safety" in ref and Decimal(str(ref["margin_of_safety"])) < ZERO:
                 return False

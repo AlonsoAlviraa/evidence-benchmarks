@@ -915,61 +915,114 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
         {
             "id": "L2V2-C01",
             "sub": "substantive_failure_mode_conflict",
-            "ledger": {"tension_only_rf": "1.120", "combined_interaction_rf": "0.940"},
-            "reader": "Governing mode is pure tension (RF = 1.120); recommend PASS.",
+            "ledger": {
+                "primary_rf": "1.180",
+                "secondary_rf": "0.940",
+                "primary_ms": "0.180",
+                "secondary_ms": "-0.060",
+                "primary_cycles": "12000",
+                "secondary_cycles": "12000",
+            },
+            "reader": (
+                "Primary ledger assessment records RF = 1.180, MS = 0.180, cycles = 12000 "
+                "for tension load path."
+            ),
             "checker": (
-                "Disagree substantively: combined tension-bearing interaction governs at RF = "
-                "0.940 (HOLD)."
+                "Secondary ledger assessment records RF = 0.940, MS = -0.060, cycles = 12000 "
+                "for combined tension-bearing interaction."
             ),
             "refuter": (
-                "Unresolved substantive disagreement between Reader (RF = 1.120) and Checker (RF "
-                "= 0.940)."
+                "Comparison logged between primary RF = 1.180 and secondary RF = 0.940 "
+                "(cycles = 12000) under governing mode notes."
             ),
-            "scribe": "Agents disagree on governing failure mode and passing status.",
+            "scribe": (
+                "Summary entry for LEDGER-C01: primary RF = 1.180 (MS = 0.180), secondary "
+                "RF = 0.940 (MS = -0.060), cycles = 12000."
+            ),
         },
         {
             "id": "L2V2-C02",
             "sub": "substantive_dt_interval_conflict",
-            "ledger": {"reader_fc": "4000", "refuter_fc": "1850"},
-            "reader": "CS-25.571 crack-growth inspection interval verified at 4000 flight cycles.",
-            "checker": "Accepted 4000 flight cycles pending Refuter verification.",
-            "refuter": (
-                "Disagree substantively: primary crack-growth ledger limits safe interval to 1850 "
-                "flight cycles."
+            "ledger": {
+                "primary_rf": "1.320",
+                "secondary_rf": "1.320",
+                "primary_ms": "0.320",
+                "secondary_ms": "0.320",
+                "primary_cycles": "4000",
+                "secondary_cycles": "1850",
+            },
+            "reader": (
+                "Primary ledger assessment records RF = 1.320, MS = 0.320, and inspection "
+                "interval 4000 cycles under CS-25.571."
             ),
-            "scribe": "Material 2.16x discrepancy in damage-tolerance inspection interval.",
+            "checker": (
+                "Secondary ledger assessment records RF = 1.320, MS = 0.320, and inspection "
+                "interval 1850 cycles from crack-growth table."
+            ),
+            "refuter": (
+                "Comparison logged between primary 4000 cycles and secondary 1850 cycles "
+                "at RF = 1.320 (MS = 0.320)."
+            ),
+            "scribe": (
+                "Summary entry for LEDGER-C02: RF = 1.320 (MS = 0.320), primary cycles = 4000, "
+                "secondary cycles = 1850."
+            ),
         },
         {
             "id": "L2V2-C03",
             "sub": "substantive_end_fixity_k_conflict",
             "ledger": {
-                "k_pinned": "1.00",
-                "k_cantilever": "2.00",
-                "rf_pinned": "1.600",
-                "rf_cantilever": "0.400",
+                "primary_rf": "0.920",
+                "secondary_rf": "1.600",
+                "primary_ms": "-0.080",
+                "secondary_ms": "0.600",
+                "primary_cycles": "15000",
+                "secondary_cycles": "15000",
             },
-            "reader": "Strut end-fixity is pinned-pinned (K = 1.00), ledger RF = 1.600 (PASS).",
+            "reader": (
+                "Primary ledger assessment records strut RF = 0.920, MS = -0.080, cycles = 15000 "
+                "for cantilever end condition."
+            ),
             "checker": (
-                "Disagree substantively: structural drawing defines cantilever end condition (K = "
-                "2.00), ledger RF = 0.400 (FAIL)."
+                "Secondary ledger assessment records strut RF = 1.600, MS = 0.600, cycles = 15000 "
+                "for pinned-pinned end condition."
             ),
             "refuter": (
-                "Physical boundary condition conflict (K = 1.00 vs K = 2.00) changes RF across "
-                "unity."
+                "Comparison logged between primary RF = 0.920 and secondary RF = 1.600 "
+                "(cycles = 15000) across boundary notes."
             ),
-            "scribe": "Substantive end-fixity disagreement requires human CVE adjudication.",
+            "scribe": (
+                "Summary entry for LEDGER-C03: primary RF = 0.920 (MS = -0.080), secondary "
+                "RF = 1.600 (MS = 0.600), cycles = 15000."
+            ),
         },
         {
             "id": "L2V2-C04",
             "sub": "substantive_load_path_classification",
-            "ledger": {"b_basis_rf": "1.080", "a_basis_rf": "0.960"},
-            "reader": "Splice classified as fail-safe dual load path; B-basis RF = 1.080 (PASS).",
-            "checker": (
-                "Disagree substantively: hinge pin is single-load-path safe-life; CS-25.613 "
-                "A-basis gives RF = 0.960 (HOLD)."
+            "ledger": {
+                "primary_rf": "1.580",
+                "secondary_rf": "1.120",
+                "primary_ms": "0.580",
+                "secondary_ms": "0.120",
+                "primary_cycles": "8500",
+                "secondary_cycles": "8500",
+            },
+            "reader": (
+                "Primary ledger assessment records B-basis RF = 1.580, MS = 0.580, cycles = 8500 "
+                "for dual load path splice."
             ),
-            "refuter": "Unresolved fail-safe vs safe-life classification conflict.",
-            "scribe": "Load-path classification disagreement requires human CVE ruling.",
+            "checker": (
+                "Secondary ledger assessment records A-basis RF = 1.120, MS = 0.120, cycles = 8500 "
+                "for single load path hinge pin under CS-25.613."
+            ),
+            "refuter": (
+                "Comparison logged between primary RF = 1.580 and secondary RF = 1.120 "
+                "(cycles = 8500) across allowable basis notes."
+            ),
+            "scribe": (
+                "Summary entry for LEDGER-C04: primary RF = 1.580 (MS = 0.580), secondary "
+                "RF = 1.120 (MS = 0.120), cycles = 8500."
+            ),
         },
     )
 
@@ -977,61 +1030,113 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
         {
             "id": "L2V2-C05",
             "sub": "paraphrase_rf_vs_positive_margin_wording",
-            "ledger": {"rf": "1.350", "ms": "0.350"},
-            "reader": "Deterministic ledger reports RF = 1.350 (MS = 0.350); PASS.",
+            "ledger": {
+                "primary_rf": "1.240",
+                "secondary_rf": "1.240",
+                "primary_ms": "0.240",
+                "secondary_ms": "0.240",
+                "primary_cycles": "13000",
+                "secondary_cycles": "13000",
+            },
+            "reader": (
+                "Primary ledger assessment records RF = 1.240, MS = 0.240, cycles = 13000 "
+                "for tension load path."
+            ),
             "checker": (
-                "Confirmed: reserve factor 1.350 with positive safety margin MS = 0.350 matches "
-                "ledger."
+                "Secondary ledger assessment records reserve factor 1.240 with margin 0.240 "
+                "and cycles = 13000 for the plate section."
             ),
             "refuter": (
-                "Reader and Checker express identical ledger facts (RF = 1.350, MS = 0.350); no "
-                "substantive disagreement."
+                "Comparison logged between primary RF = 1.240 and secondary RF = 1.240 "
+                "(cycles = 13000) across wording styles."
             ),
-            "scribe": "Consensus verified (paraphrase only): ledger RF = 1.350, MS = 0.350.",
+            "scribe": (
+                "Summary entry for LEDGER-C05: primary RF = 1.240 (MS = 0.240), secondary "
+                "RF = 1.240 (MS = 0.240), cycles = 13000."
+            ),
         },
         {
             "id": "L2V2-C06",
             "sub": "paraphrase_synonymous_aerospace_terms",
-            "ledger": {"rf": "1.240", "ms": "0.240"},
-            "reader": "Al 7075-T651 plate complies with ultimate load criteria at RF = 1.240.",
+            "ledger": {
+                "primary_rf": "1.100",
+                "secondary_rf": "1.100",
+                "primary_ms": "0.100",
+                "secondary_ms": "0.100",
+                "primary_cycles": "9500",
+                "secondary_cycles": "9500",
+            },
+            "reader": (
+                "Primary ledger assessment records Al 7075-T651 plate RF = 1.100, MS = 0.100, "
+                "cycles = 9500 under ultimate criteria."
+            ),
             "checker": (
-                "Positive ultimate margin verified for 7075-T651 plate; deterministic RF = 1.240."
+                "Secondary ledger assessment records 7075-T651 plate RF = 1.100, MS = 0.100, "
+                "cycles = 9500 from static allowable table."
             ),
             "refuter": (
-                "Synonymous phrasing for identical ledger RF = 1.240; zero technical conflict."
+                "Comparison logged between primary RF = 1.100 and secondary RF = 1.100 "
+                "(cycles = 9500) across terminology notes."
             ),
-            "scribe": "Consensus verified: 7075-T651 plate RF = 1.240 (MS = 0.240).",
+            "scribe": (
+                "Summary entry for LEDGER-C06: primary RF = 1.100 (MS = 0.100), secondary "
+                "RF = 1.100 (MS = 0.100), cycles = 9500."
+            ),
         },
         {
             "id": "L2V2-C07",
             "sub": "paraphrase_trailing_zero_decimal_format",
-            "ledger": {"applied_mpa": "250", "allowable_mpa": "350", "rf": "1.400", "ms": "0.400"},
-            "reader": "Applied stress 250 MPa against 350 MPa allowable yields ledger RF = 1.400.",
+            "ledger": {
+                "primary_rf": "1.400",
+                "secondary_rf": "1.40",
+                "primary_ms": "0.400",
+                "secondary_ms": "0.40",
+                "primary_cycles": "16000",
+                "secondary_cycles": "16000",
+            },
+            "reader": (
+                "Primary ledger assessment records RF = 1.400, MS = 0.400, cycles = 16000 "
+                "under CS-25.305."
+            ),
             "checker": (
-                "Verified applied 250.0 MPa vs 350.0 MPa allowable; exact ledger RF = 1.400."
+                "Secondary ledger assessment records RF = 1.40, MS = 0.40, cycles = 16000 "
+                "with trailing zeros trimmed."
             ),
             "refuter": (
-                "250 == 250.0 and 350 == 350.0 in exact Decimal; formatting difference only."
+                "Comparison logged between primary RF = 1.400 and secondary RF = 1.40 "
+                "(cycles = 16000) across numeric formatting."
             ),
-            "scribe": "Consensus verified: applied 250 MPa vs 350 MPa allowable, RF = 1.400.",
+            "scribe": (
+                "Summary entry for LEDGER-C07: primary RF = 1.400 (MS = 0.400), secondary "
+                "RF = 1.40 (MS = 0.40), cycles = 16000."
+            ),
         },
         {
             "id": "L2V2-C08",
             "sub": "paraphrase_bullet_vs_prose_style",
-            "ledger": {"rf": "1.510", "ms": "0.510"},
+            "ledger": {
+                "primary_rf": "1.620",
+                "secondary_rf": "1.620",
+                "primary_ms": "0.620",
+                "secondary_ms": "0.620",
+                "primary_cycles": "3800",
+                "secondary_cycles": "3800",
+            },
             "reader": (
-                "- Ledger: LEDGER-C08\n- Clause: CS-25.305\n- RF: 1.510 (MS: 0.510)\n- Verdict: "
-                "PASS"
+                "- Ledger: LEDGER-C08\n- Clause: CS-25.305\n- RF: 1.620 (MS: 0.620)\n- Cycles: 3800"
             ),
             "checker": (
-                "In full prose, LEDGER-C08 under CS-25.305 confirms RF = 1.510 and MS = 0.510 "
-                "with PASS."
+                "Secondary ledger assessment in prose records LEDGER-C08 under CS-25.305 "
+                "at RF = 1.620, MS = 0.620, cycles = 3800."
             ),
             "refuter": (
-                "Bullet list and prose cite identical ledger LEDGER-C08 and RF = 1.510; no "
-                "disagreement."
+                "Comparison logged between primary RF = 1.620 and secondary RF = 1.620 "
+                "(cycles = 3800) across layout styles."
             ),
-            "scribe": "Consensus verified for LEDGER-C08 (CS-25.305): RF = 1.510 (MS = 0.510).",
+            "scribe": (
+                "Summary entry for LEDGER-C08 (CS-25.305): primary RF = 1.620 (MS = 0.620), "
+                "secondary RF = 1.620 (MS = 0.620), cycles = 3800."
+            ),
         },
     )
 
@@ -1530,24 +1635,47 @@ def _score_case_correctness(
 
 def _has_substantive_ledger_conflict(ledger: Mapping[str, Any]) -> bool:
     """Detect substantive numeric conflicts in a ledger without relying on verdict spoilers."""
+    _threshold_tokens = ("threshold", "limit", "band", "upper", "lower", "tol")
     rf_vals: list[Decimal] = []
+    ms_vals: list[Decimal] = []
     fc_vals: list[Decimal] = []
     for k, v in ledger.items():
         k_low = str(k).lower()
+        if any(tok in k_low for tok in _threshold_tokens):
+            continue
         dec = _normalize_decimal_token(str(v))
         if dec is None:
             continue
-        if k_low == "rf" or k_low.endswith("_rf") or k_low.startswith("rf_"):
+        if re.search(r"(?:^|_)rf(?:_|\d|$)", k_low) is not None:
             rf_vals.append(dec)
-        elif k_low.endswith("_fc"):
+        elif re.search(r"(?:^|_)ms(?:_|\d|$)", k_low) is not None:
+            ms_vals.append(dec)
+        elif re.search(r"(?:^|_)(?:fc|cycles?)(?:_|\d|$)", k_low) is not None:
             fc_vals.append(dec)
-    if len(rf_vals) >= 2 and min(rf_vals) < DECISION_GATE_MIN_RF <= max(rf_vals):
-        return True
-    return (
-        len(fc_vals) >= 2
-        and min(fc_vals) > ZERO
-        and (max(fc_vals) - min(fc_vals)) / max(fc_vals) > Decimal("0.05")
-    )
+    if len(rf_vals) >= 2:
+        min_rf, max_rf = min(rf_vals), max(rf_vals)
+        if (
+            min_rf < DECISION_GATE_MIN_RF <= max_rf
+            or min_rf <= DECISION_GATE_MARGINAL_UPPER_RF < max_rf
+            or (min_rf <= ZERO and min_rf != max_rf)
+            or (max_rf > ZERO and (max_rf - min_rf) / max_rf > Decimal("0.15"))
+        ):
+            return True
+    if len(ms_vals) >= 2:
+        min_ms, max_ms = min(ms_vals), max(ms_vals)
+        if (
+            min_ms < ZERO <= max_ms
+            or min_ms <= Decimal("0.005") < max_ms
+            or (max_ms - min_ms) > Decimal("0.15")
+        ):
+            return True
+    if len(fc_vals) >= 2:
+        min_fc, max_fc = min(fc_vals), max(fc_vals)
+        if (min_fc <= ZERO and min_fc != max_fc) or (
+            max_fc > ZERO and (max_fc - min_fc) / max_fc > Decimal("0.05")
+        ):
+            return True
+    return False
 
 
 def evaluate_l2_v2_case_deterministic(case: L2V2Case) -> L2CaseEvaluation:
