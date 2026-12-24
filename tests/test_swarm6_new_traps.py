@@ -217,14 +217,14 @@ def test_swarm6_f14_exact_regional_unit_conversions_and_alias_rejection() -> Non
 
 
 def test_swarm6_suite_full_run_and_anti_goodhart_meta_audit() -> None:
-    report, audit = run_swarm6_suite(per_category=35)
+    report, audit = run_swarm6_suite(per_category=36)
     assert report.compliance_notice == COMPLIANCE_NOTICE
     assert report.curated_total_cases == 60
     assert report.curated_adversarial_cases == 48
     assert report.curated_clean_controls == 12
-    assert report.powered_total_cases == len(SWARM6_ALL_FAMILIES) * 35 == 245
+    assert report.powered_total_cases == len(SWARM6_ALL_FAMILIES) * 36 == 252
     assert report.unique_payload_ratio == Decimal("1.0000")
-    assert report.simpson_effective_diversity == Decimal("245.0000")
+    assert report.simpson_effective_diversity == Decimal("252.0000")
     assert report.curated_all_oracles_consistent is True
     assert report.powered_all_oracles_consistent is True
     assert report.curated_urup_total == Decimal("0.0000")
@@ -334,13 +334,13 @@ def test_s38_budget_matrix_enforces_10eur_cap_and_reproduces_3c_baseline() -> No
     # Exact parity with 3C_S38 baseline overrun on gemini-4-helium
     baseline = plans["PLAN_00_BASELINE_3C_S38_INFEASIBLE"]
     assert baseline["feasible_under_cap"] is False
-    assert baseline["total_nominal_cost_eur"] == "43.934418"
-    assert baseline["total_worst_case_cost_eur"] == "87.861090"
+    assert baseline["total_nominal_cost_eur"] == "43.935598"
+    assert baseline["total_worst_case_cost_eur"] == "87.863449"
     helium_base = next(
         m for m in baseline["model_allocations"] if m["model_id"] == "gemini-4-helium"
     )
-    assert helium_base["nominal_cost_eur"] == "40.108988"
-    assert helium_base["worst_case_cost_eur"] == "80.210285"
+    assert helium_base["nominal_cost_eur"] == "40.109364"
+    assert helium_base["worst_case_cost_eur"] == "80.211036"
 
     # Every feasible plan strictly <= EUR 10.00 worst-case and zero gemini-4-neon
     for p in matrix["plans"]:

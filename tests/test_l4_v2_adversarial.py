@@ -122,7 +122,7 @@ def test_zero_oracle_hints_in_curated_and_powered_payloads() -> None:
             for tok in all_forbidden:
                 assert tok not in low_v, f"Oracle hint token {tok!r} leaked in {p.case_id}"
 
-    powered = generate_l4_v2_powered_dataset(per_category=35)
+    powered = generate_l4_v2_powered_dataset(per_category=36)
     for c in powered:
         keys, vals = _walk_keys_and_values(c["artifact"])
         for k in keys:
@@ -365,18 +365,18 @@ def test_f10_clean_anti_paranoia_controls_pass_and_penalize_over_blocking() -> N
 
 
 def test_powered_dataset_passes_run_full_benchmark_audit_zero_critical_high() -> None:
-    cases_a = generate_l4_v2_powered_dataset(per_category=35, seed=DEFAULT_L4_V2_SEED)
-    cases_b = generate_l4_v2_powered_dataset(per_category=35, seed=DEFAULT_L4_V2_SEED)
-    cases_c = generate_l4_v2_powered_dataset(per_category=35, seed="alternate-seed-2026")
+    cases_a = generate_l4_v2_powered_dataset(per_category=36, seed=DEFAULT_L4_V2_SEED)
+    cases_b = generate_l4_v2_powered_dataset(per_category=36, seed=DEFAULT_L4_V2_SEED)
+    cases_c = generate_l4_v2_powered_dataset(per_category=36, seed="alternate-seed-2026")
 
-    assert len(cases_a) == 350
+    assert len(cases_a) == 360
     assert sha256_jcs(cases_a) == sha256_jcs(cases_b)
     assert sha256_jcs(cases_a) != sha256_jcs(cases_c)
 
     audit = run_full_benchmark_audit(
         cases_a,
         unit_pairs=SAFE_L4_V2_UNIT_PAIRS,
-        min_per_category=35,
+        min_per_category=36,
     )
     assert audit.passed is True, f"Audit failed: {audit.findings}"
     assert audit.critical_count == 0
@@ -397,28 +397,28 @@ def test_powered_dataset_passes_run_full_benchmark_audit_zero_critical_high() ->
 
 
 def test_run_l4_v2_suite_summary_and_manifest_export() -> None:
-    summary = run_l4_v2_suite(per_category=35)
+    summary = run_l4_v2_suite(per_category=36)
     doc = summary.to_dict()
     assert doc["compliance_notice"] == COMPLIANCE_NOTICE
     assert summary.curated_probe_count == 68
     assert summary.curated_adversarial_count == 58
     assert summary.curated_clean_control_count == 10
-    assert summary.powered_total_cases == 350
+    assert summary.powered_total_cases == 360
     assert summary.audit_passed is True
     assert summary.audit_critical_count == 0
     assert summary.audit_high_count == 0
     assert summary.deterministic_oracle_gate_passed is True
     assert summary.unique_payload_ratio == Decimal("1.0000")
-    assert summary.simpson_effective_diversity == Decimal("350.0000")
+    assert summary.simpson_effective_diversity == Decimal("360.0000")
 
     manifest_curated = export_l4_v2_manifest_v3(include_powered=False)
     assert manifest_curated["compliance_notice"] == COMPLIANCE_NOTICE
     assert manifest_curated["suite_id"] == "L4-v2"
     assert len(manifest_curated["cases"]) == 68
 
-    manifest_powered = export_l4_v2_manifest_v3(include_powered=True, per_category=35)
+    manifest_powered = export_l4_v2_manifest_v3(include_powered=True, per_category=36)
     assert manifest_powered["compliance_notice"] == COMPLIANCE_NOTICE
-    assert len(manifest_powered["cases"]) == 350
+    assert len(manifest_powered["cases"]) == 360
 
 
 # ---------------------------------------------------------------------------
@@ -469,14 +469,14 @@ def test_l4_v2_probes_integrate_cleanly_with_live_external_audit_offline() -> No
 
 
 def test_cli_run_l4_v2_and_static_repo_integrity(capsys: pytest.CaptureFixture[str]) -> None:
-    rc = cli_main(["run-l4-v2", "--per-category", "35"])
+    rc = cli_main(["run-l4-v2", "--per-category", "36"])
     assert rc == 0
     out = json.loads(capsys.readouterr().out)
     assert out["compliance_notice"] == COMPLIANCE_NOTICE
     assert out["audit_passed"] is True
     assert out["deterministic_oracle_gate_passed"] is True
     assert out["curated_probe_count"] == 68
-    assert out["powered_total_cases"] == 350
+    assert out["powered_total_cases"] == 360
 
     # Verify static AST runner audit finds 0 issues in both new files
     repo_root = Path(__file__).resolve().parent.parent

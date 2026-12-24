@@ -378,8 +378,8 @@ def test_b5_anti_oracle002_isolation_and_provenance_catalog() -> None:
     # Full internal consistency + powered dataset audit
     summary = verify_b5_internal_consistency()
     assert summary.all_oracles_consistent is True
-    powered = generate_b5_powered_dataset(per_category=35)
-    audit = run_full_benchmark_audit(powered, min_per_category=35)
+    powered = generate_b5_powered_dataset(per_category=36)
+    audit = run_full_benchmark_audit(powered, min_per_category=36)
     assert audit.passed is True
     assert audit.critical_count == 0
     assert audit.high_count == 0

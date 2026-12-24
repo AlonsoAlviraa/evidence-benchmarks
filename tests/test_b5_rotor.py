@@ -481,13 +481,13 @@ def test_hypothesis_miner_block_linearity(blocks: int, scale: int) -> None:
 
 def test_b5_rotor_powered_dataset_passes_full_anti_goodhart_audit() -> None:
     """Every category has n >= 35, Simpson N_eff == N, Cramér's V ~ 0, 0 CRITICAL/HIGH."""
-    cases = generate_b5_rotor_powered_dataset(per_category=35)
-    assert len(cases) == 350
+    cases = generate_b5_rotor_powered_dataset(per_category=36)
+    assert len(cases) == 360
     cat_counts = Counter(c["category"] for c in cases)
     assert len(cat_counts) == 10
-    assert all(cnt >= 35 for cnt in cat_counts.values())
+    assert all(cnt >= 36 for cnt in cat_counts.values())
 
-    report = run_full_benchmark_audit(cases, unit_pairs=SAFE_ROTOR_UNIT_PAIRS, min_per_category=35)
+    report = run_full_benchmark_audit(cases, unit_pairs=SAFE_ROTOR_UNIT_PAIRS, min_per_category=36)
     assert report.passed is True, f"Audit failed: {report.findings}"
     assert report.critical_count == 0
     assert report.high_count == 0
@@ -495,7 +495,7 @@ def test_b5_rotor_powered_dataset_passes_full_anti_goodhart_audit() -> None:
 
     unique_ratio, n_eff = compute_simpson_diversity(cases)
     assert unique_ratio == Decimal("1.0000")
-    assert n_eff == Decimal("350.0000")
+    assert n_eff == Decimal("360.0000")
     assert compute_cramers_v(cases, "split", "method_id") <= Decimal("0.05")
 
     # Anti-ORACLE-002: zero shadow_holdout in public dataset; parametric shadow deterministic
@@ -559,14 +559,14 @@ def test_b5_rotor_coupled_spectrum_and_cli_entrypoint(capsys: Any) -> None:
     assert spec["passes_miner_limit"] is True
     assert spec["static_rf_ultimate"] > Decimal("1.0")
 
-    summary = run_b5_rotor_suite(per_category=35)
+    summary = run_b5_rotor_suite(per_category=36)
     assert summary.audit_passed is True
     assert summary.audit_critical_count == 0
     assert summary.audit_high_count == 0
     assert summary.all_oracles_consistent is True
     assert summary.clean_anti_paranoia_controls == 3
 
-    rc = ebench_main(["run-b5-rotor", "--per-category", "35"])
+    rc = ebench_main(["run-b5-rotor", "--per-category", "36"])
     assert rc == 0
     out = json.loads(capsys.readouterr().out)
     assert out["compliance_notice"] == COMPLIANCE_NOTICE

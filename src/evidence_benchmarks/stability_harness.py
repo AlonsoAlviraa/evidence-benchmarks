@@ -61,7 +61,7 @@ def _q4(val: Decimal) -> Decimal:
 
 def _q4_floor(val: Decimal) -> Decimal:
     out = val.quantize(Decimal("0.0001"), rounding=ROUND_FLOOR)
-    return ZERO if out == ZERO else out
+    return Decimal("0.0000") if out == ZERO else out
 
 
 def _validate_strict_int(value: int, name: str, *, minimum: int = 0) -> int:

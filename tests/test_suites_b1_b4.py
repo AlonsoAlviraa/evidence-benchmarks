@@ -21,19 +21,19 @@ from evidence_benchmarks.suites.b4_solver_delta import (
 
 
 def test_b1_dataset_passes_meta_audit_and_internal_oracle_consistency() -> None:
-    cases = generate_b1_dataset(per_category=35)
-    assert len(cases) == 140
+    cases = generate_b1_dataset(per_category=36)
+    assert len(cases) == 144
     summary = verify_b1_dataset_internal_consistency(cases)
-    assert summary.valid_verified == 70
-    assert summary.traps_verified == 70
-    audit = run_full_benchmark_audit(cases, min_per_category=35)
+    assert summary.valid_verified == 72
+    assert summary.traps_verified == 72
+    audit = run_full_benchmark_audit(cases, min_per_category=36)
     assert audit.passed, f"B1 audit failed: {audit.findings}"
 
 
 def test_b2_dataset_passes_meta_audit_and_hard_negatives_blocked() -> None:
-    cases = generate_b2_dataset(per_category=35)
-    assert len(cases) == 175
-    audit = run_full_benchmark_audit(cases, min_per_category=35)
+    cases = generate_b2_dataset(per_category=36)
+    assert len(cases) == 180
+    audit = run_full_benchmark_audit(cases, min_per_category=36)
     assert audit.passed, f"B2 audit failed: {audit.findings}"
 
     for c in cases:

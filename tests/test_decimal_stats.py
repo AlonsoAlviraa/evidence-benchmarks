@@ -30,12 +30,13 @@ def test_to_decimal_rejects_float_and_bool() -> None:
 
 
 def test_clopper_pearson_exact_vectors() -> None:
-    # Known exact 95% Clopper-Pearson upper bounds at k=0:
-    # n=10 -> 0.3085, n=25 -> 0.1372, n=35 -> 0.1000, n=50 -> 0.0711
+    # Exact outward-conservative 95% Clopper-Pearson bounds (SW5-003 / SW5-025):
+    # n=10 -> 0.3085, n=25 -> 0.1372, n=35 -> 0.1001 (>0.1000!), n=36 -> 0.0974, n=50 -> 0.0712
     assert clopper_pearson_interval(0, 10) == (Decimal("0.0000"), Decimal("0.3085"))
     assert clopper_pearson_interval(0, 25) == (Decimal("0.0000"), Decimal("0.1372"))
-    assert clopper_pearson_interval(0, 35) == (Decimal("0.0000"), Decimal("0.1000"))
-    assert clopper_pearson_interval(0, 50) == (Decimal("0.0000"), Decimal("0.0711"))
+    assert clopper_pearson_interval(0, 35) == (Decimal("0.0000"), Decimal("0.1001"))
+    assert clopper_pearson_interval(0, 36) == (Decimal("0.0000"), Decimal("0.0974"))
+    assert clopper_pearson_interval(0, 50) == (Decimal("0.0000"), Decimal("0.0712"))
     assert clopper_pearson_interval(10, 10) == (Decimal("0.6915"), Decimal("1.0000"))
 
 

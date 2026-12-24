@@ -337,13 +337,13 @@ def test_cochrans_q_k3_statistically_significant_regression_and_unanimous() -> N
 
 def test_pass_at_k_vs_pass_pow_k_exact_combinatorics_and_zero_float_guard() -> None:
     """Verify exact combinatorial pass@k and pass^k and strict rejection of floats."""
-    # n=3 runs, c=2 passes: pass@1=2/3, pass@2=1, pass^2=1/3, pass^3=0
-    assert pass_at_k_unbiased(3, 2, 1) == Decimal("0.6667")
+    # n=3 runs, c=2 passes: pass@1=2/3 (ROUND_FLOOR -> 0.6666, SW5-012)
+    assert pass_at_k_unbiased(3, 2, 1) == Decimal("0.6666")
     assert pass_at_k_unbiased(3, 2, 2) == Decimal("1.0000")
     assert pass_pow_k_unbiased(3, 2, 2) == Decimal("0.3333")
     assert pass_pow_k_unbiased(3, 2, 3) == Decimal("0.0000")
-    assert pass_pow_k_plugin(3, 2, 3) == Decimal("0.2963")
-    assert pass_at_k_plugin(3, 2, 3) == Decimal("0.9630")
+    assert pass_pow_k_plugin(3, 2, 3) == Decimal("0.2962")
+    assert pass_at_k_plugin(3, 2, 3) == Decimal("0.9629")
 
     # Zero-float rejection across stability harness inputs
     with pytest.raises(TypeError, match="float"):

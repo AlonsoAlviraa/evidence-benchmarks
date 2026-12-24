@@ -174,7 +174,7 @@ def test_defect_3_unified_cli_subcommands_registered_without_conflicts(
         assert cmd in help_text, f"Missing CLI subcommand: {cmd}"
 
     # Execute additive unified subcommands cleanly
-    rc_ind = cli_main(["run-b5-industrial", "--per-category", "35"])
+    rc_ind = cli_main(["run-b5-industrial", "--per-category", "36"])
     assert rc_ind == 0
     ind_out = json.loads(capsys.readouterr().out)
     assert ind_out["compliance_notice"] == COMPLIANCE_NOTICE

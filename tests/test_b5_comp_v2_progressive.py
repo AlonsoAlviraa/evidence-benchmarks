@@ -627,8 +627,8 @@ def test_anti_paranoia_controls_zero_over_block_rate() -> None:
 
 
 def test_powered_public_dataset_passes_full_meta_audit_and_anti_oracle_002() -> None:
-    cases = generate_b5_comp_v2_dataset(per_category=35)
-    assert len(cases) == 7 * 35
+    cases = generate_b5_comp_v2_dataset(per_category=36)
+    assert len(cases) == 7 * 36
 
     # Zero oracle leakage and balanced dev/ood splits
     assert audit_oracle_leakage(cases) == []
@@ -637,22 +637,22 @@ def test_powered_public_dataset_passes_full_meta_audit_and_anti_oracle_002() -> 
     audit = run_full_benchmark_audit(
         cases,
         unit_pairs=(("MPa", "ksi"), ("mm", "in"), ("N", "lbf")),
-        min_per_category=35,
+        min_per_category=36,
     )
     assert audit.passed is True
     assert audit.critical_count == 0
     assert audit.high_count == 0
 
-    # All 245 public cases self-verify consistently
+    # All 252 public cases self-verify consistently
     evals = [evaluate_b5_comp_v2_case(c) for c in cases]
     assert all(e["matched"] is True for e in evals)
 
     # Anti-ORACLE-002 shadow holdout commitment contains zero plaintext payloads
-    shadow = generate_b5_comp_v2_shadow_holdout("unit-test-private-seed-s39d", per_category=35)
-    assert len(shadow) == 7 * 35
+    shadow = generate_b5_comp_v2_shadow_holdout("unit-test-private-seed-s39d", per_category=36)
+    assert len(shadow) == 7 * 36
     assert all(c["split"] == "shadow_holdout" for c in shadow)
     manifest = build_b5_comp_v2_shadow_commitment_manifest(
-        "unit-test-private-seed-s39d", per_category=35
+        "unit-test-private-seed-s39d", per_category=36
     )
     assert manifest["compliance_notice"] == COMPLIANCE_NOTICE
     assert manifest["plaintext_holdout_embedded"] is False
@@ -660,16 +660,16 @@ def test_powered_public_dataset_passes_full_meta_audit_and_anti_oracle_002() -> 
     assert verify_public_manifest_is_plaintext_free(manifest) == (True, ())
 
     # Exported public manifest has deterministic JCS digest
-    pub_manifest = export_b5_comp_v2_manifest(cases, per_category=35)
+    pub_manifest = export_b5_comp_v2_manifest(cases, per_category=36)
     assert pub_manifest["compliance_notice"] == COMPLIANCE_NOTICE
     assert pub_manifest["cases_jcs_sha256"] == sha256_jcs(cases)
 
 
 def test_suite_runner_and_cli_run_b5_comp_v2(capsys: pytest.CaptureFixture[str]) -> None:
-    rep = run_b5_comp_v2_suite(per_category=35)
+    rep = run_b5_comp_v2_suite(per_category=36)
     assert rep.compliance_notice == COMPLIANCE_NOTICE
     assert rep.passed is True
-    assert rep.total_public_cases == 245
+    assert rep.total_public_cases == 252
     assert rep.category_count == 7
     assert rep.anti_paranoia_controls_total == 4
     assert rep.anti_paranoia_controls_passed == 4
@@ -677,10 +677,10 @@ def test_suite_runner_and_cli_run_b5_comp_v2(capsys: pytest.CaptureFixture[str])
     assert rep.audit_critical_count == 0
     assert rep.audit_high_count == 0
 
-    rc = cli_main(["run-b5-comp-v2", "--per-category", "35"])
+    rc = cli_main(["run-b5-comp-v2", "--per-category", "36"])
     assert rc == 0
     captured = json.loads(capsys.readouterr().out)
     assert captured["compliance_notice"] == COMPLIANCE_NOTICE
     assert captured["suite_id"] == "B5-COMP-v2"
     assert captured["passed"] is True
-    assert captured["total_public_cases"] == 245
+    assert captured["total_public_cases"] == 252
