@@ -300,7 +300,7 @@ def audit_numeric_oracle_strength(cases: Sequence[Mapping[str, Any]]) -> list[Au
 
 def audit_sample_power(
     cases: Sequence[Mapping[str, Any]],
-    min_per_category: int = 35,
+    min_per_category: int = 36,
     max_zero_error_cp95_hi: Decimal = Decimal("0.1000"),
 ) -> list[AuditFinding]:
     """Check whether each fault/benchmark category has sufficient statistical power."""
@@ -436,7 +436,7 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "runpy",
     }
 )
-_DIRECT_EXEC_MODULES: frozenset[str] = frozenset({"code", "codeop", "runpy"})
+_DIRECT_EXEC_MODULES: frozenset[str] = frozenset({"code", "codeop", "runpy", "ctypes"})
 _OS_EXEC_FUNCS: frozenset[str] = frozenset(
     {
         "system",
@@ -1043,6 +1043,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     exec_func_aliases: set[str] = set()
     builtins_aliases: set[str] = {"builtins"}
     importlib_aliases: set[str] = set()
+    importlib_loader_aliases: set[str] = set()
+    ctypes_aliases: set[str] = set()
     subprocess_aliases: set[str] = set()
     operator_aliases: set[str] = set()
     attrgetter_aliases: set[str] = set()
@@ -1092,22 +1094,38 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     re_aliases.discard(bound)
                     if root in _DIRECT_EXEC_MODULES:
                         exec_lines.append(node.lineno)
+                    if root == "ctypes":
+                        ctypes_aliases.add(bound)
                     if root == "builtins":
                         builtins_aliases.add(bound)
                     elif root == "importlib":
                         importlib_aliases.add(bound)
                         importlib_aliases.add("importlib")
+                        if alias.name in ("importlib.machinery", "importlib.util") or (
+                            alias.name.startswith(("importlib.machinery.", "importlib.util."))
+                        ):
+                            exec_lines.append(node.lineno)
+                            importlib_loader_aliases.add(bound)
         elif isinstance(node, ast.ImportFrom):
-            root = (node.module or "").split(".")[0]
+            mod_name = node.module or ""
+            root = mod_name.split(".")[0]
             if root in _EXECUTION_IMPORTS:
                 has_exec_capability = True
                 if root in _DIRECT_EXEC_MODULES:
+                    exec_lines.append(node.lineno)
+                is_loader_mod = mod_name in (
+                    "importlib.machinery",
+                    "importlib.util",
+                ) or mod_name.startswith(("importlib.machinery.", "importlib.util."))
+                if root == "importlib" and is_loader_mod:
                     exec_lines.append(node.lineno)
                 for alias in node.names:
                     bound = alias.asname or alias.name
                     exec_aliases.add(bound)
                     re_aliases.discard(bound)
-                    if root == "subprocess":
+                    if root == "ctypes":
+                        ctypes_aliases.add(bound)
+                    elif root == "subprocess":
                         subprocess_aliases.add(bound)
                         if alias.name in _SUBPROCESS_CALL_FUNCS:
                             exec_func_aliases.discard(bound)
@@ -1118,11 +1136,17 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         elif alias.name == "getattr":
                             getattr_aliases.add(bound)
                     elif root == "importlib":
-                        if alias.name in _IMPORTLIB_DYNAMIC_FUNCS or alias.name == "*":
+                        if is_loader_mod:
+                            exec_func_aliases.add(bound)
+                            importlib_loader_aliases.add(bound)
+                            exec_lines.append(node.lineno)
+                        elif alias.name in _IMPORTLIB_DYNAMIC_FUNCS or alias.name == "*":
                             exec_func_aliases.add(bound)
                             exec_lines.append(node.lineno)
                         elif alias.name in ("util", "machinery"):
                             importlib_aliases.add(bound)
+                            importlib_loader_aliases.add(bound)
+                            exec_lines.append(node.lineno)
             elif root == "os":
                 for alias in node.names:
                     bound = alias.asname or alias.name
@@ -1160,6 +1184,109 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         if isinstance(expr, ast.Attribute) and expr.attr in ("util", "machinery"):
             return _is_importlib_chain(expr.value)
         return False
+
+    def _is_importlib_loader_chain(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name) and expr.id in importlib_loader_aliases:
+            return True
+        return (
+            isinstance(expr, ast.Attribute)
+            and expr.attr in ("util", "machinery")
+            and (_is_importlib_chain(expr.value) or _is_importlib_loader_chain(expr.value))
+        )
+
+    parent_map: dict[int, ast.AST] = {}
+    for _p in ast.walk(tree):
+        for _ch in ast.iter_child_nodes(_p):
+            parent_map[id(_ch)] = _p
+
+    def _extract_safe_str_tuple(expr: ast.AST) -> tuple[str, ...] | None:
+        if not isinstance(expr, (ast.Tuple, ast.List, ast.Set)):
+            return None
+        out: list[str] = []
+        for elt in expr.elts:
+            s_val = _fold_str_constant(elt)
+            if (
+                s_val is None
+                or not s_val
+                or "__" in s_val
+                or "." in s_val
+                or s_val in _ATTRGETTER_DANGEROUS_PARTS
+            ):
+                return None
+            out.append(s_val)
+        return tuple(out) if out else None
+
+    safe_str_tuple_candidates: dict[str, list[tuple[str, ...] | None]] = {}
+    for _n in ast.walk(tree):
+        if isinstance(_n, ast.Assign):
+            val_safe = _extract_safe_str_tuple(_n.value)
+            for _t in _n.targets:
+                if isinstance(_t, ast.Name):
+                    safe_str_tuple_candidates.setdefault(_t.id, []).append(val_safe)
+        elif isinstance(_n, ast.AnnAssign) and isinstance(_n.target, ast.Name):
+            val_safe = _extract_safe_str_tuple(_n.value) if _n.value is not None else None
+            safe_str_tuple_candidates.setdefault(_n.target.id, []).append(val_safe)
+    safe_str_tuple_vars: dict[str, tuple[str, ...]] = {
+        k: vals[0]
+        for k, vals in safe_str_tuple_candidates.items()
+        if len(vals) == 1 and vals[0] is not None
+    }
+
+    def _is_var_mutated_in_body(var_name: str, body: Sequence[ast.stmt]) -> bool:
+        for stmt in body:
+            for sub in ast.walk(stmt):
+                if (
+                    isinstance(sub, ast.Name)
+                    and sub.id == var_name
+                    and isinstance(sub.ctx, (ast.Store, ast.Del))
+                ):
+                    return True
+        return False
+
+    def _is_safe_self_loop_getattr(call_node: ast.Call) -> bool:
+        if (
+            len(call_node.args) < 2
+            or any(isinstance(a, ast.Starred) for a in call_node.args)
+            or call_node.keywords
+        ):
+            return False
+        if not (isinstance(call_node.args[0], ast.Name) and call_node.args[0].id == "self"):
+            return False
+        attr_arg = call_node.args[1]
+        if not isinstance(attr_arg, ast.Name):
+            return False
+        attr_var = attr_arg.id
+        cur: ast.AST | None = call_node
+        while cur is not None:
+            if (
+                isinstance(cur, ast.For)
+                and isinstance(cur.target, ast.Name)
+                and cur.target.id == attr_var
+            ):
+                iter_safe = _extract_safe_str_tuple(cur.iter) is not None or (
+                    isinstance(cur.iter, ast.Name) and cur.iter.id in safe_str_tuple_vars
+                )
+                return bool(iter_safe and not _is_var_mutated_in_body(attr_var, cur.body))
+            cur = parent_map.get(id(cur))
+        return False
+
+    def _is_dangerous_getattr_call(call_node: ast.Call) -> bool:
+        if (
+            not call_node.args
+            or len(call_node.args) < 2
+            or any(isinstance(a, ast.Starred) for a in call_node.args)
+            or bool(call_node.keywords)
+        ):
+            return True
+        if any(
+            isinstance(a, ast.Name) and a.id in (builtins_aliases | _REFLECTION_ROOTS)
+            for a in ast.walk(call_node.args[0])
+        ):
+            return True
+        folded = _fold_str_constant(call_node.args[1])
+        if folded is not None:
+            return folded in _ATTRGETTER_DANGEROUS_PARTS or "__" in folded
+        return not _is_safe_self_loop_getattr(call_node)
 
     # Check sys aliases and `from sys import modules`
     sys_aliases: set[str] = {"sys"}
@@ -1216,7 +1343,14 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             benign_sys_modules_nodes.add(id(_n.args[0]))
 
     for node in ast.walk(tree):
-        if isinstance(node, ast.Attribute):
+        if isinstance(node, ast.Name) and (
+            (node.id in sys_modules_aliases and id(node) not in benign_sys_modules_nodes)
+            or node.id in ("eval", "exec", "compile", "__import__")
+            or node.id in exec_func_aliases
+        ):
+            has_exec_capability = True
+            exec_lines.append(node.lineno)
+        elif isinstance(node, ast.Attribute):
             if (
                 isinstance(node.value, ast.Name)
                 and node.value.id in (builtins_aliases | _REFLECTION_ROOTS)
@@ -1280,9 +1414,17 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     and node.func.value.id in re_aliases
                 ):
                     continue  # Benign re.compile / regex.compile
-                elif node.func.attr == "__import__" or (
-                    node.func.attr in _IMPORTLIB_DYNAMIC_FUNCS
-                    and _is_importlib_chain(node.func.value)
+                elif (
+                    node.func.attr == "__import__"
+                    or _is_importlib_loader_chain(node.func.value)
+                    or (
+                        node.func.attr in _IMPORTLIB_DYNAMIC_FUNCS
+                        and _is_importlib_chain(node.func.value)
+                    )
+                    or (
+                        isinstance(node.func.value, ast.Name)
+                        and node.func.value.id in ctypes_aliases
+                    )
                 ):
                     has_exec_capability = True
                     exec_lines.append(node.lineno)
@@ -1292,16 +1434,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     and node.func.value.id in builtins_aliases
                 ):
                     has_exec_capability = True
-                    if node.args and (
-                        any(
-                            isinstance(a, ast.Name) and a.id in _REFLECTION_ROOTS
-                            for a in ast.walk(node.args[0])
-                        )
-                        or (
-                            len(node.args) >= 2
-                            and _fold_str_constant(node.args[1]) in _DANGEROUS_DYNAMIC_ATTRS
-                        )
-                    ):
+                    if _is_dangerous_getattr_call(node):
                         exec_lines.append(node.lineno)
                 elif (
                     (
@@ -1349,23 +1482,15 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 ):
                     exec_lines.append(node.lineno)
                     has_exec_capability = True
-                elif node.func.id in (
-                    attrgetter_aliases | methodcaller_aliases
-                ) and _is_dangerous_attrgetter_call(node.args):
+                elif (
+                    node.func.id in (attrgetter_aliases | methodcaller_aliases)
+                    and _is_dangerous_attrgetter_call(node.args)
+                ) or node.func.id in ctypes_aliases:
                     has_exec_capability = True
                     exec_lines.append(node.lineno)
                 elif node.func.id in getattr_aliases:
                     has_exec_capability = True
-                    if node.args and (
-                        any(
-                            isinstance(a, ast.Name) and a.id in _REFLECTION_ROOTS
-                            for a in ast.walk(node.args[0])
-                        )
-                        or (
-                            len(node.args) >= 2
-                            and _fold_str_constant(node.args[1]) in _DANGEROUS_DYNAMIC_ATTRS
-                        )
-                    ):
+                    if _is_dangerous_getattr_call(node):
                         exec_lines.append(node.lineno)
                 elif node.func.id in _EXECUTION_CALLS or node.func.id in exec_aliases:
                     has_exec_capability = True
@@ -1464,7 +1589,7 @@ def upgrade_manifest_v2_to_v3(
 def run_full_benchmark_audit(
     cases: Sequence[Mapping[str, Any]],
     unit_pairs: Sequence[tuple[str, str]] = (),
-    min_per_category: int = 35,
+    min_per_category: int = 36,
 ) -> BenchmarkAuditReport:
     """Run all automated integrity audits over a benchmark dataset."""
     findings: list[AuditFinding] = []

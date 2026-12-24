@@ -1,6 +1,6 @@
 """Static integrity checker for `evidence-benchmarks`.
 
-Verifies two hard architectural invariants across ``src/``:
+Verifies two hard architectural invariants across ``src/``, ``scripts/``, and ``tools/``:
   1. Zero Python ``float`` literals or ``float()`` calls.
   2. Strict decoupling: zero imports from ``evidence_layer``, ``evidence_calc``,
      ``evidence_eval``, ``evidence_kernel``, ``evidence_coverage``, or ``evidence_domain``.
@@ -139,7 +139,9 @@ def scan_source_integrity(source: str, filename: str = "<memory>") -> list[str]:
 
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
-    scan_roots = [p for p in (repo_root / "src", repo_root / "scripts") if p.is_dir()]
+    scan_roots = [
+        p for p in (repo_root / "src", repo_root / "scripts", repo_root / "tools") if p.is_dir()
+    ]
     violations: list[str] = []
 
     for scan_root in scan_roots:
@@ -152,7 +154,7 @@ def main() -> int:
         for v in violations:
             print(f"VIOLATION: {v}", file=sys.stderr)
         return 1
-    print("OK: zero-float and strict SUT-decoupling verified across src/ and scripts/.")
+    print("OK: zero-float and strict SUT-decoupling verified across src/, scripts/, and tools/.")
     return 0
 
 

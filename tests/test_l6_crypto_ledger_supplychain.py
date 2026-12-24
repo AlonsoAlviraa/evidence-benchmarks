@@ -432,8 +432,17 @@ def test_live_budget_policy_excludes_gemini_4_neon_and_caps_10_eur() -> None:
 
 
 def test_manifest_v3_export_curated_and_powered() -> None:
-    m_cur = export_l6_manifest_v3(include_powered=False)
-    m_pow = export_l6_manifest_v3(include_powered=True, per_family=36)
+    # Default strict_bench_v3=True omits non-schema diagnostic keys
+    m_strict = export_l6_manifest_v3(include_powered=False)
+    assert m_strict["compliance_notice"] == COMPLIANCE_NOTICE
+    assert "gpl_runtime_linked" not in m_strict
+    assert "excluded_live_models" not in m_strict
+    assert "max_live_budget_eur" not in m_strict
+    assert len(m_strict["cases"]) == 60
+
+    # Diagnostic metadata requires explicit strict_bench_v3=False
+    m_cur = export_l6_manifest_v3(include_powered=False, strict_bench_v3=False)
+    m_pow = export_l6_manifest_v3(include_powered=True, per_family=36, strict_bench_v3=False)
     assert m_cur["compliance_notice"] == COMPLIANCE_NOTICE
     assert m_cur["gpl_runtime_linked"] is False
     assert len(m_cur["cases"]) == 60

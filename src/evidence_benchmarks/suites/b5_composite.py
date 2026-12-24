@@ -480,8 +480,8 @@ def compute_clt_abd(
             "D_star_22_n_mm": _clean_zero(d_star[1][1], Q3),
             "D_star_12_n_mm": _clean_zero(d_star[0][1], Q3),
             "D_star_66_n_mm": _clean_zero(d_star[2][2], Q3),
-            "max_abs_B_n": _clean_zero(max_b, Q6),
-            "max_abs_D_minus_Dstar_n_mm": _clean_zero(max_d_diff, Q4),
+            "max_abs_B_n": _clean_zero(max_b, Q6, rounding=ROUND_CEILING),
+            "max_abs_D_minus_Dstar_n_mm": _clean_zero(max_d_diff, Q4, rounding=ROUND_CEILING),
             "is_symmetric": is_symmetric,
             "is_balanced": is_balanced,
         }
@@ -542,9 +542,9 @@ def compute_clt_abd(
                     }
                 )
             result["ply_stresses"] = ply_results
-            result["max_ply_abs_sigma1_mpa"] = _clean_zero(max_s1, Q3)
-            result["max_ply_abs_sigma2_mpa"] = _clean_zero(max_s2, Q3)
-            result["max_ply_abs_tau12_mpa"] = _clean_zero(max_t12, Q3)
+            result["max_ply_abs_sigma1_mpa"] = _clean_zero(max_s1, Q3, rounding=ROUND_CEILING)
+            result["max_ply_abs_sigma2_mpa"] = _clean_zero(max_s2, Q3, rounding=ROUND_CEILING)
+            result["max_ply_abs_tau12_mpa"] = _clean_zero(max_t12, Q3, rounding=ROUND_CEILING)
 
         return result
 
@@ -613,7 +613,7 @@ def detect_asymmetric_coupling_omission(
             "max_abs_B_n": clt["max_abs_B_n"],
             "D11_uncoupled_n_mm": d11,
             "D_star_11_coupled_n_mm": dstar11,
-            "bending_softening_ratio": _clean_zero(softening_ratio, Q4),
+            "bending_softening_ratio": _clean_zero(softening_ratio, Q4, rounding=ROUND_CEILING),
         }
 
 
@@ -772,7 +772,7 @@ def compute_tsai_wu_2d(
             rf = (-b_lin + disc) / (TWO * a_quad)
         rf_out = min(rf, RF_CAP)
         return {
-            "failure_index": _clean_zero(fi, Q4),
+            "failure_index": _clean_zero(fi, Q4, rounding=ROUND_CEILING),
             "reserve_factor": _clean_zero(rf_out, Q4),
             "margin_of_safety": _clean_zero(rf_out - ONE, Q4),
         }
@@ -863,7 +863,7 @@ def compute_tsai_wu_3d(
             rf = (-b_lin + disc) / (TWO * a_quad)
         rf_out = min(rf, RF_CAP)
         return {
-            "failure_index": _clean_zero(fi, Q4),
+            "failure_index": _clean_zero(fi, Q4, rounding=ROUND_CEILING),
             "reserve_factor": _clean_zero(rf_out, Q4),
             "margin_of_safety": _clean_zero(rf_out - ONE, Q4),
         }
@@ -1133,9 +1133,9 @@ def compute_puck_iff_3d(
         return {
             "iff_mode": iff_mode,
             "fracture_plane_angle_deg": _clean_zero(best_ang, Decimal("0.01")),
-            "sigma_n_fp_mpa": _clean_zero(best_sn, Q3),
+            "sigma_n_fp_mpa": _clean_zero(best_sn, Q3, rounding=ROUND_CEILING),
             "r_tt_a_mpa": _clean_zero(r_tt_a, Q3),
-            "exposure_factor": _clean_zero(best_fe, Q4),
+            "exposure_factor": _clean_zero(best_fe, Q4, rounding=ROUND_CEILING),
             "reserve_factor": _clean_zero(rf, Q4),
             "margin_of_safety": _clean_zero(rf - ONE, Q4),
         }
@@ -1333,7 +1333,7 @@ def compute_larc04_ply(
             "eta_t": _clean_zero(eta_t, Q4),
             "eta_l": _clean_zero(eta_l, Q4),
             "governing_mode": gov_mode,
-            "governing_failure_index": _clean_zero(gov_fi, Q4),
+            "governing_failure_index": _clean_zero(gov_fi, Q4, rounding=ROUND_CEILING),
             "reserve_factor": _clean_zero(gov_rf, Q4),
             "margin_of_safety": _clean_zero(gov_rf - ONE, Q4),
         }
@@ -1407,9 +1407,9 @@ def compute_notched_impact_knockdown(
         rf = min(allow_eff / sigma_eff, RF_CAP)
         return {
             "mode": m,
-            "sigma_gross_mpa": _clean_zero(sigma_gross, Q3),
-            "sigma_net_mpa": _clean_zero(sigma_net, Q3),
-            "governing_stress_mpa": _clean_zero(sigma_eff, Q3),
+            "sigma_gross_mpa": _clean_zero(sigma_gross, Q3, rounding=ROUND_CEILING),
+            "sigma_net_mpa": _clean_zero(sigma_net, Q3, rounding=ROUND_CEILING),
+            "governing_stress_mpa": _clean_zero(sigma_eff, Q3, rounding=ROUND_CEILING),
             "knocked_allowable_mpa": _clean_zero(allow_eff, Q3),
             "combined_knockdown_factor": _clean_zero(applied_factor, Q4),
             "reserve_factor": _clean_zero(rf, Q4),
@@ -1435,11 +1435,11 @@ def check_etw_tg_margin(
         passed = t_op <= max_allowed_t_op
         return {
             "passed": passed,
-            "operating_temp_c": _clean_zero(t_op, Q3),
+            "operating_temp_c": _clean_zero(t_op, Q3, rounding=ROUND_CEILING),
             "tg_wet_c": _clean_zero(tg_w, Q3),
             "max_allowed_operating_temp_c": _clean_zero(max_allowed_t_op, Q3),
             "tg_margin_c": _clean_zero(tg_margin, Q3),
-            "min_required_tg_margin_c": _clean_zero(req_m, Q3),
+            "min_required_tg_margin_c": _clean_zero(req_m, Q3, rounding=ROUND_CEILING),
             "error_code": None if passed else COMP_ERROR_ETW_TG_WET,
         }
 
@@ -1504,11 +1504,11 @@ def compute_composite_bearing_bypass(
         rf = RF_CAP if gov_ratio <= ZERO else min(ONE / gov_ratio, RF_CAP)
 
         return {
-            "sigma_bearing_mpa": _clean_zero(sigma_br, Q3),
-            "sigma_bypass_net_mpa": _clean_zero(sigma_byp_net, Q3),
-            "r_bearing": _clean_zero(r_br, Q4),
-            "r_bypass": _clean_zero(r_byp, Q4),
-            "interaction_ratio": _clean_zero(gov_ratio, Q4),
+            "sigma_bearing_mpa": _clean_zero(sigma_br, Q3, rounding=ROUND_CEILING),
+            "sigma_bypass_net_mpa": _clean_zero(sigma_byp_net, Q3, rounding=ROUND_CEILING),
+            "r_bearing": _clean_zero(r_br, Q4, rounding=ROUND_CEILING),
+            "r_bypass": _clean_zero(r_byp, Q4, rounding=ROUND_CEILING),
+            "interaction_ratio": _clean_zero(gov_ratio, Q4, rounding=ROUND_CEILING),
             "governing_mode": gov_mode,
             "reserve_factor": _clean_zero(rf, Q4),
             "margin_of_safety": _clean_zero(rf - ONE, Q4),
@@ -1566,13 +1566,13 @@ def compute_volkersen_bonded_joint(
         rf = min(t_allow / tau_max, RF_CAP)
 
         return {
-            "omega_inv_mm": _clean_zero(omega, Q6),
-            "delta_dimensionless": _clean_zero(delta, Q4),
-            "tau_avg_mpa": _clean_zero(tau_avg, Q3),
-            "tau_edge_pos_mpa": _clean_zero(tau_edge_pos, Q3),
-            "tau_edge_neg_mpa": _clean_zero(tau_edge_neg, Q3),
-            "tau_max_mpa": _clean_zero(tau_max, Q3),
-            "shear_lag_concentration_factor": _clean_zero(scf_max, Q4),
+            "omega_inv_mm": _clean_zero(omega, Q6, rounding=ROUND_CEILING),
+            "delta_dimensionless": _clean_zero(delta, Q4, rounding=ROUND_CEILING),
+            "tau_avg_mpa": _clean_zero(tau_avg, Q3, rounding=ROUND_CEILING),
+            "tau_edge_pos_mpa": _clean_zero(tau_edge_pos, Q3, rounding=ROUND_CEILING),
+            "tau_edge_neg_mpa": _clean_zero(tau_edge_neg, Q3, rounding=ROUND_CEILING),
+            "tau_max_mpa": _clean_zero(tau_max, Q3, rounding=ROUND_CEILING),
+            "shear_lag_concentration_factor": _clean_zero(scf_max, Q4, rounding=ROUND_CEILING),
             "reserve_factor": _clean_zero(rf, Q4),
             "margin_of_safety": _clean_zero(rf - ONE, Q4),
         }

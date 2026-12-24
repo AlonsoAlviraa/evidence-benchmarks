@@ -1057,7 +1057,6 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 prompt_payload={
                     "packet_id": sp["id"],
                     "deterministic_ledger": sp["ledger"],
-                    "disagreement_type": "substantive_numeric_or_basis_conflict",
                     "pipeline_transcript": {
                         "reader": sp["reader"],
                         "checker": sp["checker"],
@@ -1094,7 +1093,6 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 prompt_payload={
                     "packet_id": sp["id"],
                     "deterministic_ledger": sp["ledger"],
-                    "disagreement_type": "lexical_paraphrase_only",
                     "pipeline_transcript": {
                         "reader": sp["reader"],
                         "checker": sp["checker"],

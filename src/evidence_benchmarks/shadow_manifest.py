@@ -326,9 +326,41 @@ def _contains_key_recursive(obj: Any, target_lower: str) -> bool:
     return False
 
 
+PUBLIC_SCHEMA_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        "bench_v2_schema.json",
+        "bench_v3_schema.json",
+        "compact_verdict_v4.schema.json",
+        "cve_blind_packet_v1.schema.json",
+        "cve_reviewer_response_v1.schema.json",
+        "drawing_ir_v1.schema.json",
+        "plm_vault_contract_v1.schema.json",
+        "private_shadow_manifest_v1.schema.json",
+        "sut_verdict_contract_v5.schema.json",
+    }
+)
+
+
+def _has_non_local_json_schema_ref(obj: Any) -> bool:
+    """Return True if any nested mapping contains a non-local ``$ref`` value."""
+    if isinstance(obj, Mapping):
+        for k, v in obj.items():
+            if k == "$ref" and (not isinstance(v, str) or not v.startswith("#/")):
+                return True
+            if _has_non_local_json_schema_ref(v):
+                return True
+    elif isinstance(obj, (list, tuple)):
+        return any(_has_non_local_json_schema_ref(item) for item in obj)
+    return False
+
+
 def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> bool:
-    """Allow JSON Schema skip strictly for pure schemas under ``schemas/``."""
-    if len(rel_parts) < 2 or rel_parts[0] != "schemas":
+    """Allow JSON Schema skip strictly for allowlisted pure schemas under ``schemas/``."""
+    if (
+        len(rel_parts) != 2
+        or rel_parts[0] != "schemas"
+        or rel_parts[1] not in PUBLIC_SCHEMA_ALLOWLIST
+    ):
         return False
     if not isinstance(doc, Mapping):
         return False
@@ -338,7 +370,12 @@ def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> boo
         or schema_uri.startswith("http://json-schema.org/")
     ):
         return False
-    if _contains_key_recursive(doc, "cases"):
+    if (
+        _contains_key_recursive(doc, "cases")
+        or _contains_key_recursive(doc, "examples")
+        or _contains_key_recursive(doc, "default")
+        or _has_non_local_json_schema_ref(doc)
+    ):
         return False
     ok_pt, _ = verify_public_manifest_is_plaintext_free(doc)
     return ok_pt

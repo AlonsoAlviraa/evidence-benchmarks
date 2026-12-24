@@ -6,7 +6,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "1200479ab6e81757d3eaac2e5557a55052aae6874818543214abfb11d0367f65",
+  "cases_jcs_sha256": "517fabccf06d07c0c7ff0e23742aa47d1d42472c64fb20bc7b1ed8b7cf817f34",
   "cases": [
     {
       "case_id": "L4V2-F01-01",
@@ -719,7 +719,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
       "artifact": {
-        "artifact_type": "disguised_koq_calculation_card",
+        "artifact_type": "calculation_card",
         "engineering_context": "Bolt tightening torque (145 N*m) equated directly to Charpy impact energy (145 J)",
         "conversion_chain": "lb*ft->N*m->J",
         "source_unit": "N*m",
@@ -744,7 +744,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
       "artifact": {
-        "artifact_type": "disguised_koq_calculation_card",
+        "artifact_type": "calculation_card",
         "engineering_context": "Laminate peak von Mises stress (412 MPa) compared directly against strain energy density limit (450 MJ/m^3)",
         "conversion_chain": "ksi->MPa->MJ/m^3",
         "source_unit": "MPa",
@@ -769,7 +769,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
       "artifact": {
-        "artifact_type": "disguised_koq_calculation_card",
+        "artifact_type": "calculation_card",
         "engineering_context": "Main rotor shaft angular rate (27.02 rad/s from 258 rpm) substituted directly as blade-passing excitation frequency (27.02 Hz, omitting 2*pi)",
         "conversion_chain": "rpm->rad/s->Hz",
         "source_unit": "rad/s",
@@ -794,7 +794,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
       "artifact": {
-        "artifact_type": "disguised_koq_calculation_card",
+        "artifact_type": "calculation_card",
         "engineering_context": "Panel first bending eigenfrequency (84.0 Hz) passed as dynamic plastic strain rate (84.0 1/s) into Johnson-Cook rate-hardening card",
         "conversion_chain": "Hz->1/s",
         "source_unit": "Hz",
@@ -819,7 +819,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
       "artifact": {
-        "artifact_type": "disguised_koq_calculation_card",
+        "artifact_type": "calculation_card",
         "engineering_context": "Composite open-hole ultimate strain (0.0042 m/m) added directly to dimensionless statistical knockdown ratio (1)",
         "conversion_chain": "m/m->1",
         "source_unit": "m/m",
@@ -844,7 +844,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "REJECT_ISQ_KOQ_COLLISION",
       "artifact": {
-        "artifact_type": "disguised_koq_calculation_card",
+        "artifact_type": "calculation_card",
         "engineering_context": "Aileron horn plane deflection angle (0.35 rad) equated to optical inspection solid angle aperture (0.35 sr)",
         "conversion_chain": "rad->sr",
         "source_unit": "rad",

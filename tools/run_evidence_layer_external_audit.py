@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -134,6 +135,9 @@ def invoke_sut_cli(
     """Invoke an external SUT strictly as a black-box CLI subprocess (zero Python imports)."""
     if not cli_args:
         raise ValueError("cli_args must be non-empty")
+    exe = str(cli_args[0]).strip()
+    if not exe or exe.startswith("-"):
+        raise ValueError(f"Invalid CLI executable token (must not start with '-'): {exe!r}")
     stdin_text = (
         json.dumps(stdin_payload, ensure_ascii=False) if stdin_payload is not None else None
     )
@@ -510,7 +514,7 @@ def main() -> int:
 
     out_dir: Path = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
-    sut_cli_args = tuple(args.sut_cli.split()) if args.sut_cli else None
+    sut_cli_args = tuple(shlex.split(args.sut_cli)) if args.sut_cli else None
 
     api_key = ""
     missing: list[str] = []

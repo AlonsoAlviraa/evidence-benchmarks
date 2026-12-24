@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
+import urllib.parse
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, ROUND_UP, Decimal, localcontext
@@ -97,11 +99,40 @@ _CCX_STRESS_IP_ROW_RE = re.compile(
     rf"({_NUM_TOKEN_PATTERN})\s+({_NUM_TOKEN_PATTERN})\s+({_NUM_TOKEN_PATTERN})\s*$",
 )
 _CCX_ELEMENT_HDR_RE = re.compile(r"^\*ELEMENT\b.*?\bTYPE\s*=\s*([A-Z0-9_]+)", re.IGNORECASE)
-_CCX_INCLUDE_KW_RE = re.compile(r"^\s*\*INCL(?:U(?:D(?:E)?)?)?\b", re.IGNORECASE)
+_CCX_INCLUDE_KW_COMPACT_RE = re.compile(r"^\*IN(?:C(?:L(?:U(?:D(?:E)?)?)?)?)?$")
 _CCX_INCLUDE_INPUT_RE = re.compile(
     r"\bINPUT\s*=\s*(?:\"([^\"]+)\"|'([^']+)'|([^\s,]+))",
     re.IGNORECASE,
 )
+
+
+def _strip_cf_and_bom(text: str) -> str:
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf" and ch != "\ufeff")
+
+
+def _is_unsafe_calculix_include_path(raw_path: str) -> bool:
+    if not raw_path or not raw_path.isascii():
+        return True
+    cur = _strip_cf_and_bom(unicodedata.normalize("NFKC", raw_path)).strip()
+    for _ in range(3):
+        decoded = urllib.parse.unquote(cur)
+        if decoded == cur:
+            break
+        cur = decoded
+    cur = _strip_cf_and_bom(unicodedata.normalize("NFKC", cur)).strip()
+    return (
+        not cur
+        or not cur.isascii()
+        or cur.startswith("/")
+        or cur.startswith("~")
+        or ".." in cur
+        or "\\" in cur
+        or _WINDOWS_DRIVE_PREFIX_RE.match(cur) is not None
+        or ":" in cur
+        or any(ord(ch) < 32 for ch in cur)
+    )
+
+
 _WINDOWS_DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:")
 _FATAL_OVERFLOW_RE = re.compile(
     r"(?:\*\*\*\s*(?:USER|SYSTEM)\s+FATAL\s+MESSAGE|\*ERROR\b|RUN\s+TERMINATED|\*{4,})",
@@ -518,7 +549,7 @@ def parse_calculix_inp_diagnostics(inp_text: str) -> CalculixInpDiagnostics:
     element_count = 0
 
     for raw in inp_text.splitlines():
-        line = raw.strip()
+        line = _strip_cf_and_bom(raw).strip()
         if not line:
             continue
         upper = line.upper()
@@ -530,25 +561,20 @@ def parse_calculix_inp_diagnostics(inp_text: str) -> CalculixInpDiagnostics:
             in_cload = False
             in_node = False
             in_element = False
-            if _CCX_INCLUDE_KW_RE.match(line):
-                m_inc_in = _CCX_INCLUDE_INPUT_RE.search(line)
-                if m_inc_in is None:
+            kw_prefix = line.split(",", 1)[0]
+            kw_prefix = re.split(r"\bINPUT\s*=", kw_prefix, maxsplit=1, flags=re.IGNORECASE)[0]
+            kw_compact = re.sub(r"\s+", "", unicodedata.normalize("NFKC", kw_prefix)).upper()
+            if _CCX_INCLUDE_KW_COMPACT_RE.match(kw_compact):
+                inc_matches = list(_CCX_INCLUDE_INPUT_RE.finditer(line))
+                if not inc_matches:
                     unsafe_include = True
                 else:
-                    inc_path = (
-                        m_inc_in.group(1) or m_inc_in.group(2) or m_inc_in.group(3) or ""
-                    ).strip()
-                    if (
-                        not inc_path
-                        or inc_path.startswith("/")
-                        or inc_path.startswith("~")
-                        or ".." in inc_path
-                        or "\\" in inc_path
-                        or _WINDOWS_DRIVE_PREFIX_RE.match(inc_path) is not None
-                        or ":" in inc_path
-                        or "\x00" in inc_path
-                    ):
-                        unsafe_include = True
+                    for m_inc_in in inc_matches:
+                        inc_path = (
+                            m_inc_in.group(1) or m_inc_in.group(2) or m_inc_in.group(3) or ""
+                        ).strip()
+                        if _is_unsafe_calculix_include_path(inc_path):
+                            unsafe_include = True
             m_el = _CCX_ELEMENT_HDR_RE.match(line)
             if m_el:
                 elem_types.add(m_el.group(1).upper())

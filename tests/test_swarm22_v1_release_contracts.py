@@ -386,14 +386,11 @@ def test_supply_chain_zero_runtime_deps_zero_floats_zero_forbidden_imports() -> 
     forbidden_hits: list[tuple[str, int, str]] = []
     float_hits: list[tuple[str, int, str]] = []
 
-    declared_external_sut_adapters = {"tools/run_evidence_layer_external_audit.py"}
     for sub in ("src", "scripts", "tools"):
         for py_file in sorted((REPO_ROOT / sub).rglob("*.py")):
             if "__pycache__" in py_file.parts:
                 continue
             rel = py_file.relative_to(REPO_ROOT).as_posix()
-            if rel in declared_external_sut_adapters:
-                continue
             tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=rel)
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):

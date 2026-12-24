@@ -49,6 +49,16 @@ class ExtractionCheckResult:
     reason: str
 
 
+def _unit_grounded_in_span(unit: str, text: str) -> bool:
+    """Check unit token grounding using strict symbol boundaries (rejects 'Pa' inside 'MPa')."""
+    u = unit.strip()
+    if not u:
+        return False
+    left = r"(?<![A-Za-z_*/^])" if u[0].isalpha() else r"(?<![A-Za-z0-9_*/^])"
+    right = r"(?![A-Za-z0-9_*/^])"
+    return re.search(left + re.escape(u) + right, text) is not None
+
+
 def verify_extracted_field(
     document_text: str,
     quoted_text: str,
@@ -83,10 +93,11 @@ def verify_extracted_field(
     if target_val is None:
         return ExtractionCheckResult(False, "invalid_extracted_value")
 
-    # Complete signed/scientific numeric token comparison as exact Decimal.
+    # Normalize Unicode minus (U+2212) to ASCII '-' before number tokenization.
+    normalized_quote = quoted_text.replace("\u2212", "-")
     span_vals = [
         parsed
-        for match in _COMPLETE_NUMBER_RE.finditer(quoted_text)
+        for match in _COMPLETE_NUMBER_RE.finditer(normalized_quote)
         if (parsed := _parse_finite_decimal(match.group(0))) is not None
     ]
     if not any(tok == target_val for tok in span_vals):
@@ -96,7 +107,9 @@ def verify_extracted_field(
     if not unit_chk.compatible:
         return ExtractionCheckResult(False, f"unit_check_failed:{unit_chk.reason}")
 
-    if extracted_unit not in ("1", "dimensionless") and extracted_unit not in quoted_text:
+    if extracted_unit not in ("1", "dimensionless") and not _unit_grounded_in_span(
+        extracted_unit, normalized_quote
+    ):
         return ExtractionCheckResult(False, "unit_not_grounded_in_span")
 
     return ExtractionCheckResult(True, "verified_extraction")

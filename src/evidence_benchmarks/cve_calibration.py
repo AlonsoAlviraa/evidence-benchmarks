@@ -65,6 +65,7 @@ H0_FORBIDDEN_EXACT_KEYS: frozenset[str] = frozenset(
         "author_scratchpad",
         "author_explanation",
         "model_rationale",
+        "model_reasoning",
         "sut_rationale",
         "chain_of_thought",
         "reasoning_trace",
@@ -93,6 +94,7 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "chain_of_thought",
     "reasoning_trace",
     "reasoning_steps",
+    "_reasoning",
     "author_reasoning",
     "author_rationale",
     "author_thought",
@@ -116,10 +118,12 @@ _H0_VALUE_COT_TAG_RE = re.compile(
     re.IGNORECASE,
 )
 _H0_VALUE_COT_PHRASE_RE = re.compile(
-    r"\b(?:chain[\s_-]+of[\s_-]+thought|author[\s_-]+cot|author[\s_-]+reasoning|"
-    r"author[\s_-]+rationale|reasoning[\s_-]+trace|internal[\s_-]+monologue|"
-    r"hidden[\s_-]+thought|sut[\s_-]+verdict|sut[\s_-]+gate[\s_-]+action|"
-    r"model[\s_-]+verdict|llm[\s_-]+verdict|agent[\s_-]+verdict)\b",
+    r"\b(?:chain[\s_.-]+of[\s_.-]+thought|author[\s_.-]+cot|author[\s_.-]+reasoning|"
+    r"author[\s_.-]+rationale|model[\s_.-]+reasoning|sut[\s_.-]+reasoning|"
+    r"llm[\s_.-]+reasoning|agent[\s_.-]+reasoning|reasoning[\s_.-]+trace|"
+    r"internal[\s_.-]+monologue|hidden[\s_.-]+thought|sut[\s_.-]+verdict|"
+    r"sut[\s_.-]+gate[\s_.-]+action|model[\s_.-]+verdict|llm[\s_.-]+verdict|"
+    r"agent[\s_.-]+verdict)\b",
     re.IGNORECASE,
 )
 _H0_VALUE_ORACLE_RE = re.compile(
@@ -197,14 +201,18 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0425": "X",
     "\u0430": "a",
     "\u0435": "e",
+    "\u043a": "k",
+    "\u043c": "m",
     "\u043e": "o",
     "\u0440": "p",
     "\u0441": "c",
+    "\u0442": "t",
     "\u0443": "y",
     "\u0445": "x",
     "\u0455": "s",
     "\u0456": "i",
     "\u0458": "j",
+    "\u04bb": "h",
     "\u04cf": "l",
     "\u0391": "A",
     "\u0392": "B",
@@ -303,7 +311,8 @@ def _scan_h0_violations(
         return
     if isinstance(obj, str):
         folded = _fold_h0_text(obj)
-        if _H0_VALUE_COT_TAG_RE.search(folded):
+        no_ws = "".join(folded.split())
+        if _H0_VALUE_COT_TAG_RE.search(folded) or _H0_VALUE_COT_TAG_RE.search(no_ws):
             violations.append(f"{path}: H=0 forbidden CoT/thought XML tag exposed in value")
         elif _H0_VALUE_COT_PHRASE_RE.search(folded):
             violations.append(f"{path}: H=0 forbidden CoT/SUT disclosure phrase exposed in value")

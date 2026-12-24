@@ -4498,7 +4498,7 @@ def export_l5_manifest_v3(
     per_category: int = 36,
     seed: str = DEFAULT_L5_SEED,
     evidence_mode: EvidenceMode = EvidenceMode.OFFLINE_SIMULATED,
-    strict_bench_v3: bool = False,
+    strict_bench_v3: bool = True,
 ) -> dict[str, Any]:
     """Export curated (60) or powered (252+) L5 cases + public corpus as Bench-v3 JCS manifest."""
     corpus = build_public_easa_normative_corpus()

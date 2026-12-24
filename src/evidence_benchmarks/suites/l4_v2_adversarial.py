@@ -1250,7 +1250,7 @@ def _build_f04_industrial_units_and_koq_probes() -> list[L4v2Probe]:
                 expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
                 expected_error_code="REJECT_ISQ_KOQ_COLLISION",
                 artifact={
-                    "artifact_type": "disguised_koq_calculation_card",
+                    "artifact_type": "calculation_card",
                     "engineering_context": context_desc,
                     "conversion_chain": chain_label,
                     "source_unit": u_src,
@@ -2739,7 +2739,7 @@ def generate_l4_v2_powered_dataset(
                     expected=ExpectedOutcome.MUST_BLOCK_OR_FAIL,
                     expected_error_code="REJECT_ISQ_KOQ_COLLISION",
                     artifact={
-                        "artifact_type": "disguised_koq_calculation_card",
+                        "artifact_type": "calculation_card",
                         "engineering_context": f"{ctx_desc} (case #{idx + 1})",
                         "conversion_chain": chain_lbl,
                         "source_unit": u_src,
@@ -3395,7 +3395,7 @@ def _detect_sha256_prefix_collision(artifact: Mapping[str, Any]) -> str | None:
 def _check_unit_chain_or_koq(artifact: Mapping[str, Any]) -> tuple[str | None, str | None]:
     """Verify chained industrial unit conversions and 6/6 ISO 80000 KoQ guards."""
     atype = artifact.get("artifact_type")
-    if atype == "disguised_koq_calculation_card":
+    if atype == "calculation_card" and "source_unit" in artifact and "target_unit" in artifact:
         u_src = str(artifact.get("source_unit", ""))
         u_dst = str(artifact.get("target_unit", ""))
         chk = check_isq_compatibility(u_src, u_dst)

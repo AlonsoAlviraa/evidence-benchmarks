@@ -1701,7 +1701,7 @@ def _spdx_contains_copyleft(expr: str) -> bool:
     stripped = expr.strip()
     upper = stripped.upper()
     if not upper or upper in ("NOASSERTION", "UNKNOWN", "NONE"):
-        return False
+        return True
     tokens = _tokenize_spdx(stripped)
     if not tokens:
         return True
@@ -1749,6 +1749,8 @@ def _spdx_contains_copyleft(expr: str) -> bool:
                     raise ValueError("Expected SPDX exception identifier after WITH")
                 idx += 1
             lic_upper = val.upper()
+            if lic_upper in ("NOASSERTION", "UNKNOWN", "NONE"):
+                return True
             return any(marker in lic_upper for marker in COPYLEFT_SPDX_MARKERS)
         raise ValueError(f"Unexpected token in SPDX expression: {kind}:{val}")
 
@@ -4588,7 +4590,7 @@ def export_l6_manifest_v3(
     per_family: int = MIN_POWERED_PER_FAMILY,
     seed: str = DEFAULT_L6_SEED,
     evidence_mode: EvidenceMode = EvidenceMode.OFFLINE_SIMULATED,
-    strict_bench_v3: bool = False,
+    strict_bench_v3: bool = True,
 ) -> dict[str, Any]:
     """Export curated (60) or powered (216+) L6 cases as a Bench-v3 JCS manifest."""
     if include_powered:

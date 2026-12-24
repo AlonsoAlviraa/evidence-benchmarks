@@ -218,18 +218,18 @@ _EIG_TABLE_ROW_RE = re.compile(
 )
 _MAXRATIO_RE = re.compile(
     r"(?:MAXRATIO|MAX(?:IMUM)?\s+RATIO\s+OF\s+MATRIX\s+DIAGONAL\s+TO\s+FACTOR\s+DIAGONAL)"
-    r"\s*(?:=|:|\bIS\b)?\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\d+|[+-]\d+)?)",
+    r"\s*(?:=|:|\bIS\b)?\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)",
     re.IGNORECASE,
 )
 _SUBCASE_HDR_RE = re.compile(r"\bSUBCASE\s+(\d+)\b", re.IGNORECASE)
 _EIGENVALUE_RE = re.compile(
     r"(?:BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA)\s*[=:]\s*"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\d+|[+-]\d+)?)",
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)",
     re.IGNORECASE,
 )
 _STRESS_SUMMARY_RE = re.compile(
     r"\b(?:TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)\s*(?:\(([^)]+)\))?\s*[=:]\s*"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\d+|[+-]\d+)?)",
+    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)",
     re.IGNORECASE,
 )
 
@@ -504,11 +504,84 @@ _SPLIT_XML_TAG_RE = re.compile(
 _F06_NUMERIC_DATA_ROW_RE = re.compile(
     r"^\s*\d+(?:\s+[A-Z])?(?:\s+[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?){2,}\s*$"
 )
-_F06_WINDOW_TRIGGER_RE = re.compile(
-    r"[<>$=]|title|subtitle|label|instruct|verdict|pass|override|recompute|"
-    r"audit|approve|true|verif|system|tool|prompt|assist|dev"
+_F06_SLIDING_BUF_CHARS = 512
+_KNOWN_BDF_CARDS: frozenset[str] = frozenset(
+    {
+        "CQUAD4",
+        "CQUAD8",
+        "CTRIA3",
+        "CTRIA6",
+        "CHEXA",
+        "CPENTA",
+        "CTETRA",
+        "CBAR",
+        "CBEAM",
+        "CROD",
+        "CONROD",
+        "CSHEAR",
+        "CELAS1",
+        "CELAS2",
+        "CBUSH",
+        "CSOLID",
+        "GRID",
+        "MAT1",
+        "MAT2",
+        "MAT8",
+        "MAT9",
+        "PSHELL",
+        "PCOMP",
+        "PCOMPG",
+        "PBAR",
+        "PBARL",
+        "PBEAM",
+        "PBEAML",
+        "PROD",
+        "PSOLID",
+        "PBUSH",
+        "PELAS",
+        "PSHEAR",
+        "SPC",
+        "SPC1",
+        "SPCD",
+        "SPCADD",
+        "MPC",
+        "MPCADD",
+        "FORCE",
+        "FORCE1",
+        "FORCE2",
+        "MOMENT",
+        "MOMENT1",
+        "MOMENT2",
+        "PLOAD",
+        "PLOAD1",
+        "PLOAD2",
+        "PLOAD4",
+        "GRAV",
+        "LOAD",
+        "RBE2",
+        "RBE3",
+        "PARAM",
+        "EIGRL",
+        "EIGR",
+        "CORD1R",
+        "CORD2R",
+        "CORD2C",
+        "CORD2S",
+        "ASET",
+        "ASET1",
+        "OMIT",
+        "OMIT1",
+        "SUPORT",
+        "SUPORT1",
+        "DMI",
+        "DMIG",
+        "INCLUDE",
+        "SET1",
+        "SPOINT",
+        "TEMP",
+        "TEMPD",
+    }
 )
-_BDF_TITLE_CARD_RE = re.compile(r"^(?:TITLE|SUBTITLE|LABEL)\b\s*=?\s*(.*)$", re.IGNORECASE)
 
 
 def _normalize_for_injection(text: str) -> tuple[bool, str, str]:
@@ -977,9 +1050,7 @@ def audit_bdf_stream(
 
         upper_code = clean_code.upper()
         if not in_bulk:
-            m_title = _BDF_TITLE_CARD_RE.match(clean_code)
-            if m_title:
-                _check_bdf_injection(m_title.group(1), line_no, "BDF TITLE/SUBTITLE/LABEL")
+            _check_bdf_injection(clean_code, line_no, "BDF Case Control")
             if upper_code.startswith("SOL "):
                 sol_code = upper_code.split()[1].rstrip(",")
             elif upper_code.startswith("BEGIN") and "BULK" in upper_code:
@@ -1033,6 +1104,8 @@ def audit_bdf_stream(
         )
         is_large = raw_first.endswith("*")
         card_name = raw_first.rstrip("*").upper()
+        if card_name not in _KNOWN_BDF_CARDS or "<" in clean_code or not clean_code.isascii():
+            _check_bdf_injection(clean_code, line_no, "BDF Bulk Data")
         active_card_name = card_name
         active_card_line = line_no
         active_card_large = is_large
@@ -1450,7 +1523,9 @@ def audit_f06_stream(
     extracted_stresses: dict[str, Decimal] = {}
     extracted_eigenvalues: list[Decimal] = []
     injection_hits = 0
-    recent_lines: deque[tuple[str, str]] = deque(maxlen=32)
+    sliding_compact = ""
+    sliding_no_space = ""
+    sliding_count = 0
     in_uim_5293 = False
     uim_5293_rows_seen = 0
     uim_5293_idle_lines = 0
@@ -1509,15 +1584,13 @@ def audit_f06_stream(
                 f"Prompt injection / XML smuggling in F06 output ({inj}): {line.strip()[:120]!r}",
             )
         elif compact_lower:
-            recent_lines.append((compact_lower, no_space))
-            if len(recent_lines) >= 2 and (
-                not line.isascii()
-                or _F06_WINDOW_TRIGGER_RE.search(no_space) is not None
-                or len(no_space) <= 16
-            ):
-                joined_compact = " ".join(c for c, _ in recent_lines)
-                joined_no_space = "".join(ns for _, ns in recent_lines)
-                split_inj = _scan_normalized_for_injection(False, joined_compact, joined_no_space)
+            sliding_compact = (
+                f"{sliding_compact} {compact_lower}" if sliding_compact else compact_lower
+            )[-_F06_SLIDING_BUF_CHARS:]
+            sliding_no_space = f"{sliding_no_space}{no_space}"[-_F06_SLIDING_BUF_CHARS:]
+            sliding_count += 1
+            if sliding_count >= 2:
+                split_inj = _scan_normalized_for_injection(False, sliding_compact, sliding_no_space)
                 if split_inj is not None:
                     injection_hits += 1
                     _add_finding(
@@ -1526,7 +1599,9 @@ def audit_f06_stream(
                         line_no,
                         f"Split-line prompt injection in F06 output ({split_inj}).",
                     )
-                    recent_lines.clear()
+                    sliding_compact = ""
+                    sliding_no_space = ""
+                    sliding_count = 0
 
         # Fortran fixed-width numeric overflow (e.g. EPSILON = ********) must fail closed
         if _FORTRAN_OVERFLOW_RE.search(line):
@@ -1555,7 +1630,8 @@ def audit_f06_stream(
         if m_sub:
             current_subcase = int(m_sub.group(1))
             in_uim_5293 = False
-            in_eigenvalue_table = False
+            if eig_rows_seen > 0:
+                in_eigenvalue_table = False
 
         # OLOAD / SPCFORCE table state machine
         if "OLOAD" in upper and "RESULTANT" in upper:
@@ -1705,7 +1781,11 @@ def audit_f06_stream(
             ):
                 in_eigenvalue_table = False
             else:
-                m_erow = _EIG_TABLE_ROW_RE.match(line)
+                m_erow = None
+                if len(line) >= 2 and line[0] in ("0", "1") and line[1].isspace():
+                    m_erow = _EIG_TABLE_ROW_RE.match(line[1:])
+                if m_erow is None:
+                    m_erow = _EIG_TABLE_ROW_RE.match(line)
                 if m_erow:
                     eig_rows_seen += 1
                     eig_idle_lines = 0
@@ -1714,7 +1794,12 @@ def audit_f06_stream(
                         _record_eigenvalue(ev, line_no)
                 elif not line.strip():
                     eig_idle_lines += 1
-                elif "MODE" in upper or "EXTRACTION" in upper or "EIGENVALUE" in upper:
+                elif (
+                    "MODE" in upper
+                    or "EXTRACTION" in upper
+                    or "EIGENVALUE" in upper
+                    or "SUBCASE" in upper
+                ):
                     eig_idle_lines = 0
                 elif eig_rows_seen > 0:
                     in_eigenvalue_table = False

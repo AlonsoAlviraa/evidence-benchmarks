@@ -372,8 +372,15 @@ def test_run_l5_suite_end_to_end_metrics_and_manifest() -> None:
     dumped = json.dumps(as_dict)
     assert COMPLIANCE_NOTICE in dumped
 
-    # Bench-v3 manifest export check
-    manifest = export_l5_manifest_v3(include_powered=False)
+    # Bench-v3 manifest export check (default strict_bench_v3=True; diagnostic keys opt-in)
+    strict_manifest = export_l5_manifest_v3(include_powered=False)
+    assert strict_manifest["compliance_notice"] == COMPLIANCE_NOTICE
+    assert "excluded_live_models" not in strict_manifest
+    assert "max_live_budget_eur" not in strict_manifest
+    assert "corpus" not in strict_manifest
+    assert len(strict_manifest["cases"]) == 60
+
+    manifest = export_l5_manifest_v3(include_powered=False, strict_bench_v3=False)
     assert manifest["compliance_notice"] == COMPLIANCE_NOTICE
     assert "gemini-4-neon" in manifest["excluded_live_models"]
     assert Decimal(manifest["max_live_budget_eur"]) == Decimal("10.00")

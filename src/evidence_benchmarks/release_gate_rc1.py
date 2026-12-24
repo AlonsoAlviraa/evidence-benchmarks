@@ -271,18 +271,12 @@ def _is_forbidden_sut_root(module_root: str) -> bool:
     )
 
 
-_DECLARED_EXTERNAL_SUT_ADAPTERS: frozenset[str] = frozenset(
-    {"tools/run_evidence_layer_external_audit.py"}
-)
-
-
 def check_zero_float_and_sut_decoupling(repo_root: Path) -> ReleaseGateCheck:
     """RC1-01: Verify 0 Python/JSON floats and 0 forbidden ``evidence_*`` SUT imports."""
     root = repo_root.resolve()
     float_violations: list[str] = []
     sut_violations: list[str] = []
     py_scanned: list[str] = []
-    skipped_adapters: list[str] = []
 
     for sub in ("src", "scripts", "tools"):
         sub_dir = root / sub
@@ -291,9 +285,6 @@ def check_zero_float_and_sut_decoupling(repo_root: Path) -> ReleaseGateCheck:
         for py_file in sorted(sub_dir.rglob("*.py")):
             rel = py_file.relative_to(root).as_posix()
             py_scanned.append(rel)
-            is_adapter = rel in _DECLARED_EXTERNAL_SUT_ADAPTERS
-            if is_adapter:
-                skipped_adapters.append(rel)
             tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=rel)
             for node in ast.walk(tree):
                 if isinstance(node, ast.Constant) and isinstance(node.value, float):
@@ -301,12 +292,12 @@ def check_zero_float_and_sut_decoupling(repo_root: Path) -> ReleaseGateCheck:
                 elif isinstance(node, ast.Call):
                     if isinstance(node.func, ast.Name) and node.func.id == "float":
                         float_violations.append(f"{rel}:{node.lineno}:float_call")
-                elif not is_adapter and isinstance(node, ast.Import):
+                elif isinstance(node, ast.Import):
                     for alias in node.names:
                         mod_root = alias.name.split(".")[0]
                         if _is_forbidden_sut_root(mod_root):
                             sut_violations.append(f"{rel}:{node.lineno}:import:{alias.name}")
-                elif not is_adapter and isinstance(node, ast.ImportFrom):
+                elif isinstance(node, ast.ImportFrom):
                     mod_root = (node.module or "").split(".")[0]
                     if _is_forbidden_sut_root(mod_root):
                         sut_violations.append(f"{rel}:{node.lineno}:from:{node.module}")
@@ -336,7 +327,7 @@ def check_zero_float_and_sut_decoupling(repo_root: Path) -> ReleaseGateCheck:
             "python_files_scanned": len(py_scanned),
             "float_violation_count": len(float_violations),
             "sut_import_violation_count": len(sut_violations),
-            "declared_external_sut_adapters": sorted(skipped_adapters),
+            "declared_external_sut_adapters": [],
             "json_files_checked": json_checked,
             "json_float_error_count": len(json_float_errors),
         },

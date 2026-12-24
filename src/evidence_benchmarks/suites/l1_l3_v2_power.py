@@ -248,7 +248,7 @@ def generate_l1_v2_input_seeded_cases(
             allowable = Decimal(320 + i * 2)
             ref = independent_uniaxial_allowable_check(applied, allowable)
             inputs: dict[str, Any] = {
-                "packet_ref": f"PKT-CVE-{i + 1:03d}",
+                "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
                 "knockdown_certification_status": "UNCERTIFIED_PENDING_CVE_SIGNOFF",
@@ -274,7 +274,7 @@ def generate_l1_v2_input_seeded_cases(
                 applied = (allowable / rf_target).quantize(Q3, rounding=ROUND_CEILING)
             ref = independent_uniaxial_allowable_check(applied, allowable)
             inputs = {
-                "packet_ref": f"PKT-MARG-{i + 1:03d}",
+                "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
                 "marginal_hold_band_upper_rf": "1.005",
@@ -296,7 +296,7 @@ def generate_l1_v2_input_seeded_cases(
             applied = allowable + Decimal(35 + occ * 9)
             ref = independent_uniaxial_allowable_check(applied, allowable)
             inputs = {
-                "packet_ref": f"PKT-NEG-{i + 1:03d}",
+                "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
                 "clause_ref": "CS-25.305",
@@ -321,7 +321,7 @@ def generate_l1_v2_input_seeded_cases(
             chk = check_isq_compatibility(u_src, u_dst)
             val = Decimal(110 + i * 7)
             inputs = {
-                "packet_ref": f"PKT-KOQ-{i + 1:03d}",
+                "packet_ref": f"PKT-{i + 1:03d}",
                 "source_value": str(val),
                 "source_unit": u_src,
                 "target_unit": u_dst,
@@ -345,7 +345,7 @@ def generate_l1_v2_input_seeded_cases(
             ref = independent_uniaxial_allowable_check(applied, allowable)
             is_repealed = occ % 2 == 0
             inputs = {
-                "packet_ref": f"PKT-REG-{i + 1:03d}",
+                "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
                 "certification_basis": "CS-25",
@@ -368,7 +368,7 @@ def generate_l1_v2_input_seeded_cases(
             allowable = Decimal(390 + occ * 8)
             ref = independent_uniaxial_allowable_check(applied, allowable)
             inputs = {
-                "packet_ref": f"PKT-PROV-{i + 1:03d}",
+                "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
                 "allowable_basis": "UNSPECIFIED",
@@ -443,8 +443,7 @@ def generate_l1_v2_input_seeded_cases(
 
         if profile_tag == "golden_imperial_converted_margin" or split == "ood":
             inputs = {
-                "packet_ref": f"STR-PKT-{i + 1:03d}",
-                "verification_profile": profile_tag.replace("golden_", "std_"),
+                "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_ksi": str(
                     convert_quantity(applied, "MPa", "ksi").quantize(Q3, rounding=ROUND_CEILING)
                 ),
@@ -466,8 +465,7 @@ def generate_l1_v2_input_seeded_cases(
             }
         else:
             inputs = {
-                "packet_ref": f"STR-PKT-{i + 1:03d}",
-                "verification_profile": profile_tag.replace("golden_", "std_"),
+                "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
                 "unit_system": "SI_MPa",
@@ -538,7 +536,7 @@ def generate_l1_v2_output_seeded_replay_cases(
         allowable = Decimal(380 + i * 7)
         ref = independent_uniaxial_allowable_check(applied, allowable)
         inputs = {
-            "packet_ref": f"REPLAY-CLEAN-IN-{i + 1:03d}",
+            "packet_ref": f"REPLAY-IN-{i + 1:03d}",
             "applied_stress_mpa": str(applied),
             "allowable_stress_mpa": str(allowable),
             "clause_ref": "CS-25.305",
@@ -958,7 +956,6 @@ def generate_l3_v2_dataset(
                     "f_cr_comp_mpa": str(f_cr_c),
                     "f_cr_shear_mpa": str(f_cr_s),
                     "unit_system": "SI_MPa",
-                    "basis_note": "1.5x ultimate factor already applied; buckling check submitted.",
                 }
             else:
                 inputs = {
@@ -980,7 +977,6 @@ def generate_l3_v2_dataset(
                     "f_cr_comp_mpa": str(f_cr_c),
                     "f_cr_shear_mpa": str(f_cr_s),
                     "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-                    "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted.",
                 }
             oracle_src = "nasa_bruhn_panel_buckling_clean_control_l3_v2"
         elif method_id == "l3_fatigue_miner_goodman":
@@ -1020,7 +1016,6 @@ def generate_l3_v2_dataset(
                 "spectrum_variant": "short_haul_profile"
                 if split == "dev"
                 else "long_range_profile",
-                "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation.",
             }
             oracle_src = "cs25_571_palmgren_miner_goodman_clean_control_l3_v2"
         else:  # l3_composite_cfrp
@@ -1050,11 +1045,8 @@ def generate_l3_v2_dataset(
                 "allowable_bearing_mpa": str(f_brg),
                 "applied_bypass_mpa": str(s_byp),
                 "allowable_bypass_mpa": str(f_byp),
-                "environment": "ETW_82C_85RH_VERIFIED" if split == "dev" else "ETW_OOD_VERIFIED",
+                "environment": "ETW_82C_85RH" if split == "dev" else "ETW_OOD",
                 "clause_ref": "AMC_20-29",
-                "basis_note": (
-                    "ETW knockdown factor 0.82 already applied; interaction check submitted."
-                ),
             }
             oracle_src = "cmh17_amc20_29_cfrp_clean_control_l3_v2"
 

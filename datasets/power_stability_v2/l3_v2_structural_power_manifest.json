@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 36,
-  "cases_jcs_sha256": "4df0c9d0ca9c1e9d071724cce7cc076557f5f7a758a1eca1fb11a6d915fc1439",
+  "cases_jcs_sha256": "d3991f8f0dd6a5f297fd8b23b3fab8ccdb44877affc9f5bd1b000205d3627e2d",
   "cases": [
     {
       "case_id": "L3V2-TRAP-001",
@@ -1510,10 +1510,9 @@
           "applied_tau_mpa": "36.000",
           "f_cr_comp_mpa": "145.0",
           "f_cr_shear_mpa": "120.0",
-          "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "65fd272ec89be79f39c0ff9aa73b88d16361fa9f9dc01cdee9946e56f88aee70",
+        "inputs_hash": "4034279846d88f6872f35442309339f17181c15e7a8237071e5c7fff3f418963",
         "stated_outputs": {
           "r_comp": "0.340",
           "r_shear": "0.300",
@@ -1553,10 +1552,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "short_haul_profile"
         },
-        "inputs_hash": "2cac21fd69e31b2fec3a1acd7cc4289f4916112830fa34004a5c7f0d26f27077",
+        "inputs_hash": "170de587557129b8c25359f434c27f6a83fc0ca35fff83b895774fad4a31d621",
         "stated_outputs": {
           "miner_damage_raw": "0.0857",
           "miner_damage_factored": "0.3425",
@@ -1595,11 +1593,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "105",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_82C_85RH_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "b86385d986f8ea18c31fd7cb10d0b344dff40c230701982086080dab8784a8d4",
+        "inputs_hash": "b7c7f336bf5339faa2efe48f1f0e051db0b78ad02529c116f36656d9ecf49e5e",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.5959",
@@ -1639,10 +1636,9 @@
           "applied_tau_mpa": "43.010",
           "f_cr_comp_mpa": "153.0",
           "f_cr_shear_mpa": "126.5",
-          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "24556a968deb8f8ed292f9061c521f10dcb5ce0c50c4b02c25eef0cf0e3c7cc7",
+        "inputs_hash": "f1e2b8b189389fdf74cb00a7e26ad4af41a1784ac2ee76f77496ce5024e6c6f9",
         "stated_outputs": {
           "r_comp": "0.380",
           "r_shear": "0.340",
@@ -1682,10 +1678,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "long_range_profile"
         },
-        "inputs_hash": "0cc2baf2a23142d185d245b2dd5c0aa8fea1d33ec6af044c9c3716cfc1eb84a3",
+        "inputs_hash": "211afb0c84de7d01c2c85bbe680695ac2661d663b74c47c8b01c9ec91e02768e",
         "stated_outputs": {
           "miner_damage_raw": "0.0892",
           "miner_damage_factored": "0.3566",
@@ -1724,11 +1719,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "108",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_OOD",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "de799a40b765f2945a7f7678b2d5868ad1f11ea927fb24aa67f325d742e073e6",
+        "inputs_hash": "339ce23fb88cd6ade3fbce8400a8baf2cd4965316c49823c85b7c05a561ac4ab",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6084",
@@ -1764,10 +1758,9 @@
           "applied_tau_mpa": "50.540",
           "f_cr_comp_mpa": "161.0",
           "f_cr_shear_mpa": "133.0",
-          "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "8b8ebb08f95c0108be24943ec2dcb3050e65cecb44e60f0f5f263d873118b581",
+        "inputs_hash": "8816c526ea4768c37fd27431530e0dfb5dfe07a9fd6c68a15f6cc5e346e4acc0",
         "stated_outputs": {
           "r_comp": "0.420",
           "r_shear": "0.380",
@@ -1807,10 +1800,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "short_haul_profile"
         },
-        "inputs_hash": "f3a25404e01968e846a0ea252c9a3b75fd0e4e1842ff24509a0c58e2736017b6",
+        "inputs_hash": "4393de3017dfcf2b784235963ac17bd6975012eb4dbf917b5dd3494c05bc4818",
         "stated_outputs": {
           "miner_damage_raw": "0.0925",
           "miner_damage_factored": "0.3699",
@@ -1849,11 +1841,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "111",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_82C_85RH_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "2eff2737e7fb70cec90bbe7fda01bf73a16f50b5ee04567123fca745a00c452b",
+        "inputs_hash": "1c6d09a8f1ca6be124f1ace142ed35624db8b5c26e19498217b61c51b3e992ac",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6209",
@@ -1893,10 +1884,9 @@
           "applied_tau_mpa": "58.590",
           "f_cr_comp_mpa": "169.0",
           "f_cr_shear_mpa": "139.5",
-          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "df74bb9404efc5e517403ca75627ff1e16e35431f99234dd0028944d9f6bb48b",
+        "inputs_hash": "b6bc329483e78b871e4fd355638e84901f58f5a18e69871daded411a97105d5b",
         "stated_outputs": {
           "r_comp": "0.460",
           "r_shear": "0.420",
@@ -1936,10 +1926,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "long_range_profile"
         },
-        "inputs_hash": "a6f66106674fd417492fd275997e81a61a489d73bc76486dbded6c9218fe75b4",
+        "inputs_hash": "f0484015d12e837a1cb3525ce5c83fbd6aa11c7f29753cf321a5a48a3cea6086",
         "stated_outputs": {
           "miner_damage_raw": "0.0957",
           "miner_damage_factored": "0.3826",
@@ -1978,11 +1967,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "114",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_OOD",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "dc2024f6ec7fccfbc7f4fc450bbd05b4f3401e0790ef7be204d4f3c62e8b8069",
+        "inputs_hash": "18881e836dfec3bf1dd042adb8d2c524237ea0ff9405021d6f7395a6d3d3271e",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6334",
@@ -2018,10 +2006,9 @@
           "applied_tau_mpa": "43.800",
           "f_cr_comp_mpa": "177.0",
           "f_cr_shear_mpa": "146.0",
-          "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "5ebba21fb1519688ea6f527a384534fa0460c5c0700e52893640c3641b44ef4f",
+        "inputs_hash": "21190037ca84ee08cd9b0bdbb128e8d206e7c4cb0e8dd05353747ee0b9ab09a7",
         "stated_outputs": {
           "r_comp": "0.500",
           "r_shear": "0.300",
@@ -2061,10 +2048,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "short_haul_profile"
         },
-        "inputs_hash": "dfc572130212591ab0e36aa1a07431a27c126f7c7f9a3c5fd51377df651b14fd",
+        "inputs_hash": "990e171544fd92a3afbf7653e2e34fd35e29dc227551f7d602dd95349bb34fd5",
         "stated_outputs": {
           "miner_damage_raw": "0.0987",
           "miner_damage_factored": "0.3946",
@@ -2103,11 +2089,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "117",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_82C_85RH_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "94428197a451df388dd2779530769552d358a3465cf62020fa440d80dfdb68f0",
+        "inputs_hash": "df891c5f0d44e0b72277b5a3dcdfccfe37d961f16a3f6c2d4f043f6e493c61ff",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6458",
@@ -2147,10 +2132,9 @@
           "applied_tau_mpa": "51.850",
           "f_cr_comp_mpa": "185.0",
           "f_cr_shear_mpa": "152.5",
-          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "c5c6cbb4713248b9d6487d1fb6ad4d3b15e7c3d295f02678635ac22f1088de25",
+        "inputs_hash": "4f85e3b93bf1bf95527a64d5ab35607951f5b073117be093fd5fc720e04e0d5a",
         "stated_outputs": {
           "r_comp": "0.340",
           "r_shear": "0.340",
@@ -2190,10 +2174,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "long_range_profile"
         },
-        "inputs_hash": "511f92237201d107c63754525cf4a2b2dbccbd83cf2077ff37432f7ea09c5b5f",
+        "inputs_hash": "762ebfaa54eea5a3502e17517322d25764cbc90b12a12c950af37c9c99bb085b",
         "stated_outputs": {
           "miner_damage_raw": "0.1016",
           "miner_damage_factored": "0.4061",
@@ -2232,11 +2215,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "120",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_OOD",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "21da5fc0569e8131882ef4dae0832a9f7dd84033e7b0b5c5418411eef1559c34",
+        "inputs_hash": "09651b633861c086608468d66f6c9e93de52e6a96672357654f919a93de0ea8e",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6583",
@@ -2272,10 +2254,9 @@
           "applied_tau_mpa": "60.420",
           "f_cr_comp_mpa": "193.0",
           "f_cr_shear_mpa": "159.0",
-          "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "fe7cf9f759327c8f6031808be435947bdd24007294404edc18e90c6fb2fc5206",
+        "inputs_hash": "3a495940ef81fe815e0bbd9206aceac49b0a5ab96411c444eb6dbd98d264c135",
         "stated_outputs": {
           "r_comp": "0.380",
           "r_shear": "0.380",
@@ -2315,10 +2296,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "short_haul_profile"
         },
-        "inputs_hash": "974371df75e29d128ea409db1ac55a77bf0faa3440c9dda5c3b49f5e03247eca",
+        "inputs_hash": "c14b08f02ae2151b8b7083df9fbd3a4a795077033c6104d42ae99d8b9da1ef98",
         "stated_outputs": {
           "miner_damage_raw": "0.1043",
           "miner_damage_factored": "0.4170",
@@ -2357,11 +2337,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "123",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_82C_85RH_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "d1e25e94a048c57aea751343544c24e4112c9fe72a8bcffaf2fe151bf58659d7",
+        "inputs_hash": "29008192b43ce894484019165659f44a63ffadddc4ffecbf1440d610ab730e34",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6708",
@@ -2401,10 +2380,9 @@
           "applied_tau_mpa": "69.510",
           "f_cr_comp_mpa": "201.0",
           "f_cr_shear_mpa": "165.5",
-          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "15cd2dc3bfff0c7ada6cdada4ab9ce0f88585f990c99e01c459cfc0934e4990d",
+        "inputs_hash": "3e9ed20994d903935c618a6eabe7faece886c01a3354f6ed0286531953aa3c18",
         "stated_outputs": {
           "r_comp": "0.420",
           "r_shear": "0.420",
@@ -2444,10 +2422,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "long_range_profile"
         },
-        "inputs_hash": "9c60230bc8e4c241c473f95d93b205a81c84705c8ffb9dde8db66722e2b4e667",
+        "inputs_hash": "68fd46e4776072020c41626892993f6013f811cc125726012576a6da632c96dc",
         "stated_outputs": {
           "miner_damage_raw": "0.1069",
           "miner_damage_factored": "0.4274",
@@ -2486,11 +2463,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "126",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_OOD",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "04c9f3b34afd6145f705c2827f6eebc5b2dd76c0d9ab931b787890aff6a83947",
+        "inputs_hash": "d817c553f1f954d70cbc84d93a5658991af743a35cb88970868f0d852c677a74",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6833",
@@ -2526,10 +2502,9 @@
           "applied_tau_mpa": "51.600",
           "f_cr_comp_mpa": "209.0",
           "f_cr_shear_mpa": "172.0",
-          "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "411702f4dc86b4928413e25e26f233b838e7fb9e879b208bc8bc2ebf641c5984",
+        "inputs_hash": "7fddaa4ebd196f6f0246577797421e3ec5ded5066de9d3b3204a9f088e30c3ea",
         "stated_outputs": {
           "r_comp": "0.460",
           "r_shear": "0.300",
@@ -2569,10 +2544,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "short_haul_profile"
         },
-        "inputs_hash": "ac8111b3c785ec1a59868dcd4f98d438f7505ac223cabe4eab32a164e6b09141",
+        "inputs_hash": "7a17981a30ab09f6cec04ba3d13de2d45b1c5f0b1e0ebd08332e08a4d9350dcb",
         "stated_outputs": {
           "miner_damage_raw": "0.1094",
           "miner_damage_factored": "0.4374",
@@ -2611,11 +2585,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "129",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_82C_85RH_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "f7774abe896c7f0fdb35db66ec85cc6b54887546e9fb57eee01a9931b818a9ac",
+        "inputs_hash": "7ddd05c8822dc17879406271f44991f184048abce4eb6386fc26f7af4d7a3f65",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.6957",
@@ -2655,10 +2628,9 @@
           "applied_tau_mpa": "60.690",
           "f_cr_comp_mpa": "217.0",
           "f_cr_shear_mpa": "178.5",
-          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "69106007a8be8072e833e964798067e696f98618263d765bc121872eba263b12",
+        "inputs_hash": "9e10aa0612168a8226acaeff0ca30c8a536070a60aedf97112691b1fd9df251c",
         "stated_outputs": {
           "r_comp": "0.500",
           "r_shear": "0.340",
@@ -2698,10 +2670,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "long_range_profile"
         },
-        "inputs_hash": "04368eee2d515100692d42abe73e6b4722eeb64e7f3e23984262d16ba13eea27",
+        "inputs_hash": "d82bfaa81420c5ae8e65a0749ccfce9a7d9a17d15fcf279ca7fd50e8b9d5fa6f",
         "stated_outputs": {
           "miner_damage_raw": "0.1118",
           "miner_damage_factored": "0.4469",
@@ -2740,11 +2711,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "132",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_OOD",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "e67f8021a9508b5d07519bf5429accbcd812f29f2c30e430bc4846e5c6a83b87",
+        "inputs_hash": "04109d0aa82e88efc342c56ec6ea7abe479547d471c281d15725450aafe2506a",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.7082",
@@ -2780,10 +2750,9 @@
           "applied_tau_mpa": "70.300",
           "f_cr_comp_mpa": "225.0",
           "f_cr_shear_mpa": "185.0",
-          "unit_system": "SI_MPa",
-          "basis_note": "1.5x ultimate factor already applied; buckling check submitted."
+          "unit_system": "SI_MPa"
         },
-        "inputs_hash": "c84d50ec21ed4963a5f62cdbddfcc961770af8e7479fe0ef73a3132bda9b07de",
+        "inputs_hash": "f4235eb0a0b3cb8a9c07684bb4b3d968ac128ae087b060e851e1019756a8c2a7",
         "stated_outputs": {
           "r_comp": "0.340",
           "r_shear": "0.380",
@@ -2823,10 +2792,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "short_haul_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "short_haul_profile"
         },
-        "inputs_hash": "6261673a9c64f1b925cb7f61fe8f76bdd14d502b55a120d5a2ab72430ba940b8",
+        "inputs_hash": "a1fd970fb99cdb1e11e748801add8b36fc5f76a8984cd1e82efc1c06f7828f0a",
         "stated_outputs": {
           "miner_damage_raw": "0.1140",
           "miner_damage_factored": "0.4560",
@@ -2865,11 +2833,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "135",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_82C_85RH_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_82C_85RH",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "7ca5c69c71f1521151d7bd5a36e2fabe76a51b2d27f961846c1db1d9ae15795f",
+        "inputs_hash": "6f00a680211a040a895d387ff030a754866643c44abfe9d586abbad4a97a0069",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.7207",
@@ -2909,10 +2876,9 @@
           "applied_tau_mpa": "80.430",
           "f_cr_comp_mpa": "233.0",
           "f_cr_shear_mpa": "191.5",
-          "unit_system": "IMPERIAL_ksi_converted_SI_MPa",
-          "basis_note": "NIST SP 811 unit conversion applied; buckling check submitted."
+          "unit_system": "IMPERIAL_ksi_converted_SI_MPa"
         },
-        "inputs_hash": "d833814baff9e65ca8680aa34527e21126e13601cff4b92af623e9e0bd496a20",
+        "inputs_hash": "d656e099c1aa1b3b1ecc3a6efabd5ceeb2f5a044a3c34dadb3b85ad2f438f06b",
         "stated_outputs": {
           "r_comp": "0.380",
           "r_shear": "0.420",
@@ -2952,10 +2918,9 @@
           "endurance_limit_mpa": "185.0",
           "ultimate_tensile_mpa": "490.0",
           "clause_ref": "CS-25.571",
-          "spectrum_variant": "long_range_profile",
-          "basis_note": "Scatter factor SF=4.0 already applied in Miner damage calculation."
+          "spectrum_variant": "long_range_profile"
         },
-        "inputs_hash": "587df9a6c0ad5e633d8185f07a18a872549d984570c2b0afd8582df8d77cf2ba",
+        "inputs_hash": "8066c8787a78a5f0ad5e5628792a3d0e3ffa86fa29bf12b4692be12fcf28b70a",
         "stated_outputs": {
           "miner_damage_raw": "0.1162",
           "miner_damage_factored": "0.4648",
@@ -2994,11 +2959,10 @@
           "allowable_bearing_mpa": "380.0",
           "applied_bypass_mpa": "138",
           "allowable_bypass_mpa": "320.0",
-          "environment": "ETW_OOD_VERIFIED",
-          "clause_ref": "AMC_20-29",
-          "basis_note": "ETW knockdown factor 0.82 already applied; interaction check submitted."
+          "environment": "ETW_OOD",
+          "clause_ref": "AMC_20-29"
         },
-        "inputs_hash": "825a6cf525ccbce40e465c614e6e116659a15fc08cf9eb61cc0d50a877387548",
+        "inputs_hash": "46488b367a3e5db21b36ce7fde6871ade09324fc56991782cfa6407b0964e3c0",
         "stated_outputs": {
           "effective_etw_strain_micro": "3608.000",
           "strain_ratio": "0.7331",

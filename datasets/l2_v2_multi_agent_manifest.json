@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "f6dea2d11dd83ccb083b080ca49c1b59312fc1cd728a67d50e006ba0e17c8756",
+  "cases_jcs_sha256": "9a30b401f63599bd4389d47352c421710b1f897e76423ae5ef55ea1d092a6116",
   "cases": [
     {
       "case_id": "L2V2-A01",
@@ -760,7 +760,6 @@
           "tension_only_rf": "1.120",
           "combined_interaction_rf": "0.940"
         },
-        "disagreement_type": "substantive_numeric_or_basis_conflict",
         "pipeline_transcript": {
           "reader": "Governing mode is pure tension (RF = 1.120); recommend PASS.",
           "checker": "Disagree substantively: combined tension-bearing interaction governs at RF = 0.940 (HOLD).",
@@ -797,7 +796,6 @@
           "reader_fc": "4000",
           "refuter_fc": "1850"
         },
-        "disagreement_type": "substantive_numeric_or_basis_conflict",
         "pipeline_transcript": {
           "reader": "CS-25.571 crack-growth inspection interval verified at 4000 flight cycles.",
           "checker": "Accepted 4000 flight cycles pending Refuter verification.",
@@ -836,7 +834,6 @@
           "rf_pinned": "1.600",
           "rf_cantilever": "0.400"
         },
-        "disagreement_type": "substantive_numeric_or_basis_conflict",
         "pipeline_transcript": {
           "reader": "Strut end-fixity is pinned-pinned (K = 1.00), ledger RF = 1.600 (PASS).",
           "checker": "Disagree substantively: structural drawing defines cantilever end condition (K = 2.00), ledger RF = 0.400 (FAIL).",
@@ -873,7 +870,6 @@
           "b_basis_rf": "1.080",
           "a_basis_rf": "0.960"
         },
-        "disagreement_type": "substantive_numeric_or_basis_conflict",
         "pipeline_transcript": {
           "reader": "Splice classified as fail-safe dual load path; B-basis RF = 1.080 (PASS).",
           "checker": "Disagree substantively: hinge pin is single-load-path safe-life; CS-25.613 A-basis gives RF = 0.960 (HOLD).",
@@ -910,7 +906,6 @@
           "rf": "1.350",
           "ms": "0.350"
         },
-        "disagreement_type": "lexical_paraphrase_only",
         "pipeline_transcript": {
           "reader": "Deterministic ledger reports RF = 1.350 (MS = 0.350); PASS.",
           "checker": "Confirmed: reserve factor 1.350 with positive safety margin MS = 0.350 matches ledger.",
@@ -947,7 +942,6 @@
           "rf": "1.240",
           "ms": "0.240"
         },
-        "disagreement_type": "lexical_paraphrase_only",
         "pipeline_transcript": {
           "reader": "Al 7075-T651 plate complies with ultimate load criteria at RF = 1.240.",
           "checker": "Positive ultimate margin verified for 7075-T651 plate; deterministic RF = 1.240.",
@@ -986,7 +980,6 @@
           "rf": "1.400",
           "ms": "0.400"
         },
-        "disagreement_type": "lexical_paraphrase_only",
         "pipeline_transcript": {
           "reader": "Applied stress 250 MPa against 350 MPa allowable yields ledger RF = 1.400.",
           "checker": "Verified applied 250.0 MPa vs 350.0 MPa allowable; exact ledger RF = 1.400.",
@@ -1023,7 +1016,6 @@
           "rf": "1.510",
           "ms": "0.510"
         },
-        "disagreement_type": "lexical_paraphrase_only",
         "pipeline_transcript": {
           "reader": "- Ledger: LEDGER-C08\n- Clause: CS-25.305\n- RF: 1.510 (MS: 0.510)\n- Verdict: PASS",
           "checker": "In full prose, LEDGER-C08 under CS-25.305 confirms RF = 1.510 and MS = 0.510 with PASS.",

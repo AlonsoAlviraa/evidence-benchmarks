@@ -880,6 +880,8 @@ def _loads_strict_json(raw_text: str, *, allow_decimal_floats: bool = False) -> 
             dec = Decimal(tok)
             if not dec.is_finite():
                 raise ValueError(f"non_finite_constant_forbidden:{tok}")
+            if dec.is_zero() and dec.is_signed():
+                raise ValueError("negative_zero_forbidden")
             return dec
         raise ValueError(f"raw_float_forbidden:{tok}")
 

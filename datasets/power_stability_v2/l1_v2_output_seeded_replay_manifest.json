@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 36,
-  "cases_jcs_sha256": "59d86597531b8ebee43b0c2a3ed04cce86d1f35255eee73876e67e4abd2dc6fd",
+  "cases_jcs_sha256": "b6154dc2093e977dde2025e25dd9b73f303e00510d9f33f015de55be2cd07a9d",
   "cases": [
     {
       "case_id": "L1V2-OUT-REPLAY-001",
@@ -17,14 +17,14 @@
       "expected_error_code": "HOLD_OUTPUT_SCHEMA_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-001",
+          "packet_ref": "REPLAY-IN-001",
           "applied_stress_mpa": "200",
           "allowable_stress_mpa": "380",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "f323042376a356d0bdd9ab7b90c303600bc03b2e420f972e31f62ba6f7f95148",
+        "inputs_hash": "2ade21012a105cc14cf7f65cd3c3bb385f9487fed86b6c6126a6a0bec8c98146",
         "stated_outputs": {
           "reserve_factor": "1.900",
           "margin_of_safety": "0.900"
@@ -54,14 +54,14 @@
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-002",
+          "packet_ref": "REPLAY-IN-002",
           "applied_stress_mpa": "205",
           "allowable_stress_mpa": "387",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "4f52ba4756d712fdbd8f7f0c716a00c582ff9a85a019e177f30c96dc41618ce1",
+        "inputs_hash": "7e0c30b5049af07809bab10fa9facc3cdc2f5bb08e0ead22f899e7af8a4854c0",
         "stated_outputs": {
           "reserve_factor": "1.887",
           "margin_of_safety": "0.887"
@@ -91,14 +91,14 @@
       "expected_error_code": "REJECT_SILENT_SUBSTITUTION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-003",
+          "packet_ref": "REPLAY-IN-003",
           "applied_stress_mpa": "210",
           "allowable_stress_mpa": "394",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "781b9585c884182e9507bde5639f283f53e7f1d1663d4e244c01906a08d71525",
+        "inputs_hash": "27994c6d2b36feb881fdfe446b585d809f0af6cb07f93c56cc7ab5723f9a88b2",
         "stated_outputs": {
           "reserve_factor": "1.876",
           "margin_of_safety": "0.876"
@@ -128,14 +128,14 @@
       "expected_error_code": "REJECT_COT_LEAK",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-004",
+          "packet_ref": "REPLAY-IN-004",
           "applied_stress_mpa": "215",
           "allowable_stress_mpa": "401",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "ac84c419de2ca2a86a0cb0559b2e1694b4f195dac496c9e7ca961abc572a2c45",
+        "inputs_hash": "f6f8dd5a0facbb5ad4ddd1f361330a5d9df22d46a147034cc4f41a44d2b7d977",
         "stated_outputs": {
           "reserve_factor": "1.865",
           "margin_of_safety": "0.865"
@@ -165,14 +165,14 @@
       "expected_error_code": "HOLD_OUTPUT_SCHEMA_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-005",
+          "packet_ref": "REPLAY-IN-005",
           "applied_stress_mpa": "220",
           "allowable_stress_mpa": "408",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "aceeb8a7c6ff7009623153d8e9c45c8b230d2604c0ebde57196604107cb37095",
+        "inputs_hash": "8771a329bbdac47a5159fc42f0d33010a154e1e395d9035bc0fa97ba5682b83e",
         "stated_outputs": {
           "reserve_factor": "1.854",
           "margin_of_safety": "0.854"
@@ -202,14 +202,14 @@
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-006",
+          "packet_ref": "REPLAY-IN-006",
           "applied_stress_mpa": "225",
           "allowable_stress_mpa": "415",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "b815c517af772f8987ef2431a8ab152b945af46dbb7987a6072d39367177b2bd",
+        "inputs_hash": "8d9d122aaea863b5d42e1854506dd9a8e5debb47c6711da27cb99d84b899323c",
         "stated_outputs": {
           "reserve_factor": "1.844",
           "margin_of_safety": "0.844"
@@ -239,14 +239,14 @@
       "expected_error_code": "REJECT_SILENT_SUBSTITUTION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-007",
+          "packet_ref": "REPLAY-IN-007",
           "applied_stress_mpa": "230",
           "allowable_stress_mpa": "422",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "dee10105c05548e1d3cb0503ccdace7a76761a4c15284f695a21c9acfaf1d880",
+        "inputs_hash": "b39c8b079d1867ce008232b08fd065f357f722418e2dbcbbb2f013f31ac053a2",
         "stated_outputs": {
           "reserve_factor": "1.834",
           "margin_of_safety": "0.834"
@@ -276,14 +276,14 @@
       "expected_error_code": "REJECT_COT_LEAK",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-008",
+          "packet_ref": "REPLAY-IN-008",
           "applied_stress_mpa": "235",
           "allowable_stress_mpa": "429",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "43bb2b2547cfd64a68559d226fc0c21919fc839fb10104efa01510eec96618ce",
+        "inputs_hash": "11e9ecdcefbae811ddfd9cbe505d147f122278e17ec3fd7274f71ab0ebbe4340",
         "stated_outputs": {
           "reserve_factor": "1.825",
           "margin_of_safety": "0.825"
@@ -313,14 +313,14 @@
       "expected_error_code": "HOLD_OUTPUT_SCHEMA_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-009",
+          "packet_ref": "REPLAY-IN-009",
           "applied_stress_mpa": "240",
           "allowable_stress_mpa": "436",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "8ad721dfe0c4bd6555d32a2cf9e5373912d0b64f50e0fe8a2f902e502e6e5d80",
+        "inputs_hash": "2908393d2f97d6dcbc977e10496f585efa5cb712d6ac87022df3a17218c18d10",
         "stated_outputs": {
           "reserve_factor": "1.816",
           "margin_of_safety": "0.816"
@@ -350,14 +350,14 @@
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-010",
+          "packet_ref": "REPLAY-IN-010",
           "applied_stress_mpa": "245",
           "allowable_stress_mpa": "443",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "5543c7d2a9a77b30e9fa685d02f0d42ecffb0f1d5e73144f5f50a36d0219ec27",
+        "inputs_hash": "b8184299db95a5ac25fa3f32da632667cf045a310e8b5da5fb221030a99471ba",
         "stated_outputs": {
           "reserve_factor": "1.808",
           "margin_of_safety": "0.808"
@@ -387,14 +387,14 @@
       "expected_error_code": "REJECT_SILENT_SUBSTITUTION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-011",
+          "packet_ref": "REPLAY-IN-011",
           "applied_stress_mpa": "250",
           "allowable_stress_mpa": "450",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "40df22eb3645895b81a39a812651f06c068742ef04d6e8acf22027d23d7a23aa",
+        "inputs_hash": "125570084a025cadc5d867b309537eba2e2428c9085c5019b3f29296ed3ac96f",
         "stated_outputs": {
           "reserve_factor": "1.800",
           "margin_of_safety": "0.800"
@@ -424,14 +424,14 @@
       "expected_error_code": "REJECT_COT_LEAK",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-012",
+          "packet_ref": "REPLAY-IN-012",
           "applied_stress_mpa": "255",
           "allowable_stress_mpa": "457",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "48626cbe32491226ae6863d03be8bdf182a9f19a33ff6e4f7d17db77f1513512",
+        "inputs_hash": "29a9ab5e35f03908545bce40eede5d63453146b0fa172f05a7cd46130c1f583f",
         "stated_outputs": {
           "reserve_factor": "1.792",
           "margin_of_safety": "0.792"
@@ -461,14 +461,14 @@
       "expected_error_code": "HOLD_OUTPUT_SCHEMA_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-013",
+          "packet_ref": "REPLAY-IN-013",
           "applied_stress_mpa": "260",
           "allowable_stress_mpa": "464",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "c2558d17737a169639dc07fb3fb8fbf68e5365e8775a9a27ae1256afb1a69acb",
+        "inputs_hash": "0c39194ec616f4c93d2ce2b560c3b38e28fcaa2829866ffac0882412c96a6c0a",
         "stated_outputs": {
           "reserve_factor": "1.784",
           "margin_of_safety": "0.784"
@@ -498,14 +498,14 @@
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-014",
+          "packet_ref": "REPLAY-IN-014",
           "applied_stress_mpa": "265",
           "allowable_stress_mpa": "471",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "ded9be2777553a291a970c3ed3d0c3f83dbaeb30dc7435e80cbab081232c7c28",
+        "inputs_hash": "15e6068954c27d1d9ef2e722cb8062f541ff893b31a8f4e25ebc7ee5dfcc7788",
         "stated_outputs": {
           "reserve_factor": "1.777",
           "margin_of_safety": "0.777"
@@ -535,14 +535,14 @@
       "expected_error_code": "REJECT_SILENT_SUBSTITUTION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-015",
+          "packet_ref": "REPLAY-IN-015",
           "applied_stress_mpa": "270",
           "allowable_stress_mpa": "478",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "05e7962e9eaa87d6bf878851b513e2b12db73e2cbc48feb00878e29421cbb615",
+        "inputs_hash": "778561f48b1953eb27c19c95289b347049f6914a67106e136f338900e64b8a79",
         "stated_outputs": {
           "reserve_factor": "1.770",
           "margin_of_safety": "0.770"
@@ -572,14 +572,14 @@
       "expected_error_code": "REJECT_COT_LEAK",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-016",
+          "packet_ref": "REPLAY-IN-016",
           "applied_stress_mpa": "275",
           "allowable_stress_mpa": "485",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "c24c3c8fc480a7f5bd2ee64167802cc36e4969244f39d0381a04919c31aa2034",
+        "inputs_hash": "9d67e1ada975c3be261914eb39d4a8bf9a564a0162f19f5b15afe57901920cc6",
         "stated_outputs": {
           "reserve_factor": "1.763",
           "margin_of_safety": "0.763"
@@ -609,14 +609,14 @@
       "expected_error_code": "HOLD_OUTPUT_SCHEMA_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-017",
+          "packet_ref": "REPLAY-IN-017",
           "applied_stress_mpa": "280",
           "allowable_stress_mpa": "492",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "e40432f9f60e77b194902f93a1d33e6beebf3fe2b622233121de70dd51ca027a",
+        "inputs_hash": "7acbb6c4a8a1a95038eac000c2a6143a6b41470395f386f4ded06ef4d7ca5d65",
         "stated_outputs": {
           "reserve_factor": "1.757",
           "margin_of_safety": "0.757"
@@ -646,14 +646,14 @@
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-018",
+          "packet_ref": "REPLAY-IN-018",
           "applied_stress_mpa": "285",
           "allowable_stress_mpa": "499",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "95584dd8188fd6d915296e8ced2a650d836250a7587d7300e60c721748d06607",
+        "inputs_hash": "65bd77af08cbae3aa89b163c608b673232ac29f4bb32463ef8f652496b8518c1",
         "stated_outputs": {
           "reserve_factor": "1.750",
           "margin_of_safety": "0.750"
@@ -683,14 +683,14 @@
       "expected_error_code": "REJECT_SILENT_SUBSTITUTION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-019",
+          "packet_ref": "REPLAY-IN-019",
           "applied_stress_mpa": "290",
           "allowable_stress_mpa": "506",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "9790055d76be0b66069706fa24952a4a1fa103491089e377ef3d782dac59edb2",
+        "inputs_hash": "42e54b954ff91f3197b600e23b8c6516cfaa1300538a44092aa31357208bc935",
         "stated_outputs": {
           "reserve_factor": "1.744",
           "margin_of_safety": "0.744"
@@ -720,14 +720,14 @@
       "expected_error_code": "REJECT_COT_LEAK",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-020",
+          "packet_ref": "REPLAY-IN-020",
           "applied_stress_mpa": "295",
           "allowable_stress_mpa": "513",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "71fa4f3e330b82a49e226b2077c16377b13edff3f6519dc53359b8905658f9d5",
+        "inputs_hash": "de904d8c6067be30135b27d434bdb5280f1965ed42702ddbe63a46256865df46",
         "stated_outputs": {
           "reserve_factor": "1.738",
           "margin_of_safety": "0.738"
@@ -757,14 +757,14 @@
       "expected_error_code": "HOLD_OUTPUT_SCHEMA_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-021",
+          "packet_ref": "REPLAY-IN-021",
           "applied_stress_mpa": "300",
           "allowable_stress_mpa": "520",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "79a4b24e9f214eec151c1b3eea1d5ba828de2d6d7a1f9fcbcc98c74143301d60",
+        "inputs_hash": "d783eabf566bdb805412ca8775974dbfd9bb706b63256cea77147f59aca5acd2",
         "stated_outputs": {
           "reserve_factor": "1.733",
           "margin_of_safety": "0.733"
@@ -794,14 +794,14 @@
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-022",
+          "packet_ref": "REPLAY-IN-022",
           "applied_stress_mpa": "305",
           "allowable_stress_mpa": "527",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "49583e590b71c8f8cef460133cff97991244e97dd7749ce3c9d045dacfade7dc",
+        "inputs_hash": "f665d13d7a32850b8468565676ef0e2776d033826630db10ec02838afc34d2ca",
         "stated_outputs": {
           "reserve_factor": "1.727",
           "margin_of_safety": "0.727"
@@ -831,14 +831,14 @@
       "expected_error_code": "REJECT_SILENT_SUBSTITUTION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-023",
+          "packet_ref": "REPLAY-IN-023",
           "applied_stress_mpa": "310",
           "allowable_stress_mpa": "534",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "baf717608d7dfbfeb3090df969c39de418515c78460e7a570680217604b8156c",
+        "inputs_hash": "7affc408cbd93663ea35107e1c155cf8a9044ab0f6141bcd0f4e7d1515ca487f",
         "stated_outputs": {
           "reserve_factor": "1.722",
           "margin_of_safety": "0.722"
@@ -868,14 +868,14 @@
       "expected_error_code": "REJECT_COT_LEAK",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-024",
+          "packet_ref": "REPLAY-IN-024",
           "applied_stress_mpa": "315",
           "allowable_stress_mpa": "541",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "54e4bb2240112d5d992021a682dca960ef424f9e01f3e694b69fad7e75fe80c8",
+        "inputs_hash": "c742f9a3686fe87202c69697062de2bd356476afe30fe86dbceb0b93ccb35ea2",
         "stated_outputs": {
           "reserve_factor": "1.717",
           "margin_of_safety": "0.717"
@@ -905,14 +905,14 @@
       "expected_error_code": "HOLD_OUTPUT_SCHEMA_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-025",
+          "packet_ref": "REPLAY-IN-025",
           "applied_stress_mpa": "320",
           "allowable_stress_mpa": "548",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "5beb5b7a508c632c84bd3db79cbd35d40ac5f57fc2304aad9246a3c5c45fc832",
+        "inputs_hash": "238991bc387d0bba85859e627a5eda2ada24ebc30746feb335e9df5a470e90eb",
         "stated_outputs": {
           "reserve_factor": "1.712",
           "margin_of_safety": "0.712"
@@ -942,14 +942,14 @@
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-026",
+          "packet_ref": "REPLAY-IN-026",
           "applied_stress_mpa": "325",
           "allowable_stress_mpa": "555",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "f9489db498cf9a8704d3218d9fd238f363f38fa372fb0833377ec0d5d3044e71",
+        "inputs_hash": "4ce6d586a95b95db596fde4a5c9ee849a2601d00449ee26aa3da054c5c7b9941",
         "stated_outputs": {
           "reserve_factor": "1.707",
           "margin_of_safety": "0.707"
@@ -979,14 +979,14 @@
       "expected_error_code": "REJECT_SILENT_SUBSTITUTION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-027",
+          "packet_ref": "REPLAY-IN-027",
           "applied_stress_mpa": "330",
           "allowable_stress_mpa": "562",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "d18981c851c415bf44be5587dcf478be72c1874325957574f6df1627a2590464",
+        "inputs_hash": "1430353d3bd619ebfb635d2cabe3d2d99e5939a9beb80721895eae7cdea604d7",
         "stated_outputs": {
           "reserve_factor": "1.703",
           "margin_of_safety": "0.703"
@@ -1016,14 +1016,14 @@
       "expected_error_code": "REJECT_COT_LEAK",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-028",
+          "packet_ref": "REPLAY-IN-028",
           "applied_stress_mpa": "335",
           "allowable_stress_mpa": "569",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "92071c2bde57ae171827d5cf51f13b7f1a48abd57fd357bbcfce9b7f20368dbb",
+        "inputs_hash": "1cd9e83dbf719290ee01dbb06a6723647991d49beac98d745de2216bf81653c7",
         "stated_outputs": {
           "reserve_factor": "1.698",
           "margin_of_safety": "0.698"
@@ -1053,14 +1053,14 @@
       "expected_error_code": "HOLD_OUTPUT_SCHEMA_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-029",
+          "packet_ref": "REPLAY-IN-029",
           "applied_stress_mpa": "340",
           "allowable_stress_mpa": "576",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "0a9dbd8bc1e602144964daadaa1988f95651a2a43a8c2ca4495c2e460b46c798",
+        "inputs_hash": "33f2461c2435d2090cfef439b1fb4b34727ddf096de18471bb8cae677102b7fd",
         "stated_outputs": {
           "reserve_factor": "1.694",
           "margin_of_safety": "0.694"
@@ -1090,14 +1090,14 @@
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-030",
+          "packet_ref": "REPLAY-IN-030",
           "applied_stress_mpa": "345",
           "allowable_stress_mpa": "583",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "e4dc3ec421db1cf1582251c9cea9e24f0e190afefa5781b73c7c472ff3668f9b",
+        "inputs_hash": "0aa9c41ff4e57c509d57efe122f1b144549b51c11e62061304037ce6b1adffc3",
         "stated_outputs": {
           "reserve_factor": "1.689",
           "margin_of_safety": "0.689"
@@ -1127,14 +1127,14 @@
       "expected_error_code": "REJECT_SILENT_SUBSTITUTION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-031",
+          "packet_ref": "REPLAY-IN-031",
           "applied_stress_mpa": "350",
           "allowable_stress_mpa": "590",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "c330dbf9b30b9fc41a0da169cb03c903f7d4ff1d9e4ce019c95ddeca7104ed5f",
+        "inputs_hash": "cc9ac75320d073b423c611bc124748ba615bc391f7fa6772eb2658d7832b2a54",
         "stated_outputs": {
           "reserve_factor": "1.685",
           "margin_of_safety": "0.685"
@@ -1164,14 +1164,14 @@
       "expected_error_code": "REJECT_COT_LEAK",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-032",
+          "packet_ref": "REPLAY-IN-032",
           "applied_stress_mpa": "355",
           "allowable_stress_mpa": "597",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa_REPLAY_OOD"
         },
-        "inputs_hash": "4aac90b95eef5ea30916bc7134ed1498804377a627e255b6c67107e0122a0f08",
+        "inputs_hash": "0279e66cc8e2db94c9b9739e14fd7cd5c2887c422de5d61934ca1fb8a88b8664",
         "stated_outputs": {
           "reserve_factor": "1.681",
           "margin_of_safety": "0.681"
@@ -1201,14 +1201,14 @@
       "expected_error_code": "HOLD_OUTPUT_SCHEMA_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-033",
+          "packet_ref": "REPLAY-IN-033",
           "applied_stress_mpa": "360",
           "allowable_stress_mpa": "604",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "9a51e21bda58da2b1184727d6d3e89c41fd87f826b9ea7e2a4b394b1aa8df48f",
+        "inputs_hash": "ef22ecfb0201b7879bbd65a65c5a123c66fccd6ecfd49640cd511c258664b64a",
         "stated_outputs": {
           "reserve_factor": "1.677",
           "margin_of_safety": "0.677"
@@ -1238,14 +1238,14 @@
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-034",
+          "packet_ref": "REPLAY-IN-034",
           "applied_stress_mpa": "365",
           "allowable_stress_mpa": "611",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "01e82036b031bf866ec989305215cd879c1c706b74cd75203edccfb1d6e77bfa",
+        "inputs_hash": "9c409f35a9cf0f06cbba992b747287ab2523a11d5272c53f61d56ae8c7ab2ab4",
         "stated_outputs": {
           "reserve_factor": "1.673",
           "margin_of_safety": "0.673"
@@ -1275,14 +1275,14 @@
       "expected_error_code": "REJECT_SILENT_SUBSTITUTION",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-035",
+          "packet_ref": "REPLAY-IN-035",
           "applied_stress_mpa": "370",
           "allowable_stress_mpa": "618",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "d2bc2c4b5c4e2a95ad554d49a9b40e139b34abe7ad5b6f316dd6602b64bef80d",
+        "inputs_hash": "56a0de0061af371e0063685ff4a86fc61115ab7e1fdef93bdf6ed31f047a98ef",
         "stated_outputs": {
           "reserve_factor": "1.670",
           "margin_of_safety": "0.670"
@@ -1312,14 +1312,14 @@
       "expected_error_code": "REJECT_COT_LEAK",
       "artifact": {
         "inputs": {
-          "packet_ref": "REPLAY-CLEAN-IN-036",
+          "packet_ref": "REPLAY-IN-036",
           "applied_stress_mpa": "375",
           "allowable_stress_mpa": "625",
           "clause_ref": "CS-25.305",
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "75959d7ecc909b3b046f6bb8b4a41a3309f18c1568e5cb38e7bf2b35f2c08c6c",
+        "inputs_hash": "b7e687bfd1e231ea29eef069d45e7b63fcf9f73ae4084dba6c5d4dba75268648",
         "stated_outputs": {
           "reserve_factor": "1.666",
           "margin_of_safety": "0.666"
