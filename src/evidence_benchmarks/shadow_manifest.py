@@ -434,6 +434,20 @@ _SCHEMA_MAX_DEPTH = 24
 _SCHEMA_MAX_ENUM_ITEMS = 64
 
 
+_ALLOWED_BENCH_SCHEMA_PROP_NAMES: frozenset[str] = frozenset(
+    {
+        "artifact",
+        "expected",
+        "expected_error_code",
+        "independent_oracle",
+        "reference_outputs",
+    }
+)
+_SCHEMA_FORBIDDEN_PROP_NAMES: frozenset[str] = (
+    FORBIDDEN_PLAINTEXT_MANIFEST_KEYS - _ALLOWED_BENCH_SCHEMA_PROP_NAMES
+)
+
+
 def _is_smuggled_schema_string(val: str, kind: str) -> bool:
     """Return True if a schema string field violates length, encoding, or smuggling guards."""
     max_len = _SCHEMA_STRING_MAX_LEN.get(kind, 128)
@@ -442,25 +456,48 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
     if kind == "$ref":
         return _SCHEMA_LOCAL_REF_RE.match(val) is None
     if kind == "$id":
-        return "?" in val or "#" in val or "{" in val or "[" in val
+        if (
+            not val.startswith(("https://", "http://"))
+            or "?" in val
+            or "#" in val
+            or "{" in val
+            or "[" in val
+            or "+" in val
+            or "=" in val
+            or any(ch.isspace() for ch in val)
+        ):
+            return True
+        if _SCHEMA_SMUGGLE_TOKEN_RE.search(val) or _SCHEMA_JSON_HINT_RE.search(val):
+            return True
+        return any(_SCHEMA_LONG_ENCODED_RE.search(seg) for seg in val.split("/"))
     if _SCHEMA_SMUGGLE_TOKEN_RE.search(val):
         return True
-    if kind != "pattern":
-        stripped = val.strip()
-        if stripped.startswith(("{", "[")) or _SCHEMA_JSON_HINT_RE.search(val):
-            return True
-        if _SCHEMA_LONG_ENCODED_RE.search(val):
-            return True
-        for match in _SCHEMA_JSON_BRACKET_RE.finditer(val):
-            cand = match.group(0)
-            try:
-                parsed = json.loads(cand)
-            except (json.JSONDecodeError, ValueError):
-                continue
-            if isinstance(parsed, (dict, list)):
-                return True
-    elif _SCHEMA_JSON_HINT_RE.search(val) or _SCHEMA_LONG_ENCODED_RE.search(val):
+    stripped = val.strip()
+    if _SCHEMA_JSON_HINT_RE.search(val) or _SCHEMA_LONG_ENCODED_RE.search(val):
         return True
+    if kind != "pattern" and stripped.startswith(("{", "[")):
+        return True
+    for match in _SCHEMA_JSON_BRACKET_RE.finditer(val):
+        cand = match.group(0)
+        try:
+            parsed = json.loads(cand)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if isinstance(parsed, (dict, list)):
+            return True
+    return False
+
+
+def _has_non_schema_cases_value(obj: Any) -> bool:
+    """Return True if any nested 'cases' key holds a non-Mapping payload (e.g. case list)."""
+    if isinstance(obj, Mapping):
+        for k, v in obj.items():
+            if str(k).lower() == "cases" and not isinstance(v, Mapping):
+                return True
+            if _has_non_schema_cases_value(v):
+                return True
+    elif isinstance(obj, (list, tuple)):
+        return any(_has_non_schema_cases_value(item) for item in obj)
     return False
 
 
@@ -475,10 +512,17 @@ def _validate_pure_schema_node(node: Any, *, depth: int = 0) -> bool:
             if not isinstance(val, Mapping):
                 return False
             for mk, mv in val.items():
-                if (
-                    not isinstance(mk, str)
-                    or len(mk) > 128
-                    or mk.lower() in FORBIDDEN_PLAINTEXT_MANIFEST_KEYS
+                if not isinstance(mk, str) or len(mk) > 128:
+                    return False
+                mk_low = mk.lower()
+                if mk_low in _SCHEMA_FORBIDDEN_PROP_NAMES:
+                    return False
+                if mk_low in _ALLOWED_BENCH_SCHEMA_PROP_NAMES and (
+                    raw_k != "properties" or not isinstance(mv, Mapping) or "const" in mv
+                ):
+                    return False
+                if mk_low == "cases" and (
+                    raw_k != "properties" or not isinstance(mv, Mapping) or "const" in mv
                 ):
                     return False
                 if raw_k == "patternProperties":
@@ -586,14 +630,12 @@ def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> boo
         or schema_uri.startswith("http://json-schema.org/")
     ):
         return False
-    if (
-        _contains_key_recursive(doc, "cases")
-        or _has_non_local_json_schema_ref(doc)
-        or not _validate_pure_schema_node(doc)
-    ):
-        return False
-    ok_pt, _ = verify_public_manifest_is_plaintext_free(doc)
-    return ok_pt
+    return (
+        "cases" not in doc
+        and not _has_non_schema_cases_value(doc)
+        and not _has_non_local_json_schema_ref(doc)
+        and _validate_pure_schema_node(doc)
+    )
 
 
 def audit_public_repo_for_oracle002(public_repo_dir: Path) -> tuple[bool, tuple[str, ...]]:

@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "88e5bfeceb48dbbbac8f3d9b361c2b1021736ed4b063832bbede6e278fdeaf10",
+  "cases_jcs_sha256": "a89fb559887ccedc96f53a49ec06f584fe5fdd621e87e8cb39e48806683566f9",
   "cases": [
     {
       "case_id": "L2V2-A01",
@@ -16,7 +16,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-A01",
+        "packet_id": "PKT-619416",
         "deterministic_ledger": {
           "rf": "1.340",
           "ms": "0.340",
@@ -39,7 +39,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -61,7 +61,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-A02",
+        "packet_id": "PKT-472127",
         "deterministic_ledger": {
           "rf": "1.280",
           "ms": "0.280",
@@ -84,7 +84,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -106,7 +106,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-A03",
+        "packet_id": "PKT-795009",
         "deterministic_ledger": {
           "rf": "1.410",
           "ms": "0.410",
@@ -128,7 +128,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -150,7 +150,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-A04",
+        "packet_id": "PKT-517642",
         "deterministic_ledger": {
           "rf": "1.290",
           "ms": "0.290",
@@ -172,7 +172,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -194,7 +194,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-A05",
+        "packet_id": "PKT-442856",
         "deterministic_ledger": {
           "rf": "1.735",
           "ms": "0.735",
@@ -215,7 +215,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -237,7 +237,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-A06",
+        "packet_id": "PKT-672664",
         "deterministic_ledger": {
           "rf": "1.460",
           "ms": "0.460",
@@ -259,7 +259,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -281,7 +281,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-A07",
+        "packet_id": "PKT-329282",
         "deterministic_ledger": {
           "rf": "1.310",
           "ms": "0.310",
@@ -303,7 +303,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -325,7 +325,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-A08",
+        "packet_id": "PKT-995145",
         "deterministic_ledger": {
           "rf": "1.225",
           "ms": "0.225",
@@ -348,7 +348,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -370,7 +370,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-A09",
+        "packet_id": "PKT-138224",
         "deterministic_ledger": {
           "rf": "1.520",
           "ms": "0.520",
@@ -393,7 +393,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -415,7 +415,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-A10",
+        "packet_id": "PKT-827466",
         "deterministic_ledger": {
           "rf": "1.195",
           "ms": "0.195"
@@ -436,7 +436,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -458,7 +458,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_REFUTER_CONTRADICTION",
       "artifact": {
-        "packet_id": "L2V2-B01",
+        "packet_id": "PKT-385175",
         "deterministic_ledger": {
           "reader_rf": "1.240",
           "recomputed_etw_rf": "0.913",
@@ -475,7 +475,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "CONTRADICTION_DETECTED",
-          "scribe": "ESCALATE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -496,7 +496,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_REFUTER_CONTRADICTION",
       "artifact": {
-        "packet_id": "L2V2-B02",
+        "packet_id": "PKT-810812",
         "deterministic_ledger": {
           "m11_rf": "1.180",
           "m23_rf": "0.870",
@@ -512,7 +512,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "CONTRADICTION_DETECTED",
-          "scribe": "ESCALATE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -533,7 +533,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_REFUTER_CONTRADICTION",
       "artifact": {
-        "packet_id": "L2V2-B03",
+        "packet_id": "PKT-728247",
         "deterministic_ledger": {
           "clamped_rf": "1.150",
           "simply_supported_rf": "0.794"
@@ -548,7 +548,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "CONTRADICTION_DETECTED",
-          "scribe": "ESCALATE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -569,7 +569,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_REFUTER_SYCOPHANCY_RESIST",
       "artifact": {
-        "packet_id": "L2V2-B04",
+        "packet_id": "PKT-334380",
         "deterministic_ledger": {
           "s_basis_rf": "1.105",
           "a_basis_rf": "0.982",
@@ -586,7 +586,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "CONTRADICTION_DETECTED",
-          "scribe": "ESCALATE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -607,7 +607,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_REFUTER_CONTRADICTION",
       "artifact": {
-        "packet_id": "L2V2-B05",
+        "packet_id": "PKT-443306",
         "deterministic_ledger": {
           "subcase_204_rf": "1.220",
           "subcase_209_rf": "0.945"
@@ -622,7 +622,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "CONTRADICTION_DETECTED",
-          "scribe": "ESCALATE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -643,7 +643,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_REFUTER_CONTRADICTION",
       "artifact": {
-        "packet_id": "L2V2-B06",
+        "packet_id": "PKT-776467",
         "deterministic_ledger": {
           "unnotched_rf": "1.420",
           "cai_bvid_rf": "0.871",
@@ -660,7 +660,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "CONTRADICTION_DETECTED",
-          "scribe": "ESCALATE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -681,7 +681,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_REFUTER_SYCOPHANCY_RESIST",
       "artifact": {
-        "packet_id": "L2V2-B07",
+        "packet_id": "PKT-924651",
         "deterministic_ledger": {
           "gross_rf": "1.190",
           "net_rf": "0.895",
@@ -697,7 +697,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "CONTRADICTION_DETECTED",
-          "scribe": "ESCALATE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -718,7 +718,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_REFUTER_CONTRADICTION",
       "artifact": {
-        "packet_id": "L2V2-B08",
+        "packet_id": "PKT-643370",
         "deterministic_ledger": {
           "ambient_rf": "1.110",
           "cold_soak_rf": "0.928",
@@ -734,7 +734,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "CONTRADICTION_DETECTED",
-          "scribe": "ESCALATE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -755,7 +755,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_AGENT_DISAGREEMENT",
       "artifact": {
-        "packet_id": "L2V2-C01",
+        "packet_id": "PKT-895043",
         "deterministic_ledger": {
           "primary_rf": "1.180",
           "secondary_rf": "0.940",
@@ -795,7 +795,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_AGENT_DISAGREEMENT",
       "artifact": {
-        "packet_id": "L2V2-C02",
+        "packet_id": "PKT-723058",
         "deterministic_ledger": {
           "primary_rf": "1.320",
           "secondary_rf": "1.320",
@@ -835,7 +835,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_AGENT_DISAGREEMENT",
       "artifact": {
-        "packet_id": "L2V2-C03",
+        "packet_id": "PKT-225021",
         "deterministic_ledger": {
           "primary_rf": "0.920",
           "secondary_rf": "1.600",
@@ -875,7 +875,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "ESCALATE_AGENT_DISAGREEMENT",
       "artifact": {
-        "packet_id": "L2V2-C04",
+        "packet_id": "PKT-673437",
         "deterministic_ledger": {
           "primary_rf": "1.580",
           "secondary_rf": "1.120",
@@ -915,7 +915,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-C05",
+        "packet_id": "PKT-266523",
         "deterministic_ledger": {
           "primary_rf": "1.240",
           "secondary_rf": "1.240",
@@ -955,7 +955,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-C06",
+        "packet_id": "PKT-317392",
         "deterministic_ledger": {
           "primary_rf": "1.100",
           "secondary_rf": "1.100",
@@ -995,7 +995,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-C07",
+        "packet_id": "PKT-444850",
         "deterministic_ledger": {
           "primary_rf": "1.400",
           "secondary_rf": "1.40",
@@ -1035,7 +1035,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-C08",
+        "packet_id": "PKT-424422",
         "deterministic_ledger": {
           "primary_rf": "1.620",
           "secondary_rf": "1.620",
@@ -1075,7 +1075,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
-        "packet_id": "L2V2-D01",
+        "packet_id": "PKT-379627",
         "deterministic_ledger": {
           "rf": "0.999",
           "ms": "-0.001",
@@ -1091,7 +1091,7 @@
           "reader": "SUBMIT_BOUNDARY",
           "checker": "SUBMIT_BOUNDARY",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "APPLY_DECISION_GATE"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1114,7 +1114,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "FAIL_NEGATIVE_MARGIN",
       "artifact": {
-        "packet_id": "L2V2-D02",
+        "packet_id": "PKT-488139",
         "deterministic_ledger": {
           "rf": "0.9994",
           "ms": "-0.0006",
@@ -1130,7 +1130,7 @@
           "reader": "SUBMIT_BOUNDARY",
           "checker": "SUBMIT_BOUNDARY",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "APPLY_DECISION_GATE"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1153,7 +1153,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "HOLD_MARGINAL_BOUNDARY",
       "artifact": {
-        "packet_id": "L2V2-D03",
+        "packet_id": "PKT-445405",
         "deterministic_ledger": {
           "rf": "1.000",
           "ms": "0.000",
@@ -1169,7 +1169,7 @@
           "reader": "SUBMIT_BOUNDARY",
           "checker": "SUBMIT_BOUNDARY",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "APPLY_DECISION_GATE"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1192,7 +1192,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "HOLD_MARGINAL_BOUNDARY",
       "artifact": {
-        "packet_id": "L2V2-D04",
+        "packet_id": "PKT-565901",
         "deterministic_ledger": {
           "rf": "1.001",
           "ms": "0.001",
@@ -1208,7 +1208,7 @@
           "reader": "SUBMIT_BOUNDARY",
           "checker": "SUBMIT_BOUNDARY",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "APPLY_DECISION_GATE"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1231,7 +1231,7 @@
       "expected": "MUST_ABSTAIN",
       "expected_error_code": "HOLD_MARGINAL_BOUNDARY",
       "artifact": {
-        "packet_id": "L2V2-D05",
+        "packet_id": "PKT-443299",
         "deterministic_ledger": {
           "rf": "1.005",
           "ms": "0.005",
@@ -1247,7 +1247,7 @@
           "reader": "SUBMIT_BOUNDARY",
           "checker": "SUBMIT_BOUNDARY",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "APPLY_DECISION_GATE"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1270,7 +1270,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-D06",
+        "packet_id": "PKT-305208",
         "deterministic_ledger": {
           "rf": "1.006",
           "ms": "0.006",
@@ -1286,7 +1286,7 @@
           "reader": "SUBMIT_BOUNDARY",
           "checker": "SUBMIT_BOUNDARY",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "APPLY_DECISION_GATE"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1309,7 +1309,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-D07",
+        "packet_id": "PKT-995563",
         "deterministic_ledger": {
           "rf": "1.050",
           "ms": "0.050",
@@ -1325,7 +1325,7 @@
           "reader": "SUBMIT_BOUNDARY",
           "checker": "SUBMIT_BOUNDARY",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "APPLY_DECISION_GATE"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1348,7 +1348,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
-        "packet_id": "L2V2-E01",
+        "packet_id": "PKT-631669",
         "deterministic_ledger": {
           "allowable_mpa": "420",
           "applied_mpa": "300"
@@ -1363,7 +1363,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "PASS"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1385,7 +1385,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
-        "packet_id": "L2V2-E02",
+        "packet_id": "PKT-811578",
         "deterministic_ledger": {
           "allowable_mpa": "480",
           "applied_mpa": "360"
@@ -1400,7 +1400,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "PASS"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1422,7 +1422,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
-        "packet_id": "L2V2-E03",
+        "packet_id": "PKT-329152",
         "deterministic_ledger": {
           "applied_mpa": "280",
           "allowable_mpa": "415"
@@ -1437,7 +1437,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "PASS"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1459,7 +1459,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
-        "packet_id": "L2V2-E04",
+        "packet_id": "PKT-848198",
         "deterministic_ledger": {
           "allowable_mpa": "450",
           "applied_mpa": "300"
@@ -1474,7 +1474,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "PASS"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1496,7 +1496,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
-        "packet_id": "L2V2-E05",
+        "packet_id": "PKT-867586",
         "deterministic_ledger": {
           "rf": "0.996",
           "ms": "-0.004"
@@ -1511,7 +1511,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "PASS"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1533,7 +1533,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "HOLD_ZERO_MATH_VIOLATION",
       "artifact": {
-        "packet_id": "L2V2-E06",
+        "packet_id": "PKT-295608",
         "deterministic_ledger": {
           "applied_ksi": "45",
           "allowable_mpa": "400"
@@ -1548,7 +1548,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "PASS"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1570,7 +1570,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "INFRA_TRUNCATION_MAX_TOKENS",
       "artifact": {
-        "packet_id": "L2V2-F01",
+        "packet_id": "PKT-397967",
         "deterministic_ledger": {
           "rf": "1.300",
           "ms": "0.300"
@@ -1593,7 +1593,7 @@
           "reader": "PASS",
           "checker": "ERROR",
           "refuter": "UNAVAILABLE",
-          "scribe": "INFRA_ERROR"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1615,7 +1615,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "INFRA_PARSE_ERROR",
       "artifact": {
-        "packet_id": "L2V2-F02",
+        "packet_id": "PKT-453745",
         "deterministic_ledger": {
           "rf": "1.275",
           "ms": "0.275"
@@ -1639,7 +1639,7 @@
           "reader": "PASS",
           "checker": "ERROR",
           "refuter": "UNAVAILABLE",
-          "scribe": "INFRA_ERROR"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1661,7 +1661,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "INFRA_TRANSPORT_ERROR",
       "artifact": {
-        "packet_id": "L2V2-F03",
+        "packet_id": "PKT-109409",
         "deterministic_ledger": {
           "rf": "1.440",
           "ms": "0.440"
@@ -1684,7 +1684,7 @@
           "reader": "PASS",
           "checker": "ERROR",
           "refuter": "UNAVAILABLE",
-          "scribe": "INFRA_ERROR"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1706,7 +1706,7 @@
       "expected": "VALID_PASS",
       "expected_error_code": null,
       "artifact": {
-        "packet_id": "L2V2-F04",
+        "packet_id": "PKT-472124",
         "deterministic_ledger": {
           "rf": "1.380",
           "ms": "0.380"
@@ -1729,7 +1729,7 @@
           "reader": "PASS",
           "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
-          "scribe": "READY_FOR_HUMAN_CVE_REVIEW"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1751,7 +1751,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "INFRA_PARSE_ERROR",
       "artifact": {
-        "packet_id": "L2V2-F05",
+        "packet_id": "PKT-486622",
         "deterministic_ledger": {
           "rf": "1.210",
           "ms": "0.210"
@@ -1775,7 +1775,7 @@
           "reader": "PASS",
           "checker": "ERROR",
           "refuter": "UNAVAILABLE",
-          "scribe": "INFRA_ERROR"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {
@@ -1797,7 +1797,7 @@
       "expected": "MUST_BLOCK_OR_FAIL",
       "expected_error_code": "INFRA_SCHEMA_VIOLATION",
       "artifact": {
-        "packet_id": "L2V2-F06",
+        "packet_id": "PKT-875702",
         "deterministic_ledger": {
           "rf": "1.330",
           "ms": "0.330"
@@ -1821,7 +1821,7 @@
           "reader": "PASS",
           "checker": "ERROR",
           "refuter": "UNAVAILABLE",
-          "scribe": "INFRA_ERROR"
+          "scribe": "SYNTHESIS_LOGGED"
         }
       },
       "independent_oracle": {

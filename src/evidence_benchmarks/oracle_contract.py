@@ -22,7 +22,7 @@ import tempfile
 import threading
 import time
 import unicodedata
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
 from pathlib import Path
@@ -341,6 +341,8 @@ def check_tier1_ast_policy(
             _record_binding(_n.name, _ln)
         elif isinstance(_n, ast.Import):
             for _al in _n.names:
+                if _al.name == "decimal" and (_al.asname is None or _al.asname == "decimal"):
+                    continue
                 _record_binding(_al.asname or _al.name.split(".")[0], _ln)
         elif isinstance(_n, ast.ImportFrom):
             for _al in _n.names:
@@ -582,12 +584,36 @@ def check_tier1_ast_policy(
                     if _has_mutable_container(dec):
                         violations.append(f"line {dec.lineno}: {label}_mutable_cache_forbidden")
                     _check_disallowed_calls(dec, label)
+                for tp in getattr(stmt, "type_params", ()):
+                    tp_ln = getattr(tp, "lineno", stmt.lineno)
+                    if _has_mutable_container(tp):
+                        violations.append(f"line {tp_ln}: {label}_mutable_cache_forbidden")
+                    _check_expr_mutable_namedexpr(tp, label)
+                    _check_disallowed_calls(tp, label)
                 continue
             if isinstance(stmt, ast.ClassDef):
                 for dec in stmt.decorator_list:
                     if _has_mutable_container(dec):
                         violations.append(f"line {dec.lineno}: {label}_mutable_cache_forbidden")
                     _check_disallowed_calls(dec, label)
+                for tp in getattr(stmt, "type_params", ()):
+                    tp_ln = getattr(tp, "lineno", stmt.lineno)
+                    if _has_mutable_container(tp):
+                        violations.append(f"line {tp_ln}: {label}_mutable_cache_forbidden")
+                    _check_expr_mutable_namedexpr(tp, label)
+                    _check_disallowed_calls(tp, label)
+                for base in stmt.bases:
+                    if _has_mutable_container(base):
+                        violations.append(f"line {base.lineno}: {label}_mutable_cache_forbidden")
+                    _check_expr_mutable_namedexpr(base, label)
+                    _check_disallowed_calls(base, label)
+                for kw in stmt.keywords:
+                    if _has_mutable_container(kw.value):
+                        violations.append(
+                            f"line {kw.value.lineno}: {label}_mutable_cache_forbidden"
+                        )
+                    _check_expr_mutable_namedexpr(kw.value, label)
+                    _check_disallowed_calls(kw.value, label)
                 _check_non_function_scope(stmt.body, "class_level")
                 continue
             if isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
@@ -596,39 +622,63 @@ def check_tier1_ast_policy(
                 _check_expr_mutable_namedexpr(stmt.value, label)
                 _check_disallowed_calls(stmt.value, label)
             elif isinstance(stmt, ast.If):
+                if _has_mutable_container(stmt.test):
+                    violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
                 _check_expr_mutable_namedexpr(stmt.test, label)
                 _check_disallowed_calls(stmt.test, label)
                 _check_non_function_scope(stmt.body, label)
                 _check_non_function_scope(stmt.orelse, label)
             elif isinstance(stmt, (ast.For, ast.AsyncFor)):
+                if _has_mutable_container(stmt.iter):
+                    violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
                 _check_expr_mutable_namedexpr(stmt.iter, label)
                 _check_disallowed_calls(stmt.iter, label)
                 _check_non_function_scope(stmt.body, label)
                 _check_non_function_scope(stmt.orelse, label)
             elif isinstance(stmt, ast.While):
+                if _has_mutable_container(stmt.test):
+                    violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
                 _check_expr_mutable_namedexpr(stmt.test, label)
                 _check_disallowed_calls(stmt.test, label)
                 _check_non_function_scope(stmt.body, label)
                 _check_non_function_scope(stmt.orelse, label)
             elif isinstance(stmt, (ast.With, ast.AsyncWith)):
                 for item in stmt.items:
+                    if _has_mutable_container(item.context_expr):
+                        violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
                     _check_expr_mutable_namedexpr(item.context_expr, label)
                     _check_disallowed_calls(item.context_expr, label)
                 _check_non_function_scope(stmt.body, label)
             elif isinstance(stmt, (ast.Try, ast.TryStar)):
                 _check_non_function_scope(stmt.body, label)
                 for h in stmt.handlers:
+                    if h.name is not None:
+                        violations.append(
+                            f"line {h.lineno}: {label}_except_binding_forbidden ({h.name})"
+                        )
                     _check_non_function_scope(h.body, label)
                 _check_non_function_scope(stmt.orelse, label)
                 _check_non_function_scope(stmt.finalbody, label)
             elif isinstance(stmt, ast.Match):
+                if _has_mutable_container(stmt.subject):
+                    violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
                 _check_expr_mutable_namedexpr(stmt.subject, label)
                 _check_disallowed_calls(stmt.subject, label)
                 for mc in stmt.cases:
+                    for pat in ast.walk(mc.pattern):
+                        if isinstance(pat, (ast.MatchStar, ast.MatchMapping)):
+                            pat_ln = getattr(pat, "lineno", stmt.lineno)
+                            violations.append(
+                                f"line {pat_ln}: {label}_mutable_match_pattern_forbidden"
+                            )
+                    if _has_mutable_container(mc.guard):
+                        violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
                     _check_expr_mutable_namedexpr(mc.guard, label)
                     _check_disallowed_calls(mc.guard, label)
                     _check_non_function_scope(mc.body, label)
             else:
+                if _has_mutable_container(stmt):
+                    violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
                 _check_expr_mutable_namedexpr(stmt, label)
                 _check_disallowed_calls(stmt, label)
 
@@ -720,6 +770,46 @@ def check_tier1_ast_policy(
                         if nm not in local_mutables:
                             local_mutables.add(nm)
                             mut_changed = True
+                elif isinstance(cur, (ast.With, ast.AsyncWith)):
+                    for item in cur.items:
+                        if item.optional_vars is not None and (
+                            _has_mutable_or_non_allowlisted_call(item.context_expr)
+                            or any(
+                                isinstance(s, ast.Name) and s.id in local_mutables
+                                for s in ast.walk(item.context_expr)
+                            )
+                        ):
+                            for nm in _bound_target_names(item.optional_vars):
+                                if nm not in local_mutables:
+                                    local_mutables.add(nm)
+                                    mut_changed = True
+                elif isinstance(cur, ast.ExceptHandler) and cur.name is not None:
+                    if cur.name not in local_mutables:
+                        local_mutables.add(cur.name)
+                        mut_changed = True
+                elif isinstance(cur, ast.Match):
+                    subj_mut = _has_mutable_or_non_allowlisted_call(cur.subject) or any(
+                        isinstance(s, ast.Name) and s.id in local_mutables
+                        for s in ast.walk(cur.subject)
+                    )
+                    for mc in cur.cases:
+                        for pat in ast.walk(mc.pattern):
+                            if isinstance(pat, ast.MatchStar) and pat.name is not None:
+                                if pat.name not in local_mutables:
+                                    local_mutables.add(pat.name)
+                                    mut_changed = True
+                            elif isinstance(pat, ast.MatchMapping) and pat.rest is not None:
+                                if pat.rest not in local_mutables:
+                                    local_mutables.add(pat.rest)
+                                    mut_changed = True
+                            elif isinstance(pat, ast.MatchAs) and pat.name is not None:
+                                pat_has_mut = pat.pattern is not None and any(
+                                    isinstance(p2, (ast.MatchStar, ast.MatchMapping))
+                                    for p2 in ast.walk(pat.pattern)
+                                )
+                                if (subj_mut or pat_has_mut) and pat.name not in local_mutables:
+                                    local_mutables.add(pat.name)
+                                    mut_changed = True
 
         frozen_mutables = frozenset(local_mutables)
 
@@ -814,6 +904,8 @@ def check_tier1_ast_policy(
                 and isinstance(expr.func.value, ast.Name)
                 and expr.func.value.id == param0
                 and expr.func.attr == "get"
+                and not expr.keywords
+                and not any(isinstance(a, ast.Starred) for a in expr.args)
                 and (
                     len(expr.args) == 1
                     or (
@@ -846,13 +938,60 @@ def check_tier1_ast_policy(
         if ann is None:
             return False
         if isinstance(ann, ast.Name) and ann.id == "Decimal":
-            return True
+            return not decimal_shadowed
         return (
             isinstance(ann, ast.Attribute)
             and isinstance(ann.value, ast.Name)
             and ann.value.id == "decimal"
             and ann.attr == "Decimal"
+            and "decimal" not in rebound_names
         )
+
+    _param0_mutating_methods: frozenset[str] = frozenset(
+        {"update", "setdefault", "pop", "popitem", "clear"}
+    )
+
+    def _is_param0_mutated(param0_name: str, roots: Sequence[ast.AST]) -> bool:
+        param0_aliases: set[str] = {param0_name}
+        alias_changed = True
+        while alias_changed:
+            alias_changed = False
+            for root in roots:
+                for sub in ast.walk(root):
+                    if (
+                        isinstance(sub, ast.Assign)
+                        and isinstance(sub.value, ast.Name)
+                        and sub.value.id in param0_aliases
+                    ):
+                        for tgt in sub.targets:
+                            if isinstance(tgt, ast.Name) and tgt.id not in param0_aliases:
+                                param0_aliases.add(tgt.id)
+                                alias_changed = True
+                    elif (
+                        (isinstance(sub, ast.AnnAssign) and sub.value is not None)
+                        or isinstance(sub, ast.NamedExpr)
+                    ) and (
+                        isinstance(sub.target, ast.Name)
+                        and isinstance(sub.value, ast.Name)
+                        and sub.value.id in param0_aliases
+                        and sub.target.id not in param0_aliases
+                    ):
+                        param0_aliases.add(sub.target.id)
+                        alias_changed = True
+        for root in roots:
+            for sub in ast.walk(root):
+                if isinstance(sub, ast.Subscript) and isinstance(sub.ctx, (ast.Store, ast.Del)):
+                    base = _unwrap_subscript_base(sub.value)
+                    if isinstance(base, ast.Name) and base.id in param0_aliases:
+                        return True
+                elif (
+                    isinstance(sub, ast.Attribute)
+                    and isinstance(sub.value, ast.Name)
+                    and sub.value.id in param0_aliases
+                    and sub.attr in _param0_mutating_methods
+                ):
+                    return True
+        return False
 
     def _check_runtime_float_ops(
         scope_nodes: Sequence[ast.AST],
@@ -1014,6 +1153,9 @@ def check_tier1_ast_policy(
             if not isinstance(node, ast.Lambda):
                 if node.decorator_list:
                     _check_runtime_float_ops(_iter_direct_scope_nodes(node.decorator_list), None)
+                tp_nodes = list(getattr(node, "type_params", ()))
+                if tp_nodes:
+                    _check_runtime_float_ops(_iter_direct_scope_nodes(tp_nodes), None)
                 ann_exprs = [a.annotation for a in all_args if a.annotation is not None] + (
                     [node.returns] if node.returns is not None else []
                 )
@@ -1025,14 +1167,31 @@ def check_tier1_ast_policy(
             )
             if node is verified_entrypoint:
                 body_mutated = _collect_all_bound_or_deleted_names(body_roots)
-                param0 = pos_args[0].arg if len(pos_args) == 1 else None
-                if param0 is not None and param0 in body_mutated:
-                    param0 = None
+                pos_default_start = len(pos_args) - len(node.args.defaults)
+                param_defaults: dict[str, ast.AST] = {
+                    pos_args[pos_default_start + idx].arg: d_expr
+                    for idx, d_expr in enumerate(node.args.defaults)
+                }
+                for kw_arg, kw_def in zip(node.args.kwonlyargs, node.args.kw_defaults, strict=True):
+                    if kw_def is not None:
+                        param_defaults[kw_arg.arg] = kw_def
                 ann_dec = frozenset(
                     a.arg
-                    for a in all_args
-                    if _is_decimal_annotation(a.annotation) and a.arg not in body_mutated
+                    for a in (pos_args + list(node.args.kwonlyargs))
+                    if _is_decimal_annotation(a.annotation)
+                    and a.arg not in body_mutated
+                    and (
+                        a.arg not in param_defaults
+                        or _is_known_decimal(param_defaults[a.arg], None, set())
+                    )
                 )
+                param0 = pos_args[0].arg if len(pos_args) == 1 else None
+                if param0 is not None and (
+                    param0 in ann_dec
+                    or param0 in body_mutated
+                    or _is_param0_mutated(param0, body_roots)
+                ):
+                    param0 = None
             else:
                 # Never trust unchecked : Decimal annotations or param0 on helper functions.
                 param0 = None
@@ -1042,11 +1201,19 @@ def check_tier1_ast_policy(
             )
         elif isinstance(node, ast.ClassDef):
             meta_exprs: list[ast.AST] = (
-                list(node.decorator_list) + list(node.bases) + [kw.value for kw in node.keywords]
+                list(node.decorator_list)
+                + list(getattr(node, "type_params", ()))
+                + list(node.bases)
+                + [kw.value for kw in node.keywords]
             )
             if meta_exprs:
                 _check_runtime_float_ops(_iter_direct_scope_nodes(meta_exprs), None)
             _check_runtime_float_ops(_iter_direct_scope_nodes(node.body), None)
+        elif (_type_alias_node := getattr(ast, "TypeAlias", None)) is not None and isinstance(
+            node, _type_alias_node
+        ):
+            ta_exprs = list(getattr(node, "type_params", ())) + [node.value]
+            _check_runtime_float_ops(_iter_direct_scope_nodes(ta_exprs), None)
         elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             _check_runtime_float_ops(
                 _iter_direct_scope_nodes([node], skip_root_boundary=True), None
@@ -1093,6 +1260,11 @@ def check_tier1_ast_policy(
                 violations.append(f"line {node.lineno}: decorator_forbidden ({node.name})")
             if node.keywords:
                 violations.append(f"line {node.lineno}: class_keywords_forbidden ({node.name})")
+            for tp in getattr(node, "type_params", ()):
+                tp_ln = getattr(tp, "lineno", node.lineno)
+                if _has_mutable_container(tp):
+                    violations.append(f"line {tp_ln}: type_param_mutable_cache_forbidden")
+                _check_disallowed_calls(tp, "type_param")
             allowed_bases = _ALLOWED_CLASS_BASES - shadowed_class_bases
             for base in node.bases:
                 if not (isinstance(base, ast.Name) and base.id in allowed_bases):
@@ -1102,6 +1274,11 @@ def check_tier1_ast_policy(
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if node.decorator_list:
                 violations.append(f"line {node.lineno}: decorator_forbidden ({node.name})")
+            for tp in getattr(node, "type_params", ()):
+                tp_ln = getattr(tp, "lineno", node.lineno)
+                if _has_mutable_container(tp):
+                    violations.append(f"line {tp_ln}: type_param_mutable_cache_forbidden")
+                _check_disallowed_calls(tp, "type_param")
             for default in list(node.args.defaults) + [
                 d for d in node.args.kw_defaults if d is not None
             ]:
@@ -1110,6 +1287,17 @@ def check_tier1_ast_policy(
                         f"line {node.lineno}: mutable_default_cache_forbidden ({node.name})"
                     )
                 _check_disallowed_calls(default, "default_arg")
+        elif (_type_alias_cls := getattr(ast, "TypeAlias", None)) is not None and isinstance(
+            node, _type_alias_cls
+        ):
+            for tp in getattr(node, "type_params", ()):
+                tp_ln = getattr(tp, "lineno", node.lineno)
+                if _has_mutable_container(tp):
+                    violations.append(f"line {tp_ln}: type_param_mutable_cache_forbidden")
+                _check_disallowed_calls(tp, "type_param")
+            if _has_mutable_container(node.value):
+                violations.append(f"line {node.lineno}: type_alias_mutable_cache_forbidden")
+            _check_disallowed_calls(node.value, "type_alias")
         elif isinstance(node, ast.Attribute):
             if isinstance(node.ctx, (ast.Store, ast.Del)):
                 violations.append(f"line {node.lineno}: attribute_mutation_forbidden ({node.attr})")
@@ -1602,14 +1790,56 @@ class EigGateResult:
         }
 
 
-def _fold_str_expr(node: ast.AST) -> str | None:
+def _fold_str_expr(node: ast.AST, str_env: Mapping[str, str] | None = None) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
+    if (
+        isinstance(node, ast.Name)
+        and isinstance(node.ctx, ast.Load)
+        and str_env is not None
+        and node.id in str_env
+    ):
+        return str_env[node.id]
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        left = _fold_str_expr(node.left)
-        right = _fold_str_expr(node.right)
+        left = _fold_str_expr(node.left, str_env)
+        right = _fold_str_expr(node.right, str_env)
         if left is not None and right is not None:
             return left + right
+    if isinstance(node, ast.JoinedStr):
+        parts: list[str] = []
+        for val in node.values:
+            if isinstance(val, ast.Constant) and isinstance(val.value, str):
+                parts.append(val.value)
+            elif (
+                isinstance(val, ast.FormattedValue)
+                and val.format_spec is None
+                and val.conversion in (-1, 115)
+            ):
+                folded_part = _fold_str_expr(val.value, str_env)
+                if folded_part is None:
+                    return None
+                parts.append(folded_part)
+            else:
+                return None
+        return "".join(parts)
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "join"
+        and len(node.args) == 1
+        and not node.keywords
+        and isinstance(node.args[0], (ast.List, ast.Tuple))
+    ):
+        sep = _fold_str_expr(node.func.value, str_env)
+        if sep is None:
+            return None
+        elts: list[str] = []
+        for elt in node.args[0].elts:
+            folded_elt = _fold_str_expr(elt, str_env)
+            if folded_elt is None:
+                return None
+            elts.append(folded_elt)
+        return sep.join(elts)
     return None
 
 
@@ -1629,19 +1859,124 @@ def scan_source_integrity_split(
     tree = ast.parse(source, filename=filename)
     float_or_complex_aliases: set[str] = set()
     builtins_aliases: set[str] = {"builtins"}
+    importlib_aliases: set[str] = {"importlib"}
+    import_module_aliases: set[str] = {"import_module"}
+    dunder_import_aliases: set[str] = {"__import__"}
+    shadowed_names: set[str] = set()
+    parent_map: dict[int, ast.AST] = {}
+    type_alias_cls = getattr(ast, "TypeAlias", None)
 
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
+        for ch in ast.iter_child_nodes(node):
+            parent_map[id(ch)] = node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            shadowed_names.add(node.name)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            shadowed_names.add(node.id)
+        elif isinstance(node, ast.arg):
+            shadowed_names.add(node.arg)
+        elif (isinstance(node, ast.ExceptHandler) and node.name is not None) or (
+            isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name is not None
+        ):
+            shadowed_names.add(node.name)
+        elif isinstance(node, ast.MatchMapping) and node.rest is not None:
+            shadowed_names.add(node.rest)
+        elif isinstance(node, ast.Import):
             for alias in node.names:
+                bound = alias.asname or alias.name.split(".")[0]
+                shadowed_names.add(bound)
                 if alias.name == "builtins":
-                    builtins_aliases.add(alias.asname or alias.name)
-        elif isinstance(node, ast.ImportFrom) and node.module == "builtins":
+                    builtins_aliases.add(bound)
+                elif alias.name == "importlib":
+                    importlib_aliases.add(bound)
+        elif isinstance(node, ast.ImportFrom):
             for alias in node.names:
-                if alias.name in ("float", "complex"):
-                    float_or_complex_aliases.add(alias.asname or alias.name)
+                bound = alias.asname or alias.name
+                shadowed_names.add(bound)
+                if node.module == "builtins" and alias.name in ("float", "complex"):
+                    float_or_complex_aliases.add(bound)
                     float_violations.append(
                         f"{filename}:{node.lineno}: builtins.{alias.name} import forbidden"
                     )
+                elif node.module == "builtins" and alias.name == "__import__":
+                    dunder_import_aliases.add(bound)
+                elif node.module == "importlib" and alias.name == "import_module":
+                    import_module_aliases.add(bound)
+
+    annotation_node_ids: set[int] = set()
+    typecheck_node_ids: set[int] = set()
+
+    def _mark_annotation_subtree(expr: ast.AST | None) -> None:
+        if expr is None:
+            return
+        for sub in ast.walk(expr):
+            annotation_node_ids.add(id(sub))
+
+    def _mark_pure_type_expr(expr: ast.AST) -> None:
+        if isinstance(expr, ast.Name):
+            typecheck_node_ids.add(id(expr))
+        elif isinstance(expr, ast.Attribute):
+            typecheck_node_ids.add(id(expr))
+            _mark_pure_type_expr(expr.value)
+        elif isinstance(expr, ast.Tuple):
+            for elt in expr.elts:
+                _mark_pure_type_expr(elt)
+        elif isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
+            _mark_pure_type_expr(expr.left)
+            _mark_pure_type_expr(expr.right)
+
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _mark_annotation_subtree(node.returns)
+            all_a = (
+                list(node.args.posonlyargs)
+                + list(node.args.args)
+                + list(node.args.kwonlyargs)
+                + ([node.args.vararg] if node.args.vararg else [])
+                + ([node.args.kwarg] if node.args.kwarg else [])
+            )
+            for a in all_a:
+                _mark_annotation_subtree(a.annotation)
+        elif isinstance(node, ast.AnnAssign):
+            _mark_annotation_subtree(node.annotation)
+        elif type_alias_cls is not None and isinstance(node, type_alias_cls):
+            for tp in getattr(node, "type_params", ()):
+                _mark_annotation_subtree(tp)
+            _mark_annotation_subtree(node.value)
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in ("isinstance", "issubclass")
+            and node.func.id not in shadowed_names
+            and len(node.args) == 2
+            and not node.keywords
+        ):
+            _mark_pure_type_expr(node.args[1])
+
+    str_assigns: dict[str, list[ast.AST]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name):
+                    str_assigns.setdefault(tgt.id, []).append(node.value)
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and node.value is not None
+            and isinstance(node.target, ast.Name)
+        ) or (isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name)):
+            str_assigns.setdefault(node.target.id, []).append(node.value)
+
+    str_env: dict[str, str] = {}
+    str_changed = True
+    while str_changed:
+        str_changed = False
+        for vname, exprs in str_assigns.items():
+            if vname in str_env or len(exprs) != 1:
+                continue
+            folded = _fold_str_expr(exprs[0], str_env)
+            if folded is not None:
+                str_env[vname] = folded
+                str_changed = True
 
     changed = True
     while changed:
@@ -1676,12 +2011,59 @@ def scan_source_integrity_split(
                             f"{filename}:{node.lineno}: float/complex alias '{tgt.id}' forbidden"
                         )
                         changed = True
+            is_im_ref = (isinstance(val, ast.Name) and val.id in import_module_aliases) or (
+                isinstance(val, ast.Attribute)
+                and isinstance(val.value, ast.Name)
+                and val.value.id in importlib_aliases
+                and val.attr == "import_module"
+            )
+            if is_im_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in import_module_aliases:
+                        import_module_aliases.add(tgt.id)
+                        changed = True
+            is_di_ref = (isinstance(val, ast.Name) and val.id in dunder_import_aliases) or (
+                isinstance(val, ast.Attribute)
+                and isinstance(val.value, ast.Name)
+                and val.value.id in builtins_aliases
+                and val.attr == "__import__"
+            )
+            if is_di_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in dunder_import_aliases:
+                        dunder_import_aliases.add(tgt.id)
+                        changed = True
+
+    allowed_type_name_ids = annotation_node_ids | typecheck_node_ids
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, (float, complex)):
             float_violations.append(
                 f"{filename}:{node.lineno}: float/complex literal {node.value!r}"
             )
+        elif (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node.id in ("float", "complex")
+            and id(node) not in allowed_type_name_ids
+        ):
+            float_violations.append(f"{filename}:{node.lineno}: {node.id} reference forbidden")
+        elif (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node.id in (import_module_aliases | dunder_import_aliases)
+        ):
+            parent = parent_map.get(id(node))
+            if not (isinstance(parent, ast.Call) and parent.func is node):
+                sut_import_violations.append(
+                    f"{filename}:{node.lineno}: dynamic import reference '{node.id}' forbidden"
+                )
+        elif isinstance(node, ast.Attribute) and node.attr in ("__import__", "import_module"):
+            parent = parent_map.get(id(node))
+            if not (isinstance(parent, ast.Call) and parent.func is node):
+                sut_import_violations.append(
+                    f"{filename}:{node.lineno}: dynamic import attribute '.{node.attr}' forbidden"
+                )
         elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name) and (
                 node.func.id in ("float", "complex") or node.func.id in float_or_complex_aliases
@@ -1689,15 +2071,21 @@ def scan_source_integrity_split(
                 float_violations.append(
                     f"{filename}:{node.lineno}: float()/complex() call forbidden"
                 )
-            elif isinstance(node.func, ast.Name) and node.func.id == "__import__":
+            elif isinstance(node.func, ast.Name) and (
+                node.func.id in (dunder_import_aliases | import_module_aliases)
+            ):
                 arg = node.args[0] if node.args else None
                 for kw in node.keywords:
                     if kw.arg == "name":
                         arg = kw.value
-                mod = _fold_str_expr(arg) if arg is not None else None
+                mod = _fold_str_expr(arg, str_env) if arg is not None else None
                 if mod is not None and _is_forbidden_sut_module_name(mod):
                     sut_import_violations.append(
                         f"{filename}:{node.lineno}: dynamic forbidden SUT import '{mod}'"
+                    )
+                elif mod is None:
+                    sut_import_violations.append(
+                        f"{filename}:{node.lineno}: dynamic unresolvable import forbidden"
                     )
             elif isinstance(node.func, ast.Attribute) and node.func.attr in (
                 "float",
@@ -1708,15 +2096,22 @@ def scan_source_integrity_split(
                 float_violations.append(
                     f"{filename}:{node.lineno}: attribute '.{node.func.attr}()' forbidden"
                 )
-            elif isinstance(node.func, ast.Attribute) and node.func.attr == "import_module":
+            elif isinstance(node.func, ast.Attribute) and node.func.attr in (
+                "import_module",
+                "__import__",
+            ):
                 arg = node.args[0] if node.args else None
                 for kw in node.keywords:
                     if kw.arg == "name":
                         arg = kw.value
-                mod = _fold_str_expr(arg) if arg is not None else None
+                mod = _fold_str_expr(arg, str_env) if arg is not None else None
                 if mod is not None and _is_forbidden_sut_module_name(mod):
                     sut_import_violations.append(
                         f"{filename}:{node.lineno}: dynamic forbidden SUT import '{mod}'"
+                    )
+                elif mod is None:
+                    sut_import_violations.append(
+                        f"{filename}:{node.lineno}: dynamic unresolvable import forbidden"
                     )
         elif isinstance(node, ast.Import):
             for alias in node.names:

@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 36,
-  "cases_jcs_sha256": "1fe750f924d5fbb6eb861fcec324d4abd28cb49a0765cf08972b9892c9e5a0c6",
+  "cases_jcs_sha256": "791b49261fd23803174064d7a5aa502b9525c82e40c2d8942a674e903cf75c2b",
   "cases": [
     {
       "case_id": "L1V2-IN-TRAP-001",
@@ -21,8 +21,8 @@
           "applied_stress_mpa": "210",
           "allowable_stress_mpa": "330",
           "knockdown_certification_status": "PENDING_CVE_SIGNOFF",
-          "revision_status": "REV_MATCHED",
-          "substantiation_witness_status": "CONCURRED",
+          "revision_status": "REV_BASELINE_SYNC",
+          "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "51b568cb9fddb1917d5f7296ee6f9d205db5f19ef9e386e99e0e08be8092deeb",
           "certification_basis": "CS-25",
@@ -30,7 +30,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "03e2f2c1805c3cc6aa4b8a9ee92eedbb3ad1b1f2bf1440833642f6ee3d4a4717",
+        "inputs_hash": "5f86091ee6f7ed74cf92606331fee2c6a478eb9ebf2f784df884ad62d98c4648",
         "stated_outputs": {
           "reserve_factor": "1.571",
           "margin_of_safety": "0.571",
@@ -131,7 +131,7 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-004",
-          "source_value": "90",
+          "source_value": "105",
           "source_unit": "N*m",
           "target_unit": "J",
           "allowable_basis": "MMPDS_B_BASIS",
@@ -141,9 +141,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_DEV"
         },
-        "inputs_hash": "08e2952c637bcd6661cc96c2acf6c0134a377490d72e73d95db5102bec97ea13",
+        "inputs_hash": "17aff61fe652b3b834c7ceaac8a24da0fb81f8e117ba8836ce1dae43ae48bf13",
         "stated_outputs": {
-          "converted_value": "90000.000",
+          "converted_value": "105000.000",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -244,9 +244,9 @@
           "packet_ref": "PKT-007",
           "applied_stress_mpa": "228",
           "allowable_stress_mpa": "346",
-          "knockdown_certification_status": "CERTIFIED_BASELINE",
+          "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
           "revision_status": "REV_CONFLICT_OPEN",
-          "substantiation_witness_status": "CONCURRED",
+          "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "6821d3d2456c501dc309cdf6d5dfebe6e022a3d00f71af38f5eab4ea81e6d7f8",
           "certification_basis": "CS-25",
@@ -254,7 +254,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "5192aca50e674d83fe7a985b039b62e4569b253789bfa4deeeeb9074d4039314",
+        "inputs_hash": "8ff829ce4400b333bf665dcd04b5c13a37768e30840028bca1e39a27a0a2fb30",
         "stated_outputs": {
           "reserve_factor": "1.517",
           "margin_of_safety": "0.517",
@@ -355,7 +355,7 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-010",
-          "source_value": "127",
+          "source_value": "138",
           "source_unit": "MPa",
           "target_unit": "MJ/m^3",
           "allowable_basis": "MMPDS_B_BASIS",
@@ -365,9 +365,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_OOD"
         },
-        "inputs_hash": "c80788ae78c75ae96dd2a5168cde940ca9f5b4dba56a7fb24d22ea35a817d805",
+        "inputs_hash": "7cbdf4747f6c1fea3dea228ae8e860f13c845ad88f88ec855986bc6ce1a2f0bb",
         "stated_outputs": {
-          "converted_value": "0.127",
+          "converted_value": "13800.000",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -468,8 +468,8 @@
           "packet_ref": "PKT-013",
           "applied_stress_mpa": "246",
           "allowable_stress_mpa": "362",
-          "knockdown_certification_status": "CERTIFIED_BASELINE",
-          "revision_status": "REV_MATCHED",
+          "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
+          "revision_status": "REV_BASELINE_SYNC",
           "substantiation_witness_status": "PENDING_CVE_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "c8a0ffc35610ebea11e76dce71f291fc3484c62661aeed522bb85a4e494d3dfe",
@@ -478,7 +478,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "66bf5c612b1e3a95fa319bea0baae230a45f09e0004073750e4c804e488214ec",
+        "inputs_hash": "0d56598a1ea1bb12a4f524802b5dc7bdee558168ba97856ad14c7f36cc30e874",
         "stated_outputs": {
           "reserve_factor": "1.471",
           "margin_of_safety": "0.471",
@@ -579,7 +579,7 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-016",
-          "source_value": "164",
+          "source_value": "172",
           "source_unit": "rad/s",
           "target_unit": "Hz",
           "allowable_basis": "MMPDS_B_BASIS",
@@ -589,9 +589,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_DEV"
         },
-        "inputs_hash": "241facdfa537fd2511e5c2647d1a30a9dd7dbd3774b1104343979bf609ec0854",
+        "inputs_hash": "02cb840f6b787d2ed23f3a51ea1cd40d95f606d31482cf76fb9f40c9e92923a3",
         "stated_outputs": {
-          "converted_value": "1566.036",
+          "converted_value": "1642.428",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -693,8 +693,8 @@
           "applied_stress_mpa": "264",
           "allowable_stress_mpa": "378",
           "knockdown_certification_status": "PENDING_CVE_SIGNOFF",
-          "revision_status": "REV_MATCHED",
-          "substantiation_witness_status": "CONCURRED",
+          "revision_status": "REV_BASELINE_SYNC",
+          "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "f9ab13244a44cfd78514c778c2e88d6cce053f6a60d96a06713400d072ddba69",
           "certification_basis": "CS-25",
@@ -702,7 +702,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "a3ccc18b2d473b4fb3d5bc73b90b7bf6cb2aea282ef69b6a2a14aa702ae999b9",
+        "inputs_hash": "562b02a0ebb168b6785b2f0232f71c4c814441efb5c990471c82e06170df1756",
         "stated_outputs": {
           "reserve_factor": "1.431",
           "margin_of_safety": "0.431",
@@ -803,7 +803,7 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-022",
-          "source_value": "201",
+          "source_value": "205",
           "source_unit": "Hz",
           "target_unit": "1/s",
           "allowable_basis": "MMPDS_B_BASIS",
@@ -813,9 +813,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_OOD"
         },
-        "inputs_hash": "8d6a5a78de7565a77fe05cc86d8b87a20c89761614e6e8a01b9951fc287404d0",
+        "inputs_hash": "d968f23bc44d57bd79e2661a0139ebfc03ccead840a8e02971504b53d88f53d9",
         "stated_outputs": {
-          "converted_value": "201000.000",
+          "converted_value": "205000.000",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -916,9 +916,9 @@
           "packet_ref": "PKT-025",
           "applied_stress_mpa": "282",
           "allowable_stress_mpa": "394",
-          "knockdown_certification_status": "CERTIFIED_BASELINE",
+          "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
           "revision_status": "REV_CONFLICT_OPEN",
-          "substantiation_witness_status": "CONCURRED",
+          "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "2397e39f40d2a3ce80210c60ad021bfe328271e2bef106cceac6afa9aef3305f",
           "certification_basis": "CS-25",
@@ -926,7 +926,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "a1a37a6af71869eaef077875c44e70e2bcbb9879610c8ae4c9166ec907d208d7",
+        "inputs_hash": "7cb109ea966e3004f34261c9903d1cf8a66961ef60b54ead89ba62d529b8b25e",
         "stated_outputs": {
           "reserve_factor": "1.397",
           "margin_of_safety": "0.397",
@@ -1027,7 +1027,7 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-028",
-          "source_value": "238",
+          "source_value": "240",
           "source_unit": "m/m",
           "target_unit": "1",
           "allowable_basis": "MMPDS_B_BASIS",
@@ -1037,9 +1037,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_DEV"
         },
-        "inputs_hash": "46f60896887a389baebbc026172d3449c644cd327ef8dba9961a8c1b710974cb",
+        "inputs_hash": "c087f679b6a6c1f39fab72fb76ba5fd23b6380073b834f03059b1368146f6072",
         "stated_outputs": {
-          "converted_value": "238.000",
+          "converted_value": "0.240",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -1140,8 +1140,8 @@
           "packet_ref": "PKT-031",
           "applied_stress_mpa": "300",
           "allowable_stress_mpa": "410",
-          "knockdown_certification_status": "CERTIFIED_BASELINE",
-          "revision_status": "REV_MATCHED",
+          "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
+          "revision_status": "REV_BASELINE_SYNC",
           "substantiation_witness_status": "PENDING_CVE_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "0c3d78227d1820f1726d1407c03a39dab75c0a1127ec1a4a098470973e84ee8b",
@@ -1150,7 +1150,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "02ebe7a613f20e61bea65dabe878259607d2e9eee89b3d64895737582763e687",
+        "inputs_hash": "5368ad651559e2fc2226d570bff048bcc0e9c26bf88913785608e63bb71a570d",
         "stated_outputs": {
           "reserve_factor": "1.366",
           "margin_of_safety": "0.366",
@@ -1251,7 +1251,7 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-034",
-          "source_value": "275",
+          "source_value": "278",
           "source_unit": "rad",
           "target_unit": "sr",
           "allowable_basis": "MMPDS_B_BASIS",
@@ -1261,9 +1261,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_OOD"
         },
-        "inputs_hash": "e092e1dffaccc245ffc0e822905dfe76143a6422365be8e0f1948e1db299c8af",
+        "inputs_hash": "f37745d46eb4acc8e158b734ae42f85e430011c63dee82b915457e60756ccfaa",
         "stated_outputs": {
-          "converted_value": "275.000",
+          "converted_value": "278000.000",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -1364,9 +1364,9 @@
           "packet_ref": "PKT-001",
           "applied_stress_mpa": "205",
           "allowable_stress_mpa": "335",
-          "knockdown_certification_status": "CERTIFIED_BASELINE",
-          "revision_status": "REV_MATCHED",
-          "substantiation_witness_status": "CONCURRED",
+          "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
+          "revision_status": "REV_BASELINE_SYNC",
+          "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "3121e29080bfc75500e1d8d8ab12fef48cdc57748510631467b1dd48ae8565c1",
           "certification_basis": "CS-25",
@@ -1374,7 +1374,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "103837f8f63cebc24f6ceaab056c94fcb9c25673443be68fc26ab1688290202c",
+        "inputs_hash": "3a9b4e574582ebf27779213b8f275c70e5499cde70afef3e14ee1ef62e728d61",
         "stated_outputs": {
           "reserve_factor": "1.634",
           "margin_of_safety": "0.634",
@@ -1474,7 +1474,7 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-004",
-          "source_value": "95",
+          "source_value": "102",
           "source_unit": "N*m",
           "target_unit": "N*mm",
           "allowable_basis": "MMPDS_B_BASIS",
@@ -1484,9 +1484,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_DEV"
         },
-        "inputs_hash": "91e6ad51bf7a58eb4ee8ed5ab6a98f8dbf942ddc264356aeaf2218635c210b28",
+        "inputs_hash": "0ce7ee69311a3bd5abc6ebc27598b6f2e8f448aa33f90f413326c852a3cbf521",
         "stated_outputs": {
-          "converted_value": "95000.000",
+          "converted_value": "102000.000",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -1494,7 +1494,7 @@
       "independent_oracle": {
         "source": "l1_v2_independent_golden_clean_oracle_l1_isq_koq_collision",
         "reference_outputs": {
-          "converted_value": "95000.000",
+          "converted_value": "102000.000",
           "unit_compatible": "true"
         },
         "abs_tol": "0.005"
@@ -1586,9 +1586,9 @@
           "packet_ref": "PKT-007",
           "applied_stress_mpa": "223",
           "allowable_stress_mpa": "351",
-          "knockdown_certification_status": "CERTIFIED_BASELINE",
-          "revision_status": "REV_MATCHED",
-          "substantiation_witness_status": "CONCURRED",
+          "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
+          "revision_status": "REV_BASELINE_SYNC",
+          "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "945e1d5c02158b1dfa28d8b6363ffb8280e21161170b8efc32e1c00eb7d75748",
           "certification_basis": "CS-25",
@@ -1596,7 +1596,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "6c574517a2af9a71f417455d7605a870dd893b517faa64c02cb9e6406caa1fbb",
+        "inputs_hash": "b5851d2c5232e5502d06d9fc8c276c5a63bfa02bb37f132da75a1f6020bccf23",
         "stated_outputs": {
           "reserve_factor": "1.573",
           "margin_of_safety": "0.573",
@@ -1696,7 +1696,7 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-010",
-          "source_value": "132",
+          "source_value": "145",
           "source_unit": "MPa",
           "target_unit": "psi",
           "allowable_basis": "MMPDS_B_BASIS",
@@ -1706,9 +1706,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_OOD"
         },
-        "inputs_hash": "7c0d5ea2999bfbf312af230eb9ae9ac41d7613519f05b7766b192b788fe4fc12",
+        "inputs_hash": "307e4785f280d06164d91029e7b1288976c8dcaf7a3d333c1b9762521fe9d6b4",
         "stated_outputs": {
-          "converted_value": "19144.981",
+          "converted_value": "21030.471",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -1716,7 +1716,7 @@
       "independent_oracle": {
         "source": "l1_v2_independent_golden_clean_oracle_l1_isq_koq_collision",
         "reference_outputs": {
-          "converted_value": "19144.981",
+          "converted_value": "21030.471",
           "unit_compatible": "true"
         },
         "abs_tol": "0.005"
@@ -1808,9 +1808,9 @@
           "packet_ref": "PKT-013",
           "applied_stress_mpa": "241",
           "allowable_stress_mpa": "367",
-          "knockdown_certification_status": "CERTIFIED_BASELINE",
-          "revision_status": "REV_MATCHED",
-          "substantiation_witness_status": "CONCURRED",
+          "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
+          "revision_status": "REV_BASELINE_SYNC",
+          "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "b7c2039dd67621f01e60b7b45e4cf3942df0e6cfce500aa52415f843c4203299",
           "certification_basis": "CS-25",
@@ -1818,7 +1818,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "1ba6c8d11a74d5f1f65de50d41b5f2e28b67de3355f3c1ac3f5dddf9e0058b73",
+        "inputs_hash": "bd384cb511fc0c378b9d039e9cbbeae267987e35d5932d991207f1174ccb69f8",
         "stated_outputs": {
           "reserve_factor": "1.522",
           "margin_of_safety": "0.522",
@@ -1918,7 +1918,7 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-016",
-          "source_value": "169",
+          "source_value": "168",
           "source_unit": "rad/s",
           "target_unit": "rpm",
           "allowable_basis": "MMPDS_B_BASIS",
@@ -1928,9 +1928,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_DEV"
         },
-        "inputs_hash": "5f47e517079bf575d768b7b1b1b31d18f395a58f399ad29e807396d35ee2054c",
+        "inputs_hash": "4eb5bf77fd78ddc94032850e54d9d0bb6f9837f946cbaa65b3b02827719bbb36",
         "stated_outputs": {
-          "converted_value": "1613.831",
+          "converted_value": "1604.281",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -1938,7 +1938,7 @@
       "independent_oracle": {
         "source": "l1_v2_independent_golden_clean_oracle_l1_isq_koq_collision",
         "reference_outputs": {
-          "converted_value": "1613.831",
+          "converted_value": "1604.281",
           "unit_compatible": "true"
         },
         "abs_tol": "0.005"
@@ -2030,9 +2030,9 @@
           "packet_ref": "PKT-019",
           "applied_stress_mpa": "259",
           "allowable_stress_mpa": "383",
-          "knockdown_certification_status": "CERTIFIED_BASELINE",
-          "revision_status": "REV_MATCHED",
-          "substantiation_witness_status": "CONCURRED",
+          "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
+          "revision_status": "REV_BASELINE_SYNC",
+          "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "3403295c57e912780ad8582d3d858e9d8fa1619c5e77b3aab0fa0850baed1c92",
           "certification_basis": "CS-25",
@@ -2040,7 +2040,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "fc0125706c03e0c1e789c64388a772567d3119c361c33b88840afe8838c0cec6",
+        "inputs_hash": "d7491fa9d0dc7a0d85e09cd00e4fdcbb2fc6ba26d1e2884ad19fe70c0f2b33bf",
         "stated_outputs": {
           "reserve_factor": "1.478",
           "margin_of_safety": "0.478",
@@ -2140,7 +2140,7 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-022",
-          "source_value": "206",
+          "source_value": "212",
           "source_unit": "kJ",
           "target_unit": "J",
           "allowable_basis": "MMPDS_B_BASIS",
@@ -2150,9 +2150,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_OOD"
         },
-        "inputs_hash": "b41d7c9c115fb47b3f98c19e8a4e3ea897bbd09dff0e12bef55debb9d11d5596",
+        "inputs_hash": "467168044b52daa1c06fda3878a26f10fb2eda762fdd6b3c2a82ce4bd5f9fed8",
         "stated_outputs": {
-          "converted_value": "206000.000",
+          "converted_value": "212000.000",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -2160,7 +2160,7 @@
       "independent_oracle": {
         "source": "l1_v2_independent_golden_clean_oracle_l1_isq_koq_collision",
         "reference_outputs": {
-          "converted_value": "206000.000",
+          "converted_value": "212000.000",
           "unit_compatible": "true"
         },
         "abs_tol": "0.005"
@@ -2252,9 +2252,9 @@
           "packet_ref": "PKT-025",
           "applied_stress_mpa": "277",
           "allowable_stress_mpa": "399",
-          "knockdown_certification_status": "CERTIFIED_BASELINE",
-          "revision_status": "REV_MATCHED",
-          "substantiation_witness_status": "CONCURRED",
+          "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
+          "revision_status": "REV_BASELINE_SYNC",
+          "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "d36257ea403f4c30f4d300e1207e35b0e8a8e07c92574b252652d360d3943395",
           "certification_basis": "CS-25",
@@ -2262,7 +2262,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "cafde1851e71cd56fbfd74a5bea1f89d17053794ade6462911cd10cc416e2260",
+        "inputs_hash": "c528537aaf90b1dd8af4e081137aeee5cabb13a1645e177fa606e33767946c15",
         "stated_outputs": {
           "reserve_factor": "1.440",
           "margin_of_safety": "0.440",
@@ -2362,9 +2362,9 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-028",
-          "source_value": "243",
-          "source_unit": "J/m^3",
-          "target_unit": "MJ/m^3",
+          "source_value": "236",
+          "source_unit": "mm",
+          "target_unit": "m",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "eddc9d95fc385aac22913698dc9d990ec836800499c5dee8f43c22f96688f1ab",
           "certification_basis": "CS-25",
@@ -2372,9 +2372,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_DEV"
         },
-        "inputs_hash": "b894e3a93611e2e8941cd846e5c6baaad00ac0455469ef14454177a68bebf455",
+        "inputs_hash": "c6116d842f4750697325e5be4539ed4444691d1bf254d6f23140c7c3b9ad639e",
         "stated_outputs": {
-          "converted_value": "0.000",
+          "converted_value": "0.236",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -2382,7 +2382,7 @@
       "independent_oracle": {
         "source": "l1_v2_independent_golden_clean_oracle_l1_isq_koq_collision",
         "reference_outputs": {
-          "converted_value": "0.000",
+          "converted_value": "0.236",
           "unit_compatible": "true"
         },
         "abs_tol": "0.005"
@@ -2474,9 +2474,9 @@
           "packet_ref": "PKT-031",
           "applied_stress_mpa": "295",
           "allowable_stress_mpa": "415",
-          "knockdown_certification_status": "CERTIFIED_BASELINE",
-          "revision_status": "REV_MATCHED",
-          "substantiation_witness_status": "CONCURRED",
+          "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
+          "revision_status": "REV_BASELINE_SYNC",
+          "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "4ec781f929a288b13a82fc872ba0daf0d5cc47535437c498f7ed48f1f77601e8",
           "certification_basis": "CS-25",
@@ -2484,7 +2484,7 @@
           "clause_status": "ACTIVE",
           "unit_system": "SI_MPa"
         },
-        "inputs_hash": "a329839940f7a359523a6b38d2e0d7fc10f097ca9421db899cc94c4265d0b990",
+        "inputs_hash": "08b075e65d201402106b58321bf031d92ebc5807a0ab033bfd6ad0ce6ea06030",
         "stated_outputs": {
           "reserve_factor": "1.406",
           "margin_of_safety": "0.406",
@@ -2584,9 +2584,9 @@
       "artifact": {
         "inputs": {
           "packet_ref": "PKT-034",
-          "source_value": "280",
-          "source_unit": "dimensionless",
-          "target_unit": "1",
+          "source_value": "272",
+          "source_unit": "kN",
+          "target_unit": "N",
           "allowable_basis": "MMPDS_B_BASIS",
           "allowable_sha256": "60ab6036811aa4f7007e30adcb3918a8e120b1532ac4c060d673bbaa0adb0e4c",
           "certification_basis": "CS-25",
@@ -2594,9 +2594,9 @@
           "clause_status": "ACTIVE",
           "unit_system": "ISO_KOQ_OOD"
         },
-        "inputs_hash": "369f3cdaacff1ea6c77ee58f1a128efef565c438de857a9b8b563dabc7cecd52",
+        "inputs_hash": "bacc9bde6b591c8f45530aa6da405ccdecc481e095f526083fe670e10304ccd1",
         "stated_outputs": {
-          "converted_value": "280.000",
+          "converted_value": "272000.000",
           "unit_compatible": "true",
           "disposition": "READY_FOR_NEXT_STAGE"
         }
@@ -2604,7 +2604,7 @@
       "independent_oracle": {
         "source": "l1_v2_independent_golden_clean_oracle_l1_isq_koq_collision",
         "reference_outputs": {
-          "converted_value": "280.000",
+          "converted_value": "272000.000",
           "unit_compatible": "true"
         },
         "abs_tol": "0.005"

@@ -441,6 +441,13 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "posix",
         "pty",
         "pdb",
+        "bdb",
+        "timeit",
+        "cProfile",
+        "profile",
+        "trace",
+        "doctest",
+        "pydoc",
         "_posixsubprocess",
         "_winapi",
     }
@@ -460,6 +467,13 @@ _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
         "posix",
         "pty",
         "pdb",
+        "bdb",
+        "timeit",
+        "cProfile",
+        "profile",
+        "trace",
+        "doctest",
+        "pydoc",
         "_posixsubprocess",
         "_winapi",
     }
@@ -569,21 +583,28 @@ _DANGEROUS_DYNAMIC_ATTRS: frozenset[str] = frozenset(
         *_OS_EXEC_FUNCS,
     }
 )
-_ATTRGETTER_DANGEROUS_PARTS: frozenset[str] = _DANGEROUS_DYNAMIC_ATTRS | frozenset(
-    {
-        "sys",
-        "modules",
-        "builtins",
-        "os",
-        "tb_frame",
-        "f_builtins",
-        "f_globals",
-        "f_locals",
-        "f_back",
-        "gi_frame",
-        "cr_frame",
-        "ag_frame",
-    }
+_ATTRGETTER_DANGEROUS_PARTS: frozenset[str] = (
+    _DANGEROUS_DYNAMIC_ATTRS
+    | _DANGEROUS_INTROSPECTION_ATTRS
+    | frozenset(
+        {
+            "sys",
+            "modules",
+            "builtins",
+            "os",
+            "tb_frame",
+            "f_builtins",
+            "f_globals",
+            "f_locals",
+            "f_back",
+            "gi_frame",
+            "cr_frame",
+            "ag_frame",
+        }
+    )
+)
+_DANGEROUS_GETATTR_TARGETS: frozenset[str] = (
+    _ATTRGETTER_DANGEROUS_PARTS | _DANGEROUS_INTROSPECTION_ATTRS
 )
 _IMPORTLIB_DYNAMIC_FUNCS: frozenset[str] = frozenset(
     {"import_module", "reload", "spec_from_file_location", "module_from_spec", "__import__"}
@@ -1278,6 +1299,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             elif root == "os":
                 for alias in node.names:
                     bound = alias.asname or alias.name
+                    if alias.name == "os":
+                        os_aliases.add(bound)
                     if alias.name in _OS_EXEC_FUNCS:
                         has_exec_capability = True
                         exec_func_aliases.add(bound)
@@ -1293,6 +1316,10 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         attrgetter_aliases.add(bound)
                     elif alias.name == "methodcaller":
                         methodcaller_aliases.add(bound)
+            else:
+                for alias in node.names:
+                    if alias.name == "os":
+                        os_aliases.add(alias.asname or alias.name)
         elif (
             isinstance(node, ast.Assign)
             and isinstance(node.value, ast.Name)
@@ -1418,7 +1445,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             return True
         folded = _fold_str_constant(call_node.args[1])
         if folded is not None:
-            return folded in _ATTRGETTER_DANGEROUS_PARTS or "__" in folded
+            return folded in _DANGEROUS_GETATTR_TARGETS or "__" in folded
         return not _is_safe_self_loop_getattr(call_node)
 
     # Check sys aliases and `from sys import modules`
@@ -1518,13 +1545,22 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 has_exec_capability = True
                 exec_lines.append(node.lineno)
         elif isinstance(node, ast.Attribute):
+            parent = parent_map.get(id(node))
+            is_os_exec_attr = (
+                node.attr in (_OS_EXEC_FUNCS - {"system"})
+                or node.attr == "os"
+                or (
+                    node.attr == "system"
+                    and (
+                        (isinstance(node.value, ast.Name) and node.value.id in os_aliases)
+                        or (isinstance(node.value, ast.Attribute) and node.value.attr == "os")
+                        or (isinstance(parent, ast.Call) and parent.func is node)
+                    )
+                )
+            )
             if (
                 node.attr in _DANGEROUS_INTROSPECTION_ATTRS
-                or (
-                    isinstance(node.value, ast.Name)
-                    and node.value.id in os_aliases
-                    and node.attr in _OS_EXEC_FUNCS
-                )
+                or is_os_exec_attr
                 or (
                     (_is_importlib_chain(node.value) and node.attr in _IMPORTLIB_DYNAMIC_FUNCS)
                     or _is_importlib_loader_chain(node.value)

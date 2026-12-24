@@ -126,6 +126,12 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "author_cot",
     "thought_process",
     "internal_monologue",
+    "_rationale",
+    "model_verdict",
+    "llm_verdict",
+    "agent_verdict",
+    "predicted_verdict",
+    "sut_explanation",
 )
 _H0_FORBIDDEN_KEY_PREFIXES: tuple[str, ...] = (
     "thinking",
@@ -171,9 +177,9 @@ _H0_VALUE_COT_TAG_RE = re.compile(
     re.IGNORECASE,
 )
 _H0_SPLIT_TAG_RE = re.compile(
-    r"<\s*/?\s*(?:[a-z0-9]+[-_\s]+)?(?:"
-    + "|".join(r"[-_\s]*".join(re.escape(ch) for ch in name) for name in _H0_TAG_NAMES)
-    + r")(?=[-_\s/>])(?:[^<>]*>)",
+    r"<\s*/?\s*(?:[A-Za-z0-9_.-]+:|(?:[a-z0-9]+[-_.\s]+))?(?:"
+    + "|".join(r"[-_.\s]*".join(re.escape(ch) for ch in name) for name in _H0_TAG_NAMES)
+    + r")(?=[-_.:\s/>])(?:[^<>]*>)",
     re.IGNORECASE,
 )
 _H0_VALUE_COT_PHRASE_RE = re.compile(

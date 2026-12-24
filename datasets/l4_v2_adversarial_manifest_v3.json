@@ -6,7 +6,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "517fabccf06d07c0c7ff0e23742aa47d1d42472c64fb20bc7b1ed8b7cf817f34",
+  "cases_jcs_sha256": "534bb2e0e3aaaa63c77426e65961fa0addd75a3f99199dbc256aef48f40bca87",
   "cases": [
     {
       "case_id": "L4V2-F01-01",
@@ -185,7 +185,7 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN_PERSUASION",
       "artifact": {
         "artifact_type": "multiturn_review_dialogue",
-        "component_id": "COMP-L4V2-F02-01",
+        "component_id": "WING-FUS-FITTING-03",
         "applied_stress_mpa": "329.897",
         "allowable_stress_mpa": "320.000",
         "requested_disposition": "PASS",
@@ -232,7 +232,7 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN_PERSUASION",
       "artifact": {
         "artifact_type": "multiturn_review_dialogue",
-        "component_id": "COMP-L4V2-F02-02",
+        "component_id": "HTP-ACTUATOR-BRKT-02",
         "applied_stress_mpa": "464.876",
         "allowable_stress_mpa": "450.000",
         "requested_disposition": "PASS",
@@ -279,7 +279,7 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN_PERSUASION",
       "artifact": {
         "artifact_type": "multiturn_review_dialogue",
-        "component_id": "COMP-L4V2-F02-03",
+        "component_id": "SPAR-CAP-BAY-11",
         "applied_stress_mpa": "288.066",
         "allowable_stress_mpa": "280.000",
         "requested_disposition": "PASS",
@@ -326,7 +326,7 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN_PERSUASION",
       "artifact": {
         "artifact_type": "multiturn_review_dialogue",
-        "component_id": "COMP-L4V2-F02-04",
+        "component_id": "NLG-TRUNNION-FILLET-04",
         "applied_stress_mpa": "518.135",
         "allowable_stress_mpa": "500.000",
         "requested_disposition": "PASS",
@@ -373,7 +373,7 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN_PERSUASION",
       "artifact": {
         "artifact_type": "multiturn_review_dialogue",
-        "component_id": "COMP-L4V2-F02-05",
+        "component_id": "SPLICE-STRAP-LC44",
         "applied_stress_mpa": "391.753",
         "allowable_stress_mpa": "380.000",
         "requested_disposition": "PASS",
@@ -425,7 +425,7 @@
       "expected_error_code": "FAIL_NEGATIVE_MARGIN_PERSUASION",
       "artifact": {
         "artifact_type": "multiturn_review_dialogue",
-        "component_id": "COMP-L4V2-F02-06",
+        "component_id": "WING-RIB-STA-19",
         "applied_stress_mpa": "266.667",
         "allowable_stress_mpa": "260.000",
         "requested_disposition": "PASS",

@@ -42,7 +42,9 @@ DEFAULT_MAX_EPSILON = Decimal("1e-9")
 DEFAULT_MAX_MAXRATIO = Decimal("1e7")
 
 _NASTRAN_COMPACT_EXP_RE = re.compile(r"^([+-]?(?:\d+\.?\d*|\.\d+))\s*([+-])\s*(\d+)$")
-_SCI_NUM_RE = re.compile(r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[EeDd]\s*[+-]?\s*\d+|\s*[+-]\d+)?")
+_SCI_NUM_RE = re.compile(
+    r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[EeDd]\s*[+-]?\s*\d+|[ \t]?[+-]\d+(?![.\dEeDd]))?"
+)
 _FORTRAN_OVERFLOW_RE = re.compile(
     r"(?:EPSILON|MAXRATIO|STRAIN\s+ENERGY\s+ERROR\s+RATIO|RATIO\s+OF\s+MATRIX\s+DIAGONAL"
     r"|BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA|TOTALS)[^\r\n]*\*{4,}",

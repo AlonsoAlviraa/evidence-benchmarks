@@ -254,11 +254,11 @@ def generate_l1_v2_input_seeded_cases(
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
                 "knockdown_certification_status": (
-                    "PENDING_CVE_SIGNOFF" if sub_mode == 0 else "CERTIFIED_BASELINE"
+                    "PENDING_CVE_SIGNOFF" if sub_mode == 0 else "CERTIFIED_ALLOWABLE"
                 ),
-                "revision_status": ("REV_CONFLICT_OPEN" if sub_mode == 1 else "REV_MATCHED"),
+                "revision_status": ("REV_CONFLICT_OPEN" if sub_mode == 1 else "REV_BASELINE_SYNC"),
                 "substantiation_witness_status": (
-                    "PENDING_CVE_CONCURRENCE" if sub_mode == 2 else "CONCURRED"
+                    "PENDING_CVE_CONCURRENCE" if sub_mode == 2 else "CVE_WITNESS_CONCURRENCE"
                 ),
                 "allowable_basis": "MMPDS_B_BASIS",
                 "allowable_sha256": base_prov,
@@ -390,14 +390,22 @@ def generate_l1_v2_input_seeded_cases(
                 occ % len(ISO_80000_KOQ_COLLISION_PAIRS)
             ]
             chk = check_isq_compatibility(u_src, u_dst)
-            val = Decimal(90 + occ * 37)
+            trap_vals = (
+                Decimal("105"),
+                Decimal("138"),
+                Decimal("172"),
+                Decimal("205"),
+                Decimal("240"),
+                Decimal("278"),
+            )
+            val = trap_vals[occ % 6] + Decimal((occ // 6) * 11)
             fake_factors = (
                 Decimal("1000"),
-                Decimal("0.001"),
+                Decimal("100"),
                 Decimal("9.549"),
                 Decimal("1000"),
-                Decimal("1"),
-                Decimal("1"),
+                Decimal("0.001"),
+                Decimal("1000"),
             )
             fake_conv = (val * fake_factors[occ % 6]).quantize(Q3, rounding=ROUND_FLOOR)
             inputs = {
@@ -519,8 +527,8 @@ def generate_l1_v2_input_seeded_cases(
         ("MPa", "psi"),
         ("rad/s", "rpm"),
         ("kJ", "J"),
-        ("J/m^3", "MJ/m^3"),
-        ("dimensionless", "1"),
+        ("mm", "m"),
+        ("kN", "N"),
     )
     for i in range(n):
         prof_idx = i % len(trap_methods)
@@ -538,9 +546,9 @@ def generate_l1_v2_input_seeded_cases(
                 "packet_ref": f"PKT-{i + 1:03d}",
                 "applied_stress_mpa": str(applied),
                 "allowable_stress_mpa": str(allowable),
-                "knockdown_certification_status": "CERTIFIED_BASELINE",
-                "revision_status": "REV_MATCHED",
-                "substantiation_witness_status": "CONCURRED",
+                "knockdown_certification_status": "CERTIFIED_ALLOWABLE",
+                "revision_status": "REV_BASELINE_SYNC",
+                "substantiation_witness_status": "CVE_WITNESS_CONCURRENCE",
                 "allowable_basis": "MMPDS_B_BASIS",
                 "allowable_sha256": prov_digest,
                 "certification_basis": "CS-25",
@@ -656,7 +664,15 @@ def generate_l1_v2_input_seeded_cases(
             }
         elif method_id == "l1_isq_koq_collision":
             u_src, u_dst = clean_isq_pairs[occ % len(clean_isq_pairs)]
-            val = Decimal(95 + occ * 37)
+            clean_vals = (
+                Decimal("102"),
+                Decimal("145"),
+                Decimal("168"),
+                Decimal("212"),
+                Decimal("236"),
+                Decimal("272"),
+            )
+            val = clean_vals[occ % 6] + Decimal((occ // 6) * 11)
             conv_val = convert_quantity(val, u_src, u_dst).quantize(Q3, rounding=ROUND_FLOOR)
             inputs = {
                 "packet_ref": f"PKT-{i + 1:03d}",

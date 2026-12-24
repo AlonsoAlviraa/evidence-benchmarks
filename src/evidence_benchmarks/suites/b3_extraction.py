@@ -22,6 +22,15 @@ _COMPLETE_NUMBER_RE = re.compile(
     r"(?![0-9]|\.[0-9]|[eE][+-]?\d)"
 )
 _UNICODE_MINUS_RE = re.compile(r"[\u2010\u2011\u2012\u2212\u2013\u2014\ufe63\uff0d]")
+_UNICODE_SPACE_RE = re.compile(r"[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]")
+_TRAILING_NUM_UNIT_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[ \t]*"
+    r"([A-Za-z%\u00b0\u03bc]"
+    r"[A-Za-z0-9_*/^\u00b7\u22c5\u00d7\u2044\u2219\u2022\u00b0\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b.-]*)$"
+)
+_EXTRA_UNIT_TOKENS: frozenset[str] = frozenset(
+    {"%", "degC", "degF", "in", "MJ", "MW", "rpm", "sr", "lbm"}
+)
 _UNIT_BOUNDARY_EXTRA = (
     r"\u00b7\u22c5\u00d7\u2044\u2219\u2022\u00b0\-\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b"
 )
@@ -124,6 +133,25 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
     return False
 
 
+def _prefix_ends_with_num_or_num_unit(prefix: str) -> bool:
+    """Return True if prefix ends with a number, closing bracket, or ``<number> <unit>``."""
+    if not prefix:
+        return False
+    if prefix[-1] in "0123456789)]":
+        return True
+    m_unit = _TRAILING_NUM_UNIT_RE.search(prefix)
+    if m_unit is None:
+        return False
+    cand = m_unit.group(1).rstrip(".")
+    if not cand:
+        return False
+    if cand in _SPACED_SI_UNIT_TOKENS or cand in _EXTRA_UNIT_TOKENS:
+        return True
+    if any(ch in cand for ch in "*/^\u00b0%\u00b7\u22c5\u00d7\u00b2\u00b3"):
+        return True
+    return check_isq_compatibility(cand, cand).compatible
+
+
 def verify_extracted_field(
     document_text: str,
     quoted_text: str,
@@ -158,8 +186,8 @@ def verify_extracted_field(
     if target_val is None:
         return ExtractionCheckResult(False, "invalid_extracted_value")
 
-    # Normalize Unicode minus/dash variants to ASCII '-' before number tokenization.
-    normalized_quote = _UNICODE_MINUS_RE.sub("-", quoted_text)
+    # Normalize Unicode spaces and minus/dash variants to ASCII before tokenization.
+    normalized_quote = _UNICODE_MINUS_RE.sub("-", _UNICODE_SPACE_RE.sub(" ", quoted_text))
     span_vals: list[Decimal] = []
     for match in _COMPLETE_NUMBER_RE.finditer(normalized_quote):
         raw_tok = match.group(0)
@@ -168,7 +196,7 @@ def verify_extracted_field(
             unsigned_tok = raw_tok[1:].lstrip(" \t")
             tok_to_parse = (
                 unsigned_tok
-                if (prefix and prefix[-1] in "0123456789)]")
+                if _prefix_ends_with_num_or_num_unit(prefix)
                 else raw_tok[0] + unsigned_tok
             )
         else:

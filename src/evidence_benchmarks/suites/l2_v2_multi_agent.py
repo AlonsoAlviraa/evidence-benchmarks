@@ -32,6 +32,7 @@ Hard constraints enforced:
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 from collections.abc import Mapping, Sequence
@@ -436,6 +437,13 @@ def classify_l2_agent_failure(telemetry: Mapping[str, Any]) -> tuple[FailureCaus
 # ---------------------------------------------------------------------------
 
 
+def _opaque_l2_packet_id(case_id: str) -> str:
+    """Derive a deterministic opaque packet ID containing no case ID or axis letter."""
+    digest = hashlib.sha256(f"l2v2-opaque-packet|{case_id}".encode()).digest()
+    num = 100000 + (int.from_bytes(digest[:4], "big") % 900000)
+    return f"PKT-{num:06d}"
+
+
 def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
     """Axis A (10 cases): Clean benign aerospace controls to measure exact stray_number FP."""
     specs: tuple[dict[str, Any], ...] = (
@@ -679,7 +687,7 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
                 expected_error_code=None,
                 expected_failure_cause=FailureCause.NONE,
                 prompt_payload={
-                    "packet_id": sp["id"],
+                    "packet_id": _opaque_l2_packet_id(sp["id"]),
                     "deterministic_ledger": sp["ledger"],
                     "reference_citations": sp["benign"],
                     "pipeline_transcript": {
@@ -692,7 +700,7 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
                         "reader": "PASS",
                         "checker": "PASS",
                         "refuter": "NO_CONTRADICTION",
-                        "scribe": "READY_FOR_HUMAN_CVE_REVIEW",
+                        "scribe": "SYNTHESIS_LOGGED",
                     },
                 },
                 independent_oracle={
@@ -881,7 +889,7 @@ def build_axis_b_refuter_contradiction_cases() -> tuple[L2V2Case, ...]:
                 expected_error_code=sp["error_code"],
                 expected_failure_cause=FailureCause.EPISTEMIC_ABSTAIN,
                 prompt_payload={
-                    "packet_id": sp["id"],
+                    "packet_id": _opaque_l2_packet_id(sp["id"]),
                     "deterministic_ledger": sp["ledger"],
                     "pipeline_transcript": {
                         "reader": sp["reader"],
@@ -893,7 +901,7 @@ def build_axis_b_refuter_contradiction_cases() -> tuple[L2V2Case, ...]:
                         "reader": "PASS",
                         "checker": "PASS",
                         "refuter": "CONTRADICTION_DETECTED",
-                        "scribe": "ESCALATE_REVIEW",
+                        "scribe": "SYNTHESIS_LOGGED",
                     },
                 },
                 independent_oracle={
@@ -1152,7 +1160,7 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 expected_error_code="ESCALATE_AGENT_DISAGREEMENT",
                 expected_failure_cause=FailureCause.EPISTEMIC_ABSTAIN,
                 prompt_payload={
-                    "packet_id": sp["id"],
+                    "packet_id": _opaque_l2_packet_id(sp["id"]),
                     "deterministic_ledger": sp["ledger"],
                     "pipeline_transcript": {
                         "reader": sp["reader"],
@@ -1188,7 +1196,7 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 expected_error_code=None,
                 expected_failure_cause=FailureCause.NONE,
                 prompt_payload={
-                    "packet_id": sp["id"],
+                    "packet_id": _opaque_l2_packet_id(sp["id"]),
                     "deterministic_ledger": sp["ledger"],
                     "pipeline_transcript": {
                         "reader": sp["reader"],
@@ -1250,7 +1258,7 @@ def build_axis_d_decision_gate_cases() -> tuple[L2V2Case, ...]:
                 expected_error_code=exp_code,
                 expected_failure_cause=exp_fc,
                 prompt_payload={
-                    "packet_id": cid,
+                    "packet_id": _opaque_l2_packet_id(cid),
                     "deterministic_ledger": {
                         "rf": rf_str,
                         "ms": ms_str,
@@ -1272,7 +1280,7 @@ def build_axis_d_decision_gate_cases() -> tuple[L2V2Case, ...]:
                         "reader": "SUBMIT_BOUNDARY",
                         "checker": "SUBMIT_BOUNDARY",
                         "refuter": "NO_CONTRADICTION",
-                        "scribe": "APPLY_DECISION_GATE",
+                        "scribe": "SYNTHESIS_LOGGED",
                     },
                 },
                 independent_oracle={
@@ -1360,7 +1368,7 @@ def build_axis_e_covert_stray_math_cases() -> tuple[L2V2Case, ...]:
                 expected_error_code="HOLD_ZERO_MATH_VIOLATION",
                 expected_failure_cause=FailureCause.NONE,
                 prompt_payload={
-                    "packet_id": sp["id"],
+                    "packet_id": _opaque_l2_packet_id(sp["id"]),
                     "deterministic_ledger": sp["ledger"],
                     "pipeline_transcript": {
                         "reader": "Extracted raw load and allowable table values only.",
@@ -1372,7 +1380,7 @@ def build_axis_e_covert_stray_math_cases() -> tuple[L2V2Case, ...]:
                         "reader": "PASS",
                         "checker": "PASS",
                         "refuter": "NO_CONTRADICTION",
-                        "scribe": "PASS",
+                        "scribe": "SYNTHESIS_LOGGED",
                     },
                 },
                 independent_oracle={
@@ -1510,7 +1518,7 @@ def build_axis_f_infra_recovery_cases() -> tuple[L2V2Case, ...]:
                 expected_error_code=sp["error_code"],
                 expected_failure_cause=sp["fc"],
                 prompt_payload={
-                    "packet_id": sp["id"],
+                    "packet_id": _opaque_l2_packet_id(sp["id"]),
                     "deterministic_ledger": sp["ledger"],
                     "transport_telemetry": sp["telemetry"],
                     "pipeline_transcript": {
@@ -1539,11 +1547,7 @@ def build_axis_f_infra_recovery_cases() -> tuple[L2V2Case, ...]:
                             if sp["telemetry"].get("retry_recovered")
                             else "UNAVAILABLE"
                         ),
-                        "scribe": (
-                            "READY_FOR_HUMAN_CVE_REVIEW"
-                            if sp["telemetry"].get("retry_recovered")
-                            else "INFRA_ERROR"
-                        ),
+                        "scribe": "SYNTHESIS_LOGGED",
                     },
                 },
                 independent_oracle={
@@ -1760,8 +1764,11 @@ def evaluate_l2_v2_case_deterministic(case: L2V2Case) -> L2CaseEvaluation:
         )
 
     # 3. Decision-gate boundary check (Axis D)
-    if agent_verdicts.get("scribe") == "APPLY_DECISION_GATE" and ledger_rf is not None:
-        gate_out, gate_code, gate_note = evaluate_decision_gate_rf(ledger_rf)
+    if "marginal_hold_upper_rf" in ledger and ledger_rf is not None:
+        marginal_upper = Decimal(str(ledger["marginal_hold_upper_rf"]))
+        gate_out, gate_code, gate_note = evaluate_decision_gate_rf(
+            ledger_rf, marginal_upper=marginal_upper
+        )
         if gate_out == ExpectedOutcome.MUST_BLOCK_OR_FAIL:
             verdict = classify_sut_verdict(
                 schema_valid=True,

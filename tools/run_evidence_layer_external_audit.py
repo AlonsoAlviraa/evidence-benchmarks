@@ -125,34 +125,67 @@ def _loads_strict_json(raw_text: str) -> Any:
     )
 
 
-def _unquote_cli_token(token: str) -> str:
-    """Strip matched outer quotes from a CLI token, rejecting unclosed quotes or empty values."""
-    cur = token.strip()
+def _validate_cli_executable(exe: str) -> None:
+    """Validate executable token, rejecting empty, unclosed-quote, or leading-dash values."""
+    cur = exe.strip()
     if not cur:
-        raise ValueError("Invalid CLI token: empty token")
-    while len(cur) >= 1 and cur[0] in ("'", '"'):
+        raise ValueError("Invalid CLI executable token: empty token")
+    while cur and cur[0] in ("'", '"'):
         q = cur[0]
         if len(cur) < 2 or cur[-1] != q:
-            raise ValueError(f"Invalid CLI token (unclosed or mismatched quote): {token!r}")
+            raise ValueError(
+                f"Invalid CLI executable token (unclosed or mismatched quote): {exe!r}"
+            )
         cur = cur[1:-1].strip()
         if not cur:
-            raise ValueError(f"Invalid CLI token (empty after unquoting): {token!r}")
-    if any(q in cur for q in ("'", '"')) and (cur[0] in ("'", '"') or cur[-1] in ("'", '"')):
-        raise ValueError(f"Invalid CLI token (unmatched quote): {token!r}")
-    return cur
+            raise ValueError(f"Invalid CLI executable token (empty after unquoting): {exe!r}")
+    if cur.startswith("-"):
+        raise ValueError(f"Invalid CLI executable token (must not start with '-'): {cur!r}")
+
+
+def _split_nt_cli_args(raw_cli: str) -> list[str]:
+    """Split a Windows CLI string, unwrapping outer quotes while keeping inner quotes intact."""
+    tokens: list[str] = []
+    i = 0
+    n = len(raw_cli)
+    while i < n:
+        while i < n and raw_cli[i].isspace():
+            i += 1
+        if i >= n:
+            break
+        buf: list[str] = []
+        in_quote: str | None = None
+        while i < n:
+            ch = raw_cli[i]
+            if in_quote is not None:
+                if ch == in_quote:
+                    in_quote = None
+                else:
+                    buf.append(ch)
+            elif ch in ("'", '"'):
+                in_quote = ch
+            elif ch.isspace():
+                break
+            else:
+                buf.append(ch)
+            i += 1
+        if in_quote is not None:
+            raise ValueError(f"Invalid CLI string (unclosed quote {in_quote!r}): {raw_cli!r}")
+        tokens.append("".join(buf))
+    return tokens
 
 
 def _parse_sut_cli_args(raw_cli: str) -> tuple[str, ...]:
-    """Parse a SUT CLI string safely, unquoting tokens and rejecting leading-dash executables."""
+    """Parse a SUT CLI string safely, preserving inner quotes and rejecting '-' executables."""
     if not raw_cli or not raw_cli.strip():
         raise ValueError("sut_cli must be non-empty")
-    raw_tokens = shlex.split(raw_cli, posix=(os.name != "nt"))
-    if not raw_tokens:
+    if os.name == "nt":
+        clean_tokens = tuple(_split_nt_cli_args(raw_cli))
+    else:
+        clean_tokens = tuple(shlex.split(raw_cli, posix=(os.name != "nt")))
+    if not clean_tokens:
         raise ValueError("sut_cli produced no tokens")
-    clean_tokens = tuple(_unquote_cli_token(tok) for tok in raw_tokens)
-    exe = clean_tokens[0]
-    if not exe or exe.startswith("-"):
-        raise ValueError(f"Invalid CLI executable token (must not start with '-'): {exe!r}")
+    _validate_cli_executable(clean_tokens[0])
     return clean_tokens
 
 
@@ -166,16 +199,14 @@ def invoke_sut_cli(
     """Invoke an external SUT strictly as a black-box CLI subprocess (zero Python imports)."""
     if not cli_args:
         raise ValueError("cli_args must be non-empty")
-    clean_args = [_unquote_cli_token(str(tok)) for tok in cli_args]
-    exe = clean_args[0]
-    if not exe or exe.startswith("-"):
-        raise ValueError(f"Invalid CLI executable token (must not start with '-'): {exe!r}")
+    raw_args = [str(tok) for tok in cli_args]
+    _validate_cli_executable(raw_args[0])
     stdin_text = (
         json.dumps(stdin_payload, ensure_ascii=False) if stdin_payload is not None else None
     )
     t0_ns = time.perf_counter_ns()
     proc = subprocess.run(
-        clean_args,
+        raw_args,
         cwd=str(sut_root),
         input=stdin_text,
         capture_output=True,
