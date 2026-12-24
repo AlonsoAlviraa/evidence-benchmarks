@@ -144,7 +144,7 @@ def _validate_cli_executable(exe: str) -> None:
 
 
 def _split_nt_cli_args(raw_cli: str) -> list[str]:
-    """Split a Windows CLI string, unwrapping outer quotes while keeping inner quotes intact."""
+    """Split a Windows CLI string with CRT backslash-quote escapes inside double quotes."""
     tokens: list[str] = []
     i = 0
     n = len(raw_cli)
@@ -157,6 +157,22 @@ def _split_nt_cli_args(raw_cli: str) -> list[str]:
         in_quote: str | None = None
         while i < n:
             ch = raw_cli[i]
+            if ch == "\\" and in_quote != "'":
+                j = i
+                while j < n and raw_cli[j] == "\\":
+                    j += 1
+                bs_count = j - i
+                if j < n and raw_cli[j] == '"':
+                    buf.append("\\" * (bs_count // 2))
+                    if bs_count % 2 == 1:
+                        buf.append('"')
+                        i = j + 1
+                    else:
+                        i = j
+                    continue
+                buf.append("\\" * bs_count)
+                i = j
+                continue
             if in_quote is not None:
                 if ch == in_quote:
                     in_quote = None

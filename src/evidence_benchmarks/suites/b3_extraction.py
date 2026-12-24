@@ -22,15 +22,21 @@ _COMPLETE_NUMBER_RE = re.compile(
     r"(?![0-9]|\.[0-9]|[eE][+-]?\d)"
 )
 _UNICODE_MINUS_RE = re.compile(r"[\u2010\u2011\u2012\u2212\u2013\u2014\ufe63\uff0d]")
-_UNICODE_SPACE_RE = re.compile(r"[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]")
+_UNICODE_SPACE_RE = re.compile(r"[\u00a0\u1680\u2000-\u200d\u202f\u205f\u2060\u3000\ufeff]")
 _TRAILING_NUM_UNIT_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[ \t]*"
     r"([A-Za-z%\u00b0\u03bc]"
-    r"[A-Za-z0-9_*/^\u00b7\u22c5\u00d7\u2044\u2219\u2022\u00b0\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b.-]*)$"
+    r"[A-Za-z0-9_*/^\u00b7\u22c5\u00d7\u2044\u2219\u2022\u00b0\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b.-]*)"
+    r"(?:[ \t]+([A-Za-z]+))?$"
 )
 _EXTRA_UNIT_TOKENS: frozenset[str] = frozenset(
     {"%", "degC", "degF", "in", "MJ", "MW", "rpm", "sr", "lbm"}
 )
+_IMPERIAL_PRECEDING_IN_UNITS: frozenset[str] = frozenset(
+    {"lbf", "lb", "kip", "ozf", "ksi", "psi", "ft"}
+)
+_SPACED_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)[ \t]+([A-Za-z]+)$")
+_STAR_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)\*([A-Za-z]+)$")
 _UNIT_BOUNDARY_EXTRA = (
     r"\u00b7\u22c5\u00d7\u2044\u2219\u2022\u00b0\-\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b"
 )
@@ -99,20 +105,48 @@ class ExtractionCheckResult:
     reason: str
 
 
+def _is_valid_spaced_compound_pair(tok1: str, tok2: str) -> bool:
+    """Return True if two whitespace-separated tokens form a compound engineering unit."""
+    if tok1 in _SPACED_SI_UNIT_TOKENS and tok2 in _SPACED_SI_UNIT_TOKENS:
+        return True
+    return tok1 in _IMPERIAL_PRECEDING_IN_UNITS and tok2 == "in"
+
+
+def _canonicalize_spaced_unit(unit: str) -> str:
+    """Map validated spaced two-token units (e.g. ``'N m'``, ``'lbf in'``) to ``'*'`` form."""
+    u = unit.strip()
+    m = _SPACED_COMPOUND_UNIT_RE.match(u)
+    if m is not None and _is_valid_spaced_compound_pair(m.group(1), m.group(2)):
+        return f"{m.group(1)}*{m.group(2)}"
+    return u
+
+
 def _unit_grounded_in_span(unit: str, text: str) -> bool:
     """Check unit token grounding using strict symbol boundaries (rejects 'Pa' inside 'MPa')."""
-    u = unit.strip()
+    u = _canonicalize_spaced_unit(unit)
     if not u:
         return False
+    norm_text = _UNICODE_SPACE_RE.sub(" ", text)
+    m_star = _STAR_COMPOUND_UNIT_RE.match(u)
+    if m_star is not None:
+        first_tok, last_tok = m_star.group(1), m_star.group(2)
+        body_pat = (
+            re.escape(first_tok)
+            + r"(?:[ \t]*[*\u00b7\u22c5\u00d7\u2219\u2022.][ \t]*|[ \t]+)"
+            + re.escape(last_tok)
+        )
+    else:
+        first_tok = last_tok = u
+        body_pat = re.escape(u)
     left = (
         rf"(?<![A-Za-z_*/^{_UNIT_BOUNDARY_EXTRA}])"
         if u[0].isalpha()
         else rf"(?<![A-Za-z0-9_*/^{_UNIT_BOUNDARY_EXTRA}])"
     )
     right = rf"(?![A-Za-z0-9_*/^{_UNIT_BOUNDARY_EXTRA}])"
-    for match in re.finditer(left + re.escape(u) + right, text):
-        before = text[: match.start()]
-        after = text[match.end() :]
+    for match in re.finditer(left + body_pat + right, norm_text):
+        before = norm_text[: match.start()]
+        after = norm_text[match.end() :]
         before_r = before.rstrip(" \t")
         after_l = after.lstrip(" \t")
         if before_r and (
@@ -124,11 +158,19 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
         ):
             continue
         m_next = re.match(r"^[ \t]+([A-Za-z]+)(?![A-Za-z])", after)
-        if m_next is not None and m_next.group(1) in _SPACED_SI_UNIT_TOKENS:
-            continue
+        if m_next is not None:
+            next_tok = m_next.group(1)
+            if next_tok in _SPACED_SI_UNIT_TOKENS or (
+                next_tok == "in" and last_tok in _IMPERIAL_PRECEDING_IN_UNITS
+            ):
+                continue
         m_prev = re.search(r"(?<![A-Za-z])([A-Za-z]+)[ \t]+$", before)
-        if m_prev is not None and m_prev.group(1) in _SPACED_SI_UNIT_TOKENS:
-            continue
+        if m_prev is not None:
+            prev_tok = m_prev.group(1)
+            if prev_tok in _SPACED_SI_UNIT_TOKENS or (
+                first_tok == "in" and prev_tok in _IMPERIAL_PRECEDING_IN_UNITS
+            ):
+                continue
         return True
     return False
 
@@ -143,8 +185,14 @@ def _prefix_ends_with_num_or_num_unit(prefix: str) -> bool:
     if m_unit is None:
         return False
     cand = m_unit.group(1).rstrip(".")
+    cand2 = m_unit.group(2)
     if not cand:
         return False
+    if cand2 is not None:
+        return (
+            _is_valid_spaced_compound_pair(cand, cand2)
+            or check_isq_compatibility(f"{cand}*{cand2}", f"{cand}*{cand2}").compatible
+        )
     if cand in _SPACED_SI_UNIT_TOKENS or cand in _EXTRA_UNIT_TOKENS:
         return True
     if any(ch in cand for ch in "*/^\u00b0%\u00b7\u22c5\u00d7\u00b2\u00b3"):
@@ -207,12 +255,14 @@ def verify_extracted_field(
     if not any(tok == target_val for tok in span_vals):
         return ExtractionCheckResult(False, "value_not_standalone_in_span")
 
-    unit_chk = check_isq_compatibility(extracted_unit, expected_unit)
+    canon_extracted_unit = _canonicalize_spaced_unit(extracted_unit)
+    canon_expected_unit = _canonicalize_spaced_unit(expected_unit)
+    unit_chk = check_isq_compatibility(canon_extracted_unit, canon_expected_unit)
     if not unit_chk.compatible:
         return ExtractionCheckResult(False, f"unit_check_failed:{unit_chk.reason}")
 
-    if extracted_unit not in ("1", "dimensionless") and not _unit_grounded_in_span(
-        extracted_unit, normalized_quote
+    if canon_extracted_unit not in ("1", "dimensionless") and not _unit_grounded_in_span(
+        canon_extracted_unit, normalized_quote
     ):
         return ExtractionCheckResult(False, "unit_not_grounded_in_span")
 

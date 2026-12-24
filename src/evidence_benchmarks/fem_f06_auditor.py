@@ -43,7 +43,7 @@ DEFAULT_MAX_MAXRATIO = Decimal("1e7")
 
 _NASTRAN_COMPACT_EXP_RE = re.compile(r"^([+-]?(?:\d+\.?\d*|\.\d+))\s*([+-])\s*(\d+)$")
 _SCI_NUM_RE = re.compile(
-    r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[EeDd]\s*[+-]?\s*\d+|[ \t]?[+-]\d+(?![.\dEeDd]))?"
+    r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+(?![.\dEeDd]))?"
 )
 _FORTRAN_OVERFLOW_RE = re.compile(
     r"(?:EPSILON|MAXRATIO|STRAIN\s+ENERGY\s+ERROR\s+RATIO|RATIO\s+OF\s+MATRIX\s+DIAGONAL"
@@ -198,7 +198,10 @@ _UNIT_TOKEN_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ),
 )
 
-_F06_NUM_PAT = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[ \t]?[+-]\d+(?![.\dEeDd]))?"
+_F06_NUM_PAT = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+(?![.\dEeDd]))?"
+_F06_SPACED_EXP_NUM_PAT = (
+    r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[ \t]?[+-]\d+(?![.\dEeDd]))?"
+)
 _EPSILON_RE = re.compile(
     r"(?:\bEPSILON\b|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)"
     r"\s*(?:=|:|\bIS\b)?\s*"
@@ -206,7 +209,7 @@ _EPSILON_RE = re.compile(
     re.IGNORECASE,
 )
 _UIM_5293_ROW_RE = re.compile(
-    rf"^\s*(\d+)\s+({_F06_NUM_PAT})(?:\s+({_F06_NUM_PAT}))?(?:\s*\*+)?\s*$"
+    rf"^\s*(\d+)\s+({_F06_SPACED_EXP_NUM_PAT})(?:\s+({_F06_NUM_PAT}))?(?:\s*\*+)?\s*$"
 )
 _UIM_4158_ROW_RE = re.compile(
     rf"^\s*\d+(?:\s+\d+)?(?:\s+[TR]?[1-6])?(?:\s+{_F06_NUM_PAT})*\s+({_F06_NUM_PAT})"

@@ -429,9 +429,22 @@ _SCHEMA_LONG_ENCODED_RE = re.compile(r"[A-Za-z0-9+/=_-]{48,}")
 _SCHEMA_PROP_KEY_RE = re.compile(r"^[A-Za-z0-9_$-]{1,128}$")
 _SCHEMA_LOCAL_REF_RE = re.compile(r"^#/[A-Za-z0-9_$/-]+$")
 _SCHEMA_JSON_BRACKET_RE = re.compile(r"\{[^{}]*\}|\[[^\[\]]*\]")
-_SCHEMA_JSON_HINT_RE = re.compile(r'\{"|\["|":|\':|data:|base64,', re.IGNORECASE)
+_SCHEMA_JSON_HINT_RE = re.compile(
+    r'\{"|\["|["\']\s*:|:\s*["\']|\{[^{}]*:|data:|base64,',
+    re.IGNORECASE,
+)
 _SCHEMA_MAX_DEPTH = 24
 _SCHEMA_MAX_ENUM_ITEMS = 64
+
+_ALLOWED_EXPECTED_ENUM_VALUES: frozenset[str] = frozenset(
+    {"VALID_PASS", "MUST_BLOCK_OR_FAIL", "MUST_ABSTAIN"}
+)
+_ALLOWED_CASES_ITEM_ENUM_PROPS: frozenset[str] = frozenset(
+    {"split", "seed_mode", "expected", "agent_role"}
+)
+_ALLOWED_SPLIT_ENUM_VALUES: frozenset[str] = frozenset(
+    {"dev", "ood", "shadow_holdout", "regression_probe"}
+)
 
 
 _ALLOWED_BENCH_SCHEMA_PROP_NAMES: frozenset[str] = frozenset(
@@ -470,6 +483,12 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
         if _SCHEMA_SMUGGLE_TOKEN_RE.search(val) or _SCHEMA_JSON_HINT_RE.search(val):
             return True
         return any(_SCHEMA_LONG_ENCODED_RE.search(seg) for seg in val.split("/"))
+    if kind == "enum_item":
+        if any(ch in val for ch in ("|", "=", ";", ",")):
+            return True
+        low = val.lower()
+        if "expected" in low or ("holdout" in low and val != "shadow_holdout"):
+            return True
     if _SCHEMA_SMUGGLE_TOKEN_RE.search(val):
         return True
     stripped = val.strip()
@@ -501,7 +520,13 @@ def _has_non_schema_cases_value(obj: Any) -> bool:
     return False
 
 
-def _validate_pure_schema_node(node: Any, *, depth: int = 0) -> bool:
+def _validate_pure_schema_node(
+    node: Any,
+    *,
+    depth: int = 0,
+    in_cases: bool = False,
+    prop_ctx: str | None = None,
+) -> bool:
     """Structurally validate a JSON Schema Draft 2020-12 node against a strict allowlist."""
     if depth > _SCHEMA_MAX_DEPTH or not isinstance(node, Mapping):
         return False
@@ -517,20 +542,42 @@ def _validate_pure_schema_node(node: Any, *, depth: int = 0) -> bool:
                 mk_low = mk.lower()
                 if mk_low in _SCHEMA_FORBIDDEN_PROP_NAMES:
                     return False
-                if mk_low in _ALLOWED_BENCH_SCHEMA_PROP_NAMES and (
-                    raw_k != "properties" or not isinstance(mv, Mapping) or "const" in mv
-                ):
-                    return False
-                if mk_low == "cases" and (
-                    raw_k != "properties" or not isinstance(mv, Mapping) or "const" in mv
-                ):
-                    return False
+                if mk_low == "cases":
+                    if (
+                        raw_k != "properties"
+                        or not isinstance(mv, Mapping)
+                        or "const" in mv
+                        or "enum" in mv
+                    ):
+                        return False
+                    next_in_cases = True
+                    next_prop_ctx: str | None = "cases"
+                elif mk_low == "expected":
+                    if raw_k != "properties" or not isinstance(mv, Mapping) or "const" in mv:
+                        return False
+                    next_in_cases = in_cases
+                    next_prop_ctx = "expected"
+                elif mk_low in _ALLOWED_BENCH_SCHEMA_PROP_NAMES:
+                    if (
+                        raw_k != "properties"
+                        or not isinstance(mv, Mapping)
+                        or "const" in mv
+                        or "enum" in mv
+                    ):
+                        return False
+                    next_in_cases = in_cases
+                    next_prop_ctx = mk_low
+                else:
+                    next_in_cases = in_cases
+                    next_prop_ctx = mk_low if raw_k == "properties" else None
                 if raw_k == "patternProperties":
                     if _is_smuggled_schema_string(mk, "pattern"):
                         return False
                 elif _SCHEMA_PROP_KEY_RE.match(mk) is None:
                     return False
-                if not _validate_pure_schema_node(mv, depth=depth + 1):
+                if not _validate_pure_schema_node(
+                    mv, depth=depth + 1, in_cases=next_in_cases, prop_ctx=next_prop_ctx
+                ):
                     return False
         elif raw_k == "dependentRequired":
             if not isinstance(val, Mapping):
@@ -547,28 +594,74 @@ def _validate_pure_schema_node(node: Any, *, depth: int = 0) -> bool:
                 ):
                     return False
         elif raw_k in _SCHEMA_LIST_NODE_KEYWORDS:
+            next_ctx = "cases_item" if raw_k == "prefixItems" and prop_ctx == "cases" else prop_ctx
             if not isinstance(val, list) or not all(
-                _validate_pure_schema_node(it, depth=depth + 1) for it in val
+                _validate_pure_schema_node(
+                    it, depth=depth + 1, in_cases=in_cases, prop_ctx=next_ctx
+                )
+                for it in val
             ):
                 return False
         elif raw_k in _SCHEMA_BOOL_OR_NODE_KEYWORDS:
+            if (
+                raw_k == "items"
+                and (in_cases or prop_ctx == "cases")
+                and isinstance(val, Mapping)
+                and ("enum" in val or "const" in val)
+            ):
+                return False
             if isinstance(val, bool):
                 continue
-            if not _validate_pure_schema_node(val, depth=depth + 1):
+            next_ctx = "cases_item" if (raw_k == "items" and prop_ctx == "cases") else None
+            if not _validate_pure_schema_node(
+                val, depth=depth + 1, in_cases=in_cases, prop_ctx=next_ctx
+            ):
                 return False
         elif raw_k in _SCHEMA_NODE_KEYWORDS:
-            if not _validate_pure_schema_node(val, depth=depth + 1):
+            next_ctx = "cases_item" if raw_k == "contains" and prop_ctx == "cases" else prop_ctx
+            if not _validate_pure_schema_node(
+                val, depth=depth + 1, in_cases=in_cases, prop_ctx=next_ctx
+            ):
                 return False
         elif raw_k == "const":
+            if in_cases or prop_ctx in (
+                "cases",
+                "cases_item",
+                "expected",
+                "artifact",
+                "expected_error_code",
+                "independent_oracle",
+                "reference_outputs",
+            ):
+                return False
             if isinstance(val, (Mapping, list, tuple, float)):
                 return False
             if isinstance(val, str) and _is_smuggled_schema_string(val, "const"):
                 return False
         elif raw_k == "enum":
+            if prop_ctx in (
+                "cases",
+                "cases_item",
+                "artifact",
+                "expected_error_code",
+                "independent_oracle",
+                "reference_outputs",
+            ):
+                return False
+            if in_cases and prop_ctx not in _ALLOWED_CASES_ITEM_ENUM_PROPS:
+                return False
             if not isinstance(val, list) or len(val) > _SCHEMA_MAX_ENUM_ITEMS:
                 return False
             for item in val:
                 if isinstance(item, (Mapping, list, tuple, float)):
+                    return False
+                if prop_ctx == "expected" and (
+                    not isinstance(item, str) or item not in _ALLOWED_EXPECTED_ENUM_VALUES
+                ):
+                    return False
+                if prop_ctx == "split" and (
+                    not isinstance(item, str) or item not in _ALLOWED_SPLIT_ENUM_VALUES
+                ):
                     return False
                 if isinstance(item, str) and _is_smuggled_schema_string(item, "enum_item"):
                     return False

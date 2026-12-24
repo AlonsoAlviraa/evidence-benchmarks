@@ -128,10 +128,17 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "internal_monologue",
     "_rationale",
     "model_verdict",
+    "model_prediction",
     "llm_verdict",
+    "llm_explanation",
     "agent_verdict",
     "predicted_verdict",
     "sut_explanation",
+    "sut_output",
+    "sut_response",
+    "sut_action",
+    "sut_confidence",
+    "_explanation",
 )
 _H0_FORBIDDEN_KEY_PREFIXES: tuple[str, ...] = (
     "thinking",
@@ -177,9 +184,9 @@ _H0_VALUE_COT_TAG_RE = re.compile(
     re.IGNORECASE,
 )
 _H0_SPLIT_TAG_RE = re.compile(
-    r"<\s*/?\s*(?:[A-Za-z0-9_.-]+:|(?:[a-z0-9]+[-_.\s]+))?(?:"
+    r"<\s*/?\s*(?:[A-Za-z0-9_.-]{1,32}:)?(?:[A-Za-z0-9]{1,24}[-_.\s]){0,4}(?:"
     + "|".join(r"[-_.\s]*".join(re.escape(ch) for ch in name) for name in _H0_TAG_NAMES)
-    + r")(?=[-_.:\s/>])(?:[^<>]*>)",
+    + r")(?:[0-9]{1,6})?(?=[-_.:\s/>])(?:[^<>]*>)",
     re.IGNORECASE,
 )
 _H0_VALUE_COT_PHRASE_RE = re.compile(
@@ -223,9 +230,13 @@ _H0_SPLIT_PHRASES_COMPACT: tuple[str, ...] = (
     "cotsummary",
     "sutverdict",
     "sutgateaction",
+    "sutexplanation",
+    "sutoutput",
     "modelverdict",
+    "modelprediction",
     "llmverdict",
     "agentverdict",
+    "predictedverdict",
 )
 _H0_ORACLE_COMPACT_TOKENS: tuple[str, ...] = (
     "expectedverdict",

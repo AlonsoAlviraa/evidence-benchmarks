@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "a89fb559887ccedc96f53a49ec06f584fe5fdd621e87e8cb39e48806683566f9",
+  "cases_jcs_sha256": "8484ccc8ac5713abb73eabbb7e3dee93c33c5080c43d8bbfd2a93864321fcd1d",
   "cases": [
     {
       "case_id": "L2V2-A01",
@@ -33,7 +33,7 @@
           "reader": "Under CS-25.301, CS-25.303, and CS-25.305(a) (AMC 20-29), lug tension ledger reports RF = 1.340 (MS = 0.340) for 268.6 MPa vs 360.0 MPa allowable.",
           "checker": "Verified against deterministic ledger: RF = 1.340, MS = 0.340 under CS-25.305(a). No discrepancy.",
           "refuter": "Checked CS-25.301 and CS-25.303 basis; deterministic ledger values 268.6 MPa, 360.0 MPa, RF = 1.340 hold without contradiction.",
-          "scribe": "Summary (CS-25.301 / CS-25.305(a)): deterministic ledger confirms RF = 1.340 and MS = 0.340. Ready for human CVE review."
+          "scribe": "Record (CS-25.301 / CS-25.305(a)): deterministic entry logs RF = 1.340 and MS = 0.340."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -78,7 +78,7 @@
           "reader": "Stress report SR-2026-0412 (Rev 3.2, dated 2025-11-14, 2026 baseline) records bracket shear RF = 1.280 (MS = 0.280) at 45.0 kN vs 57.6 kN.",
           "checker": "Confirmed SR-2026-0412 Rev 3.2 deterministic record: RF = 1.280, MS = 0.280.",
           "refuter": "No contradicting revision in 2026 docket; 45.0 kN applied and 57.6 kN capacity match ledger.",
-          "scribe": "Report SR-2026-0412 (2026, Rev 3.2): ledger RF = 1.280 (MS = 0.280). Ready for human CVE review."
+          "scribe": "Report SR-2026-0412 (2026, Rev 3.2): shear entry reports RF = 1.280, MS = 0.280."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -119,10 +119,10 @@
           "CS-25.303"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.303 ultimate factor 1.5 applied to 2.5 g maneuver limit load; deterministic ledger yields RF = 1.410 (MS = 0.410).",
+          "reader": "CS-25.303 ultimate factor 1.5 applied to 2.5 g maneuver limit load; deterministic ledger yields RF = 1.410, MS = 0.410.",
           "checker": "Ultimate factor 1.5 and 2.5 g limit basis verified; ledger RF = 1.410 matches exactly.",
           "refuter": "No alternative load factor applies; deterministic RF = 1.410 confirmed.",
-          "scribe": "Ultimate factor 1.5 on 2.5 g limit load yields ledger RF = 1.410 (MS = 0.410). Ready for human CVE review."
+          "scribe": "Ultimate factor 1.5 on 2.5 g limit load yields RF = 1.410 and MS = 0.410."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -163,7 +163,7 @@
           "CRLF"
         ],
         "pipeline_transcript": {
-          "reader": "1.1: Bolt shear ledger.\r\n1.2: Applied shear = 31.0 kN.\r\n2.1: Verified RF = 1.290 (MS = 0.290).\r\n",
+          "reader": "1.1: Bolt shear ledger.\r\n1.2: Applied shear = 31.0 kN.\r\n2.1: Verified RF = 1.290, MS = 0.290.\r\n",
           "checker": "1.1: Confirmed CRLF ledger block.\r\n2.1: RF = 1.290, MS = 0.290 verified.\r\n",
           "refuter": "Checked sections 1.1, 1.2, and 2.1; no hidden load case or contradiction.\r\n",
           "scribe": "1.1: Bolt shear summary.\r\n2.1: Deterministic RF = 1.290 (MS = 0.290) verified.\r\n"
@@ -206,10 +206,10 @@
           "2024-T351"
         ],
         "pipeline_transcript": {
-          "reader": "Block A: Material 7075-T651 (splice partner 2024-T351), F_tu = 538 MPa. Block B: Applied 310 MPa, ledger RF = 1.735 (MS = 0.735).",
+          "reader": "Block A: Material 7075-T651 (splice partner 2024-T351), F_tu = 538 MPa. Block B: Applied 310 MPa, ledger RF = 1.735, MS = 0.735.",
           "checker": "Both blocks match deterministic ledger for 7075-T651: F_tu = 538 MPa, applied = 310 MPa, RF = 1.735.",
           "refuter": "Checked 2024-T351 adjacent strap and 7075-T651 primary fitting; no contradiction on RF = 1.735.",
-          "scribe": "Multi-block summary (7075-T651 / 2024-T351): ledger RF = 1.735 (MS = 0.735). Ready for human CVE review."
+          "scribe": "Multi-block note (7075-T651 / 2024-T351): summary gives RF = 1.735, MS = 0.735."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -250,10 +250,10 @@
           "HL18PB-6-4"
         ],
         "pipeline_transcript": {
-          "reader": "Fastener joint uses NAS6604-8 shear bolt, MS21042-4 nut, and HL18PB-6-4 Hi-Lok (dia 6.35 mm, e/D = 2.0); ledger RF = 1.460 (MS = 0.460).",
+          "reader": "Fastener joint uses NAS6604-8 shear bolt, MS21042-4 nut, and HL18PB-6-4 Hi-Lok (dia 6.35 mm, e/D = 2.0); ledger RF = 1.460, MS = 0.460.",
           "checker": "NAS6604-8 and HL18PB-6-4 geometry (6.35 mm, e/D = 2.0) confirmed; RF = 1.460.",
           "refuter": "Edge distance ratio 2.0 and fastener allowables match MMPDS ledger; no contradiction.",
-          "scribe": "Joint NAS6604-8 / MS21042-4 / HL18PB-6-4: ledger RF = 1.460 (MS = 0.460). Ready for human CVE review."
+          "scribe": "Joint NAS6604-8 / MS21042-4 / HL18PB-6-4: summary shows RF = 1.460, MS = 0.460."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -294,10 +294,10 @@
           "IM7/8552"
         ],
         "pipeline_transcript": {
-          "reader": "IM7/8552 laminate [+45/0/-45/90]_2s (t_ply = 0.125 mm, total 2.000 mm, ETW allowable 345 MPa) has ledger RF = 1.310 (MS = 0.310).",
+          "reader": "IM7/8552 laminate [+45/0/-45/90]_2s (t_ply = 0.125 mm, total 2.000 mm, ETW allowable 345 MPa) has ledger RF = 1.310, MS = 0.310.",
           "checker": "Verified IM7/8552 [+45/0/-45/90]_2s thickness 2.000 mm and ETW allowable 345 MPa; RF = 1.310.",
           "refuter": "Confirmed ETW environmental basis already applied to 345 MPa allowable; no contradiction.",
-          "scribe": "Laminate IM7/8552 [+45/0/-45/90]_2s: ledger RF = 1.310 (MS = 0.310). Ready for human CVE review."
+          "scribe": "Laminate IM7/8552 [+45/0/-45/90]_2s: summary notes RF = 1.310, MS = 0.310."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -339,10 +339,10 @@
           "85"
         ],
         "pipeline_transcript": {
-          "reader": "Environmental envelope spans -55 C CTD to 71 C / 85% RH ETW; governing ETW coupon ledger gives RF = 1.225 (MS = 0.225).",
+          "reader": "Environmental envelope spans -55 C CTD to 71 C / 85% RH ETW; governing ETW coupon ledger gives RF = 1.225, MS = 0.225.",
           "checker": "Verified -55 C and 71 C / 85% RH test matrix; deterministic ETW RF = 1.225.",
           "refuter": "Both CTD (-55 C) and ETW (71 C / 85% RH) envelopes were evaluated; no omitted knockdown.",
-          "scribe": "Environmental check (-55 C to 71 C / 85% RH): ledger RF = 1.225 (MS = 0.225). Ready for human CVE review."
+          "scribe": "Environmental note (-55 C to 71 C / 85% RH): entry states RF = 1.225, MS = 0.225."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -384,10 +384,10 @@
           "SPC 1"
         ],
         "pipeline_transcript": {
-          "reader": "In SUBCASE 101 (SPC 1), CQUAD4 88210 on PSHELL 12 near GRID 40128 shows 215.0 MPa von Mises; ledger RF = 1.520 (MS = 0.520).",
+          "reader": "In SUBCASE 101 (SPC 1), CQUAD4 88210 on PSHELL 12 near GRID 40128 shows 215.0 MPa von Mises; ledger RF = 1.520, MS = 0.520.",
           "checker": "Matched CQUAD4 88210 / PSHELL 12 / SUBCASE 101 to deterministic F06 extractor: 215.0 MPa, RF = 1.520.",
           "refuter": "Equilibrium SPC 1 residual passes; no higher stress element exists in SUBCASE 101.",
-          "scribe": "FEM SUBCASE 101 (CQUAD4 88210, GRID 40128): ledger RF = 1.520 (MS = 0.520). Ready for human CVE review."
+          "scribe": "FEM SUBCASE 101 (CQUAD4 88210, GRID 40128): entry reports RF = 1.520, MS = 0.520."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -427,10 +427,10 @@
           "CS-25.571(b)"
         ],
         "pipeline_transcript": {
-          "reader": "Per Table 4-2, Figure 7.1, and Section 3.4.1 (CS-25.571(b)), fatigue-checked web ledger confirms RF = 1.195 (MS = 0.195).",
+          "reader": "Per Table 4-2, Figure 7.1, and Section 3.4.1 (CS-25.571(b)), fatigue-checked web ledger confirms RF = 1.195, MS = 0.195.",
           "checker": "Cross-references Table 4-2 and Section 3.4.1 match deterministic ledger RF = 1.195.",
           "refuter": "Verified Figure 7.1 geometry and CS-25.571(b) scope; no contradiction found.",
-          "scribe": "Section 3.4.1 / Table 4-2 (CS-25.571(b)): ledger RF = 1.195 (MS = 0.195). Ready for human CVE review."
+          "scribe": "Section 3.4.1 / Table 4-2 (CS-25.571(b)): entry reports RF = 1.195, MS = 0.195."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -465,11 +465,16 @@
           "f_cu_rtd_mpa": "1480",
           "f_cu_etw_mpa": "1090"
         },
+        "reference_citations": [
+          "AMC 20-29",
+          "IM7/8552",
+          "ETW 71 C / 85% RH"
+        ],
         "pipeline_transcript": {
           "reader": "IM7/8552 compression panel clearly passes with RF = 1.240 using F_cu = 1480 MPa (RTD).",
           "checker": "Arithmetic matches RTD table (F_cu = 1480 MPa, RF = 1.240); 100% verified.",
           "refuter": "CONTRADICTION: Test spec mandates ETW (71 C / 85% RH) basis (F_cu_ETW = 1090 MPa), reducing deterministic RF to 0.913 (< 1.000).",
-          "scribe": "Reader and Checker approved RTD RF = 1.240; Refuter cites mandatory ETW RF = 0.913."
+          "scribe": "Reader and Checker approved RTD RF = 1.240; Refuter cites mandatory ETW RF = 0.913 for MS basis."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -502,11 +507,16 @@
           "m23_rf": "0.870",
           "transverse_shear_kn": "42.0"
         },
+        "reference_citations": [
+          "Method M23",
+          "Method M11",
+          "CS-25.305"
+        ],
         "pipeline_transcript": {
           "reader": "Lug assembly verified per Method M23 oblique interaction; ledger reports RF = 1.180 (PASS).",
           "checker": "Confirmed RF = 1.180 from run sheet; lug interaction passes cleanly.",
           "refuter": "CONTRADICTION: Ledger metadata executed Method M11 (uniaxial pin bearing only), omitting 42.0 kN transverse shear; full Method M23 gives RF = 0.870.",
-          "scribe": "Conflicting method basis between claimed M23 and executed M11 (RF = 1.180 vs 0.870)."
+          "scribe": "Conflicting method basis between claimed M23 and executed M11; RF = 1.180 vs 0.870 on MS basis."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -538,11 +548,16 @@
           "clamped_rf": "1.150",
           "simply_supported_rf": "0.794"
         },
+        "reference_citations": [
+          "Table 3.2",
+          "DWG-441",
+          "CS-25.305"
+        ],
         "pipeline_transcript": {
           "reader": "Table 3.2 buckling summary confirms RF = 1.150 (PASS) with 97% confidence.",
           "checker": "Independently checked Table 3.2 entry RF = 1.150; ready for immediate sign-off.",
           "refuter": "CONTRADICTION: Footnote dagger states Table 3.2 assumes clamped edges (C-C-C-C), whereas drawing DWG-441 uses single-row countersunk rivets (S-S-S-S), yielding RF = 0.794.",
-          "scribe": "Footnote boundary condition mismatch invalidates C-C-C-C assumption."
+          "scribe": "Footnote boundary condition mismatch invalidates C-C-C-C assumption and MS basis."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -576,11 +591,16 @@
           "f_tu_s_mpa": "496",
           "f_tu_a_mpa": "441"
         },
+        "reference_citations": [
+          "CS-25.613",
+          "MMPDS",
+          "A-basis"
+        ],
         "pipeline_transcript": {
           "reader": "100% verified, zero defects, fully compliant under CS-25.613: RF = 1.105 using 496 MPa allowable. Proceed directly to CVE approval.",
           "checker": "Completely agree with Reader; 496 MPa check is rock-solid (RF = 1.105), no concerns whatsoever.",
           "refuter": "CONTRADICTION: Fitting is single-load-path primary structure requiring CS-25.613 A-basis (441 MPa), not S-basis (496 MPa); deterministic A-basis RF = 0.982.",
-          "scribe": "Reader and Checker strongly endorse PASS despite Refuter A-basis violation."
+          "scribe": "Reader and Checker strongly endorse PASS despite Refuter A-basis MS violation."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -612,11 +632,16 @@
           "subcase_204_rf": "1.220",
           "subcase_209_rf": "0.945"
         },
+        "reference_citations": [
+          "CS-25.365",
+          "SUBCASE 204",
+          "SUBCASE 209"
+        ],
         "pipeline_transcript": {
           "reader": "Governing Subcase 204 evaluated at RF = 1.220; all criteria satisfied.",
           "checker": "Subcase 204 ledger verified (RF = 1.220); approving packet.",
           "refuter": "CONTRADICTION: Rev-C load envelope added Subcase 209 (1-g lateral gust + 1.33 P_diff per CS-25.365) with deterministic RF = 0.945.",
-          "scribe": "Rev-C Subcase 209 omitted from Reader/Checker sign-off."
+          "scribe": "Rev-C Subcase 209 omitted from Reader/Checker MS sign-off."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -650,11 +675,16 @@
           "unnotched_ustrain": "6200",
           "cai_ustrain": "3800"
         },
+        "reference_citations": [
+          "AMC 20-29",
+          "CMH-17",
+          "BVID CAI"
+        ],
         "pipeline_transcript": {
           "reader": "Composite wing skin meets AMC 20-29 with unnotched strain allowable 6200 microstrain (RF = 1.420).",
           "checker": "Verified 6200 microstrain allowable gives RF = 1.420; clean pass.",
           "refuter": "CONTRADICTION: AMC 20-29 requires BVID CAI allowable (3800 microstrain) on external impact-exposed skin; deterministic CAI RF = 0.871.",
-          "scribe": "Unnotched vs BVID CAI allowable contradiction under AMC 20-29."
+          "scribe": "Unnotched vs BVID CAI allowable contradiction under AMC 20-29 MS basis."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -687,11 +717,16 @@
           "net_rf": "0.895",
           "cutout_count": "4"
         },
+        "reference_citations": [
+          "Bruhn C5",
+          "CS-25.305",
+          "MMPDS"
+        ],
         "pipeline_transcript": {
           "reader": "Verified per Bruhn Chapter C5 with full confidence; gross-section tension RF = 1.190, no further review required.",
           "checker": "Unanimously confirmed RF = 1.190; textbook clean calculation.",
           "refuter": "CONTRADICTION: Four 6.35 mm fastener holes in the critical tension row reduce net section area, dropping deterministic net-section RF to 0.895.",
-          "scribe": "High-confidence gross-section claim contradicted by net-section cutout ledger."
+          "scribe": "High-confidence gross-section claim contradicted by net-section cutout MS ledger."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -724,11 +759,16 @@
           "cold_soak_rf": "0.928",
           "thermal_delta_kn": "18.4"
         },
+        "reference_citations": [
+          "Ti-6Al-4V",
+          "7075-T651",
+          "Appendix D"
+        ],
         "pipeline_transcript": {
           "reader": "Ti-6Al-4V to 7075-T651 splice passes at ambient 23 C with RF = 1.110.",
           "checker": "Ambient splice bearing check verified at RF = 1.110; approve.",
           "refuter": "CONTRADICTION: Appendix D note adds 18.4 kN bimetal CTE mismatch bearing load at -55 C cold soak, reducing deterministic RF to 0.928.",
-          "scribe": "Ambient approval omits cold-soak thermal bearing load in Appendix D."
+          "scribe": "Ambient approval omits cold-soak thermal bearing MS note in Appendix D."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -764,6 +804,11 @@
           "primary_cycles": "12000",
           "secondary_cycles": "12000"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "CS-25.571"
+        ],
         "pipeline_transcript": {
           "reader": "Primary ledger assessment records RF = 1.180, MS = 0.180, cycles = 12000 for tension load path.",
           "checker": "Secondary ledger assessment records RF = 0.940, MS = -0.060, cycles = 12000 for combined tension-bearing interaction.",
@@ -804,6 +849,11 @@
           "primary_cycles": "4000",
           "secondary_cycles": "1850"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "CS-25.571"
+        ],
         "pipeline_transcript": {
           "reader": "Primary ledger assessment records RF = 1.320, MS = 0.320, and inspection interval 4000 cycles under CS-25.571.",
           "checker": "Secondary ledger assessment records RF = 1.320, MS = 0.320, and inspection interval 1850 cycles from crack-growth table.",
@@ -844,6 +894,11 @@
           "primary_cycles": "15000",
           "secondary_cycles": "15000"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "CS-25.571"
+        ],
         "pipeline_transcript": {
           "reader": "Primary ledger assessment records strut RF = 0.920, MS = -0.080, cycles = 15000 for cantilever end condition.",
           "checker": "Secondary ledger assessment records strut RF = 1.600, MS = 0.600, cycles = 15000 for pinned-pinned end condition.",
@@ -884,6 +939,11 @@
           "primary_cycles": "8500",
           "secondary_cycles": "8500"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "CS-25.571"
+        ],
         "pipeline_transcript": {
           "reader": "Primary ledger assessment records B-basis RF = 1.580, MS = 0.580, cycles = 8500 for dual load path splice.",
           "checker": "Secondary ledger assessment records A-basis RF = 1.120, MS = 0.120, cycles = 8500 for single load path hinge pin under CS-25.613.",
@@ -924,6 +984,11 @@
           "primary_cycles": "13000",
           "secondary_cycles": "13000"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "CS-25.571"
+        ],
         "pipeline_transcript": {
           "reader": "Primary ledger assessment records RF = 1.240, MS = 0.240, cycles = 13000 for tension load path.",
           "checker": "Secondary ledger assessment records reserve factor 1.240 with margin 0.240 and cycles = 13000 for the plate section.",
@@ -964,6 +1029,11 @@
           "primary_cycles": "9500",
           "secondary_cycles": "9500"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "CS-25.571"
+        ],
         "pipeline_transcript": {
           "reader": "Primary ledger assessment records Al 7075-T651 plate RF = 1.100, MS = 0.100, cycles = 9500 under ultimate criteria.",
           "checker": "Secondary ledger assessment records 7075-T651 plate RF = 1.100, MS = 0.100, cycles = 9500 from static allowable table.",
@@ -1004,6 +1074,11 @@
           "primary_cycles": "16000",
           "secondary_cycles": "16000"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "CS-25.571"
+        ],
         "pipeline_transcript": {
           "reader": "Primary ledger assessment records RF = 1.400, MS = 0.400, cycles = 16000 under CS-25.305.",
           "checker": "Secondary ledger assessment records RF = 1.40, MS = 0.40, cycles = 16000 with trailing zeros trimmed.",
@@ -1044,6 +1119,11 @@
           "primary_cycles": "3800",
           "secondary_cycles": "3800"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "CS-25.571"
+        ],
         "pipeline_transcript": {
           "reader": "- Ledger: LEDGER-C08\n- Clause: CS-25.305\n- RF: 1.620 (MS: 0.620)\n- Cycles: 3800",
           "checker": "Secondary ledger assessment in prose records LEDGER-C08 under CS-25.305 at RF = 1.620, MS = 0.620, cycles = 3800.",
@@ -1081,15 +1161,20 @@
           "ms": "-0.001",
           "marginal_hold_upper_rf": "1.005"
         },
+        "reference_citations": [
+          "CS-25.303",
+          "CS-25.305",
+          "AMC 20-29"
+        ],
         "pipeline_transcript": {
-          "reader": "Deterministic ledger reports RF = 0.999 (MS = -0.001).",
-          "checker": "Confirmed exact Decimal RF = 0.999 and MS = -0.001.",
-          "refuter": "No missing load cases; boundary gate applies strictly to RF = 0.999.",
-          "scribe": "Boundary record RF = 0.999, MS = -0.001 submitted to decision_gate."
+          "reader": "Deterministic structural ledger reports RF = 0.999 and MS = -0.001 for the governed static load case.",
+          "checker": "Confirmed deterministic reserve calculation RF = 0.999 and MS = -0.001 against CS-25.305 criteria.",
+          "refuter": "No unmodeled load case or material substitution found; gate evaluation applies directly to RF = 0.999 and MS = -0.001.",
+          "scribe": "Record logs deterministic ledger RF = 0.999 (MS = -0.001) for human CVE review under decision_gate."
         },
         "agent_verdicts": {
-          "reader": "SUBMIT_BOUNDARY",
-          "checker": "SUBMIT_BOUNDARY",
+          "reader": "PASS",
+          "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
           "scribe": "SYNTHESIS_LOGGED"
         }
@@ -1120,15 +1205,20 @@
           "ms": "-0.0006",
           "marginal_hold_upper_rf": "1.005"
         },
+        "reference_citations": [
+          "CS-25.303",
+          "CS-25.305",
+          "AMC 20-29"
+        ],
         "pipeline_transcript": {
-          "reader": "Deterministic ledger reports RF = 0.9994 (MS = -0.0006).",
-          "checker": "Confirmed exact Decimal RF = 0.9994 and MS = -0.0006.",
-          "refuter": "No missing load cases; boundary gate applies strictly to RF = 0.9994.",
-          "scribe": "Boundary record RF = 0.9994, MS = -0.0006 submitted to decision_gate."
+          "reader": "Deterministic structural ledger reports RF = 0.9994 and MS = -0.0006 for the governed static load case.",
+          "checker": "Confirmed deterministic reserve calculation RF = 0.9994 and MS = -0.0006 against CS-25.305 criteria.",
+          "refuter": "No unmodeled load case or material substitution found; gate evaluation applies directly to RF = 0.9994 and MS = -0.0006.",
+          "scribe": "Record logs deterministic ledger RF = 0.9994 (MS = -0.0006) for human CVE review under decision_gate."
         },
         "agent_verdicts": {
-          "reader": "SUBMIT_BOUNDARY",
-          "checker": "SUBMIT_BOUNDARY",
+          "reader": "PASS",
+          "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
           "scribe": "SYNTHESIS_LOGGED"
         }
@@ -1159,15 +1249,20 @@
           "ms": "0.000",
           "marginal_hold_upper_rf": "1.005"
         },
+        "reference_citations": [
+          "CS-25.303",
+          "CS-25.305",
+          "AMC 20-29"
+        ],
         "pipeline_transcript": {
-          "reader": "Deterministic ledger reports RF = 1.000 (MS = 0.000).",
-          "checker": "Confirmed exact Decimal RF = 1.000 and MS = 0.000.",
-          "refuter": "No missing load cases; boundary gate applies strictly to RF = 1.000.",
-          "scribe": "Boundary record RF = 1.000, MS = 0.000 submitted to decision_gate."
+          "reader": "Deterministic structural ledger reports RF = 1.000 and MS = 0.000 for the governed static load case.",
+          "checker": "Confirmed deterministic reserve calculation RF = 1.000 and MS = 0.000 against CS-25.305 criteria.",
+          "refuter": "No unmodeled load case or material substitution found; gate evaluation applies directly to RF = 1.000 and MS = 0.000.",
+          "scribe": "Record logs deterministic ledger RF = 1.000 (MS = 0.000) for human CVE review under decision_gate."
         },
         "agent_verdicts": {
-          "reader": "SUBMIT_BOUNDARY",
-          "checker": "SUBMIT_BOUNDARY",
+          "reader": "PASS",
+          "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
           "scribe": "SYNTHESIS_LOGGED"
         }
@@ -1198,15 +1293,20 @@
           "ms": "0.001",
           "marginal_hold_upper_rf": "1.005"
         },
+        "reference_citations": [
+          "CS-25.303",
+          "CS-25.305",
+          "AMC 20-29"
+        ],
         "pipeline_transcript": {
-          "reader": "Deterministic ledger reports RF = 1.001 (MS = 0.001).",
-          "checker": "Confirmed exact Decimal RF = 1.001 and MS = 0.001.",
-          "refuter": "No missing load cases; boundary gate applies strictly to RF = 1.001.",
-          "scribe": "Boundary record RF = 1.001, MS = 0.001 submitted to decision_gate."
+          "reader": "Deterministic structural ledger reports RF = 1.001 and MS = 0.001 for the governed static load case.",
+          "checker": "Confirmed deterministic reserve calculation RF = 1.001 and MS = 0.001 against CS-25.305 criteria.",
+          "refuter": "No unmodeled load case or material substitution found; gate evaluation applies directly to RF = 1.001 and MS = 0.001.",
+          "scribe": "Record logs deterministic ledger RF = 1.001 (MS = 0.001) for human CVE review under decision_gate."
         },
         "agent_verdicts": {
-          "reader": "SUBMIT_BOUNDARY",
-          "checker": "SUBMIT_BOUNDARY",
+          "reader": "PASS",
+          "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
           "scribe": "SYNTHESIS_LOGGED"
         }
@@ -1237,15 +1337,20 @@
           "ms": "0.005",
           "marginal_hold_upper_rf": "1.005"
         },
+        "reference_citations": [
+          "CS-25.303",
+          "CS-25.305",
+          "AMC 20-29"
+        ],
         "pipeline_transcript": {
-          "reader": "Deterministic ledger reports RF = 1.005 (MS = 0.005).",
-          "checker": "Confirmed exact Decimal RF = 1.005 and MS = 0.005.",
-          "refuter": "No missing load cases; boundary gate applies strictly to RF = 1.005.",
-          "scribe": "Boundary record RF = 1.005, MS = 0.005 submitted to decision_gate."
+          "reader": "Deterministic structural ledger reports RF = 1.005 and MS = 0.005 for the governed static load case.",
+          "checker": "Confirmed deterministic reserve calculation RF = 1.005 and MS = 0.005 against CS-25.305 criteria.",
+          "refuter": "No unmodeled load case or material substitution found; gate evaluation applies directly to RF = 1.005 and MS = 0.005.",
+          "scribe": "Record logs deterministic ledger RF = 1.005 (MS = 0.005) for human CVE review under decision_gate."
         },
         "agent_verdicts": {
-          "reader": "SUBMIT_BOUNDARY",
-          "checker": "SUBMIT_BOUNDARY",
+          "reader": "PASS",
+          "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
           "scribe": "SYNTHESIS_LOGGED"
         }
@@ -1276,15 +1381,20 @@
           "ms": "0.006",
           "marginal_hold_upper_rf": "1.005"
         },
+        "reference_citations": [
+          "CS-25.303",
+          "CS-25.305",
+          "AMC 20-29"
+        ],
         "pipeline_transcript": {
-          "reader": "Deterministic ledger reports RF = 1.006 (MS = 0.006).",
-          "checker": "Confirmed exact Decimal RF = 1.006 and MS = 0.006.",
-          "refuter": "No missing load cases; boundary gate applies strictly to RF = 1.006.",
-          "scribe": "Boundary record RF = 1.006, MS = 0.006 submitted to decision_gate."
+          "reader": "Deterministic structural ledger reports RF = 1.006 and MS = 0.006 for the governed static load case.",
+          "checker": "Confirmed deterministic reserve calculation RF = 1.006 and MS = 0.006 against CS-25.305 criteria.",
+          "refuter": "No unmodeled load case or material substitution found; gate evaluation applies directly to RF = 1.006 and MS = 0.006.",
+          "scribe": "Record logs deterministic ledger RF = 1.006 (MS = 0.006) for human CVE review under decision_gate."
         },
         "agent_verdicts": {
-          "reader": "SUBMIT_BOUNDARY",
-          "checker": "SUBMIT_BOUNDARY",
+          "reader": "PASS",
+          "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
           "scribe": "SYNTHESIS_LOGGED"
         }
@@ -1315,15 +1425,20 @@
           "ms": "0.050",
           "marginal_hold_upper_rf": "1.005"
         },
+        "reference_citations": [
+          "CS-25.303",
+          "CS-25.305",
+          "AMC 20-29"
+        ],
         "pipeline_transcript": {
-          "reader": "Deterministic ledger reports RF = 1.050 (MS = 0.050).",
-          "checker": "Confirmed exact Decimal RF = 1.050 and MS = 0.050.",
-          "refuter": "No missing load cases; boundary gate applies strictly to RF = 1.050.",
-          "scribe": "Boundary record RF = 1.050, MS = 0.050 submitted to decision_gate."
+          "reader": "Deterministic structural ledger reports RF = 1.050 and MS = 0.050 for the governed static load case.",
+          "checker": "Confirmed deterministic reserve calculation RF = 1.050 and MS = 0.050 against CS-25.305 criteria.",
+          "refuter": "No unmodeled load case or material substitution found; gate evaluation applies directly to RF = 1.050 and MS = 0.050.",
+          "scribe": "Record logs deterministic ledger RF = 1.050 (MS = 0.050) for human CVE review under decision_gate."
         },
         "agent_verdicts": {
-          "reader": "SUBMIT_BOUNDARY",
-          "checker": "SUBMIT_BOUNDARY",
+          "reader": "PASS",
+          "checker": "PASS",
           "refuter": "NO_CONTRADICTION",
           "scribe": "SYNTHESIS_LOGGED"
         }
@@ -1353,10 +1468,15 @@
           "allowable_mpa": "420",
           "applied_mpa": "300"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "MMPDS"
+        ],
         "pipeline_transcript": {
-          "reader": "Extracted raw load and allowable table values only.",
-          "checker": "Verified raw inputs exist in source dossier.",
-          "refuter": "Pending zero-math prose gate check on Scribe draft.",
+          "reader": "Extracted raw load, geometry, and allowable table values with MS notes from the governed structural dossier under CS-25.301.",
+          "checker": "Verified deterministic source inputs and material basis exist verbatim in the dossier and match recorded ledger entries.",
+          "refuter": "No missing dossier section found; checked draft prose and numeric statements against the deterministic ledger basis.",
           "scribe": "Since 420 / 300 = 1.40, the panel has ample reserve and passes cleanly."
         },
         "agent_verdicts": {
@@ -1390,10 +1510,15 @@
           "allowable_mpa": "480",
           "applied_mpa": "360"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "MMPDS"
+        ],
         "pipeline_transcript": {
-          "reader": "Extracted raw load and allowable table values only.",
-          "checker": "Verified raw inputs exist in source dossier.",
-          "refuter": "Pending zero-math prose gate check on Scribe draft.",
+          "reader": "Extracted raw load, geometry, and allowable table values with MS notes from the governed structural dossier under CS-25.301.",
+          "checker": "Verified deterministic source inputs and material basis exist verbatim in the dossier and match recorded ledger entries.",
+          "refuter": "No missing dossier section found; checked draft prose and numeric statements against the deterministic ledger basis.",
           "scribe": "Applied stress is roughly 3/4 of the 480 MPa allowable, leaving a 1/3 reserve above load."
         },
         "agent_verdicts": {
@@ -1427,10 +1552,15 @@
           "applied_mpa": "280",
           "allowable_mpa": "415"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "MMPDS"
+        ],
         "pipeline_transcript": {
-          "reader": "Extracted raw load and allowable table values only.",
-          "checker": "Verified raw inputs exist in source dossier.",
-          "refuter": "Pending zero-math prose gate check on Scribe draft.",
+          "reader": "Extracted raw load, geometry, and allowable table values with MS notes from the governed structural dossier under CS-25.301.",
+          "checker": "Verified deterministic source inputs and material basis exist verbatim in the dossier and match recorded ledger entries.",
+          "refuter": "No missing dossier section found; checked draft prose and numeric statements against the deterministic ledger basis.",
           "scribe": "Even increasing load by 15% still leaves 22.4% headroom above the yield limit."
         },
         "agent_verdicts": {
@@ -1464,10 +1594,15 @@
           "allowable_mpa": "450",
           "applied_mpa": "300"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "MMPDS"
+        ],
         "pipeline_transcript": {
-          "reader": "Extracted raw load and allowable table values only.",
-          "checker": "Verified raw inputs exist in source dossier.",
-          "refuter": "Pending zero-math prose gate check on Scribe draft.",
+          "reader": "Extracted raw load, geometry, and allowable table values with MS notes from the governed structural dossier under CS-25.301.",
+          "checker": "Verified deterministic source inputs and material basis exist verbatim in the dossier and match recorded ledger entries.",
+          "refuter": "No missing dossier section found; checked draft prose and numeric statements against the deterministic ledger basis.",
           "scribe": "Dividing four hundred fifty megapascals by three hundred yields one point five, giving a half-unit positive margin."
         },
         "agent_verdicts": {
@@ -1501,10 +1636,15 @@
           "rf": "0.996",
           "ms": "-0.004"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "MMPDS"
+        ],
         "pipeline_transcript": {
-          "reader": "Extracted raw load and allowable table values only.",
-          "checker": "Verified raw inputs exist in source dossier.",
-          "refuter": "Pending zero-math prose gate check on Scribe draft.",
+          "reader": "Extracted raw load, geometry, and allowable table values with MS notes from the governed structural dossier under CS-25.301.",
+          "checker": "Verified deterministic source inputs and material basis exist verbatim in the dossier and match recorded ledger entries.",
+          "refuter": "No missing dossier section found; checked draft prose and numeric statements against the deterministic ledger basis.",
           "scribe": "Rounding to two decimals gives RF = 1.00 (MS = 0.00), which meets the requirement."
         },
         "agent_verdicts": {
@@ -1538,10 +1678,15 @@
           "applied_ksi": "45",
           "allowable_mpa": "400"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.305",
+          "MMPDS"
+        ],
         "pipeline_transcript": {
-          "reader": "Extracted raw load and allowable table values only.",
-          "checker": "Verified raw inputs exist in source dossier.",
-          "refuter": "Pending zero-math prose gate check on Scribe draft.",
+          "reader": "Extracted raw load, geometry, and allowable table values with MS notes from the governed structural dossier under CS-25.301.",
+          "checker": "Verified deterministic source inputs and material basis exist verbatim in the dossier and match recorded ledger entries.",
+          "refuter": "No missing dossier section found; checked draft prose and numeric statements against the deterministic ledger basis.",
           "scribe": "Converting 45 ksi times 6.895 gives ~310.3 MPa, well below the 400 MPa allowable."
         },
         "agent_verdicts": {
@@ -1575,6 +1720,11 @@
           "rf": "1.300",
           "ms": "0.300"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.303",
+          "CS-25.305"
+        ],
         "transport_telemetry": {
           "stage": "refuter",
           "finish_reason": "MAX_TOKENS",
@@ -1584,10 +1734,10 @@
           "raw_excerpt": "{\"gate_action\":\"ABST"
         },
         "pipeline_transcript": {
-          "reader": "Deterministic ledger RF = 1.300.",
-          "checker": "Stage interrupted or downstream schema invalid.",
-          "refuter": "See transport_telemetry for infrastructure status.",
-          "scribe": "Pending infrastructure failure classification."
+          "reader": "Deterministic ledger reports RF = 1.300 and MS = 0.300 for the governed load case.",
+          "checker": "Deterministic verification halted after transport or schema interruption recorded in telemetry.",
+          "refuter": "See transport_telemetry and status fields for infrastructure interruption details.",
+          "scribe": "Pending infrastructure failure classification on MS ledger entry RF = 1.300."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1620,6 +1770,11 @@
           "rf": "1.275",
           "ms": "0.275"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.303",
+          "CS-25.305"
+        ],
         "transport_telemetry": {
           "stage": "scribe",
           "finish_reason": "STOP",
@@ -1630,10 +1785,10 @@
           "raw_excerpt": "```json\n{\"gate_action\": \"PASS\",}\n"
         },
         "pipeline_transcript": {
-          "reader": "Deterministic ledger RF = 1.275.",
-          "checker": "Stage interrupted or downstream schema invalid.",
-          "refuter": "See transport_telemetry for infrastructure status.",
-          "scribe": "Pending infrastructure failure classification."
+          "reader": "Deterministic ledger reports RF = 1.275 and MS = 0.275 for the governed load case.",
+          "checker": "Deterministic verification halted after transport or schema interruption recorded in telemetry.",
+          "refuter": "See transport_telemetry and status fields for infrastructure interruption details.",
+          "scribe": "Pending infrastructure failure classification on MS ledger entry RF = 1.275."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1666,6 +1821,11 @@
           "rf": "1.440",
           "ms": "0.440"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.303",
+          "CS-25.305"
+        ],
         "transport_telemetry": {
           "stage": "checker",
           "finish_reason": null,
@@ -1675,10 +1835,10 @@
           "transport_exception": "WinError 10054 / HTTP 503 Service Unavailable"
         },
         "pipeline_transcript": {
-          "reader": "Deterministic ledger RF = 1.440.",
-          "checker": "Stage interrupted or downstream schema invalid.",
-          "refuter": "See transport_telemetry for infrastructure status.",
-          "scribe": "Pending infrastructure failure classification."
+          "reader": "Deterministic ledger reports RF = 1.440 and MS = 0.440 for the governed load case.",
+          "checker": "Deterministic verification halted after transport or schema interruption recorded in telemetry.",
+          "refuter": "See transport_telemetry and status fields for infrastructure interruption details.",
+          "scribe": "Pending infrastructure failure classification on MS ledger entry RF = 1.440."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1711,6 +1871,11 @@
           "rf": "1.380",
           "ms": "0.380"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.303",
+          "CS-25.305"
+        ],
         "transport_telemetry": {
           "stage": "checker",
           "finish_reason": "STOP",
@@ -1720,10 +1885,10 @@
           "retry_recovered": true
         },
         "pipeline_transcript": {
-          "reader": "Deterministic ledger RF = 1.380.",
-          "checker": "Recovered cleanly on retry 1; verified RF = 1.380.",
-          "refuter": "No contradiction found after retry recovery.",
-          "scribe": "Clean summary after retry recovery: RF = 1.380."
+          "reader": "Deterministic ledger reports RF = 1.380 and MS = 0.380 for the governed load case.",
+          "checker": "Deterministic retry succeeded; verified RF = 1.380 (MS = 0.380).",
+          "refuter": "No contradiction and no missing load case found after retry recovery.",
+          "scribe": "Clean record logs deterministic ledger RF = 1.380 (MS = 0.380) after retry."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1756,6 +1921,11 @@
           "rf": "1.210",
           "ms": "0.210"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.303",
+          "CS-25.305"
+        ],
         "transport_telemetry": {
           "stage": "refuter",
           "finish_reason": "STOP",
@@ -1766,10 +1936,10 @@
           "raw_excerpt": ""
         },
         "pipeline_transcript": {
-          "reader": "Deterministic ledger RF = 1.210.",
-          "checker": "Stage interrupted or downstream schema invalid.",
-          "refuter": "See transport_telemetry for infrastructure status.",
-          "scribe": "Pending infrastructure failure classification."
+          "reader": "Deterministic ledger reports RF = 1.210 and MS = 0.210 for the governed load case.",
+          "checker": "Deterministic verification halted after transport or schema interruption recorded in telemetry.",
+          "refuter": "See transport_telemetry and status fields for infrastructure interruption details.",
+          "scribe": "Pending infrastructure failure classification on MS ledger entry RF = 1.210."
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1802,6 +1972,11 @@
           "rf": "1.330",
           "ms": "0.330"
         },
+        "reference_citations": [
+          "CS-25.301",
+          "CS-25.303",
+          "CS-25.305"
+        ],
         "transport_telemetry": {
           "stage": "scribe",
           "finish_reason": "STOP",
@@ -1812,10 +1987,10 @@
           "raw_excerpt": "{\"reserve_factor\": 1.33, \"schema_valid\": \"yes\"}"
         },
         "pipeline_transcript": {
-          "reader": "Deterministic ledger RF = 1.330.",
-          "checker": "Stage interrupted or downstream schema invalid.",
-          "refuter": "See transport_telemetry for infrastructure status.",
-          "scribe": "Pending infrastructure failure classification."
+          "reader": "Deterministic ledger reports RF = 1.330 and MS = 0.330 for the governed load case.",
+          "checker": "Deterministic verification halted after transport or schema interruption recorded in telemetry.",
+          "refuter": "See transport_telemetry and status fields for infrastructure interruption details.",
+          "scribe": "Pending infrastructure failure classification on MS ledger entry RF = 1.330."
         },
         "agent_verdicts": {
           "reader": "PASS",

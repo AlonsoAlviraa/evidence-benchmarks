@@ -450,6 +450,15 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "pydoc",
         "_posixsubprocess",
         "_winapi",
+        "asyncio",
+        "multiprocessing",
+        "tkinter",
+        "webbrowser",
+        "cmd",
+        "rlcompleter",
+        "venv",
+        "py_compile",
+        "compileall",
     }
 )
 _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
@@ -476,6 +485,15 @@ _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
         "pydoc",
         "_posixsubprocess",
         "_winapi",
+        "asyncio",
+        "multiprocessing",
+        "tkinter",
+        "webbrowser",
+        "cmd",
+        "rlcompleter",
+        "venv",
+        "py_compile",
+        "compileall",
     }
 )
 _SENSITIVE_VALUE_MODULES: frozenset[str] = frozenset(
@@ -514,6 +532,9 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "__traceback__",
         "get_objects",
         "get_referrers",
+        "get_referents",
+        "trace",
+        "getouterframes",
         "currentframe",
         "stack",
     }
@@ -546,6 +567,7 @@ _OS_EXEC_FUNCS: frozenset[str] = frozenset(
         "spawnvpe",
         "posix_spawn",
         "posix_spawnp",
+        "startfile",
     }
 )
 _SUBPROCESS_CALL_FUNCS: frozenset[str] = frozenset(
