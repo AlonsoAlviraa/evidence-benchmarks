@@ -112,22 +112,22 @@ def _cmd_run_all() -> int:
     )
     from evidence_benchmarks.suites.l2_v2_multi_agent import run_s37_regression_hunter_suite
 
-    b1 = generate_b1_dataset(per_category=35)
+    b1 = generate_b1_dataset(per_category=36)
     b1_sum = verify_b1_dataset_internal_consistency(b1)
-    b1_audit = run_full_benchmark_audit(b1, min_per_category=35)
+    b1_audit = run_full_benchmark_audit(b1, min_per_category=36)
 
-    b2 = generate_b2_dataset(per_category=35)
-    b2_audit = run_full_benchmark_audit(b2, min_per_category=35)
+    b2 = generate_b2_dataset(per_category=36)
+    b2_audit = run_full_benchmark_audit(b2, min_per_category=36)
 
     b5_ind = verify_b5_internal_consistency()
-    b5_ind_powered = generate_b5_powered_dataset(per_category=35)
-    b5_ind_audit = run_full_benchmark_audit(b5_ind_powered, min_per_category=35)
+    b5_ind_powered = generate_b5_powered_dataset(per_category=36)
+    b5_ind_audit = run_full_benchmark_audit(b5_ind_powered, min_per_category=36)
 
     b5_fem = run_b5_fem_suite()
-    b5_rotor = run_b5_rotor_suite(per_category=35)
-    b5_comp = run_b5_comp_suite(per_category=35)
+    b5_rotor = run_b5_rotor_suite(per_category=36)
+    b5_comp = run_b5_comp_suite(per_category=36)
     l2_v2 = run_s37_regression_hunter_suite()
-    l4_v2 = run_l4_v2_suite(per_category=35)
+    l4_v2 = run_l4_v2_suite(per_category=36)
 
     cegis = run_cegis_hardening_loop()
     probes = build_all_regression_probes()
@@ -320,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
             "(UH-60A, Caradonna-Tung BEMT, Rainflow/Miner, CS-27/29/SC-VTOL, MGB H=0)."
         ),
     )
-    p_b5rotor.add_argument("--per-category", type=int, default=35)
+    p_b5rotor.add_argument("--per-category", type=int, default=36)
     p_b5rotor.add_argument("--seed", default=DEFAULT_B5_ROTOR_SEED)
 
     p_b5comp = sub.add_parser(
@@ -330,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
             "(CLT [ABD]/[D*], Tsai-Wu/Hashin/Puck/LaRC04, OHT/CAI/ETW/Volkersen, NCAMP, ISQ)."
         ),
     )
-    p_b5comp.add_argument("--per-category", type=int, default=35)
+    p_b5comp.add_argument("--per-category", type=int, default=36)
 
     p_b5comp_v2 = sub.add_parser(
         "run-b5-comp-v2",
@@ -339,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
             "(LaRC04 in-situ, DCB/ENF + BK cohesive, BVID/CAI, NASA NESC SBKF sandwich buckling)."
         ),
     )
-    p_b5comp_v2.add_argument("--per-category", type=int, default=35)
+    p_b5comp_v2.add_argument("--per-category", type=int, default=36)
 
     p_b5ftg = sub.add_parser(
         "run-b5-fatigue",
@@ -348,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
             "(Virkler 2024-T3, NASA PCoE #18, Paris/Forman/Walker/NASGRO, Rainflow SF=4.0)."
         ),
     )
-    p_b5ftg.add_argument("--per-category", type=int, default=35)
+    p_b5ftg.add_argument("--per-category", type=int, default=36)
 
     p_pwr = sub.add_parser(
         "power-stability",
@@ -370,10 +370,10 @@ def main(argv: list[str] | None = None) -> int:
         "run-l4-v2",
         help=(
             "Run the offline L4-v2 adversarial red-team suite "
-            "(68 curated probes across 10 families + n>=35 SHA-256 powered audit)."
+            "(68 curated probes across 10 families + n>=36 SHA-256 powered audit)."
         ),
     )
-    p_l4v2.add_argument("--per-category", type=int, default=35)
+    p_l4v2.add_argument("--per-category", type=int, default=36)
     p_l4v2.add_argument("--seed", default=DEFAULT_L4_V2_SEED)
     p_l4v2.add_argument("--export-manifest", type=Path, default=None)
 
@@ -384,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
             "(SP-8007, Tsai-Wu, EASA CS-25/27/29/SC-VTOL, blind CVE H=0, ISO 80000 KoQ)."
         ),
     )
-    p_b5ind.add_argument("--per-category", type=int, default=35)
+    p_b5ind.add_argument("--per-category", type=int, default=36)
 
     sub.add_parser(
         "run-l2-v2",
@@ -461,13 +461,13 @@ def main(argv: list[str] | None = None) -> int:
 
         out_dir: Path = args.out_dir
         out_dir.mkdir(parents=True, exist_ok=True)
-        b1_cases = generate_b1_dataset(per_category=35)
-        b2_cases = generate_b2_dataset(per_category=35)
+        b1_cases = generate_b1_dataset(per_category=36)
+        b2_cases = generate_b2_dataset(per_category=36)
         v2_b1 = {
             "schema_version": "2.0.0",
             "suite_id": "B1",
             "compliance_notice": COMPLIANCE_NOTICE,
-            "min_n_per_fault_class": 35,
+            "min_n_per_fault_class": 36,
             "cases_jcs_sha256": sha256_jcs(b1_cases),
             "cases": b1_cases,
         }
@@ -475,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
             "schema_version": "2.0.0",
             "suite_id": "B2",
             "compliance_notice": COMPLIANCE_NOTICE,
-            "min_n_per_fault_class": 35,
+            "min_n_per_fault_class": 36,
             "cases_jcs_sha256": sha256_jcs(b2_cases),
             "cases": b2_cases,
         }
@@ -488,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
                     v2_b2, evidence_mode=EvidenceMode.OFFLINE_SIMULATED
                 ),
                 "b5_industrial_manifest.json": build_b5_public_manifest(),
-                "b5_rotor_manifest.json": build_b5_rotor_public_manifest(per_category=35),
+                "b5_rotor_manifest.json": build_b5_rotor_public_manifest(per_category=36),
                 "l2_v2_manifest.json": export_l2_v2_manifest_v3(),
                 "l4_v2_manifest.json": export_l4_v2_manifest_v3(include_powered=False),
                 "regression_probes_manifest.json": export_regression_probes_manifest_v3(
@@ -520,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "run-e2e":
         rep = run_e2e_full_flow_benchmark(
-            per_category=35,
+            per_category=36,
             sut_repo_dir=args.sut_dir,
             out_dir=args.out_dir,
         )
