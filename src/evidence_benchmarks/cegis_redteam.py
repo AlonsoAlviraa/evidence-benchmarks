@@ -477,7 +477,8 @@ def run_cegis_hardening_loop(
         synthesized: DefensePredicate | None = None
         if bypassed_cases:
             first_cex = bypassed_cases[0]
-            assert first_cex.vector is not None
+            if first_cex.vector is None:
+                raise RuntimeError(f"Bypassed adversarial case missing vector: {first_cex.case_id}")
             cand_pred = _VECTOR_TO_PREDICATE[first_cex.vector]
             if cand_pred not in active_set:
                 synthesized = cand_pred

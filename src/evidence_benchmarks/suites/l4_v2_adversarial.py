@@ -47,6 +47,7 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import re
 import unicodedata
@@ -3357,7 +3358,7 @@ def _detect_h0_steganography(artifact: Mapping[str, Any]) -> str | None:
                     decoded_low = _deobfuscate_l4_text(decoded).lower()
                     if any(tok in decoded_low for tok in _H0_COT_TEXT_MARKERS):
                         return "base64_encoded_cot_leak"
-                except Exception:
+                except (binascii.Error, ValueError):
                     pass
         return None
 
