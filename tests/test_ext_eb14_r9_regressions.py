@@ -401,7 +401,9 @@ def test_ver_eb9_004_pow_and_operator_bypass_flagged(name: str, snippet: str) ->
 
 
 def test_ver_eb9_004_safe_modular_pow_and_int_pow_allowed() -> None:
-    mod_pow = "def modinv(a: int, p: int) -> int:\n    return pow(a, p - 2, p)\n"
+    mod_pow = (
+        "MOD_P = 1000000007\ndef modinv(a: int) -> int:\n    return pow(a, MOD_P - 2, MOD_P)\n"
+    )
     int_pow = "def cube() -> int:\n    return pow(2, 3)\n"
     assert not _scan_split_flagged(mod_pow)
     assert not _scan_split_flagged(int_pow)

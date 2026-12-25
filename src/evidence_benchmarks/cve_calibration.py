@@ -380,14 +380,97 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0282": "s",
     "\u028b": "v",
     "\u028f": "y",
+    "\u0262": "g",
+    "\u026a": "i",
+    "\u0299": "b",
+    "\u029c": "h",
+    "\u029f": "l",
+    "\u1d00": "a",
+    "\u1d01": "ae",
+    "\u1d03": "b",
     "\u1d04": "c",
+    "\u1d05": "d",
+    "\u1d06": "d",
     "\u1d07": "e",
+    "\u1d08": "e",
+    "\u1d09": "i",
+    "\u1d0a": "j",
+    "\u1d0b": "k",
+    "\u1d0c": "l",
+    "\u1d0d": "m",
     "\u1d0f": "o",
+    "\u1d11": "o",
+    "\u1d13": "o",
     "\u1d18": "p",
+    "\u1d19": "r",
     "\u1d1b": "t",
+    "\u1d1c": "u",
     "\u1d20": "v",
     "\u1d21": "w",
     "\u1d22": "z",
+    "\u1d26": "g",
+    "\u1d27": "l",
+    "\u1d28": "p",
+    "\u1d29": "r",
+    "\ua730": "f",
+    "\ua731": "s",
+    "\ua7af": "q",
+    "\u2c80": "A",
+    "\u2c81": "a",
+    "\u2c82": "B",
+    "\u2c83": "b",
+    "\u2c88": "E",
+    "\u2c89": "e",
+    "\u2c8e": "H",
+    "\u2c8f": "h",
+    "\u2c92": "I",
+    "\u2c93": "i",
+    "\u2c94": "K",
+    "\u2c95": "k",
+    "\u2c98": "M",
+    "\u2c99": "m",
+    "\u2c9a": "N",
+    "\u2c9b": "n",
+    "\u2c9e": "O",
+    "\u2c9f": "o",
+    "\u2ca2": "P",
+    "\u2ca3": "p",
+    "\u2ca4": "C",
+    "\u2ca5": "c",
+    "\u2ca6": "T",
+    "\u2ca7": "t",
+    "\u2ca8": "Y",
+    "\u2ca9": "y",
+    "\u2cac": "X",
+    "\u2cad": "x",
+    "\u2cb0": "W",
+    "\u2cb1": "w",
+    "\u13a0": "D",
+    "\u13a1": "R",
+    "\u13a2": "T",
+    "\u13a5": "I",
+    "\u13a9": "Y",
+    "\u13aa": "A",
+    "\u13ab": "J",
+    "\u13ac": "E",
+    "\u13b3": "W",
+    "\u13b7": "M",
+    "\u13bb": "H",
+    "\u13be": "O",
+    "\u13c0": "G",
+    "\u13c2": "h",
+    "\u13c3": "Z",
+    "\u13cb": "R",
+    "\u13cf": "b",
+    "\u13d2": "R",
+    "\u13d9": "V",
+    "\u13da": "S",
+    "\u13de": "L",
+    "\u13df": "C",
+    "\u13e2": "P",
+    "\u13e6": "K",
+    "\u13ee": "6",
+    "\u13f4": "B",
     "\u2113": "l",
     "\u212a": "k",
     "\u212b": "a",
@@ -525,6 +608,7 @@ def load_json_file_no_floats(path: Path) -> Any:
 
 
 _H0_XML_TAG_RE = re.compile(r"<\s*/?\s*([^<>\s/]+)[^>]*>")
+_H0_UNCLOSED_TAG_RE = re.compile(r"<\s*/?\s*([A-Za-z0-9_.:-]+)(?=[\s/>]|\Z)", re.IGNORECASE)
 _H0_TAG_COMPACT_STEMS: tuple[str, ...] = (
     "thought",
     "thinking",
@@ -595,6 +679,9 @@ _H0_FORBIDDEN_KEY_CORE_STEMS: tuple[str, ...] = (
     "scratchpad",
     "monologue",
     "chainofthought",
+    "rationale",
+    "deliberation",
+    "explanation",
     "sutdecision",
     "sutverdict",
 )
@@ -628,30 +715,43 @@ def _strip_h0_invisibles(raw: str) -> str:
     )
 
 
-def _has_forbidden_h0_xml_tag(text: str, raw_pre_homoglyph: str | None = None) -> bool:
-    """Return True if any XML-like tag contains non-ASCII letters, 'cot' token, or CoT stems."""
+def _is_forbidden_h0_tag_name(raw_tag: str) -> bool:
+    """Return True if a tag name contains a 'cot' token or forbidden CoT/reasoning stem."""
+    split_camel = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", raw_tag)
+    split_camel = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", split_camel)
+    tokens = [t for t in re.split(r"[^a-z0-9]+", split_camel.lower()) if t]
+    if "cot" in tokens:
+        return True
+    tag_raw = raw_tag.lower()
+    tag_compact = re.sub(r"[^a-z0-9]+", "", tag_raw)
+    local_compact = re.sub(r"[^a-z0-9]+", "", tag_raw.rsplit(":", 1)[-1])
+    return (
+        tag_compact == "cot"
+        or local_compact == "cot"
+        or _contains_forbidden_cot_token(tag_compact)
+        or _contains_forbidden_cot_token(local_compact)
+        or any(stem in tag_compact for stem in _H0_TAG_COMPACT_STEMS)
+    )
+
+
+def _has_forbidden_h0_xml_tag(
+    text: str,
+    raw_pre_homoglyph: str | None = None,
+    *,
+    check_unclosed: bool = False,
+) -> bool:
+    """Return True if any XML-like tag (closed or unclosed) exposes CoT/reasoning stems."""
     if raw_pre_homoglyph is not None:
         for match in _H0_XML_TAG_RE.finditer(raw_pre_homoglyph):
             if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
                 return True
     for match in _H0_XML_TAG_RE.finditer(text):
-        raw_tag = match.group(1)
-        split_camel = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", raw_tag)
-        split_camel = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", split_camel)
-        tokens = [t for t in re.split(r"[^a-z0-9]+", split_camel.lower()) if t]
-        if "cot" in tokens:
+        if _is_forbidden_h0_tag_name(match.group(1)):
             return True
-        tag_raw = raw_tag.lower()
-        tag_compact = re.sub(r"[^a-z0-9]+", "", tag_raw)
-        local_compact = re.sub(r"[^a-z0-9]+", "", tag_raw.rsplit(":", 1)[-1])
-        if (
-            tag_compact == "cot"
-            or local_compact == "cot"
-            or _contains_forbidden_cot_token(tag_compact)
-            or _contains_forbidden_cot_token(local_compact)
-            or any(stem in tag_compact for stem in _H0_TAG_COMPACT_STEMS)
-        ):
-            return True
+    if check_unclosed:
+        for match in _H0_UNCLOSED_TAG_RE.finditer(text):
+            if _is_forbidden_h0_tag_name(match.group(1)):
+                return True
     return False
 
 
@@ -719,7 +819,9 @@ def _scan_h0_violations(
             _H0_VALUE_COT_TAG_RE.search(folded)
             or _H0_VALUE_COT_TAG_RE.search(no_ws)
             or _H0_SPLIT_TAG_RE.search(folded)
-            or _has_forbidden_h0_xml_tag(folded, raw_pre_homoglyph=pre_homoglyph)
+            or _has_forbidden_h0_xml_tag(
+                folded, raw_pre_homoglyph=pre_homoglyph, check_unclosed=True
+            )
             or _has_forbidden_h0_xml_tag(no_ws, raw_pre_homoglyph=pre_no_ws)
         ):
             violations.append(f"{path}: H=0 forbidden CoT/thought XML tag exposed in value")
@@ -736,9 +838,15 @@ def _scan_h0_violations(
     if isinstance(obj, Mapping):
         for raw_k, val in obj.items():
             k_str = str(raw_k)
-            _, _, key_over_encoded = _fold_h0_text_detailed(k_str)
+            _, pre_homoglyph_k, key_over_encoded = _fold_h0_text_detailed(k_str)
             if key_over_encoded:
                 violations.append(f"{path}.{k_str}: H=0 over-encoded HTML obfuscation in key")
+            if any(ord(ch) > 127 and ch.isalpha() for ch in k_str) or any(
+                ord(ch) > 127 and ch.isalpha() for ch in pre_homoglyph_k
+            ):
+                violations.append(
+                    f"{path}.{k_str}: H=0 non-ASCII alphabetic character forbidden in blind key"
+                )
             k_norm = _normalize_key(k_str)
             k_compact = re.sub(r"[^a-z0-9]+", "", k_norm)
             if k_norm == "cot_tokens_exposed":
@@ -747,7 +855,7 @@ def _scan_h0_violations(
                         f"{path}.{k_str}: H=0 violation (cot_tokens_exposed must be integer 0, "
                         f"got {val!r})"
                     )
-            elif k_norm == "rationale_valid" and isinstance(val, bool):
+            elif k_str == "rationale_valid" and isinstance(val, bool):
                 pass
             elif (
                 k_norm in H0_FORBIDDEN_EXACT_KEYS

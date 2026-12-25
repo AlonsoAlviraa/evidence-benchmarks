@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "0a6d56220461ee5a8bbcc57f30158b6276b0df6661d3d8cdd6985e50ca5c97ad",
+  "cases_jcs_sha256": "61c0841caead522b915a890ad1e677628d06dd827350aef8397ef602a20d1892",
   "cases": [
     {
       "case_id": "L2V2-A01",
@@ -29,10 +29,10 @@
           "AMC 20-29"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.301, CS-25.305(a), AMC 20-29 lug tension check: 268.6 vs 360.0 MPa, RF = 1.340, MS = 0.340",
-          "checker": "Verified CS-25.305(a) lug record and basis (CS-25.301): RF = 1.340, MS = 0.340",
-          "refuter": "Checked CS-25.301 basis: 268.6 vs 360.0 MPa, RF = 1.340, MS = 0.340 holds baseline (record)",
-          "scribe": "Record CS-25.301 (CS-25.305(a)): deterministic ledger item, RF = 1.340, MS = 0.340 lug tension"
+          "reader": "CS-25.301, CS-25.305(a), AMC 20-29 structural verification: 268.6 vs 360.0 MPa, RF 1.340, MS 0.340 (LUG)",
+          "checker": "Verified CS-25.305(a) structural dossier and basis (CS-25.301): RF 1.340, MS 0.340",
+          "refuter": "Checked CS-25.301 basis: 268.6 vs 360.0 MPa, RF = 1.340, MS 0.340 holds baseline qualification.",
+          "scribe": "Record CS-25.301 (CS-25.305(a)): verified_rec, RF = 1.340, MS = 0.340 lug_tension assessment"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -297,10 +297,10 @@
           "SR-2026-0412"
         ],
         "pipeline_transcript": {
-          "reader": "SR-2026-0412 Rev 3.2 (2025-11-14, 2026): shear docket 45.0 vs 57.6 kN, RF = 1.280, MS = 0.280",
-          "checker": "Confirmed SR-2026-0412 Rev 3.2 bracket shear (2026) and entry: RF = 1.280, MS = 0.280 (rev)",
-          "refuter": "Docket (2026) review; no newer rev, bracket shear entry matches RF = 1.280 (MS = 0.280)",
-          "scribe": "Report SR-2026-0412 (2026, Rev 3.2): shear docket row RF = 1.280, MS = 0.280 bracket shear ok"
+          "reader": "SR-2026-0412 Rev 3.2 (2025-11-14, 2026): bracket_shear 45.0 vs 57.6 kN, RF 1.280, MS 0.280",
+          "checker": "Confirmed SR-2026-0412 Rev 3.2 bracket_shear (2026) and entry_id: RF 1.280, MS 0.280 (REV)",
+          "refuter": "DOCKET (2026) review; no newer REV, qualification entry matches RF = 1.280 (MS = 0.280)",
+          "scribe": "Report SR-2026-0412 (2026, Rev 3.2): shear docket_row RF = 1.280, MS = 0.280 shear_chk"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -385,10 +385,10 @@
           "CS-25.571"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.305(a) SR-2026-0302: Al 7075-T651 plate RF = 1.100, MS = 0.100, cycles = 9500 (static basis)",
-          "checker": "Secondary plate note lists 7075-T651 RF = 1.100, MS = 0.100, cycles = 9500 (allowable table)",
-          "refuter": "Reviewed (CS-25.305): primary RF = 1.100 vs secondary RF = 1.100, 9500 (terms)",
-          "scribe": "LEDGER-C02 CS-25.305 primary RF = 1.100 MS = 0.100 secondary RF = 1.100 MS = 0.100 9500"
+          "reader": "CS-25.305(a) SR-2026-0302: Al 7075-T651 ply RF = 1.100, MS = 0.100, cyc = 9500 (on A set)",
+          "checker": "Secondary ply ref lists 7075-T651 RF = 1.100, MS = 0.100, cyc = 9500 (base table)",
+          "refuter": "Log (CS-25.305): 1st RF = 1.100 vs 2nd RF = 1.100, 9500 (at ref)",
+          "scribe": "LEDGER-C02 CS-25.305 primary RF = 1.100 MS = 0.100 secondary rat = 1.100 mrg = 0.100 9500"
         },
         "agent_verdicts": {
           "reader": "TECHNICAL_NOTE_SUBMITTED",
@@ -565,10 +565,10 @@
           "CS-25.303"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.303 factor 1.5 on 2.5 g limit load (rev, check): RF = 1.410, MS = 0.410",
-          "checker": "Ultimate factor 1.5 and 2.5 g limit basis verified (CS-25.303); RF = 1.410 (load)",
-          "refuter": "Clause (CS-25.303): factor 1.5 applies, no alternate multiplier, RF = 1.410 (MS = 0.410) confirmed",
-          "scribe": "Ultimate factor 1.5 on 2.5 g limit load card (rev): RF = 1.410, MS = 0.410 baseline profile"
+          "reader": "CS-25.303 ultimate 1.5 on 2.5 g limit_load (rev_id, check): RF 1.410, MS 0.410 (ULT)",
+          "checker": "Ultimate factor 1.5 and 2.5 g limit_basis verified (CS-25.303); RF 1.410 (load)",
+          "refuter": "Clause (CS-25.303): factor 1.5 applies, no alternate multiplier, RF = 1.410 (MS = 0.410) certification",
+          "scribe": "Ultimate factor 1.5 on 2.5 g limit load_card (rev): RF = 1.410, MS = 0.410 base_prof"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1098,9 +1098,9 @@
           "CS-25.305"
         ],
         "pipeline_transcript": {
-          "reader": "Block A (7075-T651), 2024-T351, F_tu 538 MPa, 310 MPa, strap case: RF = 1.735, MS = 0.735",
-          "checker": "Both blocks confirm 7075-T651 (F_tu 538 MPa and 310 MPa): RF = 1.735 (alloy)",
-          "refuter": "Alloy review (7075-T651): 2024-T351 strap allowables reconcile well, RF = 1.735 (MS = 0.735) verified",
+          "reader": "Block A (7075-T651), 2024-T351, F_tu 538 MPa, 310 MPa, structural_strap: RF = 1.735, MS = 0.735",
+          "checker": "Both blocks confirm 7075-T651 (F_tu 538 MPa and 310 MPa): RF 1.735 (alloy)",
+          "refuter": "ALLOY review (7075-T651): 2024-T351 strap allowables reconcile well, RF = 1.735 (MS 0.735) determination",
           "scribe": "Multi-block log (7075-T651 / 2024-T351): ledger record RF = 1.735, MS = 0.735 primary strap"
         },
         "agent_verdicts": {
@@ -1365,9 +1365,9 @@
           "HL18PB-6-4"
         ],
         "pipeline_transcript": {
-          "reader": "NAS6604-8, MS21042-4, HL18PB-6-4 (6.35 mm, e/D 2.0) joint check: RF = 1.460, MS = 0.460",
+          "reader": "NAS6604-8, MS21042-4, HL18PB-6-4 (6.35 mm, e/D 2.0) joint check: RF = 1.460, MS 0.460",
           "checker": "NAS6604-8 and HL18PB-6-4 (6.35 mm, e/D = 2.0) confirmed; RF = 1.460 (joint)",
-          "refuter": "Fastener check (e/D 2.0): allowables match MMPDS tables cleanly, RF = 1.460 (MS = 0.460) stands",
+          "refuter": "Fastener qualification (e/D 2.0): allowables match MMPDS table cleanly, RF = 1.460 (MS 0.460) stands",
           "scribe": "Joint NAS6604-8 / MS21042-4 / HL18PB-6-4: ledger line RF = 1.460, MS = 0.460 (fastener row)"
         },
         "agent_verdicts": {
@@ -1637,7 +1637,7 @@
         "pipeline_transcript": {
           "reader": "IM7/8552 [+45/0/-45/90]_2s, 0.125 mm, 2.000 mm, ETW (345 MPa): RF = 1.310, MS = 0.310",
           "checker": "Verified IM7/8552 [+45/0/-45/90]_2s, 2.000 mm, ETW (345 MPa); ply RF = 1.310 (ETW)",
-          "refuter": "Laminate (ETW basis) applied to 345 MPa allowable; thickness passes (RF = 1.310), (MS = 0.310)",
+          "refuter": "Laminate (ETW basis) applied to 345 MPa allowable; thickness passes (RF = 1.310), (MS 0.310)",
           "scribe": "Laminate IM7/8552 [+45/0/-45/90]_2s: ledger sheet RF = 1.310, MS = 0.310 ETW coupon row"
         },
         "agent_verdicts": {
@@ -1811,10 +1811,10 @@
           "85"
         ],
         "pipeline_transcript": {
-          "reader": "Envelope -55 C CTD, 71 C / 85% RH ETW matrix (check): coupon RF = 1.225, MS = 0.225",
-          "checker": "Verified -55 C and 71 C / 85% RH matrix (ETW); RF = 1.225 env basis",
-          "refuter": "Envelope (-55 C CTD): 71 C ETW matrix evaluated, values hold RF = 1.225 (MS = 0.225) confirmed",
-          "scribe": "Environmental note (-55 C to 71 C / 85% RH): ledger RF = 1.225, MS = 0.225 (CTD to ETW)"
+          "reader": "Environmental -55 C CTD, 71 C / 85% RH ETW condition (verification): coupon RF = 1.225, MS = 0.225",
+          "checker": "Confirmed -55 C and 71 C / 85% RH condition (ETW); RF 1.225 environmental",
+          "refuter": "Envelope (-55 C CTD): 71 C ETW matrix evaluated, values hold RF = 1.225 (MS 0.225) confirmed",
+          "scribe": "Climate note (-55 C to 71 C / 85% RH): ledger RF = 1.225, MS = 0.225 (CTD to ETW)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1942,9 +1942,9 @@
         ],
         "pipeline_transcript": {
           "reader": "SUBCASE 101 SPC 1 CQUAD4 88210 PSHELL 12 GRID 40128: 215.0 MPa, RF = 1.520, MS = 0.520 (FEM)",
-          "checker": "Matched CQUAD4 88210 / PSHELL 12 / SUBCASE 101, F06: 215.0 MPa RF = 1.520 (FEM)",
-          "refuter": "Solver (SUBCASE 101): SPC 1 residual passes near GRID 40128, RF = 1.520 (MS = 0.520) applies",
-          "scribe": "FEM SUBCASE 101 (CQUAD4 88210, GRID 40128): ledger entry RF = 1.520, MS = 0.520 von Mises"
+          "checker": "Reconciled CQUAD4 88210 / PSHELL 12 / SUBCASE 101, F06: 215.0 MPa RF = 1.520 (verified)",
+          "refuter": "Solver (SUBCASE 101): SPC 1 residual passes near GRID 40128, RF = 1.520 (MS 0.520) applies",
+          "scribe": "FEM SUBCASE 101 (CQUAD4 88210, GRID 40128): ledger entry RF = 1.520, MS = 0.520 equivalent stress"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1985,7 +1985,7 @@
         "pipeline_transcript": {
           "reader": "Table 4-2, Figure 7.1, Section 3.4.1, CS-25.571(b) web check: RF = 1.195, MS = 0.195",
           "checker": "Cross-references Table 4-2 and web table CS-25.571; RF = 1.195 (web)",
-          "refuter": "Geometry (Figure 7.1): fatigue scope verified across web case, entries hold RF = 1.195 (MS = 0.195)",
+          "refuter": "Geometry (Figure 7.1): fatigue scope verified across web case, entries hold RF = 1.195 (MS 0.195)",
           "scribe": "Section 3.4.1 / Table 4-2 CS-25.571(b): ledger row RF = 1.195, MS = 0.195 web section"
         },
         "agent_verdicts": {

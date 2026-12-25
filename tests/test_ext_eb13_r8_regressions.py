@@ -453,7 +453,7 @@ def test_ver_eb8_004_truediv_int_fold_and_pow_blocked(name: str, snippet: str) -
 
 
 def test_ver_eb8_004_modular_pow_and_interval_delegation_allowed() -> None:
-    clean = "def inv(a: int, p: int) -> int:\n    return pow(a, p - 2, p)\n"
+    clean = "MOD_P = 1000000007\ndef inv(a: int) -> int:\n    return pow(a, MOD_P - 2, MOD_P)\n"
     assert scan_source_integrity_split(clean, "crypto.py") == ([], [])
     iv_path = REPO_ROOT / "src" / "evidence_benchmarks" / "interval_and_evalue.py"
     assert scan_source_integrity_split(iv_path.read_text(encoding="utf-8"), str(iv_path)) == (

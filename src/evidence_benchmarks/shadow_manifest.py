@@ -820,13 +820,155 @@ _SCHEMA_FORBIDDEN_PROP_NAMES: frozenset[str] = (
 )
 
 
+_ALLOWED_JSON_SCHEMA_FORMATS: frozenset[str] = frozenset(
+    {
+        "date-time",
+        "date",
+        "time",
+        "duration",
+        "email",
+        "idn-email",
+        "hostname",
+        "idn-hostname",
+        "ipv4",
+        "ipv6",
+        "uri",
+        "uri-reference",
+        "iri",
+        "iri-reference",
+        "uuid",
+        "uri-template",
+        "json-pointer",
+        "relative-json-pointer",
+        "regex",
+    }
+)
+_SCHEMA_HARD_SMUGGLE_RE = re.compile(
+    r"(?:shd-|case_\d+[:_]?|secret_|ground_truth|gold_label|private_seed|raw_payload)",
+    re.IGNORECASE,
+)
+_ALLOWED_SCHEMA_STRUCTURAL_KEYS: frozenset[str] = frozenset(
+    {
+        "expected",
+        "expected_error_code",
+        "independent_oracle",
+        "reference_outputs",
+        "expected_span",
+        "expected_ids",
+        "oracle_002_policy",
+    }
+)
+
+
+def _is_smuggled_schema_scalar(
+    val: str,
+    *,
+    is_key: bool,
+    parent_key: str | None,
+    prop_ctx: str | None,
+    schema_name: str | None,
+    depth: int,
+) -> bool:
+    if "SHD-" in val.upper() or _SCHEMA_HARD_SMUGGLE_RE.search(val) is not None:
+        return True
+    if val in _ALLOWED_SCHEMA_STRUCTURAL_KEYS and (
+        (is_key and parent_key == "properties") or (not is_key and parent_key == "required")
+    ):
+        return False
+    if (
+        not is_key
+        and parent_key == "const"
+        and prop_ctx == "blinding_protocol"
+        and schema_name in (None, "cve_blind_packet_v1.schema.json")
+        and val == "H0_ZERO_COT_ZERO_SUT_ZERO_ORACLE"
+    ):
+        return False
+    if (
+        not is_key
+        and parent_key == "title"
+        and depth == 1
+        and schema_name in (None, "private_shadow_manifest_v1.schema.json")
+        and val == "Private Shadow Holdout Sealed RFC-8785 JCS Manifest v1 (Anti-ORACLE-002)"
+    ):
+        return False
+    return (
+        _SCHEMA_SMUGGLE_TOKEN_RE.search(val) is not None
+        or _SCHEMA_SMUGGLE_VALUE_RE.search(val) is not None
+    )
+
+
+def _has_smuggled_schema_tree(
+    node: Any,
+    *,
+    parent_key: str | None = None,
+    prop_ctx: str | None = None,
+    schema_name: str | None = None,
+    depth: int = 0,
+) -> bool:
+    """Recursively scan ALL string keys and string values in a schema tree for smuggling."""
+    if depth > _SCHEMA_MAX_DEPTH + 4:
+        return True
+    if isinstance(node, str):
+        return _is_smuggled_schema_scalar(
+            node,
+            is_key=False,
+            parent_key=parent_key,
+            prop_ctx=prop_ctx,
+            schema_name=schema_name,
+            depth=depth,
+        )
+    if isinstance(node, Mapping):
+        for k, v in node.items():
+            if not isinstance(k, str):
+                return True
+            if _is_smuggled_schema_scalar(
+                k,
+                is_key=True,
+                parent_key=parent_key,
+                prop_ctx=prop_ctx,
+                schema_name=schema_name,
+                depth=depth,
+            ):
+                return True
+            next_prop_ctx = (
+                k.lower()
+                if parent_key == "properties"
+                else (None if parent_key in ("$defs", "definitions") else prop_ctx)
+            )
+            if _has_smuggled_schema_tree(
+                v,
+                parent_key=k,
+                prop_ctx=next_prop_ctx,
+                schema_name=schema_name,
+                depth=depth + 1,
+            ):
+                return True
+        return False
+    if isinstance(node, (list, tuple)):
+        return any(
+            _has_smuggled_schema_tree(
+                item,
+                parent_key=parent_key,
+                prop_ctx=prop_ctx,
+                schema_name=schema_name,
+                depth=depth + 1,
+            )
+            for item in node
+        )
+    return False
+
+
 def _is_smuggled_schema_string(val: str, kind: str) -> bool:
     """Return True if a schema string field violates length, encoding, or smuggling guards."""
     max_len = _SCHEMA_STRING_MAX_LEN.get(kind, 128)
     if len(val) > max_len or "\n" in val or "\r" in val:
         return True
-    if kind in ("const", "enum_item") and (":" in val or "SHD-" in val.upper()):
+    if "SHD-" in val.upper() or _SCHEMA_HARD_SMUGGLE_RE.search(val) is not None:
         return True
+    if kind in ("const", "enum_item") and ":" in val:
+        return True
+    if kind == "format":
+        return val not in _ALLOWED_JSON_SCHEMA_FORMATS
     if kind == "$ref":
         if _SCHEMA_LOCAL_REF_RE.match(val) is None:
             return True
@@ -915,6 +1057,8 @@ def _validate_pure_schema_node(
                 return False
             definitions_map = raw_definitions if isinstance(raw_definitions, Mapping) else {}
         if _has_local_ref_cycle(defs_map, definitions_map):
+            return False
+        if _has_smuggled_schema_tree(node, schema_name=schema_name):
             return False
     for raw_k, val in node.items():
         if not isinstance(raw_k, str) or raw_k not in _ALLOWED_JSON_SCHEMA_KEYWORDS:
@@ -1295,6 +1439,9 @@ def _validate_pure_schema_node(
                     return False
             else:
                 return False
+        elif raw_k == "format":
+            if not isinstance(val, str) or val not in _ALLOWED_JSON_SCHEMA_FORMATS:
+                return False
         elif raw_k in _SCHEMA_STRING_MAX_LEN:
             if not isinstance(val, str) or _is_smuggled_schema_string(val, raw_k):
                 return False
@@ -1359,6 +1506,7 @@ def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> boo
         and not _has_non_schema_cases_value(doc)
         and not _has_non_local_json_schema_ref(doc)
         and not _has_local_ref_cycle(defs_map, definitions_map)
+        and not _has_smuggled_schema_tree(doc, schema_name=rel_parts[1])
         and _validate_pure_schema_node(
             doc,
             schema_name=rel_parts[1],

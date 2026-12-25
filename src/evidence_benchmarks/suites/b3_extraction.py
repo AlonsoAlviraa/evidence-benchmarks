@@ -33,6 +33,7 @@ _UNICODE_SPACE_OR_INVISIBLE_CHARS: frozenset[str] = frozenset(
 _OPERATOR_CHAR_MAP: dict[str, str] = {
     "\uff0f": "/",
     "\uff0a": "*",
+    "\ufe61": "*",
     "\uff0d": "-",
     "\u2217": "*",
     "\u2062": "*",
@@ -42,30 +43,58 @@ _OPERATOR_CHAR_MAP: dict[str, str] = {
     "\u2715": "*",
     "\u2716": "*",
     "\u2a2f": "*",
+    "\u2a09": "*",
     "\u30fb": "*",
     "\uff65": "*",
     "\u2218": "*",
     "\u2027": "*",
+    "\u0387": "*",
+    "\u204e": "*",
+    "\u2e31": "*",
+    "\u2024": "*",
+    "\u2297": "*",
+    "\u2731": "*",
+    "\u2732": "*",
+    "\u2733": "*",
+    "\u2e30": "*",
+    "\u2055": "*",
     "\u29f8": "/",
     "\u2044": "/",
+    "\u27cb": "/",
+    "\u2571": "/",
+    "\u2212": "-",
+    "\u2043": "-",
     "\u2015": "-",
     "\ufe58": "-",
+    "\ufe63": "-",
 }
+_PRESERVE_NON_NFKC_CHARS: frozenset[str] = frozenset(
+    {"\u00b0", "\u00b2", "\u00b3", "\u00b5", "\u00b9"}
+)
 _INVISIBLE_FILLER_CHARS: frozenset[str] = frozenset(
     {"\u3164", "\u115f", "\u1160", "\uffa0", "\u17b4", "\u17b5", "\u180e"}
 )
 
 
 def _normalize_space_and_invisible(text: str) -> str:
-    """Map Unicode math ops, strip Cf/Mn/VS/tags/fillers, and normalize spaces/Cc to ASCII ' '."""
+    """Map Unicode math ops/Pd dashes/fullwidth punct, strip Cf/Mn/VS/tags/fillers."""
     out: list[str] = []
-    for ch in text:
+    n = len(text)
+    for idx, ch in enumerate(text):
+        if ch == "\uff0e":
+            prev_is_digit = idx > 0 and text[idx - 1].isascii() and text[idx - 1].isdigit()
+            next_is_digit = idx + 1 < n and text[idx + 1].isascii() and text[idx + 1].isdigit()
+            out.append("." if (prev_is_digit and next_is_digit) else "*")
+            continue
         mapped = _OPERATOR_CHAR_MAP.get(ch)
         if mapped is not None:
             out.append(mapped)
             continue
         cp = ord(ch)
         cat = unicodedata.category(ch)
+        if cat == "Pd":
+            out.append("-")
+            continue
         if (
             ch in ("\u00ad", "\ufeff")
             or ch in _INVISIBLE_FILLER_CHARS
@@ -84,6 +113,13 @@ def _normalize_space_and_invisible(text: str) -> str:
             or ch in _UNICODE_SPACE_OR_INVISIBLE_CHARS
         ):
             out.append(" ")
+        elif (
+            cp > 127
+            and ch not in _PRESERVE_NON_NFKC_CHARS
+            and not (0x2070 <= cp <= 0x209F)
+            and (0xFE50 <= cp <= 0xFE6F or 0xFF01 <= cp <= 0xFF60 or cat.startswith("P"))
+        ):
+            out.append(unicodedata.normalize("NFKC", ch))
         else:
             out.append(ch)
     return "".join(out)
@@ -105,9 +141,11 @@ _IMPERIAL_FORCE_AFTER_LENGTH_UNITS: frozenset[str] = frozenset(
     {"lbf", "lb", "lbs", "kip", "kips", "ozf", "oz", "ton", "tons"}
 )
 _NUM_PRECEDED_IMPERIAL_LEN_RE = re.compile(
-    r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[ \t]*[\(\[]?[ \t]*(?:in|ft)[ \t]+$"
+    r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?"
+    r"[ \t]*[\(\[\{]?[ \t]*(?:in|ft)[ \t]+$",
+    re.IGNORECASE,
 )
-_BRACKETED_IMPERIAL_LEN_RE = re.compile(r"[\(\[][ \t]*(?:in|ft)[ \t]+$")
+_BRACKETED_IMPERIAL_LEN_RE = re.compile(r"[\(\[\{][ \t]*(?:in|ft)[ \t]+$", re.IGNORECASE)
 _SPACED_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)[ \t]+([A-Za-z]+)$")
 _STAR_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)\*([A-Za-z]+)$")
 _UNIT_BOUNDARY_EXTRA = (
@@ -183,11 +221,12 @@ def _is_valid_spaced_compound_pair(tok1: str, tok2: str) -> bool:
     """Return True if two whitespace-separated tokens form a compound engineering unit."""
     if tok1 in _SPACED_SI_UNIT_TOKENS and tok2 in _SPACED_SI_UNIT_TOKENS:
         return True
-    if tok1 in _IMPERIAL_PRECEDING_IN_UNITS and tok2 == "in":
+    t1_low, t2_low = tok1.lower(), tok2.lower()
+    if t1_low in _IMPERIAL_PRECEDING_IN_UNITS and t2_low == "in":
         return True
-    if tok1 in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS and tok2 == "ft":
+    if t1_low in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS and t2_low == "ft":
         return True
-    return tok1 in ("in", "ft") and tok2 in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS
+    return t1_low in ("in", "ft") and t2_low in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS
 
 
 def _canonicalize_spaced_unit(unit: str) -> str:
@@ -238,20 +277,24 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
         m_next = re.match(r"^[ \t]+([A-Za-z]+)(?![A-Za-z])", after)
         if m_next is not None:
             next_tok = m_next.group(1)
+            next_low = next_tok.lower()
+            last_low = last_tok.lower()
             if (
                 next_tok in _SPACED_SI_UNIT_TOKENS
-                or (next_tok == "in" and last_tok in _IMPERIAL_PRECEDING_IN_UNITS)
-                or (next_tok == "ft" and last_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS)
-                or (last_tok in ("in", "ft") and next_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS)
+                or (next_low == "in" and last_low in _IMPERIAL_PRECEDING_IN_UNITS)
+                or (next_low == "ft" and last_low in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS)
+                or (last_low in ("in", "ft") and next_low in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS)
             ):
                 continue
         m_prev = re.search(r"(?<![A-Za-z])([A-Za-z]+)[ \t]+$", before)
         if m_prev is not None:
             prev_tok = m_prev.group(1)
+            prev_low = prev_tok.lower()
+            first_low = first_tok.lower()
             if (
                 prev_tok in _SPACED_SI_UNIT_TOKENS
-                or (first_tok == "in" and prev_tok in _IMPERIAL_PRECEDING_IN_UNITS)
-                or (first_tok == "ft" and prev_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS)
+                or (first_low == "in" and prev_low in _IMPERIAL_PRECEDING_IN_UNITS)
+                or (first_low == "ft" and prev_low in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS)
             ):
                 continue
         m_hyphen_next = re.match(r"^[ \t]*-[ \t]*([A-Za-z]+)(?![A-Za-z])", after)
@@ -264,7 +307,7 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
             m_hyphen_prev.group(1), first_tok
         ):
             continue
-        if first_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS and (
+        if first_tok.lower() in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS and (
             _NUM_PRECEDED_IMPERIAL_LEN_RE.search(before) is not None
             or _BRACKETED_IMPERIAL_LEN_RE.search(before) is not None
         ):

@@ -56,9 +56,20 @@ _SCI_NUM_RE = re.compile(
     r"(?:[EeDd][ \t]*+[+-]?[ \t]*+\d++|[+-]\d++(?![.\dEeDd]))?"
     r"(?![0-9#A-Za-z._])"
 )
+_FOUR_PLUS_STARS_RE = re.compile(r"\*{4,}")
+_FOOTNOTE_STARS_RE = re.compile(r"^\*{1,3}\Z")
+_STRICT_F06_NUM_TOKEN_RE = re.compile(
+    r"^[+-]?(?:\d++(?:\.\d*+)?|\.\d++)"
+    r"(?:[EeDd][ \t]*+[+-]?[ \t]*+\d++|[ \t]{0,2}[+-]\d++)?\Z"
+)
+_PLAIN_MANTISSA_TOKEN_RE = re.compile(r"^[+-]?(?:\d++(?:\.\d*+)?|\.\d++)\Z")
+_SPACED_EXP_TAIL_RE = re.compile(r"^[+-]\d{1,3}\Z")
+_EXP_SIGN_TAIL_RE = re.compile(r"^[EeDd][+-]?\Z")
+_UNSIGNED_INT_TOKEN_RE = re.compile(r"^[+-]?\d++\Z")
 _FORTRAN_OVERFLOW_RE = re.compile(
     r"(?:EPSILON|MAXRATIO|STRAIN\s+ENERGY\s+ERROR\s+RATIO|RATIO\s+OF\s+MATRIX\s+DIAGONAL"
-    r"|BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA|TOTALS)[^\r\n]*\*{4,}",
+    r"|BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA|TOTALS"
+    r"|TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)[^\r\n]*\*{4,}",
     re.IGNORECASE,
 )
 _NONFINITE_TOK_PAT = (
@@ -231,13 +242,13 @@ _UNIT_TOKEN_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
 _F06_MANTISSA_PAT = r"[+-]?(?:\d++(?:\.\d*+)?|\.\d++)"
 _F06_NUM_PAT = (
     rf"{_F06_MANTISSA_PAT}"
-    r"(?:[EeDd][ \t]*+[+-]?[ \t]*+\d++|[+-]\d++(?![.\dEeDd]))?"
-    r"(?![0-9#A-Za-z._])"
+    r"(?:[EeDd][ \t]*+[+-]?[ \t]*+\d++|[+-]\d++(?![.\dEeDd*]))?"
+    r"(?![0-9#A-Za-z._*])(?![+-](?!\d|\.\d))"
 )
-_F06_SPACED_EXP_BASE_PAT = rf"{_F06_MANTISSA_PAT}[ \t]{{1,2}}[+-]\d{{1,3}}(?![.\dEeDd#A-Za-z_])"
+_F06_SPACED_EXP_BASE_PAT = rf"{_F06_MANTISSA_PAT}[ \t]{{1,2}}[+-]\d{{1,3}}(?![.\dEeDd#A-Za-z_*])"
 _F06_COL3_PAT = rf"(?:{_F06_SPACED_EXP_BASE_PAT}|{_F06_NUM_PAT})"
 _F06_SPACED_EXP_NUM_PAT = (
-    rf"{_F06_SPACED_EXP_BASE_PAT}(?=(?:\s+|(?=[+-])){_F06_COL3_PAT}(?:\s*\*+)?\s*$)"
+    rf"{_F06_SPACED_EXP_BASE_PAT}(?=(?:\s+|(?=[+-])){_F06_COL3_PAT}(?:\s*\*{{1,3}})?\s*\Z)"
 )
 _EPSILON_RE = re.compile(
     r"(?:\bEPSILON\b|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)"
@@ -247,11 +258,11 @@ _EPSILON_RE = re.compile(
 )
 _UIM_5293_ROW_RE = re.compile(
     rf"^\s*(\d+)\s+({_F06_SPACED_EXP_NUM_PAT}|{_F06_NUM_PAT})"
-    rf"(?:(?:\s+|(?=[+-]))({_F06_COL3_PAT}))?(?:\s*\*+)?\s*$"
+    rf"(?:(?:\s+|(?=[+-]))({_F06_COL3_PAT}))?(?:\s*\*{{1,3}})?\s*\Z"
 )
 _UIM_4158_ROW_RE = re.compile(
     rf"^\s*\d+(?:\s+\d+)?(?:\s+[TR]?[1-6])?(?:\s+{_F06_NUM_PAT})*\s+({_F06_NUM_PAT})"
-    r"(?:\s*\*+)?\s*$",
+    r"(?:\s*\*{1,3})?\s*\Z",
     re.IGNORECASE,
 )
 _EIG_TABLE_HDR_RE = re.compile(
@@ -271,9 +282,12 @@ _EIGENVALUE_RE = re.compile(
     rf"(?:BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA)\s*[=:]\s*({_F06_NUM_PAT})",
     re.IGNORECASE,
 )
+_EIGENVALUE_ASSIGN_RE = re.compile(
+    r"(?:BUCKLING\s+(?:LOAD\s+)?FACTOR|\bEIGENVALUE\b|\bLAMBDA\b)\s*[=:]\s*(\S+)",
+    re.IGNORECASE,
+)
 _STRESS_SUMMARY_RE = re.compile(
-    r"\b(?:TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)\s*(?:\(([^)]+)\))?\s*[=:]\s*"
-    r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][ \t]*[+-]?[ \t]*\d+|[+-]\d+)?)",
+    r"\b(?:TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)\s*(?:\(([^)]+)\))?\s*[=:]\s*(\S+)",
     re.IGNORECASE,
 )
 
@@ -451,8 +465,9 @@ def parse_nastran_decimal(raw: str) -> Decimal:
     if not tok:
         raise ValueError("Empty NASTRAN numeric field")
     tok = tok.replace("D", "E").replace("d", "E")
-    tok = re.sub(r"([Ee])\s*([+-])\s+(\d+)", r"\1\2\3", tok)
-    tok = re.sub(r"([Ee])\s+([+-]?\d+)", r"\1\2", tok)
+    if " " in tok or "\t" in tok:
+        tok = re.sub(r"([Ee])\s*([+-])\s+(\d+)", r"\1\2\3", tok)
+        tok = re.sub(r"([Ee])\s+([+-]?\d+)", r"\1\2", tok)
     if "E" not in tok and "e" not in tok:
         m = _NASTRAN_COMPACT_EXP_RE.match(tok)
         if m:
@@ -1598,6 +1613,100 @@ def audit_bdf_stream(
     return summary, findings
 
 
+def _merge_spaced_exp_tokens(tokens: list[str]) -> list[str]:
+    """Merge Fortran spaced exponent tokens (e.g. ['1.0E+', '02'] -> ['1.0E+02']) in O(n)."""
+    merged: list[str] = []
+    idx = 0
+    n = len(tokens)
+    while idx < n:
+        cur = tokens[idx]
+        if (
+            idx + 2 < n
+            and cur[-1:] in ("E", "e", "D", "d")
+            and tokens[idx + 1] in ("+", "-")
+            and tokens[idx + 2].isdigit()
+            and _PLAIN_MANTISSA_TOKEN_RE.match(cur[:-1]) is not None
+        ):
+            merged.append(f"{cur}{tokens[idx + 1]}{tokens[idx + 2]}")
+            idx += 3
+        elif (
+            idx + 1 < n
+            and _EXP_SIGN_TAIL_RE.search(cur) is not None
+            and _UNSIGNED_INT_TOKEN_RE.match(tokens[idx + 1]) is not None
+        ):
+            m_tail = _EXP_SIGN_TAIL_RE.search(cur)
+            base_part = cur[: m_tail.start()] if m_tail is not None else cur
+            if _PLAIN_MANTISSA_TOKEN_RE.match(base_part) is not None:
+                merged.append(f"{cur}{tokens[idx + 1]}")
+                idx += 2
+                continue
+            merged.append(cur)
+            idx += 1
+        else:
+            merged.append(cur)
+            idx += 1
+    return merged
+
+
+def _match_ends_on_boundary(line: str, end_pos: int) -> bool:
+    return end_pos >= len(line) or line[end_pos].isspace() or line[end_pos] in ",;)"
+
+
+def _parse_f06_numeric_token(
+    raw: str,
+    line_no: int,
+    add_finding: Any,
+    *,
+    context: str = "metric",
+) -> Decimal | None:
+    """Strictly parse a full F06 numeric token, rejecting partial prefixes, NaN, and ****."""
+    tok = raw.strip()
+    if not tok:
+        return None
+    if _FOUR_PLUS_STARS_RE.search(tok):
+        add_finding(
+            "FORTRAN_FIELD_OVERFLOW",
+            "CRITICAL",
+            line_no,
+            f"Fortran field overflow ('****') in F06 {context} token: {tok[:64]!r}",
+        )
+        return None
+    if _NONFINITE_TOKEN_RE.search(tok):
+        add_finding(
+            "FEM_F06_NONFINITE_METRIC",
+            "CRITICAL",
+            line_no,
+            f"Non-finite token in F06 {context}: {tok[:64]!r}",
+        )
+        return None
+    if _STRICT_F06_NUM_TOKEN_RE.match(tok) is None:
+        add_finding(
+            "FEM_F06_MALFORMED_METRIC",
+            "CRITICAL",
+            line_no,
+            f"Malformed numeric token in F06 {context}: {tok[:64]!r}",
+        )
+        return None
+    try:
+        return parse_nastran_decimal(tok)
+    except FortranNumericOverflowError as exc:
+        add_finding(
+            "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+            "CRITICAL",
+            line_no,
+            f"Fortran numeric overflow in F06 {context} token {tok[:64]!r}: {exc}",
+        )
+        return None
+    except (Overflow, InvalidOperation, ValueError):
+        add_finding(
+            "FEM_F06_MALFORMED_METRIC",
+            "CRITICAL",
+            line_no,
+            f"Malformed numeric token in F06 {context}: {tok[:64]!r}",
+        )
+        return None
+
+
 def _parse_6dof_vector_from_line(line: str) -> list[Decimal] | None:
     """Extract the 6 numeric components (T1..R3) from an OLOAD/SPCFORCE TOTALS line."""
     m_tot = _TOTALS_KW_RE.search(line)
@@ -1671,28 +1780,10 @@ def audit_f06_stream(
     eig_rows_seen = 0
     eig_idle_lines = 0
 
-    def _parse_f06_metric_or_flag(raw: str, line_no: int) -> Decimal | None:
-        tok = raw.strip()
-        if not tok:
-            return None
-        try:
-            return parse_nastran_decimal(tok)
-        except FortranNumericOverflowError as exc:
-            _add_finding(
-                "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
-                "CRITICAL",
-                line_no,
-                f"Fortran numeric overflow in F06 metric token {tok[:64]!r}: {exc}",
-            )
-            return None
-        except (Overflow, InvalidOperation, ValueError):
-            _add_finding(
-                "FEM_F06_MALFORMED_METRIC",
-                "CRITICAL",
-                line_no,
-                f"Malformed numeric token in F06 metric: {tok[:64]!r}",
-            )
-            return None
+    def _parse_f06_metric_or_flag(
+        raw: str, line_no: int, *, context: str = "metric"
+    ) -> Decimal | None:
+        return _parse_f06_numeric_token(raw, line_no, _add_finding, context=context)
 
     def _record_epsilon(eps_val: Decimal, line_no: int) -> None:
         nonlocal max_abs_epsilon
@@ -1807,6 +1898,13 @@ def audit_f06_stream(
         # Fortran fixed-width numeric overflow (e.g. EPSILON = ********) must fail closed
         if _FORTRAN_OVERFLOW_RE.search(line):
             _add_finding(
+                "FORTRAN_FIELD_OVERFLOW",
+                "CRITICAL",
+                line_no,
+                "Fortran fixed-width numeric overflow ('****') in F06 metric line: "
+                f"{line.strip()[:120]!r}",
+            )
+            _add_finding(
                 "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
                 "CRITICAL",
                 line_no,
@@ -1853,6 +1951,13 @@ def audit_f06_stream(
                 try:
                     vec = _parse_6dof_vector_from_line(line)
                 except FortranNumericOverflowError as exc:
+                    if _FOUR_PLUS_STARS_RE.search(line):
+                        _add_finding(
+                            "FORTRAN_FIELD_OVERFLOW",
+                            "CRITICAL",
+                            line_no,
+                            f"Fortran field overflow in {current_table} TOTALS line: {exc}",
+                        )
                     _add_finding(
                         "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
                         "CRITICAL",
@@ -1894,9 +1999,9 @@ def audit_f06_stream(
         # EPSILON extraction (inline, fail closed on malformed/non-finite assigned tokens)
         matched_inline_eps = False
         m_eps = _EPSILON_RE.search(line)
-        if m_eps:
+        if m_eps and _match_ends_on_boundary(line, m_eps.end()):
             matched_inline_eps = True
-            eps_val = _parse_f06_metric_or_flag(m_eps.group(1), line_no)
+            eps_val = _parse_f06_metric_or_flag(m_eps.group(1), line_no, context="EPSILON")
             if eps_val is not None:
                 _record_epsilon(eps_val, line_no)
         else:
@@ -1904,22 +2009,7 @@ def audit_f06_stream(
             if m_ea:
                 matched_inline_eps = True
                 raw_tok = m_ea.group(1)
-                if _NONFINITE_TOKEN_RE.search(raw_tok):
-                    _add_finding(
-                        "FEM_F06_NONFINITE_METRIC",
-                        "CRITICAL",
-                        line_no,
-                        f"Non-finite EPSILON metric token: {raw_tok[:64]!r}",
-                    )
-                elif "****" in raw_tok:
-                    _add_finding(
-                        "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
-                        "CRITICAL",
-                        line_no,
-                        f"Fortran overflow in EPSILON metric token: {raw_tok[:64]!r}",
-                    )
-                else:
-                    _parse_f06_metric_or_flag(raw_tok, line_no)
+                _parse_f06_metric_or_flag(raw_tok, line_no, context="EPSILON")
 
         # Multi-line NASTRAN UIM 5293 table parsing
         if in_uim_5293:
@@ -1950,31 +2040,94 @@ def audit_f06_stream(
                 if m_u5293:
                     uim_5293_rows_seen += 1
                     uim_5293_idle_lines = 0
-                    eps_val = _parse_f06_metric_or_flag(m_u5293.group(2), line_no)
+                    eps_val = _parse_f06_metric_or_flag(
+                        m_u5293.group(2), line_no, context="UIM 5293 EPSILON"
+                    )
                     if eps_val is not None:
                         _record_epsilon(eps_val, line_no)
+                    if m_u5293.group(3) is not None:
+                        _parse_f06_metric_or_flag(
+                            m_u5293.group(3), line_no, context="UIM 5293 EXTERNAL WORK"
+                        )
                 elif not line.strip():
                     uim_5293_idle_lines += 1
                 elif "LOAD SEQ" in upper or "EPSILON" in upper or "EXTERNAL WORK" in upper:
                     uim_5293_idle_lines = 0
-                elif (m_bad_5293 := re.match(r"^\s*(?:[01+]\s+)?\d+\s+(\S+)", line)) is not None:
-                    bad_tok = m_bad_5293.group(1)
-                    if _NONFINITE_TOKEN_RE.search(line):
+                elif (
+                    m_bad_5293 := re.match(r"^\s*(?:[01+]\s+)?\d+\s+(.+?)\s*\Z", line)
+                ) is not None:
+                    uim_5293_rows_seen += 1
+                    findings_before = len(findings)
+                    raw_toks_5293 = m_bad_5293.group(1).split()
+                    if len(raw_toks_5293) > 32:
+                        if _FOUR_PLUS_STARS_RE.search(line):
+                            _add_finding(
+                                "FORTRAN_FIELD_OVERFLOW",
+                                "CRITICAL",
+                                line_no,
+                                f"Fortran field overflow in UIM 5293 row: {line.strip()[:120]!r}",
+                            )
+                        if _NONFINITE_TOKEN_RE.search(line):
+                            _add_finding(
+                                "FEM_F06_NONFINITE_METRIC",
+                                "CRITICAL",
+                                line_no,
+                                f"Non-finite token in UIM 5293 row: {line.strip()[:120]!r}",
+                            )
                         _add_finding(
-                            "FEM_F06_NONFINITE_METRIC",
+                            "FEM_F06_MALFORMED_METRIC",
                             "CRITICAL",
                             line_no,
-                            f"Non-finite token in UIM 5293 EPSILON row: {line.strip()[:120]!r}",
+                            f"Malformed UIM 5293 row (excessive columns: {len(raw_toks_5293)}): "
+                            f"{line.strip()[:120]!r}",
                         )
-                    elif "****" in line:
-                        _add_finding(
-                            "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
-                            "CRITICAL",
-                            line_no,
-                            f"Fortran overflow in UIM 5293 EPSILON row: {line.strip()[:120]!r}",
-                        )
+                        toks_5293 = _merge_spaced_exp_tokens(raw_toks_5293[:4] + raw_toks_5293[-4:])
                     else:
-                        _parse_f06_metric_or_flag(bad_tok, line_no)
+                        toks_5293 = _merge_spaced_exp_tokens(raw_toks_5293)
+                    if (
+                        len(toks_5293) >= 3
+                        and _PLAIN_MANTISSA_TOKEN_RE.match(toks_5293[0]) is not None
+                        and _SPACED_EXP_TAIL_RE.match(toks_5293[1]) is not None
+                    ):
+                        col2_tok = f"{toks_5293[0]} {toks_5293[1]}"
+                        trailing_5293 = toks_5293[2:]
+                    else:
+                        col2_tok = toks_5293[0]
+                        trailing_5293 = toks_5293[1:]
+                    eps_val = _parse_f06_metric_or_flag(
+                        col2_tok, line_no, context="UIM 5293 EPSILON"
+                    )
+                    if eps_val is not None:
+                        _record_epsilon(eps_val, line_no)
+                    if trailing_5293 and _FOOTNOTE_STARS_RE.match(trailing_5293[-1]):
+                        trailing_5293 = trailing_5293[:-1]
+                    for tr_tok in trailing_5293:
+                        _parse_f06_metric_or_flag(
+                            tr_tok, line_no, context="UIM 5293 trailing column"
+                        )
+                    if len(findings) == findings_before:
+                        if _FOUR_PLUS_STARS_RE.search(line):
+                            _add_finding(
+                                "FORTRAN_FIELD_OVERFLOW",
+                                "CRITICAL",
+                                line_no,
+                                f"Fortran field overflow in UIM 5293 row: {line.strip()[:120]!r}",
+                            )
+                        else:
+                            _add_finding(
+                                "FEM_F06_MALFORMED_METRIC",
+                                "CRITICAL",
+                                line_no,
+                                f"Malformed UIM 5293 EPSILON row: {line.strip()[:120]!r}",
+                            )
+                    uim_5293_idle_lines = 0
+                elif _FOUR_PLUS_STARS_RE.search(line):
+                    _add_finding(
+                        "FORTRAN_FIELD_OVERFLOW",
+                        "CRITICAL",
+                        line_no,
+                        f"Fortran field overflow in UIM 5293 table: {line.strip()[:120]!r}",
+                    )
                     uim_5293_idle_lines = 0
                 elif uim_5293_rows_seen > 0:
                     in_uim_5293 = False
@@ -1994,9 +2147,9 @@ def audit_f06_stream(
         # MAXRATIO extraction (inline and tabular UIM 4158)
         matched_inline_mr = False
         m_mr = _MAXRATIO_RE.search(line)
-        if m_mr:
+        if m_mr and _match_ends_on_boundary(line, m_mr.end()):
             matched_inline_mr = True
-            mr_val = _parse_f06_metric_or_flag(m_mr.group(1), line_no)
+            mr_val = _parse_f06_metric_or_flag(m_mr.group(1), line_no, context="MAXRATIO")
             if mr_val is not None:
                 _record_maxratio(mr_val, line_no)
         else:
@@ -2004,22 +2157,7 @@ def audit_f06_stream(
             if m_ma:
                 matched_inline_mr = True
                 raw_tok = m_ma.group(1)
-                if _NONFINITE_TOKEN_RE.search(raw_tok):
-                    _add_finding(
-                        "FEM_F06_NONFINITE_METRIC",
-                        "CRITICAL",
-                        line_no,
-                        f"Non-finite MAXRATIO metric token: {raw_tok[:64]!r}",
-                    )
-                elif "****" in raw_tok:
-                    _add_finding(
-                        "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
-                        "CRITICAL",
-                        line_no,
-                        f"Fortran overflow in MAXRATIO metric token: {raw_tok[:64]!r}",
-                    )
-                else:
-                    _parse_f06_metric_or_flag(raw_tok, line_no)
+                _parse_f06_metric_or_flag(raw_tok, line_no, context="MAXRATIO")
 
         if in_uim_4158 and not matched_inline_mr:
             if (
@@ -2031,21 +2169,77 @@ def audit_f06_stream(
             ):
                 in_uim_4158 = False
             else:
-                m_u4158 = None
-                if len(line) >= 2 and line[0] in ("0", "1", "+") and line[1].isspace():
-                    m_u4158 = _UIM_4158_ROW_RE.match(line[1:])
-                if m_u4158 is None:
-                    m_u4158 = _UIM_4158_ROW_RE.match(line)
-                if m_u4158:
-                    uim_4158_rows_seen += 1
-                    uim_4158_idle_lines = 0
-                    mr_val = _parse_f06_metric_or_flag(m_u4158.group(1), line_no)
-                    if mr_val is not None:
-                        _record_maxratio(mr_val, line_no)
-                elif not line.strip():
+                body_4158 = (
+                    line[1:]
+                    if (len(line) >= 2 and line[0] in ("0", "1", "+") and line[1].isspace())
+                    else line
+                )
+                stripped_4158 = body_4158.strip()
+                if not stripped_4158:
                     uim_4158_idle_lines += 1
                 elif any(tok in upper for tok in ("MATRIX DIAGONAL", "FACTOR DIAGONAL", "RATIO")):
                     uim_4158_idle_lines = 0
+                elif (
+                    re.match(r"^\d+\s+\S+", stripped_4158) is not None
+                    or _FOUR_PLUS_STARS_RE.search(stripped_4158) is not None
+                    or _NONFINITE_TOKEN_RE.search(stripped_4158) is not None
+                ):
+                    uim_4158_rows_seen += 1
+                    uim_4158_idle_lines = 0
+                    raw_toks_4158 = stripped_4158.split()
+                    if len(raw_toks_4158) > 32:
+                        if _FOUR_PLUS_STARS_RE.search(stripped_4158):
+                            _add_finding(
+                                "FORTRAN_FIELD_OVERFLOW",
+                                "CRITICAL",
+                                line_no,
+                                f"Fortran field overflow in UIM 4158 row: {stripped_4158[:120]!r}",
+                            )
+                        if _NONFINITE_TOKEN_RE.search(stripped_4158):
+                            _add_finding(
+                                "FEM_F06_NONFINITE_METRIC",
+                                "CRITICAL",
+                                line_no,
+                                f"Non-finite token in UIM 4158 row: {stripped_4158[:120]!r}",
+                            )
+                        _add_finding(
+                            "FEM_F06_MALFORMED_METRIC",
+                            "CRITICAL",
+                            line_no,
+                            f"Malformed UIM 4158 row (excessive columns: {len(raw_toks_4158)}): "
+                            f"{stripped_4158[:120]!r}",
+                        )
+                        toks_4158 = _merge_spaced_exp_tokens(raw_toks_4158[:4] + raw_toks_4158[-4:])
+                    else:
+                        toks_4158 = _merge_spaced_exp_tokens(raw_toks_4158)
+                    if toks_4158 and _FOOTNOTE_STARS_RE.match(toks_4158[-1]):
+                        toks_4158 = toks_4158[:-1]
+                    val_toks_4158 = toks_4158
+                    if len(val_toks_4158) >= 2 and val_toks_4158[0].isdigit():
+                        val_toks_4158 = val_toks_4158[1:]
+                        if len(val_toks_4158) >= 2 and val_toks_4158[0].isdigit():
+                            val_toks_4158 = val_toks_4158[1:]
+                        if (
+                            len(val_toks_4158) >= 2
+                            and re.match(r"^[TR]?[1-6]\Z", val_toks_4158[0], re.IGNORECASE)
+                            is not None
+                        ):
+                            val_toks_4158 = val_toks_4158[1:]
+                    if not val_toks_4158:
+                        _add_finding(
+                            "FEM_F06_MALFORMED_METRIC",
+                            "CRITICAL",
+                            line_no,
+                            f"Malformed UIM 4158 row: {stripped_4158[:120]!r}",
+                        )
+                    else:
+                        parsed_4158: list[Decimal] = []
+                        for tok_4158 in val_toks_4158:
+                            pv = _parse_f06_metric_or_flag(tok_4158, line_no, context="UIM 4158")
+                            if pv is not None:
+                                parsed_4158.append(pv)
+                        if parsed_4158:
+                            _record_maxratio(parsed_4158[-1], line_no)
                 elif uim_4158_rows_seen > 0:
                     in_uim_4158 = False
                 else:
@@ -2106,11 +2300,16 @@ def audit_f06_stream(
         # Optional summary observables (stresses & buckling eigenvalues — inline and tabular)
         matched_inline_eig = False
         m_eig = _EIGENVALUE_RE.search(line)
-        if m_eig:
+        if m_eig and _match_ends_on_boundary(line, m_eig.end()):
             matched_inline_eig = True
-            ev = _parse_f06_metric_or_flag(m_eig.group(1), line_no)
+            ev = _parse_f06_metric_or_flag(m_eig.group(1), line_no, context="eigenvalue")
             if ev is not None:
                 _record_eigenvalue(ev, line_no)
+        else:
+            m_ea_eig = _EIGENVALUE_ASSIGN_RE.search(line)
+            if m_ea_eig:
+                matched_inline_eig = True
+                _parse_f06_metric_or_flag(m_ea_eig.group(1), line_no, context="eigenvalue")
 
         if in_eigenvalue_table and not matched_inline_eig:
             if (
@@ -2122,9 +2321,10 @@ def audit_f06_stream(
                 in_eigenvalue_table = False
             else:
                 m_erow = None
+                eig_body = line
                 if len(line) >= 2 and line[0] in ("0", "1", "+") and line[1].isspace():
                     m_asa_e = _EIG_TABLE_ROW_RE.match(line[1:])
-                    if m_asa_e is not None:
+                    if m_asa_e is not None and _match_ends_on_boundary(line[1:], m_asa_e.end()):
                         c1 = int(m_asa_e.group(1))
                         c2 = int(m_asa_e.group(2))
                         c3 = m_asa_e.group(3)
@@ -2132,20 +2332,60 @@ def audit_f06_stream(
                         if line[0] in ("0", "+"):
                             if c1 >= 1 and c2 >= 1:
                                 m_erow = m_asa_e
+                                eig_body = line[1:]
                         elif (
                             c1 >= 1
                             and c2 >= 1
                             and (any(c in c3 for c in ".EeDd+-") or not trailing_after_asa)
                         ):
                             m_erow = m_asa_e
+                            eig_body = line[1:]
                 if m_erow is None:
-                    m_erow = _EIG_TABLE_ROW_RE.match(line)
+                    m_plain_e = _EIG_TABLE_ROW_RE.match(line)
+                    if m_plain_e is not None and _match_ends_on_boundary(line, m_plain_e.end()):
+                        m_erow = m_plain_e
+                        eig_body = line
                 if m_erow:
                     eig_rows_seen += 1
                     eig_idle_lines = 0
-                    ev = _parse_f06_metric_or_flag(m_erow.group(3), line_no)
+                    ev = _parse_f06_metric_or_flag(
+                        m_erow.group(3), line_no, context="REAL EIGENVALUES"
+                    )
                     if ev is not None:
                         _record_eigenvalue(ev, line_no)
+                    raw_eig_trail = eig_body[m_erow.end() :].split()
+                    if len(raw_eig_trail) > 32:
+                        if _FOUR_PLUS_STARS_RE.search(eig_body):
+                            _add_finding(
+                                "FORTRAN_FIELD_OVERFLOW",
+                                "CRITICAL",
+                                line_no,
+                                f"Fortran field overflow in REAL EIGENVALUES row: "
+                                f"{line.strip()[:120]!r}",
+                            )
+                        if _NONFINITE_TOKEN_RE.search(eig_body):
+                            _add_finding(
+                                "FEM_F06_NONFINITE_METRIC",
+                                "CRITICAL",
+                                line_no,
+                                f"Non-finite token in REAL EIGENVALUES row: {line.strip()[:120]!r}",
+                            )
+                        _add_finding(
+                            "FEM_F06_MALFORMED_METRIC",
+                            "CRITICAL",
+                            line_no,
+                            f"Malformed REAL EIGENVALUES row "
+                            f"(excessive columns: {len(raw_eig_trail)}): {line.strip()[:120]!r}",
+                        )
+                        eig_trail = _merge_spaced_exp_tokens(raw_eig_trail[:4] + raw_eig_trail[-4:])
+                    else:
+                        eig_trail = _merge_spaced_exp_tokens(raw_eig_trail)
+                    if eig_trail and _FOOTNOTE_STARS_RE.match(eig_trail[-1]):
+                        eig_trail = eig_trail[:-1]
+                    for tr_tok in eig_trail:
+                        _parse_f06_metric_or_flag(
+                            tr_tok, line_no, context="REAL EIGENVALUES trailing column"
+                        )
                 elif not line.strip():
                     eig_idle_lines += 1
                 elif (
@@ -2154,6 +2394,85 @@ def audit_f06_stream(
                     or "EIGENVALUE" in upper
                     or "SUBCASE" in upper
                 ):
+                    eig_idle_lines = 0
+                elif (
+                    m_bad_eig := re.match(r"^\s*(?:[01+]\s+)?(\d+)\s+(\d+)\s+(.+?)\s*\Z", line)
+                ) is not None:
+                    eig_rows_seen += 1
+                    eig_idle_lines = 0
+                    findings_before_e = len(findings)
+                    bad_e_body = line
+                    if (
+                        len(line) >= 2
+                        and line[0] in ("0", "1", "+")
+                        and line[1].isspace()
+                        and re.match(r"^\s*\d+\s+\d+\s+\S+", line[1:]) is not None
+                    ):
+                        bad_e_body = line[1:]
+                    m_be = re.match(r"^\s*\d+\s+\d+\s+(.+?)\s*\Z", bad_e_body)
+                    rest_e = m_be.group(1) if m_be is not None else m_bad_eig.group(3)
+                    raw_e_toks = rest_e.split()
+                    if len(raw_e_toks) > 32:
+                        if _FOUR_PLUS_STARS_RE.search(line):
+                            _add_finding(
+                                "FORTRAN_FIELD_OVERFLOW",
+                                "CRITICAL",
+                                line_no,
+                                f"Fortran field overflow in REAL EIGENVALUES row: "
+                                f"{line.strip()[:120]!r}",
+                            )
+                        if _NONFINITE_TOKEN_RE.search(line):
+                            _add_finding(
+                                "FEM_F06_NONFINITE_METRIC",
+                                "CRITICAL",
+                                line_no,
+                                f"Non-finite token in REAL EIGENVALUES row: {line.strip()[:120]!r}",
+                            )
+                        _add_finding(
+                            "FEM_F06_MALFORMED_METRIC",
+                            "CRITICAL",
+                            line_no,
+                            f"Malformed REAL EIGENVALUES row "
+                            f"(excessive columns: {len(raw_e_toks)}): {line.strip()[:120]!r}",
+                        )
+                        e_toks = _merge_spaced_exp_tokens(raw_e_toks[:4] + raw_e_toks[-4:])
+                    else:
+                        e_toks = _merge_spaced_exp_tokens(raw_e_toks)
+                    if e_toks and _FOOTNOTE_STARS_RE.match(e_toks[-1]):
+                        e_toks = e_toks[:-1]
+                    if e_toks:
+                        ev0 = _parse_f06_metric_or_flag(
+                            e_toks[0], line_no, context="REAL EIGENVALUES"
+                        )
+                        if ev0 is not None:
+                            _record_eigenvalue(ev0, line_no)
+                        for tr_tok in e_toks[1:]:
+                            _parse_f06_metric_or_flag(
+                                tr_tok, line_no, context="REAL EIGENVALUES trailing column"
+                            )
+                    if len(findings) == findings_before_e:
+                        if _FOUR_PLUS_STARS_RE.search(line):
+                            _add_finding(
+                                "FORTRAN_FIELD_OVERFLOW",
+                                "CRITICAL",
+                                line_no,
+                                f"Fortran field overflow in REAL EIGENVALUES row: "
+                                f"{line.strip()[:120]!r}",
+                            )
+                        else:
+                            _add_finding(
+                                "FEM_F06_MALFORMED_METRIC",
+                                "CRITICAL",
+                                line_no,
+                                f"Malformed REAL EIGENVALUES row: {line.strip()[:120]!r}",
+                            )
+                elif _FOUR_PLUS_STARS_RE.search(line):
+                    _add_finding(
+                        "FORTRAN_FIELD_OVERFLOW",
+                        "CRITICAL",
+                        line_no,
+                        f"Fortran field overflow in REAL EIGENVALUES table: {line.strip()[:120]!r}",
+                    )
                     eig_idle_lines = 0
                 elif eig_rows_seen > 0:
                     in_eigenvalue_table = False
@@ -2169,7 +2488,7 @@ def audit_f06_stream(
         m_str = _STRESS_SUMMARY_RE.search(line)
         if m_str:
             label = (m_str.group(1) or line.split("=")[0].split(":")[0].strip()).strip()
-            sval = _parse_f06_metric_or_flag(m_str.group(2), line_no)
+            sval = _parse_f06_metric_or_flag(m_str.group(2), line_no, context="stress summary")
             if sval is not None and label:
                 extracted_stresses[label] = sval
 

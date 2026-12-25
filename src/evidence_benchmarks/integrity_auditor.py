@@ -480,10 +480,13 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "site",
         "modulefinder",
         "xml.sax",
+        "traceback",
     }
 )
 _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
     {
+        "importlib",
+        "traceback",
         "code",
         "codeop",
         "runpy",
@@ -575,6 +578,15 @@ _DANGEROUS_INSPECT_SYMBOLS: frozenset[str] = frozenset(
         "unwrap",
         "get_annotations",
         "classify_class_attrs",
+        "getargvalues",
+        "getframeinfo",
+        "getfullargspec",
+        "getcallargs",
+        "getargspec",
+        "getargs",
+        "getasyncgenlocals",
+        "getmro",
+        "Signature",
     }
 )
 _DANGEROUS_TYPING_SYMBOLS: frozenset[str] = frozenset(
@@ -692,6 +704,26 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "get_type_hints",
         "get_annotations",
         "classify_class_attrs",
+        "getargvalues",
+        "getframeinfo",
+        "getfullargspec",
+        "getcallargs",
+        "getargspec",
+        "getargs",
+        "getasyncgenlocals",
+        "getmro",
+        "Signature",
+        "EntryPoint",
+        "entry_points",
+        "walk_stack",
+        "walk_tb",
+        "StackSummary",
+        "extract_stack",
+        "extract_tb",
+        "TracebackException",
+        "dictConfig",
+        "fileConfig",
+        "listen",
         "c2py",
         "meta_path",
         "find_spec",
@@ -770,11 +802,19 @@ _DANGEROUS_DYNAMIC_ATTRS: frozenset[str] = frozenset(
         *_OS_EXEC_FUNCS,
     }
 )
+_FORBIDDEN_OPERATOR_FLOAT_FUNCS: frozenset[str] = frozenset({"truediv", "itruediv", "pow", "ipow"})
+_FORBIDDEN_OPERATOR_REFLECTION_FUNCS: frozenset[str] = frozenset(
+    {"attrgetter", "itemgetter", "methodcaller"}
+)
+_FORBIDDEN_OPERATOR_SYMBOLS: frozenset[str] = (
+    _FORBIDDEN_OPERATOR_FLOAT_FUNCS | _FORBIDDEN_OPERATOR_REFLECTION_FUNCS
+)
 _ATTRGETTER_DANGEROUS_PARTS: frozenset[str] = (
     _DANGEROUS_DYNAMIC_ATTRS
     | _DANGEROUS_INTROSPECTION_ATTRS
     | frozenset(
         {
+            "itemgetter",
             "sys",
             "modules",
             "builtins",
@@ -799,16 +839,196 @@ _IMPORTLIB_DYNAMIC_FUNCS: frozenset[str] = frozenset(
 _PURE_NUMERIC_CTORS: frozenset[str] = frozenset({"Decimal", "int", "float", "str", "Fraction"})
 
 
-def _fold_str_constant(node: ast.AST) -> str | None:
-    """Fold literal strings and simple string concatenations."""
+def _fold_str_constant(node: ast.AST, str_env: Mapping[str, str] | None = None) -> str | None:
+    """Fold literal strings, single-assignment string names, and simple concatenations."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
+    if (
+        isinstance(node, ast.Name)
+        and isinstance(node.ctx, ast.Load)
+        and str_env is not None
+        and node.id in str_env
+    ):
+        return str_env[node.id]
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        left = _fold_str_constant(node.left)
-        right = _fold_str_constant(node.right)
+        left = _fold_str_constant(node.left, str_env)
+        right = _fold_str_constant(node.right, str_env)
         if left is not None and right is not None:
             return left + right
     return None
+
+
+def _is_literal_false(expr: ast.AST) -> bool:
+    return isinstance(expr, ast.Constant) and expr.value is False
+
+
+def _collect_single_assign_str_env(tree: ast.AST) -> dict[str, str]:
+    assigns: dict[str, list[ast.AST]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name):
+                    assigns.setdefault(tgt.id, []).append(node.value)
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and node.value is not None
+            and isinstance(node.target, ast.Name)
+        ) or (isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name)):
+            assigns.setdefault(node.target.id, []).append(node.value)
+    str_env: dict[str, str] = {}
+    changed = True
+    while changed:
+        changed = False
+        for nm, exprs in assigns.items():
+            if nm in str_env or len(exprs) != 1:
+                continue
+            folded = _fold_str_constant(exprs[0], str_env)
+            if folded is not None:
+                str_env[nm] = folded
+                changed = True
+    return str_env
+
+
+def _expr_has_eval_str_key(
+    expr: ast.AST,
+    eval_str_vars: set[str],
+    str_env: Mapping[str, str],
+) -> bool:
+    """Return True if an expression constructs or references a mapping with non-False eval_str."""
+    if isinstance(expr, ast.Name) and isinstance(expr.ctx, ast.Load):
+        return expr.id in eval_str_vars
+    if isinstance(expr, ast.Dict):
+        for k, v in zip(expr.keys, expr.values, strict=True):
+            if k is None:
+                if _expr_has_eval_str_key(v, eval_str_vars, str_env):
+                    return True
+            elif _fold_str_constant(k, str_env) == "eval_str" and not _is_literal_false(v):
+                return True
+        return False
+    if isinstance(expr, ast.Call):
+        fn = expr.func
+        is_dict_ctor = (isinstance(fn, ast.Name) and fn.id == "dict") or (
+            isinstance(fn, ast.Attribute) and fn.attr == "dict"
+        )
+        if is_dict_ctor:
+            for kw in expr.keywords:
+                if kw.arg == "eval_str" and not _is_literal_false(kw.value):
+                    return True
+                if kw.arg is None and _expr_has_eval_str_key(kw.value, eval_str_vars, str_env):
+                    return True
+            for arg in expr.args:
+                if _expr_has_eval_str_key(arg, eval_str_vars, str_env):
+                    return True
+                if isinstance(arg, (ast.List, ast.Tuple)):
+                    for elt in arg.elts:
+                        if (
+                            isinstance(elt, (ast.List, ast.Tuple))
+                            and len(elt.elts) == 2
+                            and _fold_str_constant(elt.elts[0], str_env) == "eval_str"
+                            and not _is_literal_false(elt.elts[1])
+                        ):
+                            return True
+            return False
+        if isinstance(fn, ast.Attribute) and fn.attr == "copy" and not expr.args:
+            return _expr_has_eval_str_key(fn.value, eval_str_vars, str_env)
+        return False
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
+        return _expr_has_eval_str_key(expr.left, eval_str_vars, str_env) or _expr_has_eval_str_key(
+            expr.right, eval_str_vars, str_env
+        )
+    if isinstance(expr, ast.IfExp):
+        return _expr_has_eval_str_key(expr.body, eval_str_vars, str_env) or _expr_has_eval_str_key(
+            expr.orelse, eval_str_vars, str_env
+        )
+    return False
+
+
+def _collect_eval_str_vars(tree: ast.AST, str_env: Mapping[str, str]) -> set[str]:
+    """Fixed-point taint collection for variables holding dicts with non-False 'eval_str'."""
+    tainted: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign):
+                if _expr_has_eval_str_key(node.value, tainted, str_env):
+                    for tgt in node.targets:
+                        if isinstance(tgt, ast.Name) and tgt.id not in tainted:
+                            tainted.add(tgt.id)
+                            changed = True
+                for tgt in node.targets:
+                    if (
+                        isinstance(tgt, ast.Subscript)
+                        and isinstance(tgt.value, ast.Name)
+                        and _fold_str_constant(tgt.slice, str_env) == "eval_str"
+                        and not _is_literal_false(node.value)
+                        and tgt.value.id not in tainted
+                    ):
+                        tainted.add(tgt.value.id)
+                        changed = True
+            elif (
+                (
+                    isinstance(node, ast.AnnAssign)
+                    and node.value is not None
+                    and isinstance(node.target, ast.Name)
+                    and _expr_has_eval_str_key(node.value, tainted, str_env)
+                    and node.target.id not in tainted
+                )
+                or (
+                    isinstance(node, ast.NamedExpr)
+                    and isinstance(node.target, ast.Name)
+                    and _expr_has_eval_str_key(node.value, tainted, str_env)
+                    and node.target.id not in tainted
+                )
+                or (
+                    isinstance(node, ast.AugAssign)
+                    and isinstance(node.op, ast.BitOr)
+                    and isinstance(node.target, ast.Name)
+                    and _expr_has_eval_str_key(node.value, tainted, str_env)
+                    and node.target.id not in tainted
+                )
+            ):
+                tainted.add(node.target.id)
+                changed = True
+            elif (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id not in tainted
+            ):
+                recv_id = node.func.value.id
+                if node.func.attr == "update":
+                    hit = any(
+                        (kw.arg == "eval_str" and not _is_literal_false(kw.value))
+                        or (kw.arg is None and _expr_has_eval_str_key(kw.value, tainted, str_env))
+                        for kw in node.keywords
+                    )
+                    if not hit:
+                        for arg in node.args:
+                            if _expr_has_eval_str_key(arg, tainted, str_env):
+                                hit = True
+                                break
+                            if isinstance(arg, (ast.List, ast.Tuple)) and any(
+                                isinstance(elt, (ast.List, ast.Tuple))
+                                and len(elt.elts) == 2
+                                and _fold_str_constant(elt.elts[0], str_env) == "eval_str"
+                                and not _is_literal_false(elt.elts[1])
+                                for elt in arg.elts
+                            ):
+                                hit = True
+                                break
+                    if hit:
+                        tainted.add(recv_id)
+                        changed = True
+                elif (
+                    node.func.attr == "setdefault"
+                    and len(node.args) >= 1
+                    and _fold_str_constant(node.args[0], str_env) == "eval_str"
+                    and (len(node.args) < 2 or not _is_literal_false(node.args[1]))
+                ):
+                    tainted.add(recv_id)
+                    changed = True
+    return tainted
 
 
 def _const_truthiness(node: ast.AST) -> bool | None:
@@ -1328,7 +1548,9 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     ctypes_aliases: set[str] = set()
     subprocess_aliases: set[str] = set()
     operator_aliases: set[str] = set()
+    logging_aliases: set[str] = set()
     attrgetter_aliases: set[str] = set()
+    itemgetter_aliases: set[str] = set()
     methodcaller_aliases: set[str] = set()
     getattr_aliases: set[str] = {"getattr"}
     setattr_aliases: set[str] = {"setattr"}
@@ -1519,6 +1741,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     os_aliases.add(bound)
                 if root == "operator":
                     operator_aliases.add(bound)
+                if alias.name == "logging":
+                    logging_aliases.add(bound)
                 if root == "subprocess":
                     subprocess_aliases.add(bound)
                 if alias.name == "string":
@@ -1667,8 +1891,14 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             elif root == "operator":
                 for alias in node.names:
                     bound = alias.asname or alias.name
+                    if alias.name in _FORBIDDEN_OPERATOR_SYMBOLS or alias.name == "*":
+                        has_exec_capability = True
+                        exec_func_aliases.add(bound)
+                        exec_lines.append(node.lineno)
                     if alias.name == "attrgetter":
                         attrgetter_aliases.add(bound)
+                    elif alias.name == "itemgetter":
+                        itemgetter_aliases.add(bound)
                     elif alias.name == "methodcaller":
                         methodcaller_aliases.add(bound)
             else:
@@ -1688,12 +1918,44 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     exec_func_aliases.add(tgt.id)
                     exec_aliases.add(tgt.id)
 
+    _alias_changed = True
+    while _alias_changed:
+        _alias_changed = False
+        for _an in ast.walk(tree):
+            _aval: ast.AST | None = None
+            _atgts: list[ast.AST] = []
+            if isinstance(_an, ast.Assign):
+                _aval = _an.value
+                _atgts = list(_an.targets)
+            elif (isinstance(_an, ast.AnnAssign) and _an.value is not None) or isinstance(
+                _an, ast.NamedExpr
+            ):
+                _aval = _an.value
+                _atgts = [_an.target]
+            if isinstance(_aval, ast.Name):
+                if _aval.id in operator_aliases:
+                    for _t in _atgts:
+                        if isinstance(_t, ast.Name) and _t.id not in operator_aliases:
+                            operator_aliases.add(_t.id)
+                            _alias_changed = True
+                if _aval.id in logging_aliases:
+                    for _t in _atgts:
+                        if isinstance(_t, ast.Name) and _t.id not in logging_aliases:
+                            logging_aliases.add(_t.id)
+                            _alias_changed = True
+
+    ia_str_env = _collect_single_assign_str_env(tree)
+    eval_str_vars = _collect_eval_str_vars(tree, ia_str_env)
+
     def _is_importlib_chain(expr: ast.AST) -> bool:
         if isinstance(expr, ast.Name) and expr.id in importlib_aliases:
             return True
         if isinstance(expr, ast.Attribute) and expr.attr in (
             "util",
             "machinery",
+            "metadata",
+            "resources",
+            "abc",
             "_bootstrap",
             "_bootstrap_external",
         ):
@@ -1705,7 +1967,16 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             return True
         return (
             isinstance(expr, ast.Attribute)
-            and expr.attr in ("util", "machinery", "_bootstrap", "_bootstrap_external")
+            and expr.attr
+            in (
+                "util",
+                "machinery",
+                "metadata",
+                "resources",
+                "abc",
+                "_bootstrap",
+                "_bootstrap_external",
+            )
             and (_is_importlib_chain(expr.value) or _is_importlib_loader_chain(expr.value))
         )
 
@@ -2173,7 +2444,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 has_exec_capability = True
                 exec_lines.append(node.lineno)
         elif isinstance(node, ast.Name) and node.id in (
-            getattr_aliases | attrgetter_aliases | methodcaller_aliases
+            getattr_aliases | attrgetter_aliases | itemgetter_aliases | methodcaller_aliases
         ):
             parent = parent_map.get(id(node))
             if not (isinstance(parent, ast.Call) and parent.func is node):
@@ -2210,6 +2481,25 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     )
                 )
                 or node.attr == "exec"
+                or node.attr
+                in (
+                    "attrgetter",
+                    "itemgetter",
+                    "methodcaller",
+                    "truediv",
+                    "itruediv",
+                    "ipow",
+                )
+                or (
+                    node.attr == "pow"
+                    and isinstance(node.value, ast.Name)
+                    and node.value.id in operator_aliases
+                )
+                or (
+                    node.attr == "config"
+                    and isinstance(node.value, ast.Name)
+                    and node.value.id in logging_aliases
+                )
                 or (node.attr == "eval" and not _is_allowlisted_eval_receiver(node.value))
                 or (node.attr == "compile" and not _is_allowlisted_compile_receiver(node.value))
                 or (
@@ -2315,8 +2605,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 exec_lines.append(node.lineno)
         elif isinstance(node, ast.Call):
             if any(
-                kw.arg == "eval_str"
-                and not (isinstance(kw.value, ast.Constant) and kw.value.value is False)
+                (kw.arg == "eval_str" and not _is_literal_false(kw.value))
+                or (kw.arg is None and _expr_has_eval_str_key(kw.value, eval_str_vars, ia_str_env))
                 for kw in node.keywords
             ):
                 has_exec_capability = True
