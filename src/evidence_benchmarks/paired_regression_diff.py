@@ -97,7 +97,7 @@ def _exact_mcnemar_one_sided_regression_p(b_reg: int, c_rec: int) -> Decimal:
     if n == 0 or b_reg == 0:
         return Decimal("1.0000")
     with isolated_decimal_context(prec=50):
-        denom = Decimal(2**n)
+        denom = Decimal(2) ** n
         tail = sum(Decimal(math.comb(n, k)) for k in range(b_reg, n + 1))
         return _q4(min(ONE, tail / denom))
 

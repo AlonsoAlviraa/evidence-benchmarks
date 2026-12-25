@@ -71,27 +71,41 @@ _OPERATOR_CHAR_MAP: dict[str, str] = {
 _PRESERVED_UNIT_GLYPHS: frozenset[str] = frozenset(
     {"\u00b0", "\u00b2", "\u00b3", "\u00b5", "\u03bc", "\u03a9", "\u00b9"}
 )
-_COMPOUND_OP_CATEGORIES: frozenset[str] = frozenset({"Sm", "So", "Po", "Sk", "Pd"})
+_COMPOUND_OP_CATEGORIES: frozenset[str] = frozenset({"Sm", "So", "Po", "Sk", "Pd", "Pc", "Lm"})
+_SLASH_MAPPED_OPS: frozenset[str] = frozenset(
+    {"/", "\u2215", "\uff0f", "\u00f7", "\u2044", "\u29f8", "\u27cb", "\u2571"}
+)
+_QUOTED_IMPERIAL_PAIR_RE = re.compile(
+    r'(["\'])[ \t]*((?:in|ft)[ \t]+(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)'
+    r"|(?:lbf|lb|lbs|kip|kips|ozf|oz|ksi|psi|ft)[ \t]+in"
+    r'|(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)[ \t]+ft)[ \t]*["\']',
+    re.IGNORECASE,
+)
 _SENTENCE_PUNCT_CHARS: frozenset[str] = frozenset({",", ";", ":", "!", "?"})
 _INVISIBLE_FILLER_CHARS: frozenset[str] = frozenset(
     {"\u3164", "\u115f", "\u1160", "\uffa0", "\u17b4", "\u17b5", "\u180e"}
 )
 
 
-def _is_unit_tok_char(ch: str) -> bool:
+def _is_preserved_unit_glyph(ch: str) -> bool:
     cp = ord(ch)
     return (
-        ch.isascii()
-        and (ch.isalnum() or ch == "_")
-        or (ch in _PRESERVED_UNIT_GLYPHS or 0x2070 <= cp <= 0x209F)
+        ch in _PRESERVED_UNIT_GLYPHS
+        or cp == 0x2070
+        or 0x2074 <= cp <= 0x207B
+        or 0x2080 <= cp <= 0x2089
     )
+
+
+def _is_unit_tok_char(ch: str) -> bool:
+    return (ch.isascii() and (ch.isalnum() or ch == "_")) or _is_preserved_unit_glyph(ch)
 
 
 def _is_b3_unit_token(tok: str) -> bool:
     if not tok:
         return False
     base = tok.lstrip("\u00b0\u00b5\u03bc").rstrip("\u00b2\u00b3\u00b9")
-    while base and 0x2070 <= ord(base[-1]) <= 0x209F:
+    while base and _is_preserved_unit_glyph(base[-1]):
         base = base[:-1]
     if not base:
         return False
@@ -109,21 +123,21 @@ def _is_b3_unit_token(tok: str) -> bool:
     )
 
 
-def _extract_adjacent_tokens(s: str, idx: int) -> tuple[str, str, bool]:
+def _extract_adjacent_tokens_span(s: str, start: int, end: int) -> tuple[str, str, bool]:
     n = len(s)
-    l_pos = idx - 1
+    l_pos = start - 1
     while l_pos >= 0 and s[l_pos] in (" ", "\t"):
         l_pos -= 1
-    left_no_space = l_pos == idx - 1
+    left_no_space = l_pos == start - 1
     l_end = l_pos + 1
     while l_pos >= 0 and _is_unit_tok_char(s[l_pos]):
         l_pos -= 1
     left_tok = s[l_pos + 1 : l_end]
 
-    r_pos = idx + 1
+    r_pos = end
     while r_pos < n and s[r_pos] in (" ", "\t"):
         r_pos += 1
-    right_no_space = r_pos == idx + 1
+    right_no_space = r_pos == end
     r_start = r_pos
     while r_pos < n and _is_unit_tok_char(s[r_pos]):
         r_pos += 1
@@ -131,8 +145,23 @@ def _extract_adjacent_tokens(s: str, idx: int) -> tuple[str, str, bool]:
     return (left_tok, right_tok, left_no_space and right_no_space)
 
 
+def _is_compound_run_char(ch: str) -> bool:
+    if ch == "\uff0e" or ch in _SLASH_MAPPED_OPS or _is_preserved_unit_glyph(ch):
+        return False
+    if ch in ("*", "-", "\\", "~"):
+        return True
+    if ch in _OPERATOR_CHAR_MAP:
+        return True
+    cp = ord(ch)
+    if cp > 127:
+        cat = unicodedata.category(ch)
+        if cat in _COMPOUND_OP_CATEGORIES or 0x208A <= cp <= 0x209F:
+            return unicodedata.normalize("NFKC", ch) not in _SENTENCE_PUNCT_CHARS
+    return False
+
+
 def _normalize_space_and_invisible(text: str) -> str:
-    """Normalize invisibles, Unicode brackets, ops, Pd dashes, and compound separators."""
+    """Normalize invisibles, Unicode brackets/quotes, ops, Pd dashes, and compound runs."""
     pass1: list[str] = []
     for ch in text:
         if ch in _OPERATOR_CHAR_MAP:
@@ -158,62 +187,73 @@ def _normalize_space_and_invisible(text: str) -> str:
             or ch in _UNICODE_SPACE_OR_INVISIBLE_CHARS
         ):
             pass1.append(" ")
-        elif ch == "<" or ch in ("\uff1c", "\ufe64") or cat == "Ps":
+        elif ch == "<" or ch in ("\uff1c", "\ufe64", "\u226a") or cat in ("Ps", "Pi"):
             pass1.append("(")
-        elif ch == ">" or ch in ("\uff1e", "\ufe65") or cat == "Pe":
+        elif ch == ">" or ch in ("\uff1e", "\ufe65", "\u226b") or cat in ("Pe", "Pf"):
             pass1.append(")")
         else:
             pass1.append(ch)
 
-    cleaned = "".join(pass1)
+    cleaned = _QUOTED_IMPERIAL_PAIR_RE.sub(r"(\2)", "".join(pass1))
     out: list[str] = []
     n = len(cleaned)
-    for idx, ch in enumerate(cleaned):
+    idx = 0
+    while idx < n:
+        ch = cleaned[idx]
         if ch == "\uff0e":
             prev_is_digit = idx > 0 and cleaned[idx - 1].isascii() and cleaned[idx - 1].isdigit()
             next_is_digit = (
                 idx + 1 < n and cleaned[idx + 1].isascii() and cleaned[idx + 1].isdigit()
             )
             out.append("." if (prev_is_digit and next_is_digit) else "*")
+            idx += 1
             continue
+        if _is_preserved_unit_glyph(ch):
+            out.append(ch)
+            idx += 1
+            continue
+        if _is_compound_run_char(ch):
+            end = idx + 1
+            while end < n and _is_compound_run_char(cleaned[end]):
+                end += 1
+            run_len = end - idx
+            if run_len >= 2 or ch in ("\\", "~") or ord(ch) > 127:
+                l_tok, r_tok, tightly_adj = _extract_adjacent_tokens_span(cleaned, idx, end)
+                is_between_units = bool(
+                    l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok)
+                )
+                if (
+                    not is_between_units
+                    and tightly_adj
+                    and l_tok.isalpha()
+                    and r_tok.isalpha()
+                    and not (
+                        run_len == 1
+                        and ord(ch) > 127
+                        and unicodedata.normalize("NFKC", ch) in _SENTENCE_PUNCT_CHARS
+                    )
+                ):
+                    is_between_units = True
+                if is_between_units:
+                    out.append("*")
+                    idx = end
+                    continue
         cp = ord(ch)
         cat = unicodedata.category(ch)
-        if ch in _PRESERVED_UNIT_GLYPHS or 0x2070 <= cp <= 0x209F:
-            out.append(ch)
-            continue
         mapped = _OPERATOR_CHAR_MAP.get(ch)
         if mapped is not None:
-            if mapped == "-" and cp > 127 and cat in _COMPOUND_OP_CATEGORIES:
-                l_tok, r_tok, _ = _extract_adjacent_tokens(cleaned, idx)
-                if l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok):
-                    out.append("*")
-                    continue
             out.append(mapped)
+            idx += 1
             continue
-        if cp > 127 and cat in _COMPOUND_OP_CATEGORIES:
-            l_tok, r_tok, tightly_adj = _extract_adjacent_tokens(cleaned, idx)
-            nfkc_ch = unicodedata.normalize("NFKC", ch)
-            is_between_units = bool(
-                l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok)
-            )
-            if (
-                not is_between_units
-                and tightly_adj
-                and l_tok.isalpha()
-                and r_tok.isalpha()
-                and nfkc_ch not in _SENTENCE_PUNCT_CHARS
-            ):
-                is_between_units = True
-            if is_between_units:
-                out.append("*")
-                continue
         if cat == "Pd":
             out.append("-")
+            idx += 1
             continue
         if cp > 127 and (0xFE50 <= cp <= 0xFE6F or 0xFF01 <= cp <= 0xFF60 or cat.startswith("P")):
             out.append(unicodedata.normalize("NFKC", ch))
         else:
             out.append(ch)
+        idx += 1
     return "".join(out)
 
 

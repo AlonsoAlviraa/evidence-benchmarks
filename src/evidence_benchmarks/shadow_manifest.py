@@ -802,29 +802,64 @@ _ALLOWED_DRAWING_IR_ITEM_ENUMS: dict[str, frozenset[str | None]] = {
 
 
 _SCHEMA_REGEX_ESC_RE = re.compile(
-    r"\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|u\{([0-9a-fA-F]{1,6})\})"
+    r"\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})"
+    r"|u\{([0-9a-fA-F]{1,6})\}|([0-3][0-7]{2}|[0-7]{1,2}))"
 )
 _SCHEMA_SINGLE_CLASS_RE = re.compile(r"\[\\?([^\[\]\^])\]")
+_SCHEMA_DUP_CLASS_RE = re.compile(r"\[\\?([^\[\]\^])\1+\]")
+_SCHEMA_RANGE_SELF_CLASS_RE = re.compile(r"\[\\?([^\[\]\^])-\1\]")
+_SCHEMA_COMMENT_GROUP_RE = re.compile(r"\(\?#[^)]*\)")
+_SCHEMA_NAMED_GROUP_RE = re.compile(r"\(\?P<[^>]*>|\(\?P=[^)]*\)")
+_SCHEMA_MOD_GROUP_RE = re.compile(r"\(\?(?:[aiLmsux-]+:?|[:=!>]|<=|<!)")
+_SCHEMA_SMALL_REPEAT_RE = re.compile(r"([A-Za-z0-9])\{([2-8])(?:,\d*)?\}")
+_SCHEMA_QUANTIFIER_RE = re.compile(r"\{[0-9,]*\}\??")
+_SCHEMA_ANCHOR_ESC_RE = re.compile(r"\\(?:[bBsSAZz])")
+_SCHEMA_SKEL_STRIP_RE = re.compile(r"[()*+?^$.]")
 _SCHEMA_ESC_PUNCT_RE = re.compile(r"\\([-_.:/])")
 _SCHEMA_EMPTY_GROUP_RE = re.compile(r"\(\?:\)|\(\)")
-_SCHEMA_SHD_SMUGGLE_RE = re.compile(r"shd[-_\s]?\d+", re.IGNORECASE)
+_SCHEMA_SHD_SMUGGLE_RE = re.compile(r"shd[-_.:/\s]?\d+", re.IGNORECASE)
 _SCHEMA_CASE_SMUGGLE_RE = re.compile(
-    r"case[-_\s]?\d+[-_:\s]*(?:pass|fail|abstain|block|verdict|expected|gold|oracle)",
+    r"case[-_.:/\s]?\d+[-_.:/\s]*(?:pass|fail|abstain|block|verdict|expected|gold|oracle)",
     re.IGNORECASE,
 )
 _SCHEMA_SECRET_SMUGGLE_RE = re.compile(
-    r"secret[-_\s]?(?:case|val|key|answer|label|verdict|oracle|holdout)",
+    r"secret[-_.:/\s]?(?:case|val|key|answer|label|verdict|oracle|holdout)",
     re.IGNORECASE,
 )
 
 
 def _decode_schema_regex_escapes(text: str) -> str:
     def _repl(match: re.Match[str]) -> str:
+        oct_part = match.group(5)
+        if oct_part is not None:
+            cp = int(oct_part, 8)
+            return chr(cp) if 0 <= cp <= 0xFF else match.group(0)
         hex_part = match.group(1) or match.group(2) or match.group(3) or match.group(4)
         cp = int(hex_part, 16)
         return chr(cp) if 0 <= cp <= 0x10FFFF else match.group(0)
 
     return _SCHEMA_REGEX_ESC_RE.sub(_repl, text)
+
+
+def _compute_schema_regex_skeleton(text: str) -> str:
+    """Strip regex comments/groups/quantifiers/anchors and collapse trivial char classes."""
+    cur = _SCHEMA_COMMENT_GROUP_RE.sub("", text)
+    cur = _SCHEMA_NAMED_GROUP_RE.sub("", cur)
+    cur = _SCHEMA_MOD_GROUP_RE.sub("", cur)
+    for _ in range(4):
+        nxt = _SCHEMA_RANGE_SELF_CLASS_RE.sub(r"\1", cur)
+        nxt = _SCHEMA_DUP_CLASS_RE.sub(r"\1", nxt)
+        nxt = _SCHEMA_SINGLE_CLASS_RE.sub(r"\1", nxt)
+        if nxt == cur:
+            break
+        cur = nxt
+    cur = _SCHEMA_SMALL_REPEAT_RE.sub(lambda m: m.group(1) * int(m.group(2)), cur)
+    cur = _SCHEMA_QUANTIFIER_RE.sub("", cur)
+    cur = _SCHEMA_ANCHOR_ESC_RE.sub("", cur)
+    cur = _SCHEMA_ESC_PUNCT_RE.sub(r"\1", cur)
+    cur = _SCHEMA_SKEL_STRIP_RE.sub("", cur)
+    cur = _decode_schema_regex_escapes(cur)
+    return _strip_and_fold_schema_text(cur)
 
 
 def _strip_and_fold_schema_text(text: str) -> str:
@@ -873,13 +908,17 @@ def _normalize_schema_text(raw: str) -> tuple[str, bool]:
 
 
 def _matches_any_hard_schema_smuggle(text: str) -> bool:
-    return (
-        "SHD-" in text.upper()
-        or _SCHEMA_HARD_SMUGGLE_RE.search(text) is not None
-        or _SCHEMA_SHD_SMUGGLE_RE.search(text) is not None
-        or _SCHEMA_CASE_SMUGGLE_RE.search(text) is not None
-        or _SCHEMA_SECRET_SMUGGLE_RE.search(text) is not None
-    )
+    skel = _compute_schema_regex_skeleton(text)
+    for cand in (text, skel):
+        if (
+            "SHD-" in cand.upper()
+            or _SCHEMA_HARD_SMUGGLE_RE.search(cand) is not None
+            or _SCHEMA_SHD_SMUGGLE_RE.search(cand) is not None
+            or _SCHEMA_CASE_SMUGGLE_RE.search(cand) is not None
+            or _SCHEMA_SECRET_SMUGGLE_RE.search(cand) is not None
+        ):
+            return True
+    return False
 
 
 def _is_valid_schema_token_str(val: str) -> bool:
@@ -988,11 +1027,14 @@ def _is_smuggled_schema_scalar(
         and val == "Private Shadow Holdout Sealed RFC-8785 JCS Manifest v1 (Anti-ORACLE-002)"
     ):
         return False
+    skel = _compute_schema_regex_skeleton(norm)
     return (
         _SCHEMA_SMUGGLE_TOKEN_RE.search(val) is not None
         or _SCHEMA_SMUGGLE_TOKEN_RE.search(norm) is not None
+        or _SCHEMA_SMUGGLE_TOKEN_RE.search(skel) is not None
         or _SCHEMA_SMUGGLE_VALUE_RE.search(val) is not None
         or _SCHEMA_SMUGGLE_VALUE_RE.search(norm) is not None
+        or _SCHEMA_SMUGGLE_VALUE_RE.search(skel) is not None
     )
 
 
@@ -1107,9 +1149,18 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
             or ("holdout" in norm_low and norm != "shadow_holdout")
         ):
             return True
-    if _SCHEMA_SMUGGLE_TOKEN_RE.search(val) or _SCHEMA_SMUGGLE_TOKEN_RE.search(norm):
+    skel = _compute_schema_regex_skeleton(norm)
+    if (
+        _SCHEMA_SMUGGLE_TOKEN_RE.search(val)
+        or _SCHEMA_SMUGGLE_TOKEN_RE.search(norm)
+        or _SCHEMA_SMUGGLE_TOKEN_RE.search(skel)
+    ):
         return True
-    if (_SCHEMA_SMUGGLE_VALUE_RE.search(val) or _SCHEMA_SMUGGLE_VALUE_RE.search(norm)) and not (
+    if (
+        _SCHEMA_SMUGGLE_VALUE_RE.search(val)
+        or _SCHEMA_SMUGGLE_VALUE_RE.search(norm)
+        or _SCHEMA_SMUGGLE_VALUE_RE.search(skel)
+    ) and not (
         kind == "title"
         and val == norm
         and val == "Private Shadow Holdout Sealed RFC-8785 JCS Manifest v1 (Anti-ORACLE-002)"

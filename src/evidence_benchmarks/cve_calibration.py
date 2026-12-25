@@ -770,6 +770,7 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u03bd": "v",
     "\u03bf": "o",
     "\u03c1": "p",
+    "\u03c2": "c",
     "\u03c4": "t",
     "\u03c5": "u",
     "\u03c7": "x",
@@ -778,7 +779,481 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u03f9": "C",
     "\u03fa": "M",
     "\u03fb": "m",
+    # Canadian Syllabics confusables
+    "\u1401": "e",
+    "\u1403": "i",
+    "\u1405": "o",
+    "\u140a": "a",
+    "\u1420": "t",
+    "\u1423": "c",
+    "\u1426": "n",
+    "\u144c": "t",
+    "\u144e": "t",
+    "\u1450": "t",
+    "\u1455": "t",
+    "\u146d": "c",
+    "\u1472": "b",
+    "\u1473": "p",
+    "\u148b": "n",
+    "\u14aa": "l",
+    "\u152d": "j",
+    "\u1555": "f",
+    "\u155d": "v",
+    "\u157c": "H",
+    "\u15af": "B",
+    "\u15b4": "b",
+    "\u15f0": "m",
+    "\u15f4": "m",
+    "\u166d": "X",
+    "\u166e": "x",
+    # Tifinagh (U+2D30..U+2D7F)
+    "\u2d30": "a",
+    "\u2d31": "b",
+    "\u2d32": "b",
+    "\u2d33": "g",
+    "\u2d37": "d",
+    "\u2d3b": "e",
+    "\u2d3c": "f",
+    "\u2d3d": "k",
+    "\u2d40": "h",
+    "\u2d41": "h",
+    "\u2d42": "h",
+    "\u2d43": "h",
+    "\u2d44": "a",
+    "\u2d45": "x",
+    "\u2d47": "q",
+    "\u2d49": "i",
+    "\u2d4a": "j",
+    "\u2d4d": "l",
+    "\u2d4e": "m",
+    "\u2d4f": "n",
+    "\u2d52": "p",
+    "\u2d53": "u",
+    "\u2d54": "o",
+    "\u2d55": "r",
+    "\u2d56": "g",
+    "\u2d59": "o",
+    "\u2d5a": "s",
+    "\u2d5b": "c",
+    "\u2d5c": "t",
+    "\u2d5d": "t",
+    "\u2d5e": "c",
+    "\u2d60": "v",
+    "\u2d61": "w",
+    "\u2d62": "y",
+    "\u2d63": "z",
+    # Glagolitic (U+2C00..U+2C5F)
+    "\u2c00": "A",
+    "\u2c01": "B",
+    "\u2c02": "V",
+    "\u2c03": "G",
+    "\u2c04": "D",
+    "\u2c05": "E",
+    "\u2c07": "Z",
+    "\u2c08": "Z",
+    "\u2c09": "I",
+    "\u2c0a": "I",
+    "\u2c0b": "I",
+    "\u2c0c": "J",
+    "\u2c0d": "K",
+    "\u2c0e": "L",
+    "\u2c0f": "M",
+    "\u2c10": "N",
+    "\u2c11": "O",
+    "\u2c12": "P",
+    "\u2c13": "R",
+    "\u2c14": "S",
+    "\u2c15": "T",
+    "\u2c16": "U",
+    "\u2c17": "F",
+    "\u2c18": "H",
+    "\u2c19": "O",
+    "\u2c1c": "C",
+    "\u2c1d": "C",
+    "\u2c1e": "S",
+    "\u2c21": "E",
+    "\u2c23": "U",
+    "\u2c2a": "O",
+    "\u2c2b": "O",
+    "\u2c30": "a",
+    "\u2c31": "b",
+    "\u2c32": "v",
+    "\u2c33": "g",
+    "\u2c34": "d",
+    "\u2c35": "e",
+    "\u2c37": "z",
+    "\u2c38": "z",
+    "\u2c39": "i",
+    "\u2c3a": "i",
+    "\u2c3b": "i",
+    "\u2c3c": "j",
+    "\u2c3d": "k",
+    "\u2c3e": "l",
+    "\u2c3f": "m",
+    "\u2c40": "n",
+    "\u2c41": "o",
+    "\u2c42": "p",
+    "\u2c43": "r",
+    "\u2c44": "s",
+    "\u2c45": "t",
+    "\u2c46": "u",
+    "\u2c47": "f",
+    "\u2c48": "h",
+    "\u2c49": "o",
+    "\u2c4c": "c",
+    "\u2c4d": "c",
+    "\u2c4e": "s",
+    "\u2c51": "e",
+    "\u2c53": "u",
+    "\u2c5a": "o",
+    "\u2c5b": "o",
+    # Deseret (U+10400..U+1044F)
+    "\U00010400": "I",
+    "\U00010401": "E",
+    "\U00010402": "A",
+    "\U00010403": "A",
+    "\U00010404": "O",
+    "\U00010405": "U",
+    "\U00010406": "I",
+    "\U00010407": "E",
+    "\U00010408": "A",
+    "\U00010409": "A",
+    "\U0001040a": "O",
+    "\U0001040b": "U",
+    "\U0001040c": "I",
+    "\U0001040d": "O",
+    "\U0001040e": "W",
+    "\U0001040f": "Y",
+    "\U00010410": "H",
+    "\U00010411": "P",
+    "\U00010412": "B",
+    "\U00010413": "T",
+    "\U00010414": "D",
+    "\U00010415": "C",
+    "\U00010416": "J",
+    "\U00010417": "K",
+    "\U00010418": "G",
+    "\U00010419": "F",
+    "\U0001041a": "V",
+    "\U0001041b": "T",
+    "\U0001041c": "T",
+    "\U0001041d": "S",
+    "\U0001041e": "Z",
+    "\U0001041f": "S",
+    "\U00010420": "Z",
+    "\U00010421": "R",
+    "\U00010422": "L",
+    "\U00010423": "M",
+    "\U00010424": "N",
+    "\U00010425": "N",
+    "\U00010426": "O",
+    "\U00010427": "U",
+    "\U00010428": "i",
+    "\U00010429": "e",
+    "\U0001042a": "a",
+    "\U0001042b": "a",
+    "\U0001042c": "o",
+    "\U0001042d": "u",
+    "\U0001042e": "i",
+    "\U0001042f": "e",
+    "\U00010430": "a",
+    "\U00010431": "a",
+    "\U00010432": "o",
+    "\U00010433": "u",
+    "\U00010434": "i",
+    "\U00010435": "o",
+    "\U00010436": "w",
+    "\U00010437": "y",
+    "\U00010438": "h",
+    "\U00010439": "p",
+    "\U0001043a": "b",
+    "\U0001043b": "t",
+    "\U0001043c": "d",
+    "\U0001043d": "c",
+    "\U0001043e": "j",
+    "\U0001043f": "k",
+    "\U00010440": "g",
+    "\U00010441": "f",
+    "\U00010442": "v",
+    "\U00010443": "t",
+    "\U00010444": "t",
+    "\U00010445": "s",
+    "\U00010446": "z",
+    "\U00010447": "s",
+    "\U00010448": "z",
+    "\U00010449": "r",
+    "\U0001044a": "l",
+    "\U0001044b": "m",
+    "\U0001044c": "n",
+    "\U0001044d": "n",
+    "\U0001044e": "o",
+    "\U0001044f": "u",
+    # Osmanya (U+10480..U+104AF)
+    "\U00010480": "a",
+    "\U00010481": "b",
+    "\U00010482": "t",
+    "\U00010483": "j",
+    "\U00010484": "x",
+    "\U00010485": "h",
+    "\U00010486": "d",
+    "\U00010487": "r",
+    "\U00010488": "s",
+    "\U00010489": "s",
+    "\U0001048a": "d",
+    "\U0001048b": "c",
+    "\U0001048c": "g",
+    "\U0001048d": "f",
+    "\U0001048e": "q",
+    "\U0001048f": "k",
+    "\U00010490": "l",
+    "\U00010491": "m",
+    "\U00010492": "n",
+    "\U00010493": "w",
+    "\U00010494": "h",
+    "\U00010495": "y",
+    "\U00010496": "a",
+    "\U00010497": "e",
+    "\U00010498": "i",
+    "\U00010499": "o",
+    "\U0001049a": "u",
+    "\U0001049b": "a",
+    "\U0001049c": "e",
+    "\U0001049d": "o",
+    "\U000104a0": "0",
+    "\U000104a1": "1",
+    "\U000104a2": "2",
+    "\U000104a3": "3",
+    "\U000104a4": "4",
+    "\U000104a5": "5",
+    "\U000104a6": "6",
+    "\U000104a7": "7",
+    "\U000104a8": "8",
+    "\U000104a9": "9",
+    # Osage (U+104B0..U+104FF)
+    "\U000104b0": "A",
+    "\U000104b1": "A",
+    "\U000104b2": "A",
+    "\U000104b3": "A",
+    "\U000104b4": "B",
+    "\U000104b5": "C",
+    "\U000104b6": "C",
+    "\U000104b7": "E",
+    "\U000104b8": "E",
+    "\U000104b9": "H",
+    "\U000104ba": "H",
+    "\U000104bb": "I",
+    "\U000104bc": "K",
+    "\U000104bd": "K",
+    "\U000104be": "K",
+    "\U000104bf": "L",
+    "\U000104c0": "M",
+    "\U000104c1": "N",
+    "\U000104c2": "O",
+    "\U000104c3": "O",
+    "\U000104c4": "P",
+    "\U000104c5": "P",
+    "\U000104c6": "S",
+    "\U000104c7": "S",
+    "\U000104c8": "T",
+    "\U000104c9": "T",
+    "\U000104ca": "T",
+    "\U000104cb": "C",
+    "\U000104cc": "U",
+    "\U000104cd": "U",
+    "\U000104ce": "W",
+    "\U000104cf": "X",
+    "\U000104d0": "Y",
+    "\U000104d1": "Z",
+    "\U000104d2": "Z",
+    "\U000104d3": "Z",
+    "\U000104d8": "a",
+    "\U000104d9": "a",
+    "\U000104da": "a",
+    "\U000104db": "a",
+    "\U000104dc": "b",
+    "\U000104dd": "c",
+    "\U000104de": "c",
+    "\U000104df": "e",
+    "\U000104e0": "e",
+    "\U000104e1": "h",
+    "\U000104e2": "h",
+    "\U000104e3": "i",
+    "\U000104e4": "k",
+    "\U000104e5": "k",
+    "\U000104e6": "k",
+    "\U000104e7": "l",
+    "\U000104e8": "m",
+    "\U000104e9": "n",
+    "\U000104ea": "o",
+    "\U000104eb": "o",
+    "\U000104ec": "p",
+    "\U000104ed": "p",
+    "\U000104ee": "s",
+    "\U000104ef": "s",
+    "\U000104f0": "t",
+    "\U000104f1": "t",
+    "\U000104f2": "t",
+    "\U000104f3": "c",
+    "\U000104f4": "u",
+    "\U000104f5": "u",
+    "\U000104f6": "w",
+    "\U000104f7": "x",
+    "\U000104f8": "y",
+    "\U000104f9": "z",
+    "\U000104fa": "z",
+    "\U000104fb": "z",
+    # Warang Citi (U+118A0..U+118DF)
+    "\U000118a0": "N",
+    "\U000118a1": "A",
+    "\U000118a2": "W",
+    "\U000118a3": "Y",
+    "\U000118a4": "Y",
+    "\U000118a5": "Y",
+    "\U000118a6": "I",
+    "\U000118a7": "U",
+    "\U000118a8": "E",
+    "\U000118a9": "O",
+    "\U000118aa": "A",
+    "\U000118ab": "G",
+    "\U000118ac": "K",
+    "\U000118ad": "E",
+    "\U000118ae": "Y",
+    "\U000118af": "C",
+    "\U000118b0": "N",
+    "\U000118b1": "O",
+    "\U000118b2": "T",
+    "\U000118b3": "N",
+    "\U000118b4": "D",
+    "\U000118b5": "T",
+    "\U000118b6": "M",
+    "\U000118b7": "B",
+    "\U000118b8": "P",
+    "\U000118b9": "H",
+    "\U000118ba": "H",
+    "\U000118bb": "H",
+    "\U000118bc": "H",
+    "\U000118bd": "S",
+    "\U000118be": "S",
+    "\U000118bf": "V",
+    "\U000118c0": "n",
+    "\U000118c1": "a",
+    "\U000118c2": "w",
+    "\U000118c3": "y",
+    "\U000118c4": "y",
+    "\U000118c5": "y",
+    "\U000118c6": "i",
+    "\U000118c7": "u",
+    "\U000118c8": "e",
+    "\U000118c9": "o",
+    "\U000118ca": "a",
+    "\U000118cb": "g",
+    "\U000118cc": "k",
+    "\U000118cd": "e",
+    "\U000118ce": "y",
+    "\U000118cf": "c",
+    "\U000118d0": "n",
+    "\U000118d1": "o",
+    "\U000118d2": "t",
+    "\U000118d3": "n",
+    "\U000118d4": "d",
+    "\U000118d5": "t",
+    "\U000118d6": "m",
+    "\U000118d7": "b",
+    "\U000118d8": "p",
+    "\U000118d9": "h",
+    "\U000118da": "h",
+    "\U000118db": "h",
+    "\U000118dc": "h",
+    "\U000118dd": "s",
+    "\U000118de": "s",
+    "\U000118df": "v",
+    # Adlam (U+1E900..U+1E943)
+    "\U0001e900": "A",
+    "\U0001e901": "D",
+    "\U0001e902": "L",
+    "\U0001e903": "M",
+    "\U0001e904": "B",
+    "\U0001e905": "S",
+    "\U0001e906": "P",
+    "\U0001e907": "B",
+    "\U0001e908": "R",
+    "\U0001e909": "E",
+    "\U0001e90a": "F",
+    "\U0001e90b": "I",
+    "\U0001e90c": "O",
+    "\U0001e90d": "D",
+    "\U0001e90e": "Y",
+    "\U0001e90f": "W",
+    "\U0001e910": "N",
+    "\U0001e911": "K",
+    "\U0001e912": "Y",
+    "\U0001e913": "U",
+    "\U0001e914": "J",
+    "\U0001e915": "C",
+    "\U0001e916": "H",
+    "\U0001e917": "Q",
+    "\U0001e918": "G",
+    "\U0001e919": "N",
+    "\U0001e91a": "T",
+    "\U0001e91b": "N",
+    "\U0001e91c": "V",
+    "\U0001e91d": "K",
+    "\U0001e91e": "G",
+    "\U0001e91f": "Z",
+    "\U0001e920": "K",
+    "\U0001e921": "S",
+    "\U0001e922": "a",
+    "\U0001e923": "d",
+    "\U0001e924": "l",
+    "\U0001e925": "m",
+    "\U0001e926": "b",
+    "\U0001e927": "s",
+    "\U0001e928": "p",
+    "\U0001e929": "b",
+    "\U0001e92a": "r",
+    "\U0001e92b": "e",
+    "\U0001e92c": "f",
+    "\U0001e92d": "i",
+    "\U0001e92e": "o",
+    "\U0001e92f": "d",
+    "\U0001e930": "y",
+    "\U0001e931": "w",
+    "\U0001e932": "n",
+    "\U0001e933": "k",
+    "\U0001e934": "y",
+    "\U0001e935": "u",
+    "\U0001e936": "j",
+    "\U0001e937": "c",
+    "\U0001e938": "h",
+    "\U0001e939": "q",
+    "\U0001e93a": "g",
+    "\U0001e93b": "n",
+    "\U0001e93c": "t",
+    "\U0001e93d": "n",
+    "\U0001e93e": "v",
+    "\U0001e93f": "k",
+    "\U0001e940": "g",
+    "\U0001e941": "z",
+    "\U0001e942": "k",
+    "\U0001e943": "s",
 }
+# Enclosed Alphanumeric Supplement (U+1F100..U+1F1FF)
+for _enc_base in (0x1F110, 0x1F130, 0x1F150, 0x1F170, 0x1F1E6):
+    for _enc_off in range(26):
+        _H0_HOMOGLYPH_FOLD[chr(_enc_base + _enc_off)] = chr(ord("A") + _enc_off)
+for _enc_dig in range(10):
+    _H0_HOMOGLYPH_FOLD[chr(0x1F100 + _enc_dig)] = str(_enc_dig)
+_H0_HOMOGLYPH_FOLD.update(
+    {
+        "\U0001f10a": "0",
+        "\U0001f10b": "0",
+        "\U0001f10c": "0",
+        "\U0001f12a": "S",
+        "\U0001f12b": "C",
+        "\U0001f12c": "R",
+        "\U0001f12f": "C",
+    }
+)
 
 
 def _reject_json_float(raw_token: str) -> Any:
@@ -830,7 +1305,11 @@ def load_json_file_no_floats(path: Path) -> Any:
 
 _H0_XML_TAG_RE = re.compile(r"<\s*/?\s*([^<>\s/]+)[^>]*>")
 _H0_UNCLOSED_TAG_RE = re.compile(r"<\s*/?\s*([A-Za-z0-9_.:-]+)(?![A-Za-z])", re.IGNORECASE)
-_H0_UNCLOSED_NONASCII_TAG_RE = re.compile(r"<\s*/?\s*([^<>\s/=[\](){},;]+)")
+_H0_UNCLOSED_NONASCII_TAG_RE = re.compile(r"</?([^<>\s/=[\](){},;]+)")
+_H0_TAG_HEADER_RE = re.compile(r"<([^<>\n]+)(>)?")
+_H0_SPACED_OBFUSCATED_TAG_RE = re.compile(
+    r"^[A-Za-z0-9](?:[ \t]*[/+,;=\u00b7()\[\]\-_.\s][ \t]*[A-Za-z0-9]){2,}"
+)
 _H0_TAG_COMPACT_STEMS: tuple[str, ...] = (
     "thought",
     "thinking",
@@ -984,6 +1463,27 @@ def _has_forbidden_h0_xml_tag(
         for match in _H0_UNCLOSED_TAG_RE.finditer(text):
             if _is_forbidden_h0_tag_name(match.group(1)):
                 return True
+    for match in _H0_TAG_HEADER_RE.finditer(text):
+        raw_body = match.group(1)
+        is_closed = match.group(2) is not None
+        has_leading_ws = bool(raw_body) and raw_body[0].isspace()
+        trimmed = raw_body.lstrip(" \t").lstrip("/").lstrip(" \t")
+        if not trimmed:
+            continue
+        first_tok = trimmed.split(None, 1)[0]
+        compact_first = re.sub(r"[^a-z0-9]+", "", first_tok.lower())
+        if compact_first and compact_first[0].isalpha() and _is_forbidden_h0_tag_name(first_tok):
+            return True
+        if (
+            trimmed[0].isalpha()
+            and (
+                is_closed
+                or not has_leading_ws
+                or _H0_SPACED_OBFUSCATED_TAG_RE.match(trimmed) is not None
+            )
+            and _is_forbidden_h0_tag_name(trimmed)
+        ):
+            return True
     return False
 
 
@@ -1045,27 +1545,52 @@ def _scan_h0_violations(
             )
             return
         no_hws = re.sub(r"[ \t]+", "", folded)
-        pre_no_hws = re.sub(r"[ \t]+", "", pre_homoglyph)
         no_ws = "".join(folded.split())
-        pre_no_ws = "".join(pre_homoglyph.split())
         compact_alnum = re.sub(r"[^a-z0-9]+", "", folded.lower())
         compact_alnum_cot_safe = re.sub(
             r"[^a-z0-9]+", "", _H0_BENIGN_COT_WORD_RE.sub("", folded).lower()
         )
-        if (
-            _H0_VALUE_COT_TAG_RE.search(folded)
-            or _H0_VALUE_COT_TAG_RE.search(no_ws)
-            or _H0_SPLIT_TAG_RE.search(folded)
-            or _has_forbidden_h0_xml_tag(
-                folded, raw_pre_homoglyph=pre_homoglyph, check_unclosed=True
+        candidate_skeletons: list[tuple[str, str | None]] = [(folded, pre_homoglyph)]
+        if "\u03c2" in pre_homoglyph:
+            alt_sigma_s = unicodedata.normalize(
+                "NFKC",
+                "".join(
+                    "s"
+                    if ch == "\u03c2"
+                    else (
+                        "-"
+                        if (unicodedata.category(ch) == "Pd" or ch == "\u2212")
+                        else _H0_HOMOGLYPH_FOLD.get(ch, ch)
+                    )
+                    for ch in pre_homoglyph
+                ),
             )
-            or _has_forbidden_h0_xml_tag(no_hws, raw_pre_homoglyph=pre_no_hws, check_unclosed=True)
-            or _has_forbidden_h0_xml_tag(no_ws, raw_pre_homoglyph=pre_no_ws, check_unclosed=True)
-        ):
+            candidate_skeletons.append((alt_sigma_s, None))
+        has_tag_leak = any(
+            _H0_VALUE_COT_TAG_RE.search(cand)
+            or _H0_VALUE_COT_TAG_RE.search("".join(cand.split()))
+            or _H0_SPLIT_TAG_RE.search(cand)
+            or _has_forbidden_h0_xml_tag(cand, raw_pre_homoglyph=raw_pre, check_unclosed=True)
+            or _has_forbidden_h0_xml_tag(
+                re.sub(r"[ \t]+", "", cand), raw_pre_homoglyph=None, check_unclosed=True
+            )
+            or _has_forbidden_h0_xml_tag(
+                "".join(cand.split()), raw_pre_homoglyph=None, check_unclosed=True
+            )
+            for cand, raw_pre in candidate_skeletons
+        )
+        has_phrase_leak = any(
+            _H0_VALUE_COT_PHRASE_RE.search(cand)
+            or any(
+                phrase in re.sub(r"[^a-z0-9]+", "", _H0_BENIGN_COT_WORD_RE.sub("", cand).lower())
+                for phrase in _H0_SPLIT_PHRASES_COMPACT
+            )
+            for cand, _ in candidate_skeletons
+        )
+        del no_hws, no_ws, compact_alnum_cot_safe
+        if has_tag_leak:
             violations.append(f"{path}: H=0 forbidden CoT/thought XML tag exposed in value")
-        elif _H0_VALUE_COT_PHRASE_RE.search(folded) or any(
-            phrase in compact_alnum_cot_safe for phrase in _H0_SPLIT_PHRASES_COMPACT
-        ):
+        elif has_phrase_leak:
             violations.append(f"{path}: H=0 forbidden CoT/SUT disclosure phrase exposed in value")
         elif forbid_oracle_keys and (
             _H0_VALUE_ORACLE_RE.search(folded)

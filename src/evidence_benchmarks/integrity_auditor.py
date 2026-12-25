@@ -569,28 +569,122 @@ _ALLOWED_FUTURE_FEATURES: frozenset[str] = frozenset(
 )
 _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
     {
-        "builtins",
-        "importlib",
-        "types",
-        "operator",
+        "__builtins__",
+        "_casefix",
+        "_collections_abc",
+        "_compiler",
+        "_constants",
+        "_io",
+        "_jit",
         "_operator",
-        "traceback",
-        "annotationlib",
-        "sys",
+        "_os",
+        "_parser",
+        "_path",
+        "_sre",
         "_sys",
-        "linecache",
-        "inspect",
-        "gc",
-        "subprocess",
+        "_winapi",
+        "abc",
+        "annotationlib",
+        "array",
+        "ast",
+        "atexit",
+        "base64",
+        "binascii",
+        "bltns",
+        "builtins",
+        "bz2",
+        "cmath",
+        "codecs",
+        "collections",
+        "contextlib",
+        "copy",
+        "copyreg",
         "ctypes",
-        "pickle",
+        "decoder",
+        "dis",
+        "encoder",
+        "enum",
+        "errno",
+        "fnmatch",
+        "functools",
+        "gc",
+        "importlib",
+        "inspect",
+        "io",
+        "itertools",
+        "keyword",
+        "linecache",
+        "lzma",
         "marshal",
         "math",
-        "cmath",
+        "monitoring",
+        "nt",
+        "ntpath",
+        "operator",
+        "os",
+        "pathlib",
+        "pickle",
+        "posix",
+        "posixpath",
         "random",
+        "re",
+        "scanner",
+        "shutil",
+        "stat",
         "statistics",
         "struct",
-        "array",
+        "subprocess",
+        "sys",
+        "threading",
+        "time",
+        "token",
+        "tokenize",
+        "traceback",
+        "types",
+        "warnings",
+        "weakref",
+        "zipfile",
+        "zlib",
+        "zstd",
+    }
+)
+_ALLOWED_ENUM_MEMBERS: frozenset[str] = frozenset(
+    {
+        "Enum",
+        "IntEnum",
+        "StrEnum",
+        "Flag",
+        "IntFlag",
+        "EnumMeta",
+        "EnumType",
+        "auto",
+        "unique",
+        "verify",
+        "CONTINUOUS",
+        "NAMED_FLAGS",
+        "UNIQUE",
+        "member",
+        "nonmember",
+        "property",
+        "global_enum",
+        "show_flag_values",
+        "ReprEnum",
+    }
+)
+_DANGEROUS_MODULE_CHAIN_ATTRS: frozenset[str] = frozenset(
+    {
+        "vars",
+        "globals",
+        "locals",
+        "getattr",
+        "setattr",
+        "delattr",
+        "breakpoint",
+        "memoryview",
+        "eval",
+        "exec",
+        "compile",
+        "__import__",
     }
 )
 _DANGEROUS_INSPECT_SYMBOLS: frozenset[str] = frozenset(
@@ -875,6 +969,7 @@ _ATTRGETTER_DANGEROUS_PARTS: frozenset[str] = (
             "gi_frame",
             "cr_frame",
             "ag_frame",
+            "memoryview",
         }
     )
 )
@@ -910,9 +1005,13 @@ def _is_literal_false(expr: ast.AST) -> bool:
     return isinstance(expr, ast.Constant) and expr.value is False
 
 
-def _collect_single_assign_str_env(tree: ast.AST) -> dict[str, str]:
+def _collect_single_assign_str_env(
+    tree: ast.AST,
+    all_nodes: Sequence[ast.AST] | None = None,
+) -> dict[str, str]:
     assigns: dict[str, list[ast.AST]] = {}
-    for node in ast.walk(tree):
+    nodes = all_nodes if all_nodes is not None else ast.walk(tree)
+    for node in nodes:
         if isinstance(node, ast.Assign):
             for tgt in node.targets:
                 if isinstance(tgt, ast.Name):
@@ -937,18 +1036,28 @@ def _collect_single_assign_str_env(tree: ast.AST) -> dict[str, str]:
     return str_env
 
 
+def _is_safe_kw_module_bridge_exemption(mod_name: str, attr_name: str) -> bool:
+    return (
+        (mod_name == "array" and attr_name == "array")
+        or (mod_name == "time" and attr_name == "time")
+        or (mod_name == "copy" and attr_name == "copy")
+        or (mod_name == "ast" and attr_name == "keyword")
+        or (mod_name == "collections.abc" and attr_name == "abc")
+    )
+
+
 def _expr_has_eval_str_key(
     expr: ast.AST,
-    eval_str_vars: set[str],
-    str_env: Mapping[str, str],
+    safe_dict_vars: set[str],
+    dict_shadowed: bool,
 ) -> bool:
     """Fail-closed check for mappings/unpacks that could smuggle non-False eval_str."""
     if isinstance(expr, ast.Name) and isinstance(expr.ctx, ast.Load):
-        return expr.id in eval_str_vars
+        return expr.id not in safe_dict_vars
     if isinstance(expr, ast.Dict):
         for k, v in zip(expr.keys, expr.values, strict=True):
             if k is None:
-                if _expr_has_eval_str_key(v, eval_str_vars, str_env):
+                if _expr_has_eval_str_key(v, safe_dict_vars, dict_shadowed):
                     return True
             elif not (isinstance(k, ast.Constant) and isinstance(k.value, str)) or (
                 k.value == "eval_str" and not _is_literal_false(v)
@@ -959,16 +1068,16 @@ def _expr_has_eval_str_key(
         return True
     if isinstance(expr, ast.Call):
         fn = expr.func
-        is_dict_ctor = (isinstance(fn, ast.Name) and fn.id == "dict") or (
-            isinstance(fn, ast.Attribute) and fn.attr == "dict"
-        )
+        is_dict_ctor = isinstance(fn, ast.Name) and fn.id == "dict" and not dict_shadowed
         if is_dict_ctor:
             for kw in expr.keywords:
                 if kw.arg == "eval_str" and not _is_literal_false(kw.value):
                     return True
-                if kw.arg is None and _expr_has_eval_str_key(kw.value, eval_str_vars, str_env):
+                if kw.arg is None and _expr_has_eval_str_key(
+                    kw.value, safe_dict_vars, dict_shadowed
+                ):
                     return True
-            if len(expr.args) > 1:
+            if len(expr.args) > 1 or any(isinstance(a, ast.Starred) for a in expr.args):
                 return True
             for arg in expr.args:
                 if isinstance(arg, (ast.List, ast.Tuple)):
@@ -984,7 +1093,7 @@ def _expr_has_eval_str_key(
                             return True
                         if elt.elts[0].value == "eval_str" and not _is_literal_false(elt.elts[1]):
                             return True
-                elif _expr_has_eval_str_key(arg, eval_str_vars, str_env):
+                elif _expr_has_eval_str_key(arg, safe_dict_vars, dict_shadowed):
                     return True
             return False
         if (
@@ -993,123 +1102,279 @@ def _expr_has_eval_str_key(
             and not expr.args
             and not expr.keywords
         ):
-            return _expr_has_eval_str_key(fn.value, eval_str_vars, str_env)
+            return _expr_has_eval_str_key(fn.value, safe_dict_vars, dict_shadowed)
         return True
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
-        return _expr_has_eval_str_key(expr.left, eval_str_vars, str_env) or _expr_has_eval_str_key(
-            expr.right, eval_str_vars, str_env
-        )
+        return _expr_has_eval_str_key(
+            expr.left, safe_dict_vars, dict_shadowed
+        ) or _expr_has_eval_str_key(expr.right, safe_dict_vars, dict_shadowed)
     if isinstance(expr, ast.IfExp):
-        return _expr_has_eval_str_key(expr.body, eval_str_vars, str_env) or _expr_has_eval_str_key(
-            expr.orelse, eval_str_vars, str_env
-        )
+        return _expr_has_eval_str_key(
+            expr.body, safe_dict_vars, dict_shadowed
+        ) or _expr_has_eval_str_key(expr.orelse, safe_dict_vars, dict_shadowed)
     if isinstance(expr, ast.NamedExpr):
-        return _expr_has_eval_str_key(expr.value, eval_str_vars, str_env)
+        return _expr_has_eval_str_key(expr.value, safe_dict_vars, dict_shadowed)
     return True
 
 
-def _collect_eval_str_vars(tree: ast.AST, str_env: Mapping[str, str]) -> set[str]:
-    """Fixed-point taint collection for variables holding unsafe or eval_str mappings."""
-    tainted: set[str] = set()
-    changed = True
-    while changed:
-        changed = False
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Assign):
-                if _expr_has_eval_str_key(node.value, tainted, str_env):
-                    for tgt in node.targets:
-                        if isinstance(tgt, ast.Name) and tgt.id not in tainted:
-                            tainted.add(tgt.id)
-                            changed = True
+_KW_SCOPE_NODE_TYPES: tuple[type[ast.AST], ...] = (
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.Lambda,
+    ast.ClassDef,
+)
+
+
+def _nearest_enclosing_kw_scope_id(
+    node: ast.AST, parent_map: Mapping[int, ast.AST], tree: ast.AST
+) -> int:
+    cur = parent_map.get(id(node))
+    while cur is not None:
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.Module)):
+            return id(cur)
+        cur = parent_map.get(id(cur))
+    return id(tree)
+
+
+def _is_dict_name_shadowed(
+    tree: ast.AST,
+    all_nodes: Sequence[ast.AST] | None = None,
+) -> bool:
+    nodes = all_nodes if all_nodes is not None else ast.walk(tree)
+    for node in nodes:
+        if (
+            isinstance(node, ast.Name)
+            and node.id == "dict"
+            and isinstance(node.ctx, (ast.Store, ast.Del))
+        ):
+            return True
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and node.name == "dict"
+        ):
+            return True
+        if isinstance(node, ast.arg) and node.arg == "dict":
+            return True
+        if isinstance(node, ast.ExceptHandler) and node.name == "dict":
+            return True
+        if isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name == "dict":
+            return True
+        if isinstance(node, ast.MatchMapping) and node.rest == "dict":
+            return True
+        if isinstance(node, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)) and node.name == "dict":
+            return True
+        if isinstance(node, ast.Import) and any(
+            (al.asname or al.name.split(".")[0]) == "dict" for al in node.names
+        ):
+            return True
+        if isinstance(node, ast.ImportFrom) and any(
+            (al.asname or al.name) == "dict" for al in node.names
+        ):
+            return True
+    return False
+
+
+def _collect_safe_kw_dict_vars_by_scope(
+    tree: ast.AST,
+    parent_map: Mapping[int, ast.AST],
+    all_nodes: Sequence[ast.AST] | None = None,
+) -> tuple[dict[int, set[str]], bool]:
+    """Build per-scope fail-closed allowlist of provably safe constant dict variables."""
+    nodes = list(all_nodes) if all_nodes is not None else list(ast.walk(tree))
+    kw_unpack_nodes = [n for n in nodes if isinstance(n, ast.keyword) and n.arg is None]
+    if not kw_unpack_nodes:
+        return ({}, False)
+    dict_shadowed = _is_dict_name_shadowed(tree, nodes)
+    needed_scope_ids = {
+        _nearest_enclosing_kw_scope_id(n, parent_map, tree) for n in kw_unpack_nodes
+    }
+    scopes: list[ast.AST] = [
+        n
+        for n in nodes
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+        and id(n) in needed_scope_ids
+    ]
+    safe_by_scope: dict[int, set[str]] = {}
+    for scope in scopes:
+        roots = [scope.body] if isinstance(scope, ast.Lambda) else list(scope.body)
+
+        direct_nodes: list[ast.AST] = []
+        nested_roots: list[ast.AST] = []
+        stack: list[ast.AST] = list(reversed(roots))
+        while stack:
+            cur = stack.pop()
+            if isinstance(cur, _KW_SCOPE_NODE_TYPES):
+                nested_roots.append(cur)
+                continue
+            direct_nodes.append(cur)
+            stack.extend(reversed(list(ast.iter_child_nodes(cur))))
+
+        disqualified: set[str] = set()
+        for n_root in nested_roots:
+            for sub in ast.walk(n_root):
+                if isinstance(sub, ast.Name):
+                    disqualified.add(sub.id)
+                elif isinstance(sub, (ast.Nonlocal, ast.Global)):
+                    disqualified.update(sub.names)
+
+        enclosing_kwarg: str | None = None
+        if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            for a in (
+                list(scope.args.posonlyargs)
+                + list(scope.args.args)
+                + list(scope.args.kwonlyargs)
+                + ([scope.args.vararg] if scope.args.vararg is not None else [])
+            ):
+                disqualified.add(a.arg)
+            if scope.args.kwarg is not None:
+                enclosing_kwarg = scope.args.kwarg.arg
+
+        direct_assigns: dict[str, list[ast.AST]] = {}
+        for node in direct_nodes:
+            if isinstance(node, (ast.Global, ast.Nonlocal)):
+                disqualified.update(node.names)
+            elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+                for sub in ast.walk(node.target):
+                    if isinstance(sub, ast.Name):
+                        disqualified.add(sub.id)
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                for item in node.items:
+                    if item.optional_vars is not None:
+                        for sub in ast.walk(item.optional_vars):
+                            if isinstance(sub, ast.Name):
+                                disqualified.add(sub.id)
+            elif (isinstance(node, ast.ExceptHandler) and node.name is not None) or (
+                isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name is not None
+            ):
+                disqualified.add(node.name)
+            elif isinstance(node, ast.MatchMapping) and node.rest is not None:
+                disqualified.add(node.rest)
+            elif isinstance(node, ast.Delete):
                 for tgt in node.targets:
-                    if isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Name):
-                        is_const_key = isinstance(tgt.slice, ast.Constant) and isinstance(
-                            tgt.slice.value, str
-                        )
-                        if (
-                            not is_const_key
-                            or (tgt.slice.value == "eval_str" and not _is_literal_false(node.value))
-                        ) and tgt.value.id not in tainted:
-                            tainted.add(tgt.value.id)
-                            changed = True
-            elif (
-                (
-                    isinstance(node, ast.AnnAssign)
-                    and node.value is not None
-                    and isinstance(node.target, ast.Name)
-                    and _expr_has_eval_str_key(node.value, tainted, str_env)
-                    and node.target.id not in tainted
-                )
-                or (
-                    isinstance(node, ast.NamedExpr)
-                    and isinstance(node.target, ast.Name)
-                    and _expr_has_eval_str_key(node.value, tainted, str_env)
-                    and node.target.id not in tainted
-                )
-                or (
-                    isinstance(node, ast.AugAssign)
-                    and isinstance(node.op, ast.BitOr)
-                    and isinstance(node.target, ast.Name)
-                    and _expr_has_eval_str_key(node.value, tainted, str_env)
-                    and node.target.id not in tainted
-                )
-            ):
-                tainted.add(node.target.id)
-                changed = True
-            elif (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id not in tainted
-            ):
-                recv_id = node.func.value.id
-                if node.func.attr == "update":
-                    hit = any(
-                        (kw.arg == "eval_str" and not _is_literal_false(kw.value))
-                        or (kw.arg is None and _expr_has_eval_str_key(kw.value, tainted, str_env))
-                        for kw in node.keywords
-                    )
-                    if not hit:
-                        for arg in node.args:
-                            if isinstance(arg, (ast.List, ast.Tuple)):
-                                if any(
-                                    not isinstance(elt, (ast.List, ast.Tuple))
-                                    or len(elt.elts) != 2
-                                    or not (
-                                        isinstance(elt.elts[0], ast.Constant)
-                                        and isinstance(elt.elts[0].value, str)
-                                    )
-                                    or (
-                                        elt.elts[0].value == "eval_str"
-                                        and not _is_literal_false(elt.elts[1])
-                                    )
-                                    for elt in arg.elts
-                                ):
-                                    hit = True
-                                    break
-                            elif _expr_has_eval_str_key(arg, tainted, str_env):
-                                hit = True
-                                break
-                    if hit:
-                        tainted.add(recv_id)
-                        changed = True
-                elif node.func.attr == "setdefault":
-                    is_const_arg0 = (
-                        len(node.args) >= 1
-                        and isinstance(node.args[0], ast.Constant)
-                        and isinstance(node.args[0].value, str)
-                    )
-                    if (
-                        not node.args
-                        or not is_const_arg0
-                        or (
-                            node.args[0].value == "eval_str"
-                            and (len(node.args) < 2 or not _is_literal_false(node.args[1]))
-                        )
+                    for sub in ast.walk(tgt):
+                        if isinstance(sub, ast.Name):
+                            disqualified.add(sub.id)
+            elif isinstance(node, ast.Import):
+                for al in node.names:
+                    disqualified.add(al.asname or al.name.split(".")[0])
+            elif isinstance(node, ast.ImportFrom):
+                for al in node.names:
+                    disqualified.add(al.asname or al.name)
+            elif isinstance(node, ast.AugAssign):
+                for sub in ast.walk(node.target):
+                    if isinstance(sub, ast.Name):
+                        disqualified.add(sub.id)
+            elif isinstance(node, ast.Assign):
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        direct_assigns.setdefault(tgt.id, []).append(node.value)
+                    elif (
+                        isinstance(tgt, ast.Subscript)
+                        and isinstance(tgt.value, ast.Name)
+                        and isinstance(tgt.slice, ast.Constant)
+                        and isinstance(tgt.slice.value, str)
+                        and (tgt.slice.value != "eval_str" or _is_literal_false(node.value))
                     ):
-                        tainted.add(recv_id)
-                        changed = True
-    return tainted
+                        continue
+                    else:
+                        for sub in ast.walk(tgt):
+                            if isinstance(sub, ast.Name):
+                                disqualified.add(sub.id)
+            elif isinstance(node, ast.AnnAssign):
+                if isinstance(node.target, ast.Name) and node.value is not None:
+                    direct_assigns.setdefault(node.target.id, []).append(node.value)
+                else:
+                    for sub in ast.walk(node.target):
+                        if isinstance(sub, ast.Name):
+                            disqualified.add(sub.id)
+            elif isinstance(node, ast.NamedExpr):
+                if isinstance(node.target, ast.Name):
+                    direct_assigns.setdefault(node.target.id, []).append(node.value)
+                else:
+                    for sub in ast.walk(node.target):
+                        if isinstance(sub, ast.Name):
+                            disqualified.add(sub.id)
+
+        for n_root in nested_roots:
+            if isinstance(n_root, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                disqualified.add(n_root.name)
+
+        for node in direct_nodes:
+            if not (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)):
+                continue
+            nm = node.id
+            if nm in disqualified:
+                continue
+            par = parent_map.get(id(node))
+            allowed_load = False
+            if isinstance(par, ast.keyword) and par.arg is None and par.value is node:
+                allowed_load = True
+            elif isinstance(par, ast.Dict):
+                is_unpacked = any(
+                    k is None and v is node for k, v in zip(par.keys, par.values, strict=True)
+                )
+                used_other = any(
+                    k is node or (k is not None and v is node)
+                    for k, v in zip(par.keys, par.values, strict=True)
+                )
+                allowed_load = is_unpacked and not used_other
+            elif isinstance(par, ast.Subscript) and par.value is node:
+                if isinstance(par.ctx, ast.Load):
+                    allowed_load = True
+                elif isinstance(par.ctx, ast.Store) and nm != enclosing_kwarg:
+                    grandpar = parent_map.get(id(par))
+                    if (
+                        isinstance(grandpar, ast.Assign)
+                        and par in grandpar.targets
+                        and isinstance(par.slice, ast.Constant)
+                        and isinstance(par.slice.value, str)
+                        and (par.slice.value != "eval_str" or _is_literal_false(grandpar.value))
+                    ):
+                        allowed_load = True
+            elif (
+                isinstance(par, ast.Call)
+                and isinstance(par.func, ast.Name)
+                and par.func.id == "dict"
+                and not dict_shadowed
+                and len(par.args) == 1
+                and par.args[0] is node
+                and not any(isinstance(a, ast.Starred) for a in par.args)
+            ):
+                allowed_load = True
+            elif isinstance(par, ast.Attribute) and par.value is node and par.attr == "copy":
+                grandpar = parent_map.get(id(par))
+                if (
+                    isinstance(grandpar, ast.Call)
+                    and grandpar.func is par
+                    and not grandpar.args
+                    and not grandpar.keywords
+                ):
+                    allowed_load = True
+            elif isinstance(par, ast.BinOp) and isinstance(par.op, ast.BitOr):
+                allowed_load = True
+            if not allowed_load:
+                disqualified.add(nm)
+
+        safe_vars: set[str] = set()
+        if (
+            enclosing_kwarg is not None
+            and enclosing_kwarg not in disqualified
+            and enclosing_kwarg not in direct_assigns
+        ):
+            safe_vars.add(enclosing_kwarg)
+        changed = True
+        while changed:
+            changed = False
+            for nm, rhs_list in direct_assigns.items():
+                if nm in disqualified or nm in safe_vars or not rhs_list:
+                    continue
+                if all(
+                    not _expr_has_eval_str_key(rhs, safe_vars, dict_shadowed) for rhs in rhs_list
+                ):
+                    safe_vars.add(nm)
+                    changed = True
+        safe_by_scope[id(scope)] = safe_vars
+    return (safe_by_scope, dict_shadowed)
 
 
 def _const_truthiness(node: ast.AST) -> bool | None:
@@ -1342,11 +1607,14 @@ def _has_non_noop_body(stmts: Sequence[ast.stmt]) -> bool:
     return any(not _is_noop_stmt(s) for s in stmts)
 
 
-def _has_code_dunder_guard(tree: ast.AST) -> bool:
+def _has_code_dunder_guard(
+    tree: ast.AST,
+    reachable: Sequence[ast.AST] | None = None,
+) -> bool:
     """Require dunder-blocking tokens inside an executable predicate over AST attr/name."""
-    reachable = _iter_reachable_nodes(tree)
-    aliases = _collect_ast_attr_aliases(reachable)
-    for node in reachable:
+    reach = reachable if reachable is not None else _iter_reachable_nodes(tree)
+    aliases = _collect_ast_attr_aliases(reach)
+    for node in reach:
         if isinstance(node, ast.If):
             if not _predicate_checks_dunder(node.test, aliases):
                 continue
@@ -1529,11 +1797,16 @@ def _is_valid_isclose_call(node: ast.AST, isclose_mods: set[str], direct_isclose
     return _is_distinct_nonconst_pair(vals[0], vals[1])
 
 
-def _has_numeric_tolerance_check(tree: ast.AST) -> bool:
+def _has_numeric_tolerance_check(
+    tree: ast.AST,
+    all_nodes: Sequence[ast.AST] | None = None,
+    reachable: Sequence[ast.AST] | None = None,
+) -> bool:
     """Verify AST-level numeric tolerance comparison over computed/expected values."""
     isclose_mods: set[str] = {"math", "cmath", "np", "numpy"}
     direct_isclose: set[str] = set()
-    for node in ast.walk(tree):
+    nodes = all_nodes if all_nodes is not None else ast.walk(tree)
+    for node in nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 root = alias.name.split(".")[0]
@@ -1546,13 +1819,13 @@ def _has_numeric_tolerance_check(tree: ast.AST) -> bool:
                     if alias.name in ("isclose", "allclose"):
                         direct_isclose.add(alias.asname or alias.name)
 
-    reachable = _iter_reachable_nodes(tree)
+    reach = reachable if reachable is not None else _iter_reachable_nodes(tree)
     diff_names: set[str] = set()
     abs_diff_names: set[str] = set()
     changed = True
     while changed:
         changed = False
-        for node in reachable:
+        for node in reach:
             if isinstance(node, ast.Assign):
                 if _is_diff_expr(node.value, diff_names):
                     for tgt in node.targets:
@@ -1579,7 +1852,7 @@ def _has_numeric_tolerance_check(tree: ast.AST) -> bool:
                     abs_diff_names.add(node.target.id)
                     changed = True
 
-    for node in reachable:
+    for node in reach:
         if _is_valid_isclose_call(node, isclose_mods, direct_isclose):
             return True
         if isinstance(node, ast.Compare):
@@ -1619,6 +1892,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         tree = ast.parse(runner_source, filename=filename)
     except SyntaxError as exc:
         return [AuditFinding("RUN-SYN", "CRITICAL", "runner_syntax_error", f"{filename}: {exc}")]
+    all_nodes = list(ast.walk(tree))
+    reachable_nodes = _iter_reachable_nodes(tree)
 
     ast_aliases: set[str] = {"ast"}
     exec_aliases: set[str] = set()
@@ -1651,9 +1926,10 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     string_aliases: set[str] = set()
     dataclass_aliases: set[str] = set()
     dataclasses_mod_aliases: set[str] = set()
+    enum_mod_aliases: set[str] = set()
     has_ast_parse = False
     has_exec_capability = False
-    has_dunder_guard = _has_code_dunder_guard(tree)
+    has_dunder_guard = _has_code_dunder_guard(tree, reachable=reachable_nodes)
     exec_lines: list[int] = []
     sign_only_lines: list[int] = []
 
@@ -1683,7 +1959,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     def _collect_target_names_local(target: ast.AST) -> set[str]:
         return {sub.id for sub in ast.walk(target) if isinstance(sub, ast.Name)}
 
-    for node in ast.walk(tree):
+    for node in all_nodes:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
@@ -1810,7 +2086,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 else:
                     z3_non_import_bindings.add(bound)
 
-    for node in ast.walk(tree):
+    for node in all_nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 root = alias.name.split(".")[0]
@@ -1837,6 +2113,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     string_aliases.add(bound)
                 if alias.name == "dataclasses":
                     dataclasses_mod_aliases.add(bound)
+                if alias.name == "enum":
+                    enum_mod_aliases.add(bound)
                 if _matches_module_set(alias.name, _EXECUTION_IMPORTS):
                     has_exec_capability = True
                     exec_aliases.add(bound)
@@ -1879,9 +2157,18 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     imported_module_aliases[bound] = (
                         f"{mod_name}.{alias.name}" if mod_name else alias.name
                     )
-                    if root in sys.stdlib_module_names and (
-                        alias.name in _MODULE_REEXPORT_BRIDGE_ATTRS or alias.name.startswith("_")
+                    if (
+                        root in sys.stdlib_module_names
+                        and (
+                            alias.name in _MODULE_REEXPORT_BRIDGE_ATTRS
+                            or alias.name.startswith("_")
+                        )
+                        and not _is_safe_kw_module_bridge_exemption(mod_name, alias.name)
                     ):
+                        has_exec_capability = True
+                        exec_lines.append(node.lineno)
+                        exec_func_aliases.add(bound)
+                    if mod_name == "enum" and alias.name not in _ALLOWED_ENUM_MEMBERS:
                         has_exec_capability = True
                         exec_lines.append(node.lineno)
                         exec_func_aliases.add(bound)
@@ -2038,10 +2325,13 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             return _root_imported_module(expr.value)
         return None
 
+    _alias_assign_nodes = [
+        _an for _an in all_nodes if isinstance(_an, (ast.Assign, ast.AnnAssign, ast.NamedExpr))
+    ]
     _alias_changed = True
     while _alias_changed:
         _alias_changed = False
-        for _an in ast.walk(tree):
+        for _an in _alias_assign_nodes:
             _aval: ast.AST | None = None
             _atgts: list[ast.AST] = []
             if isinstance(_an, ast.Assign):
@@ -2070,9 +2360,13 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         if isinstance(_t, ast.Name) and _t.id not in logging_aliases:
                             logging_aliases.add(_t.id)
                             _alias_changed = True
+                if _aval.id in enum_mod_aliases:
+                    for _t in _atgts:
+                        if isinstance(_t, ast.Name) and _t.id not in enum_mod_aliases:
+                            enum_mod_aliases.add(_t.id)
+                            _alias_changed = True
 
-    ia_str_env = _collect_single_assign_str_env(tree)
-    eval_str_vars = _collect_eval_str_vars(tree, ia_str_env)
+    ia_str_env = _collect_single_assign_str_env(tree, all_nodes=all_nodes)
 
     def _is_importlib_chain(expr: ast.AST) -> bool:
         if isinstance(expr, ast.Name) and expr.id in importlib_aliases:
@@ -2108,9 +2402,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         )
 
     parent_map: dict[int, ast.AST] = {}
-    for _p in ast.walk(tree):
+    for _p in all_nodes:
         for _ch in ast.iter_child_nodes(_p):
             parent_map[id(_ch)] = _p
+    safe_kw_by_scope, dict_shadowed = _collect_safe_kw_dict_vars_by_scope(
+        tree, parent_map, all_nodes=all_nodes
+    )
 
     def _extract_safe_str_tuple(expr: ast.AST) -> tuple[str, ...] | None:
         if not isinstance(expr, (ast.Tuple, ast.List, ast.Set)):
@@ -2130,7 +2427,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         return tuple(out) if out else None
 
     safe_str_tuple_candidates: dict[str, list[tuple[str, ...] | None]] = {}
-    for _n in ast.walk(tree):
+    for _n in all_nodes:
         if isinstance(_n, ast.Assign):
             val_safe = _extract_safe_str_tuple(_n.value)
             for _t in _n.targets:
@@ -2200,6 +2497,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         ):
             return True
         folded = _fold_str_constant(call_node.args[1], ia_str_env)
+        if (
+            isinstance(call_node.args[0], ast.Name)
+            and call_node.args[0].id in enum_mod_aliases
+            and (folded is None or folded not in _ALLOWED_ENUM_MEMBERS)
+        ):
+            return True
         if folded is not None:
             rm_ga = _root_imported_module(call_node.args[0])
             is_priv_stdlib = (
@@ -2382,7 +2685,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     # Check sys aliases and `from sys import modules`
     sys_aliases: set[str] = set()
     sys_modules_aliases: set[str] = set()
-    for _n in ast.walk(tree):
+    for _n in all_nodes:
         if isinstance(_n, ast.Import):
             for _al in _n.names:
                 if _al.name == "sys":
@@ -2415,7 +2718,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         )
 
     benign_sys_modules_nodes: set[int] = set()
-    for _n in ast.walk(tree):
+    for _n in all_nodes:
         if (
             isinstance(_n, ast.Call)
             and isinstance(_n.func, ast.Attribute)
@@ -2557,7 +2860,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             )
         return False
 
-    for node in ast.walk(tree):
+    for node in all_nodes:
         if isinstance(node, ast.Name) and (
             (node.id in sys_modules_aliases and id(node) not in benign_sys_modules_nodes)
             or node.id in ("eval", "exec", "compile", "__import__")
@@ -2586,9 +2889,26 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         elif isinstance(node, ast.Attribute):
             parent = parent_map.get(id(node))
             rm_attr = _root_imported_module(node.value)
-            is_mod_bridge_or_priv = rm_attr is not None and (
-                node.attr in _MODULE_REEXPORT_BRIDGE_ATTRS
-                or (rm_attr.split(".")[0] in sys.stdlib_module_names and node.attr.startswith("_"))
+            is_mod_bridge_or_priv = (
+                rm_attr is not None
+                and (
+                    node.attr in _MODULE_REEXPORT_BRIDGE_ATTRS
+                    or (
+                        rm_attr.split(".")[0] in sys.stdlib_module_names
+                        and node.attr.startswith("_")
+                    )
+                )
+                and not _is_safe_kw_module_bridge_exemption(rm_attr, node.attr)
+            )
+            is_enum_disallowed = (
+                isinstance(node.value, ast.Name)
+                and node.value.id in enum_mod_aliases
+                and node.attr not in _ALLOWED_ENUM_MEMBERS
+            )
+            is_mod_dangerous_chain = (
+                rm_attr is not None
+                and node.attr in _DANGEROUS_MODULE_CHAIN_ATTRS
+                and not (node.attr == "compile" and _is_allowlisted_compile_receiver(node.value))
             )
             is_os_exec_attr = (
                 node.attr in (_OS_EXEC_FUNCS - {"system"})
@@ -2604,6 +2924,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             )
             if (
                 is_mod_bridge_or_priv
+                or is_enum_disallowed
+                or is_mod_dangerous_chain
                 or (
                     node.attr in _DANGEROUS_INTROSPECTION_ATTRS
                     and not _is_safe_frozen_dataclass_post_init_setattr(node)
@@ -2743,9 +3065,14 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 has_exec_capability = True
                 exec_lines.append(node.lineno)
         elif isinstance(node, ast.Call):
+            kw_safe_vars = safe_kw_by_scope.get(
+                _nearest_enclosing_kw_scope_id(node, parent_map, tree), set()
+            )
             if any(
                 (kw.arg == "eval_str" and not _is_literal_false(kw.value))
-                or (kw.arg is None and _expr_has_eval_str_key(kw.value, eval_str_vars, ia_str_env))
+                or (
+                    kw.arg is None and _expr_has_eval_str_key(kw.value, kw_safe_vars, dict_shadowed)
+                )
                 for kw in node.keywords
             ):
                 has_exec_capability = True
@@ -2884,7 +3211,9 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 "introspection (__subclasses__/__globals__).",
             )
         )
-    if sign_only_lines and not _has_numeric_tolerance_check(tree):
+    if sign_only_lines and not _has_numeric_tolerance_check(
+        tree, all_nodes=all_nodes, reachable=reachable_nodes
+    ):
         findings.append(
             AuditFinding(
                 "NUMORACLE-002",

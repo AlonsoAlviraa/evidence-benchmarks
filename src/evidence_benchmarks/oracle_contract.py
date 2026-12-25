@@ -1493,8 +1493,11 @@ def check_tier1_ast_policy(
         elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             _check_scope_runtime_float_ops([node], None, skip_root_boundary=True)
 
-    t1_str_env = _collect_single_assign_str_env(tree)
-    t1_eval_str_vars = _collect_eval_str_vars(tree, t1_str_env)
+    t1_parent_map: dict[int, ast.AST] = {}
+    for _p in ast.walk(tree):
+        for _ch in ast.iter_child_nodes(_p):
+            t1_parent_map[id(_ch)] = _p
+    t1_safe_kw_by_scope, t1_dict_shadowed = _collect_safe_kw_dict_vars_by_scope(tree, t1_parent_map)
 
     for node in ast.walk(tree):
         for field_name, field_val in ast.iter_fields(node):
@@ -1707,11 +1710,14 @@ def check_tier1_ast_policy(
             elif node.id in FORBIDDEN_AST_CALLS:
                 violations.append(f"line {node.lineno}: forbidden_builtin_reference ({node.id})")
         elif isinstance(node, ast.Call):
+            t1_kw_safe_vars = t1_safe_kw_by_scope.get(
+                _nearest_enclosing_kw_scope_id(node, t1_parent_map, tree), set()
+            )
             if any(
                 (kw.arg == "eval_str" and not _is_literal_false(kw.value))
                 or (
                     kw.arg is None
-                    and _expr_has_eval_str_key(kw.value, t1_eval_str_vars, t1_str_env)
+                    and _expr_has_eval_str_key(kw.value, t1_kw_safe_vars, t1_dict_shadowed)
                 )
                 for kw in node.keywords
             ):
@@ -2250,9 +2256,13 @@ def _is_literal_false(expr: ast.AST) -> bool:
     return isinstance(expr, ast.Constant) and expr.value is False
 
 
-def _collect_single_assign_str_env(tree: ast.AST) -> dict[str, str]:
+def _collect_single_assign_str_env(
+    tree: ast.AST,
+    all_nodes: Sequence[ast.AST] | None = None,
+) -> dict[str, str]:
     assigns: dict[str, list[ast.AST]] = {}
-    for node in ast.walk(tree):
+    nodes = all_nodes if all_nodes is not None else ast.walk(tree)
+    for node in nodes:
         if isinstance(node, ast.Assign):
             for tgt in node.targets:
                 if isinstance(tgt, ast.Name):
@@ -2277,18 +2287,28 @@ def _collect_single_assign_str_env(tree: ast.AST) -> dict[str, str]:
     return str_env
 
 
+def _is_safe_kw_module_bridge_exemption(mod_name: str, attr_name: str) -> bool:
+    return (
+        (mod_name == "array" and attr_name == "array")
+        or (mod_name == "time" and attr_name == "time")
+        or (mod_name == "copy" and attr_name == "copy")
+        or (mod_name == "ast" and attr_name == "keyword")
+        or (mod_name == "collections.abc" and attr_name == "abc")
+    )
+
+
 def _expr_has_eval_str_key(
     expr: ast.AST,
-    eval_str_vars: set[str],
-    str_env: Mapping[str, str],
+    safe_dict_vars: set[str],
+    dict_shadowed: bool,
 ) -> bool:
     """Fail-closed check for mappings/unpacks that could smuggle non-False eval_str."""
     if isinstance(expr, ast.Name) and isinstance(expr.ctx, ast.Load):
-        return expr.id in eval_str_vars
+        return expr.id not in safe_dict_vars
     if isinstance(expr, ast.Dict):
         for k, v in zip(expr.keys, expr.values, strict=True):
             if k is None:
-                if _expr_has_eval_str_key(v, eval_str_vars, str_env):
+                if _expr_has_eval_str_key(v, safe_dict_vars, dict_shadowed):
                     return True
             elif not (isinstance(k, ast.Constant) and isinstance(k.value, str)) or (
                 k.value == "eval_str" and not _is_literal_false(v)
@@ -2299,16 +2319,16 @@ def _expr_has_eval_str_key(
         return True
     if isinstance(expr, ast.Call):
         fn = expr.func
-        is_dict_ctor = (isinstance(fn, ast.Name) and fn.id == "dict") or (
-            isinstance(fn, ast.Attribute) and fn.attr == "dict"
-        )
+        is_dict_ctor = isinstance(fn, ast.Name) and fn.id == "dict" and not dict_shadowed
         if is_dict_ctor:
             for kw in expr.keywords:
                 if kw.arg == "eval_str" and not _is_literal_false(kw.value):
                     return True
-                if kw.arg is None and _expr_has_eval_str_key(kw.value, eval_str_vars, str_env):
+                if kw.arg is None and _expr_has_eval_str_key(
+                    kw.value, safe_dict_vars, dict_shadowed
+                ):
                     return True
-            if len(expr.args) > 1:
+            if len(expr.args) > 1 or any(isinstance(a, ast.Starred) for a in expr.args):
                 return True
             for arg in expr.args:
                 if isinstance(arg, (ast.List, ast.Tuple)):
@@ -2324,7 +2344,7 @@ def _expr_has_eval_str_key(
                             return True
                         if elt.elts[0].value == "eval_str" and not _is_literal_false(elt.elts[1]):
                             return True
-                elif _expr_has_eval_str_key(arg, eval_str_vars, str_env):
+                elif _expr_has_eval_str_key(arg, safe_dict_vars, dict_shadowed):
                     return True
             return False
         if (
@@ -2333,123 +2353,279 @@ def _expr_has_eval_str_key(
             and not expr.args
             and not expr.keywords
         ):
-            return _expr_has_eval_str_key(fn.value, eval_str_vars, str_env)
+            return _expr_has_eval_str_key(fn.value, safe_dict_vars, dict_shadowed)
         return True
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
-        return _expr_has_eval_str_key(expr.left, eval_str_vars, str_env) or _expr_has_eval_str_key(
-            expr.right, eval_str_vars, str_env
-        )
+        return _expr_has_eval_str_key(
+            expr.left, safe_dict_vars, dict_shadowed
+        ) or _expr_has_eval_str_key(expr.right, safe_dict_vars, dict_shadowed)
     if isinstance(expr, ast.IfExp):
-        return _expr_has_eval_str_key(expr.body, eval_str_vars, str_env) or _expr_has_eval_str_key(
-            expr.orelse, eval_str_vars, str_env
-        )
+        return _expr_has_eval_str_key(
+            expr.body, safe_dict_vars, dict_shadowed
+        ) or _expr_has_eval_str_key(expr.orelse, safe_dict_vars, dict_shadowed)
     if isinstance(expr, ast.NamedExpr):
-        return _expr_has_eval_str_key(expr.value, eval_str_vars, str_env)
+        return _expr_has_eval_str_key(expr.value, safe_dict_vars, dict_shadowed)
     return True
 
 
-def _collect_eval_str_vars(tree: ast.AST, str_env: Mapping[str, str]) -> set[str]:
-    """Fixed-point taint collection for variables holding unsafe or eval_str mappings."""
-    tainted: set[str] = set()
-    changed = True
-    while changed:
-        changed = False
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Assign):
-                if _expr_has_eval_str_key(node.value, tainted, str_env):
-                    for tgt in node.targets:
-                        if isinstance(tgt, ast.Name) and tgt.id not in tainted:
-                            tainted.add(tgt.id)
-                            changed = True
+_KW_SCOPE_NODE_TYPES: tuple[type[ast.AST], ...] = (
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.Lambda,
+    ast.ClassDef,
+)
+
+
+def _nearest_enclosing_kw_scope_id(
+    node: ast.AST, parent_map: Mapping[int, ast.AST], tree: ast.AST
+) -> int:
+    cur = parent_map.get(id(node))
+    while cur is not None:
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.Module)):
+            return id(cur)
+        cur = parent_map.get(id(cur))
+    return id(tree)
+
+
+def _is_dict_name_shadowed(
+    tree: ast.AST,
+    all_nodes: Sequence[ast.AST] | None = None,
+) -> bool:
+    nodes = all_nodes if all_nodes is not None else ast.walk(tree)
+    for node in nodes:
+        if (
+            isinstance(node, ast.Name)
+            and node.id == "dict"
+            and isinstance(node.ctx, (ast.Store, ast.Del))
+        ):
+            return True
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and node.name == "dict"
+        ):
+            return True
+        if isinstance(node, ast.arg) and node.arg == "dict":
+            return True
+        if isinstance(node, ast.ExceptHandler) and node.name == "dict":
+            return True
+        if isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name == "dict":
+            return True
+        if isinstance(node, ast.MatchMapping) and node.rest == "dict":
+            return True
+        if isinstance(node, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)) and node.name == "dict":
+            return True
+        if isinstance(node, ast.Import) and any(
+            (al.asname or al.name.split(".")[0]) == "dict" for al in node.names
+        ):
+            return True
+        if isinstance(node, ast.ImportFrom) and any(
+            (al.asname or al.name) == "dict" for al in node.names
+        ):
+            return True
+    return False
+
+
+def _collect_safe_kw_dict_vars_by_scope(
+    tree: ast.AST,
+    parent_map: Mapping[int, ast.AST],
+    all_nodes: Sequence[ast.AST] | None = None,
+) -> tuple[dict[int, set[str]], bool]:
+    """Build per-scope fail-closed allowlist of provably safe constant dict variables."""
+    nodes = list(all_nodes) if all_nodes is not None else list(ast.walk(tree))
+    kw_unpack_nodes = [n for n in nodes if isinstance(n, ast.keyword) and n.arg is None]
+    if not kw_unpack_nodes:
+        return ({}, False)
+    dict_shadowed = _is_dict_name_shadowed(tree, nodes)
+    needed_scope_ids = {
+        _nearest_enclosing_kw_scope_id(n, parent_map, tree) for n in kw_unpack_nodes
+    }
+    scopes: list[ast.AST] = [
+        n
+        for n in nodes
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+        and id(n) in needed_scope_ids
+    ]
+    safe_by_scope: dict[int, set[str]] = {}
+    for scope in scopes:
+        roots = [scope.body] if isinstance(scope, ast.Lambda) else list(scope.body)
+
+        direct_nodes: list[ast.AST] = []
+        nested_roots: list[ast.AST] = []
+        stack: list[ast.AST] = list(reversed(roots))
+        while stack:
+            cur = stack.pop()
+            if isinstance(cur, _KW_SCOPE_NODE_TYPES):
+                nested_roots.append(cur)
+                continue
+            direct_nodes.append(cur)
+            stack.extend(reversed(list(ast.iter_child_nodes(cur))))
+
+        disqualified: set[str] = set()
+        for n_root in nested_roots:
+            for sub in ast.walk(n_root):
+                if isinstance(sub, ast.Name):
+                    disqualified.add(sub.id)
+                elif isinstance(sub, (ast.Nonlocal, ast.Global)):
+                    disqualified.update(sub.names)
+
+        enclosing_kwarg: str | None = None
+        if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            for a in (
+                list(scope.args.posonlyargs)
+                + list(scope.args.args)
+                + list(scope.args.kwonlyargs)
+                + ([scope.args.vararg] if scope.args.vararg is not None else [])
+            ):
+                disqualified.add(a.arg)
+            if scope.args.kwarg is not None:
+                enclosing_kwarg = scope.args.kwarg.arg
+
+        direct_assigns: dict[str, list[ast.AST]] = {}
+        for node in direct_nodes:
+            if isinstance(node, (ast.Global, ast.Nonlocal)):
+                disqualified.update(node.names)
+            elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+                for sub in ast.walk(node.target):
+                    if isinstance(sub, ast.Name):
+                        disqualified.add(sub.id)
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                for item in node.items:
+                    if item.optional_vars is not None:
+                        for sub in ast.walk(item.optional_vars):
+                            if isinstance(sub, ast.Name):
+                                disqualified.add(sub.id)
+            elif (isinstance(node, ast.ExceptHandler) and node.name is not None) or (
+                isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name is not None
+            ):
+                disqualified.add(node.name)
+            elif isinstance(node, ast.MatchMapping) and node.rest is not None:
+                disqualified.add(node.rest)
+            elif isinstance(node, ast.Delete):
                 for tgt in node.targets:
-                    if isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Name):
-                        is_const_key = isinstance(tgt.slice, ast.Constant) and isinstance(
-                            tgt.slice.value, str
-                        )
-                        if (
-                            not is_const_key
-                            or (tgt.slice.value == "eval_str" and not _is_literal_false(node.value))
-                        ) and tgt.value.id not in tainted:
-                            tainted.add(tgt.value.id)
-                            changed = True
-            elif (
-                (
-                    isinstance(node, ast.AnnAssign)
-                    and node.value is not None
-                    and isinstance(node.target, ast.Name)
-                    and _expr_has_eval_str_key(node.value, tainted, str_env)
-                    and node.target.id not in tainted
-                )
-                or (
-                    isinstance(node, ast.NamedExpr)
-                    and isinstance(node.target, ast.Name)
-                    and _expr_has_eval_str_key(node.value, tainted, str_env)
-                    and node.target.id not in tainted
-                )
-                or (
-                    isinstance(node, ast.AugAssign)
-                    and isinstance(node.op, ast.BitOr)
-                    and isinstance(node.target, ast.Name)
-                    and _expr_has_eval_str_key(node.value, tainted, str_env)
-                    and node.target.id not in tainted
-                )
-            ):
-                tainted.add(node.target.id)
-                changed = True
-            elif (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id not in tainted
-            ):
-                recv_id = node.func.value.id
-                if node.func.attr == "update":
-                    hit = any(
-                        (kw.arg == "eval_str" and not _is_literal_false(kw.value))
-                        or (kw.arg is None and _expr_has_eval_str_key(kw.value, tainted, str_env))
-                        for kw in node.keywords
-                    )
-                    if not hit:
-                        for arg in node.args:
-                            if isinstance(arg, (ast.List, ast.Tuple)):
-                                if any(
-                                    not isinstance(elt, (ast.List, ast.Tuple))
-                                    or len(elt.elts) != 2
-                                    or not (
-                                        isinstance(elt.elts[0], ast.Constant)
-                                        and isinstance(elt.elts[0].value, str)
-                                    )
-                                    or (
-                                        elt.elts[0].value == "eval_str"
-                                        and not _is_literal_false(elt.elts[1])
-                                    )
-                                    for elt in arg.elts
-                                ):
-                                    hit = True
-                                    break
-                            elif _expr_has_eval_str_key(arg, tainted, str_env):
-                                hit = True
-                                break
-                    if hit:
-                        tainted.add(recv_id)
-                        changed = True
-                elif node.func.attr == "setdefault":
-                    is_const_arg0 = (
-                        len(node.args) >= 1
-                        and isinstance(node.args[0], ast.Constant)
-                        and isinstance(node.args[0].value, str)
-                    )
-                    if (
-                        not node.args
-                        or not is_const_arg0
-                        or (
-                            node.args[0].value == "eval_str"
-                            and (len(node.args) < 2 or not _is_literal_false(node.args[1]))
-                        )
+                    for sub in ast.walk(tgt):
+                        if isinstance(sub, ast.Name):
+                            disqualified.add(sub.id)
+            elif isinstance(node, ast.Import):
+                for al in node.names:
+                    disqualified.add(al.asname or al.name.split(".")[0])
+            elif isinstance(node, ast.ImportFrom):
+                for al in node.names:
+                    disqualified.add(al.asname or al.name)
+            elif isinstance(node, ast.AugAssign):
+                for sub in ast.walk(node.target):
+                    if isinstance(sub, ast.Name):
+                        disqualified.add(sub.id)
+            elif isinstance(node, ast.Assign):
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        direct_assigns.setdefault(tgt.id, []).append(node.value)
+                    elif (
+                        isinstance(tgt, ast.Subscript)
+                        and isinstance(tgt.value, ast.Name)
+                        and isinstance(tgt.slice, ast.Constant)
+                        and isinstance(tgt.slice.value, str)
+                        and (tgt.slice.value != "eval_str" or _is_literal_false(node.value))
                     ):
-                        tainted.add(recv_id)
-                        changed = True
-    return tainted
+                        continue
+                    else:
+                        for sub in ast.walk(tgt):
+                            if isinstance(sub, ast.Name):
+                                disqualified.add(sub.id)
+            elif isinstance(node, ast.AnnAssign):
+                if isinstance(node.target, ast.Name) and node.value is not None:
+                    direct_assigns.setdefault(node.target.id, []).append(node.value)
+                else:
+                    for sub in ast.walk(node.target):
+                        if isinstance(sub, ast.Name):
+                            disqualified.add(sub.id)
+            elif isinstance(node, ast.NamedExpr):
+                if isinstance(node.target, ast.Name):
+                    direct_assigns.setdefault(node.target.id, []).append(node.value)
+                else:
+                    for sub in ast.walk(node.target):
+                        if isinstance(sub, ast.Name):
+                            disqualified.add(sub.id)
+
+        for n_root in nested_roots:
+            if isinstance(n_root, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                disqualified.add(n_root.name)
+
+        for node in direct_nodes:
+            if not (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)):
+                continue
+            nm = node.id
+            if nm in disqualified:
+                continue
+            par = parent_map.get(id(node))
+            allowed_load = False
+            if isinstance(par, ast.keyword) and par.arg is None and par.value is node:
+                allowed_load = True
+            elif isinstance(par, ast.Dict):
+                is_unpacked = any(
+                    k is None and v is node for k, v in zip(par.keys, par.values, strict=True)
+                )
+                used_other = any(
+                    k is node or (k is not None and v is node)
+                    for k, v in zip(par.keys, par.values, strict=True)
+                )
+                allowed_load = is_unpacked and not used_other
+            elif isinstance(par, ast.Subscript) and par.value is node:
+                if isinstance(par.ctx, ast.Load):
+                    allowed_load = True
+                elif isinstance(par.ctx, ast.Store) and nm != enclosing_kwarg:
+                    grandpar = parent_map.get(id(par))
+                    if (
+                        isinstance(grandpar, ast.Assign)
+                        and par in grandpar.targets
+                        and isinstance(par.slice, ast.Constant)
+                        and isinstance(par.slice.value, str)
+                        and (par.slice.value != "eval_str" or _is_literal_false(grandpar.value))
+                    ):
+                        allowed_load = True
+            elif (
+                isinstance(par, ast.Call)
+                and isinstance(par.func, ast.Name)
+                and par.func.id == "dict"
+                and not dict_shadowed
+                and len(par.args) == 1
+                and par.args[0] is node
+                and not any(isinstance(a, ast.Starred) for a in par.args)
+            ):
+                allowed_load = True
+            elif isinstance(par, ast.Attribute) and par.value is node and par.attr == "copy":
+                grandpar = parent_map.get(id(par))
+                if (
+                    isinstance(grandpar, ast.Call)
+                    and grandpar.func is par
+                    and not grandpar.args
+                    and not grandpar.keywords
+                ):
+                    allowed_load = True
+            elif isinstance(par, ast.BinOp) and isinstance(par.op, ast.BitOr):
+                allowed_load = True
+            if not allowed_load:
+                disqualified.add(nm)
+
+        safe_vars: set[str] = set()
+        if (
+            enclosing_kwarg is not None
+            and enclosing_kwarg not in disqualified
+            and enclosing_kwarg not in direct_assigns
+        ):
+            safe_vars.add(enclosing_kwarg)
+        changed = True
+        while changed:
+            changed = False
+            for nm, rhs_list in direct_assigns.items():
+                if nm in disqualified or nm in safe_vars or not rhs_list:
+                    continue
+                if all(
+                    not _expr_has_eval_str_key(rhs, safe_vars, dict_shadowed) for rhs in rhs_list
+                ):
+                    safe_vars.add(nm)
+                    changed = True
+        safe_by_scope[id(scope)] = safe_vars
+    return (safe_by_scope, dict_shadowed)
 
 
 def _is_forbidden_sut_module_name(mod_name: str) -> bool:
@@ -2670,28 +2846,138 @@ _ALLOWED_FUTURE_FEATURES: frozenset[str] = frozenset(
 )
 _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
     {
-        "builtins",
-        "importlib",
-        "types",
-        "operator",
+        "__builtins__",
+        "_casefix",
+        "_collections_abc",
+        "_compiler",
+        "_constants",
+        "_io",
+        "_jit",
         "_operator",
-        "traceback",
-        "annotationlib",
-        "sys",
+        "_os",
+        "_parser",
+        "_path",
+        "_sre",
         "_sys",
-        "linecache",
-        "inspect",
-        "gc",
-        "subprocess",
+        "_winapi",
+        "abc",
+        "annotationlib",
+        "array",
+        "ast",
+        "atexit",
+        "base64",
+        "binascii",
+        "bltns",
+        "builtins",
+        "bz2",
+        "cmath",
+        "codecs",
+        "collections",
+        "contextlib",
+        "copy",
+        "copyreg",
         "ctypes",
-        "pickle",
+        "decoder",
+        "dis",
+        "encoder",
+        "enum",
+        "errno",
+        "fnmatch",
+        "functools",
+        "gc",
+        "importlib",
+        "inspect",
+        "io",
+        "itertools",
+        "keyword",
+        "linecache",
+        "lzma",
         "marshal",
         "math",
-        "cmath",
+        "monitoring",
+        "nt",
+        "ntpath",
+        "operator",
+        "os",
+        "pathlib",
+        "pickle",
+        "posix",
+        "posixpath",
         "random",
+        "re",
+        "scanner",
+        "shutil",
+        "stat",
         "statistics",
         "struct",
-        "array",
+        "subprocess",
+        "sys",
+        "threading",
+        "time",
+        "token",
+        "tokenize",
+        "traceback",
+        "types",
+        "warnings",
+        "weakref",
+        "zipfile",
+        "zlib",
+        "zstd",
+    }
+)
+_ALLOWED_ENUM_MEMBERS: frozenset[str] = frozenset(
+    {
+        "Enum",
+        "IntEnum",
+        "StrEnum",
+        "Flag",
+        "IntFlag",
+        "EnumMeta",
+        "EnumType",
+        "auto",
+        "unique",
+        "verify",
+        "CONTINUOUS",
+        "NAMED_FLAGS",
+        "UNIQUE",
+        "member",
+        "nonmember",
+        "property",
+        "global_enum",
+        "show_flag_values",
+        "ReprEnum",
+    }
+)
+_DANGEROUS_MODULE_CHAIN_ATTRS: frozenset[str] = frozenset(
+    {
+        "vars",
+        "globals",
+        "locals",
+        "getattr",
+        "setattr",
+        "delattr",
+        "breakpoint",
+        "memoryview",
+        "eval",
+        "exec",
+        "compile",
+        "__import__",
+    }
+)
+_SYSTEM_RANDOM_FLOAT_METHODS: frozenset[str] = frozenset(
+    {
+        "random",
+        "uniform",
+        "triangular",
+        "betavariate",
+        "expovariate",
+        "gammavariate",
+        "gauss",
+        "lognormvariate",
+        "normalvariate",
+        "vonmisesvariate",
+        "paretovariate",
+        "weibullvariate",
     }
 )
 _STRUCT_UNPACK_FUNCS: frozenset[str] = frozenset({"unpack", "unpack_from", "iter_unpack", "Struct"})
@@ -2719,6 +3005,7 @@ def scan_source_integrity_split(
     float_violations: list[str] = []
     sut_import_violations: list[str] = []
     tree = ast.parse(source, filename=filename)
+    all_nodes = list(ast.walk(tree))
     float_or_complex_aliases: set[str] = set()
     builtins_aliases: set[str] = {"builtins"}
     importlib_aliases: set[str] = {"importlib"}
@@ -2738,6 +3025,11 @@ def scan_source_integrity_split(
     literal_eval_aliases: set[str] = set()
     fractions_mod_aliases: set[str] = set()
     fraction_ctor_aliases: set[str] = set()
+    enum_mod_aliases: set[str] = set()
+    memoryview_aliases: set[str] = {"memoryview"}
+    secrets_mod_aliases: set[str] = set()
+    system_random_ctor_aliases: set[str] = set()
+    system_random_inst_aliases: set[str] = set()
     other_bound_names: set[str] = set()
     param_names: set[str] = set()
     forbidden_operator_float_aliases: set[str] = set()
@@ -2807,8 +3099,11 @@ def scan_source_integrity_split(
                 "mro",
                 "literal_eval",
                 "from_float",
+                "memoryview",
+                "SystemRandom",
             }
         )
+        | _SYSTEM_RANDOM_FLOAT_METHODS
         | _forbidden_introspection_attrs
         | _MODULE_REEXPORT_BRIDGE_ATTRS
     )
@@ -2839,8 +3134,11 @@ def scan_source_integrity_split(
                 "compile",
                 "literal_eval",
                 "from_float",
+                "memoryview",
+                "SystemRandom",
             }
         )
+        | _SYSTEM_RANDOM_FLOAT_METHODS
         | _forbidden_introspection_attrs
         | _forbidden_inspect_symbols
         | _MODULE_REEXPORT_BRIDGE_ATTRS
@@ -2862,6 +3160,7 @@ def scan_source_integrity_split(
                 "eval",
                 "exec",
                 "compile",
+                "memoryview",
             }
         )
         | _forbidden_introspection_attrs
@@ -2906,7 +3205,7 @@ def scan_source_integrity_split(
         sys_non_import_bindings.add(nm)
         sys_modules_non_import_bindings.add(nm)
 
-    for node in ast.walk(tree):
+    for node in all_nodes:
         for ch in ast.iter_child_nodes(node):
             parent_map[id(ch)] = node
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -2999,6 +3298,10 @@ def scan_source_integrity_split(
                     array_mod_aliases.add(bound)
                 elif alias.name == "fractions":
                     fractions_mod_aliases.add(bound)
+                elif alias.name == "enum":
+                    enum_mod_aliases.add(bound)
+                elif alias.name == "secrets":
+                    secrets_mod_aliases.add(bound)
                 elif alias.name == "sys":
                     sys_aliases.add(bound)
                 else:
@@ -3079,7 +3382,7 @@ def scan_source_integrity_split(
                             alias.name in _MODULE_REEXPORT_BRIDGE_ATTRS
                             or alias.name.startswith("_")
                         )
-                        and not (mod_name == "array" and alias.name == "array")
+                        and not _is_safe_kw_module_bridge_exemption(mod_name, alias.name)
                     ):
                         msg = (
                             f"{filename}:{node.lineno}: forbidden stdlib bridge/private import "
@@ -3087,6 +3390,20 @@ def scan_source_integrity_split(
                         )
                         float_violations.append(msg)
                         sut_import_violations.append(msg)
+                    if mod_name == "enum" and alias.name not in _ALLOWED_ENUM_MEMBERS:
+                        msg = (
+                            f"{filename}:{node.lineno}: forbidden enum member import "
+                            f"'enum.{alias.name}'"
+                        )
+                        float_violations.append(msg)
+                        sut_import_violations.append(msg)
+                    if mod_name == "secrets":
+                        if alias.name == "*":
+                            float_violations.append(
+                                f"{filename}:{node.lineno}: wildcard secrets import forbidden"
+                            )
+                        elif alias.name == "SystemRandom":
+                            system_random_ctor_aliases.add(bound)
                 re_non_import_bindings.add(bound)
                 sys_non_import_bindings.add(bound)
                 if not (mod_name == "sys" and alias.name == "modules"):
@@ -3194,6 +3511,19 @@ def scan_source_integrity_split(
                     getattr_aliases.add(bound)
                 elif mod_name == "builtins" and alias.name == "vars":
                     vars_aliases.add(bound)
+                elif mod_name == "builtins" and alias.name in (
+                    "memoryview",
+                    "globals",
+                    "locals",
+                    "breakpoint",
+                    "setattr",
+                    "delattr",
+                ):
+                    if alias.name == "memoryview":
+                        memoryview_aliases.add(bound)
+                    msg = f"{filename}:{node.lineno}: builtins.{alias.name} import forbidden"
+                    float_violations.append(msg)
+                    sut_import_violations.append(msg)
                 elif mod_name == "importlib" and alias.name == "import_module":
                     import_module_aliases.add(bound)
                 elif mod_name == "importlib" and alias.name in _forbidden_importlib_submods:
@@ -3282,7 +3612,7 @@ def scan_source_integrity_split(
             _mark_pure_type_expr(expr.left)
             _mark_pure_type_expr(expr.right)
 
-    for node in ast.walk(tree):
+    for node in all_nodes:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             _mark_annotation_subtree(node.returns)
             all_a = (
@@ -3311,7 +3641,7 @@ def scan_source_integrity_split(
             _mark_pure_type_expr(node.args[1])
 
     str_assigns: dict[str, list[ast.AST]] = {}
-    for node in ast.walk(tree):
+    for node in all_nodes:
         if isinstance(node, ast.Assign):
             for tgt in node.targets:
                 if isinstance(tgt, ast.Name):
@@ -3371,7 +3701,7 @@ def scan_source_integrity_split(
         return tuple(out) if out else None
 
     safe_str_tuple_candidates: dict[str, list[tuple[str, ...] | None]] = {}
-    for _n in ast.walk(tree):
+    for _n in all_nodes:
         if isinstance(_n, ast.Assign):
             val_safe = _extract_safe_str_tuple(_n.value)
             for _t in _n.targets:
@@ -3440,10 +3770,13 @@ def scan_source_integrity_split(
             return (True, key_val)
         return (False, None)
 
+    alias_assign_nodes = [
+        n for n in all_nodes if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr))
+    ]
     changed = True
     while changed:
         changed = False
-        for node in ast.walk(tree):
+        for node in alias_assign_nodes:
             val: ast.AST | None = None
             targets: list[ast.AST] = []
             if isinstance(node, ast.Assign):
@@ -3568,6 +3901,64 @@ def scan_source_integrity_split(
                 for tgt in targets:
                     if isinstance(tgt, ast.Name) and tgt.id not in logging_aliases:
                         logging_aliases.add(tgt.id)
+                        changed = True
+            if isinstance(val, ast.Name) and val.id in enum_mod_aliases:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in enum_mod_aliases:
+                        enum_mod_aliases.add(tgt.id)
+                        changed = True
+            if isinstance(val, ast.Name) and val.id in secrets_mod_aliases:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in secrets_mod_aliases:
+                        secrets_mod_aliases.add(tgt.id)
+                        changed = True
+            is_sr_ctor_ref = (
+                isinstance(val, ast.Name) and val.id in system_random_ctor_aliases
+            ) or (
+                isinstance(val, ast.Attribute)
+                and isinstance(val.value, ast.Name)
+                and val.value.id in secrets_mod_aliases
+                and val.attr == "SystemRandom"
+            )
+            if is_sr_ctor_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in system_random_ctor_aliases:
+                        system_random_ctor_aliases.add(tgt.id)
+                        changed = True
+            is_sr_inst_ref = (
+                isinstance(val, ast.Name) and val.id in system_random_inst_aliases
+            ) or (
+                isinstance(val, ast.Call)
+                and (
+                    (isinstance(val.func, ast.Name) and val.func.id in system_random_ctor_aliases)
+                    or (
+                        isinstance(val.func, ast.Attribute)
+                        and isinstance(val.func.value, ast.Name)
+                        and val.func.value.id in secrets_mod_aliases
+                        and val.func.attr == "SystemRandom"
+                    )
+                )
+            )
+            if is_sr_inst_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in system_random_inst_aliases:
+                        system_random_inst_aliases.add(tgt.id)
+                        changed = True
+            is_mv_ref = (isinstance(val, ast.Name) and val.id in memoryview_aliases) or (
+                isinstance(val, ast.Attribute)
+                and val.attr == "memoryview"
+                and (
+                    (isinstance(val.value, ast.Name) and val.value.id in builtins_aliases)
+                    or _root_imported_module(val.value) is not None
+                )
+            )
+            if is_mv_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in memoryview_aliases:
+                        memoryview_aliases.add(tgt.id)
+                        msg = f"{filename}:{node.lineno}: forbidden memoryview alias '{tgt.id}'"
+                        float_violations.append(msg)
+                        sut_import_violations.append(msg)
                         changed = True
             if isinstance(val, ast.Name) and val.id in math_aliases:
                 for tgt in targets:
@@ -3733,7 +4124,7 @@ def scan_source_integrity_split(
         )
 
     benign_sys_modules_nodes: set[int] = set()
-    for node in ast.walk(tree):
+    for node in all_nodes:
         if (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
@@ -3796,7 +4187,7 @@ def scan_source_integrity_split(
 
     int_assigns: dict[str, list[ast.AST]] = {}
     int_non_const_bindings: set[str] = set()
-    for node in ast.walk(tree):
+    for node in all_nodes:
         if isinstance(node, ast.Assign):
             for tgt in node.targets:
                 if isinstance(tgt, ast.Name):
@@ -3915,11 +4306,21 @@ def scan_source_integrity_split(
                 int_env[vname] = folded_i
                 int_changed = True
 
-    eval_str_vars = _collect_eval_str_vars(tree, str_env)
+    safe_kw_by_scope, dict_shadowed = _collect_safe_kw_dict_vars_by_scope(
+        tree, parent_map, all_nodes=all_nodes
+    )
 
     decimal_vars: set[str] = set()
     int_init_vars: set[str] = set()
+    int_seq_vars: set[str] = set()
     fraction_vars: set[str] = set()
+    fraction_container_vars: set[str] = set()
+
+    def _unwrap_sub_base(expr: ast.AST) -> ast.AST:
+        cur = expr
+        while isinstance(cur, ast.Subscript):
+            cur = cur.value
+        return cur
 
     def _is_known_decimal_expr(expr: ast.AST) -> bool:
         if isinstance(expr, ast.Name):
@@ -3951,19 +4352,121 @@ def scan_source_integrity_split(
             return _is_known_decimal_expr(expr.left) or _is_known_decimal_expr(expr.right)
         return False
 
+    def _is_int_like_expr(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Constant):
+            return isinstance(expr.value, int)
+        if isinstance(expr, ast.Name):
+            return expr.id in int_init_vars and expr.id not in decimal_vars
+        if isinstance(expr, ast.Call):
+            if isinstance(expr.func, ast.Name) and expr.func.id in ("int", "len", "ord"):
+                return True
+            return bool(
+                isinstance(expr.func, ast.Attribute)
+                and isinstance(expr.func.value, ast.Name)
+                and expr.func.value.id in math_aliases
+                and expr.func.attr in _ALLOWED_MATH_INT_FUNCS
+            )
+        if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, (ast.UAdd, ast.USub, ast.Invert)):
+            return _is_int_like_expr(expr.operand)
+        if isinstance(expr, ast.BinOp) and isinstance(
+            expr.op,
+            (
+                ast.Add,
+                ast.Sub,
+                ast.Mult,
+                ast.FloorDiv,
+                ast.Mod,
+                ast.LShift,
+                ast.RShift,
+                ast.BitOr,
+                ast.BitAnd,
+                ast.BitXor,
+            ),
+        ):
+            return _is_int_like_expr(expr.left) and _is_int_like_expr(expr.right)
+        if isinstance(expr, ast.Subscript):
+            base = _unwrap_sub_base(expr)
+            if isinstance(base, ast.Name):
+                return base.id in int_seq_vars and base.id not in decimal_vars
+            if isinstance(base, (ast.List, ast.Tuple)):
+                return bool(base.elts) and all(
+                    _is_int_like_expr(e) or _is_int_seq_expr(e) for e in base.elts
+                )
+            if isinstance(base, ast.Dict):
+                return bool(base.values) and all(
+                    _is_int_like_expr(v) or _is_int_seq_expr(v) for v in base.values
+                )
+            return False
+        if isinstance(expr, ast.IfExp):
+            return _is_int_like_expr(expr.body) and _is_int_like_expr(expr.orelse)
+        return False
+
+    def _is_int_seq_expr(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name):
+            return expr.id in int_seq_vars and expr.id not in decimal_vars
+        if isinstance(expr, (ast.List, ast.Tuple)):
+            return bool(expr.elts) and all(
+                _is_int_like_expr(e) or _is_int_seq_expr(e) for e in expr.elts
+            )
+        if isinstance(expr, ast.Dict):
+            return bool(expr.values) and all(
+                _is_int_like_expr(v) or _is_int_seq_expr(v) for v in expr.values
+            )
+        return False
+
+    def _expr_contains_fraction(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name):
+            return expr.id in fraction_container_vars or expr.id in fraction_vars
+        if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
+            return any(_expr_contains_fraction(e) for e in expr.elts)
+        if isinstance(expr, ast.Dict):
+            return any(_expr_contains_fraction(v) for v in expr.values)
+        if isinstance(expr, (ast.ListComp, ast.SetComp, ast.GeneratorExp)):
+            return _expr_contains_fraction(expr.elt)
+        if isinstance(expr, ast.DictComp):
+            return _expr_contains_fraction(expr.value)
+        if isinstance(expr, ast.Call):
+            return _is_fraction_expr(expr)
+        return False
+
     def _is_fraction_expr(expr: ast.AST) -> bool:
         if isinstance(expr, ast.Name):
             return expr.id in fraction_vars
+        if isinstance(expr, ast.Subscript):
+            return _expr_contains_fraction(_unwrap_sub_base(expr))
         if isinstance(expr, ast.Call):
             if isinstance(expr.func, ast.Name) and expr.func.id in fraction_ctor_aliases:
                 return True
             if (
-                isinstance(expr.func, ast.Attribute)
-                and isinstance(expr.func.value, ast.Name)
-                and expr.func.value.id in fractions_mod_aliases
-                and expr.func.attr == "Fraction"
+                isinstance(expr.func, ast.Name)
+                and expr.func.id in ("abs", "min", "max")
+                and any(_is_fraction_expr(a) for a in expr.args)
             ):
                 return True
+            if isinstance(expr.func, ast.Attribute):
+                if (
+                    isinstance(expr.func.value, ast.Name)
+                    and expr.func.value.id in fractions_mod_aliases
+                    and expr.func.attr == "Fraction"
+                ):
+                    return True
+                if expr.func.attr in ("from_decimal", "from_float") and (
+                    (
+                        isinstance(expr.func.value, ast.Name)
+                        and expr.func.value.id in fraction_ctor_aliases
+                    )
+                    or (
+                        isinstance(expr.func.value, ast.Attribute)
+                        and isinstance(expr.func.value.value, ast.Name)
+                        and expr.func.value.value.id in fractions_mod_aliases
+                        and expr.func.value.attr == "Fraction"
+                    )
+                ):
+                    return True
+                if expr.func.attr == "limit_denominator" and _is_fraction_expr(expr.func.value):
+                    return True
+                if expr.func.attr in ("pop", "get") and _expr_contains_fraction(expr.func.value):
+                    return True
         if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, (ast.UAdd, ast.USub)):
             return _is_fraction_expr(expr.operand)
         if isinstance(expr, ast.BinOp):
@@ -3982,20 +4485,51 @@ def scan_source_integrity_split(
             and ann.attr == "Decimal"
         )
 
-    for _n in ast.walk(tree):
-        if isinstance(_n, ast.arg) and _is_decimal_ann(_n.annotation):
-            decimal_vars.add(_n.arg)
-        elif (
-            isinstance(_n, ast.arg)
-            and isinstance(_n.annotation, ast.Name)
-            and _n.annotation.id == "int"
-        ):
-            int_init_vars.add(_n.arg)
+    def _is_fraction_ann(ann: ast.AST | None) -> bool:
+        if isinstance(ann, ast.Name) and ann.id in fraction_ctor_aliases:
+            return True
+        return (
+            isinstance(ann, ast.Attribute)
+            and isinstance(ann.value, ast.Name)
+            and ann.value.id in fractions_mod_aliases
+            and ann.attr == "Fraction"
+        )
+
+    def _is_int_seq_ann(ann: ast.AST | None) -> bool:
+        return (
+            isinstance(ann, ast.Subscript)
+            and isinstance(ann.value, ast.Name)
+            and ann.value.id in ("list", "tuple", "Sequence")
+            and (
+                (isinstance(ann.slice, ast.Name) and ann.slice.id == "int")
+                or (
+                    isinstance(ann.slice, ast.Tuple)
+                    and bool(ann.slice.elts)
+                    and isinstance(ann.slice.elts[0], ast.Name)
+                    and ann.slice.elts[0].id == "int"
+                )
+            )
+        )
+
+    for _n in all_nodes:
+        if isinstance(_n, ast.arg):
+            if _is_decimal_ann(_n.annotation):
+                decimal_vars.add(_n.arg)
+            elif isinstance(_n.annotation, ast.Name) and _n.annotation.id == "int":
+                int_init_vars.add(_n.arg)
+            elif _is_int_seq_ann(_n.annotation):
+                int_seq_vars.add(_n.arg)
+            elif _is_fraction_ann(_n.annotation):
+                fraction_vars.add(_n.arg)
         elif isinstance(_n, ast.AnnAssign) and isinstance(_n.target, ast.Name):
             if _is_decimal_ann(_n.annotation):
                 decimal_vars.add(_n.target.id)
             elif isinstance(_n.annotation, ast.Name) and _n.annotation.id == "int":
                 int_init_vars.add(_n.target.id)
+            elif _is_int_seq_ann(_n.annotation):
+                int_seq_vars.add(_n.target.id)
+            elif _is_fraction_ann(_n.annotation):
+                fraction_vars.add(_n.target.id)
         elif (
             isinstance(_n, (ast.For, ast.AsyncFor, ast.comprehension))
             and isinstance(_n.target, ast.Name)
@@ -4005,10 +4539,28 @@ def scan_source_integrity_split(
         ):
             int_init_vars.add(_n.target.id)
 
+    _num_prop_nodes = [
+        _n
+        for _n in all_nodes
+        if isinstance(
+            _n,
+            (ast.Assign, ast.AnnAssign, ast.NamedExpr, ast.For, ast.AsyncFor, ast.comprehension),
+        )
+    ]
     _num_changed = True
     while _num_changed:
         _num_changed = False
-        for _n in ast.walk(tree):
+        for _n in _num_prop_nodes:
+            if isinstance(_n, (ast.For, ast.AsyncFor, ast.comprehension)) and isinstance(
+                _n.target, ast.Name
+            ):
+                if _is_int_seq_expr(_n.iter) and _n.target.id not in int_init_vars:
+                    int_init_vars.add(_n.target.id)
+                    _num_changed = True
+                if _expr_contains_fraction(_n.iter) and _n.target.id not in fraction_vars:
+                    fraction_vars.add(_n.target.id)
+                    _num_changed = True
+                continue
             _nval: ast.AST | None = None
             _ntgts: list[ast.AST] = []
             if isinstance(_n, ast.Assign):
@@ -4026,20 +4578,42 @@ def scan_source_integrity_split(
                     if isinstance(_t, ast.Name) and _t.id not in decimal_vars:
                         decimal_vars.add(_t.id)
                         _num_changed = True
-            if _fold_const_int(_nval, allow_bool=False) is not None or (
-                isinstance(_nval, ast.Call)
-                and isinstance(_nval.func, ast.Name)
-                and _nval.func.id == "int"
-            ):
+            if _is_int_like_expr(_nval):
                 for _t in _ntgts:
                     if isinstance(_t, ast.Name) and _t.id not in int_init_vars:
                         int_init_vars.add(_t.id)
+                        _num_changed = True
+            if _is_int_seq_expr(_nval):
+                for _t in _ntgts:
+                    if isinstance(_t, ast.Name) and _t.id not in int_seq_vars:
+                        int_seq_vars.add(_t.id)
                         _num_changed = True
             if _is_fraction_expr(_nval):
                 for _t in _ntgts:
                     if isinstance(_t, ast.Name) and _t.id not in fraction_vars:
                         fraction_vars.add(_t.id)
                         _num_changed = True
+            if _expr_contains_fraction(_nval):
+                for _t in _ntgts:
+                    if isinstance(_t, ast.Name) and _t.id not in fraction_container_vars:
+                        fraction_container_vars.add(_t.id)
+                        _num_changed = True
+                    elif isinstance(_t, (ast.Tuple, ast.List)):
+                        for _sub in ast.walk(_t):
+                            if isinstance(_sub, ast.Name) and _sub.id not in fraction_vars:
+                                fraction_vars.add(_sub.id)
+                                _num_changed = True
+            if isinstance(_nval, (ast.Tuple, ast.List)):
+                for _t in _ntgts:
+                    if isinstance(_t, (ast.Tuple, ast.List)) and len(_t.elts) == len(_nval.elts):
+                        for _te, _ve in zip(_t.elts, _nval.elts, strict=True):
+                            if (
+                                isinstance(_te, ast.Name)
+                                and _is_int_like_expr(_ve)
+                                and _te.id not in int_init_vars
+                            ):
+                                int_init_vars.add(_te.id)
+                                _num_changed = True
 
     def _resolve_struct_fmt(expr: ast.AST) -> str | None:
         s_fmt = _fold_str_expr(expr, str_env)
@@ -4051,12 +4625,29 @@ def scan_source_integrity_split(
             return bytes_env[expr.id].decode("latin-1")
         return None
 
-    for node in ast.walk(tree):
+    def _is_system_random_receiver(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name) and expr.id in (
+            system_random_inst_aliases | system_random_ctor_aliases
+        ):
+            return True
+        if isinstance(expr, ast.Call):
+            if isinstance(expr.func, ast.Name) and expr.func.id in system_random_ctor_aliases:
+                return True
+            if (
+                isinstance(expr.func, ast.Attribute)
+                and isinstance(expr.func.value, ast.Name)
+                and expr.func.value.id in secrets_mod_aliases
+                and expr.func.attr == "SystemRandom"
+            ):
+                return True
+        return False
+
+    for node in all_nodes:
         if isinstance(node, ast.Attribute):
             _rm_a = _root_imported_module(node.value)
             if _rm_a is not None:
                 if node.attr in _MODULE_REEXPORT_BRIDGE_ATTRS and not (
-                    _rm_a == "array" and node.attr == "array"
+                    _is_safe_kw_module_bridge_exemption(_rm_a, node.attr)
                 ):
                     msg = (
                         f"{filename}:{node.lineno}: forbidden module re-export bridge "
@@ -4071,6 +4662,40 @@ def scan_source_integrity_split(
                     )
                     float_violations.append(msg)
                     sut_import_violations.append(msg)
+                elif node.attr in _DANGEROUS_MODULE_CHAIN_ATTRS and not (
+                    node.attr == "compile"
+                    and isinstance(node.value, ast.Name)
+                    and node.value.id in re_imported_names
+                    and node.value.id not in re_non_import_bindings
+                ):
+                    msg = (
+                        f"{filename}:{node.lineno}: forbidden dangerous module chain attribute "
+                        f"'{_rm_a}.{node.attr}'"
+                    )
+                    float_violations.append(msg)
+                    sut_import_violations.append(msg)
+            if (
+                isinstance(node.value, ast.Name)
+                and node.value.id in enum_mod_aliases
+                and node.attr not in _ALLOWED_ENUM_MEMBERS
+            ):
+                msg = f"{filename}:{node.lineno}: forbidden enum attribute 'enum.{node.attr}'"
+                float_violations.append(msg)
+                sut_import_violations.append(msg)
+            if node.attr == "memoryview" and (
+                (
+                    isinstance(node.value, ast.Name)
+                    and node.value.id in (builtins_aliases | {"__builtins__"})
+                )
+                or _rm_a is not None
+            ):
+                msg = f"{filename}:{node.lineno}: forbidden memoryview attribute access"
+                float_violations.append(msg)
+                sut_import_violations.append(msg)
+            if node.attr in _SYSTEM_RANDOM_FLOAT_METHODS and _is_system_random_receiver(node.value):
+                float_violations.append(
+                    f"{filename}:{node.lineno}: secrets.SystemRandom.{node.attr} produces float"
+                )
             if node.attr in ("literal_eval", "from_float"):
                 float_violations.append(
                     f"{filename}:{node.lineno}: attribute '.{node.attr}' forbidden"
@@ -4082,20 +4707,20 @@ def scan_source_integrity_split(
         elif (
             isinstance(node, ast.BinOp)
             and isinstance(node.op, ast.Div)
-            and _fold_const_int(node.left) is not None
-            and _fold_const_int(node.right) is not None
+            and _is_int_like_expr(node.left)
+            and _is_int_like_expr(node.right)
         ):
-            float_violations.append(
-                f"{filename}:{node.lineno}: literal int true division produces float"
-            )
+            float_violations.append(f"{filename}:{node.lineno}: int true division produces float")
         elif (
             isinstance(node, ast.BinOp)
             and isinstance(node.op, ast.Pow)
             and (
                 (
-                    _fold_const_int(node.left) is not None
-                    and (exp_v := _fold_const_int(node.right)) is not None
-                    and exp_v < 0
+                    _is_int_like_expr(node.left)
+                    and (
+                        (exp_v := _fold_const_int(node.right, allow_bool=False)) is None
+                        or exp_v < 0
+                    )
                 )
                 or (
                     (_is_fraction_expr(node.left) or _is_fraction_expr(node.right))
@@ -4104,33 +4729,38 @@ def scan_source_integrity_split(
             )
         ):
             float_violations.append(
-                f"{filename}:{node.lineno}: negative int or non-int Fraction power produces float"
+                f"{filename}:{node.lineno}: non-const/negative int or non-int Fraction power "
+                "produces float"
             )
         elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Div):
             tgt_is_dec = _is_known_decimal_expr(node.target)
             val_is_dec = _is_known_decimal_expr(node.value)
-            tgt_is_int_var = (
-                isinstance(node.target, ast.Name)
-                and node.target.id in int_init_vars
-                and node.target.id not in decimal_vars
-            )
-            val_is_int = _fold_const_int(node.value) is not None or (
-                isinstance(node.value, ast.Name)
-                and node.value.id in int_init_vars
-                and node.value.id not in decimal_vars
-            )
-            if (tgt_is_int_var and not val_is_dec) or (val_is_int and not tgt_is_dec):
+            tgt_is_int = _is_int_like_expr(node.target)
+            val_is_int = _is_int_like_expr(node.value)
+            if (tgt_is_int and not val_is_dec) or (val_is_int and not tgt_is_dec):
                 float_violations.append(
                     f"{filename}:{node.lineno}: AugAssign true division '/=' may produce float"
                 )
         elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Pow):
             exp_v = _fold_const_int(node.value, allow_bool=False)
-            if (exp_v is not None and exp_v < 0 and not _is_known_decimal_expr(node.target)) or (
-                (_is_fraction_expr(node.target) or _is_fraction_expr(node.value)) and exp_v is None
-            ):
+            if _is_fraction_expr(node.target) or _is_fraction_expr(node.value):
+                if exp_v is None:
+                    float_violations.append(
+                        f"{filename}:{node.lineno}: AugAssign Fraction power '**=' may produce "
+                        "float"
+                    )
+            elif not _is_known_decimal_expr(node.target) and (exp_v is None or exp_v < 0):
                 float_violations.append(
                     f"{filename}:{node.lineno}: AugAssign power '**=' may produce float"
                 )
+        elif (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node.id in memoryview_aliases
+        ):
+            msg = f"{filename}:{node.lineno}: forbidden memoryview reference '{node.id}'"
+            float_violations.append(msg)
+            sut_import_violations.append(msg)
         elif (
             isinstance(node, ast.Name)
             and isinstance(node.ctx, ast.Load)
@@ -4450,9 +5080,14 @@ def scan_source_integrity_split(
                     f"{filename}:{node.lineno}: importlib.__dict__ introspection forbidden"
                 )
         elif isinstance(node, ast.Call):
+            kw_safe_vars = safe_kw_by_scope.get(
+                _nearest_enclosing_kw_scope_id(node, parent_map, tree), set()
+            )
             if any(
                 (kw.arg == "eval_str" and not _is_literal_false(kw.value))
-                or (kw.arg is None and _expr_has_eval_str_key(kw.value, eval_str_vars, str_env))
+                or (
+                    kw.arg is None and _expr_has_eval_str_key(kw.value, kw_safe_vars, dict_shadowed)
+                )
                 for kw in node.keywords
             ):
                 msg = f"{filename}:{node.lineno}: eval_str keyword argument forbidden"
@@ -4663,6 +5298,25 @@ def scan_source_integrity_split(
                     msg = f"{filename}:{node.lineno}: getattr targeting '{attr_val}' forbidden"
                     float_violations.append(msg)
                     sut_import_violations.append(msg)
+                if (
+                    isinstance(node.args[0], ast.Name)
+                    and node.args[0].id in enum_mod_aliases
+                    and attr_val not in _ALLOWED_ENUM_MEMBERS
+                ):
+                    msg = (
+                        f"{filename}:{node.lineno}: getattr targeting disallowed enum member "
+                        f"'enum.{attr_val}' forbidden"
+                    )
+                    float_violations.append(msg)
+                    sut_import_violations.append(msg)
+                if (
+                    _is_system_random_receiver(node.args[0])
+                    and attr_val in _SYSTEM_RANDOM_FLOAT_METHODS
+                ):
+                    float_violations.append(
+                        f"{filename}:{node.lineno}: getattr targeting "
+                        f"SystemRandom.{attr_val} forbidden"
+                    )
                 rm_ga = _root_imported_module(node.args[0])
                 if (
                     rm_ga is not None
@@ -4725,6 +5379,12 @@ def scan_source_integrity_split(
                     sut_import_violations.append(
                         f"{filename}:{node.lineno}: vars(importlib) introspection forbidden"
                     )
+                elif node.args and any(
+                    _root_imported_module(s) is not None for s in ast.walk(node.args[0])
+                ):
+                    msg = f"{filename}:{node.lineno}: vars(<module>) introspection forbidden"
+                    float_violations.append(msg)
+                    sut_import_violations.append(msg)
             elif (isinstance(node.func, ast.Name) and node.func.id in attrgetter_aliases) or (
                 isinstance(node.func, ast.Attribute)
                 and isinstance(node.func.value, ast.Name)
