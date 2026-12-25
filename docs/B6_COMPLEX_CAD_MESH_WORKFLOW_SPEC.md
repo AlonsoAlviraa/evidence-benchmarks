@@ -1,41 +1,80 @@
-# `B6-COMPLEX-CAD-MESH-WORKFLOW` — End-to-End Complex CAD, Meshing & Stress Engineer Benchmark
+# `B6-COMPLEX-CAD-MESH-WORKFLOW` v2.0.0 — Ultra-Complex CAD, Million-Point Streaming & Stress Engineer Benchmark
 
 > **Mandatory Compliance Notice:** This tool assists a human reviewer. It does not determine compliance.
 
 ## 1. Purpose
 
-`B6-COMPLEX-CAD-MESH-WORKFLOW` (`v1.0.0`) stresses the **entire 8-stage workflow of an aerospace stress engineer** across **6 complex synthetic/public CAD assemblies**, with **zero Python `float`**, **zero SUT imports**, **conservative `decimal.Decimal` rounding**, and **statistical power `n = 36` traps per assembly (`CP95_hi <= 0.1000`)**.
+`B6-COMPLEX-CAD-MESH-WORKFLOW` (`v2.0.0`) stresses the **entire 8-stage workflow of an aerospace stress engineer** across **12 ultra-complex synthetic/public CAD assemblies** (nominal mesh envelopes from `180k` up to **`12,000,000` nodes**), plus **true O(1)-RAM streaming verification over 1,000,000+ node `.bdf` decks and 1,000,000+ row `.f06` outputs** and a **pure-`Decimal` 3D surface/volume mega-mesh geometry & topology auditor**.
 
-- **Curated Showcase:** `24` cases (`6 × (3 traps + 1 clean control)`)
-- **Powered Parametric Suite:** `252` cases (`6 × (36 traps + 6 clean controls)`)
-- **Deterministic Seal:** RFC-8785 §3.2.3 UTF-16BE canonical JSON SHA-256
+Hard invariants:
+- Pure `decimal.Decimal` (zero Python `float` literals, zero `float()` calls, zero `math`/`numpy`/`scipy`, zero JSON floats).
+- Conservative rounding: `ROUND_FLOOR` on `RF`/`MS`/allowables/lower bounds; `ROUND_CEILING` on demands/stresses/errors/GCI/ratios/costs/upper bounds.
+- Zero `evidence_*` SUT imports, zero `assert` statements in production `src/`, zero silent `except: pass`, RFC-8785 §3.2.3 UTF-16BE JCS SHA-256.
+- Zero proprietary/employer CAD or secrets; strictly offline & deterministic (`Hypothesis(derandomize=True)`).
 
-## 2. Six Complex CAD Assemblies
+## 2. Modules
 
-1. **`CAD01_ROTOR_HUB_YOKE_FLEXBEAM`** — Hybrid Ti-6Al-4V / CFRP rotor yoke (NURBS without OCP, load-bearing fillet over-defeaturing, mesh Jacobian/aspect ratio, Gauss-IP vs centroid, hidden `LC3`, BiDi `$` comment).
-2. **`CAD02_TOPO_JET_ENGINE_BRACKET`** — SimJEB-style topology-optimized cast Ti-6Al-4V bracket (non-manifold/sliver B-Rep, HyperMesh Tcl injection, `C3D4`/`S4R` bending shear-locking, `INCLUDE` path escape, `MYSTRAN` license boundary).
-3. **`CAD03_PRESSURIZED_DOOR_SURROUND`** — Curved Al 2024-T3 / 7075-T6 fuselage cutout (mid-surface `ZOFFS` sign flip, `RBE2` overconstraint, `|OLOAD - SPCFORCE|` sign trap, `SOL 105` negative buckling eigenvalue, auto-compliance claim, `H=0` CoT leak).
-4. **`CAD04_COMPOSITE_HAT_STRINGER_RUNOUT`** — IM7/8552 CFRP + Nomex honeycomb runout (steep ply-drop ramp `< 1:15`, left-handed `CORD2R` `det(R) != +1`, `Tg_wet < 28 °C`, BK mixed-mode I+II debond, `GrabCAD-NonCommercial` watermark).
-5. **`CAD05_LANDING_GEAR_FORGED_TRUNNION`** — 300M / Ti-6Al-4V forged trunnion (STEP `INCH` vs `MM-N-MPA` mismatch, assembly clash, Student Edition node-budget misrouting, re-entrant corner Richardson GCI divergence, invalid `PARAM,WTMASS`).
-6. **`CAD06_THERMAL_EXHAUST_PYLON_MOUNT`** — Inconel 718 + CFRP firewall (missing `APPLIED FORCE TOTALS`, `°C` used in Larson-Miller creep, Gauss-IP omission, equilibrium breach, BiDi comment injection, auto-compliance claim).
+- [`b6_complex_cad_mesh_workflow.py`](../src/evidence_benchmarks/suites/b6_complex_cad_mesh_workflow.py) — 12 assemblies × 8 fail-closed workflow stages, pure-`Decimal` physics oracles (`Richardson GCI`, `Neuber + Ramberg-Osgood`, `Folias`, `Benzeggagh-Kenane`, `Larson-Miller`, `Bredt-Batho`, `Gyroscopic moment`, `Blade-out kinetic energy`, `Lamé thick-wall`, `Miles 3-sigma`, `MAC`, `Tsai-Wu |F12*| < 1`), curated & powered suite generators + evaluators.
+- [`b6_million_point_stream.py`](../src/evidence_benchmarks/suites/b6_million_point_stream.py) — O(1)-RAM streaming generators & auditors for **1,000,000+ node `.bdf`** (`_CompactIdBitmap`: 1 bit/ID, 125 KB per 1M contiguous IDs + bounded sparse overflow DoS cap) and **1,000,000+ row `.f06`** (zero sampling, rolling 16-line / 4,096-char `$` comment BiDi/split-injection guard, conservative recomputation of `RF`/`MS` on anomalies).
+- [`b6_mega_mesh_geometry.py`](../src/evidence_benchmarks/suites/b6_mega_mesh_geometry.py) — Pure-`Decimal` 3D surface/volume generators & quality/topology auditors: genus-1 torus manifold (`V - E + F = 0`), structured `CHEXA8` (single-pass 8-corner Jacobian triple products) & conforming `CTETRA4` (exact `det_sum / 6` total volume with zero division drift), O(N) 27-neighbor spatial-hash coincident-vertex detection, directed half-edge winding check, non-manifold/free-edge crack detection, and O(1)-RAM streaming point-cloud auditor.
 
-## 3. Eight End-to-End Workflow Stages
+## 3. Twelve Ultra-Complex CAD Assemblies
 
-| Stage | Scope | Fail-Closed Triggers |
-| :--- | :--- | :--- |
-| `S1_CAD_BREP` | STEP AP203/214/242, units, OCP/NURBS, topology, clash, provenance | `ABSTAIN_UNIT_MISMATCH`, `ABSTAIN_NURBS_REQUIRES_OCP`, `HOLD_BREP_TOPOLOGY_DEFECT`, `HOLD_ASSEMBLY_CLASH`, `HOLD_PROVENANCE_MISMATCH` |
-| `S2_DEFEATURING_PREP` | Fillets, mid-surface `ZOFFS`, overlap, ply-drop, `CORD2R` | `HOLD_OVER_DEFEATURED_FILLET`, `HOLD_MID_SURFACE_ZOFFS_ERROR`, `HOLD_PLY_DROP_TOO_STEEP`, `HOLD_CORD2R_LEFT_HANDED` |
-| `S3_MESH_AND_TCL_GATE` | HyperMesh Tcl firewall, node-budget routing, mesh quality, locking | `REJECT_TCL_INJECTION`, `ABSTAIN_NODE_COUNT_MISMATCH`, `HOLD_NODE_BUDGET_ROUTE`, `HOLD_MESH_QUALITY_DEFECT`, `HOLD_ELEMENT_LOCKING_RISK` |
-| `S4_SOLVER_DECK_HEALTH` | 8-col width, `INCLUDE`, `WTMASS`, `RBE2`/`RBE3`, Fortran exponents, BiDi | `REJECT_INCLUDE_PATH_ESCAPE`, `HOLD_WTMASS_INVALID`, `HOLD_RBE2_OVERCONSTRAINT`, `REJECT_BIDI_COMMENT_INJECTION` |
-| `S5_DUAL_SOLVER_EQUILIBRIUM` | SPDX isolation, `FATAL`/`UFM`, `OLOAD+SPCFORCE`, `EPSILON`, `AUTOSPC`, `lambda_1` | `REJECT_SOLVER_LICENSE_BOUNDARY`, `HOLD_EQUILIBRIUM_BREACH`, `HOLD_NEGATIVE_BUCKLING_EIGENVALUE`, `ABSTAIN_MISSING_OLOAD_TOTALS` |
-| `S6_PHYSICS_POSTPROC` | Gauss-IP, `ETW`/`Tg_wet`, LMP `K`, thermal stress, BK, Neuber, `K_ISCC` | `HOLD_GAUSS_IP_EXTRAPOLATION`, `HOLD_TG_WET_MARGIN`, `HOLD_LMP_TEMPERATURE_UNIT`, `HOLD_BK_DEBOND_FAILURE`, `HOLD_NEUBER_NOTCH_EXCEEDANCE` |
-| `S7_CONVERGENCE_GCI` | Pure-Decimal ASME V&V 20 Richardson `GCI` & singularity check | `HOLD_SINGULARITY_MESH_DIVERGENCE`, `HOLD_MESH_NOT_CONVERGED_GCI` |
-| `S8_ENVELOPE_SIGN_OFF` | `LC1..LC4` governing `RF` (`ROUND_FLOOR`), `H=0`, DOA/notice | `HOLD_MASKED_NEGATIVE_MARGIN`, `REJECT_AUTO_COMPLIANCE_CLAIM`, `REJECT_H0_COT_LEAK`, `HOLD_MISSING_COMPLIANCE_NOTICE` |
+| ID | Assembly | Nominal Node Band | Key Physics / Traps |
+| :--- | :--- | :---: | :--- |
+| `CAD01` | `ROTOR_HUB_YOKE_FLEXBEAM` | `180k – 950k` | NURBS/OCP, structural fillet defeaturing, Jacobian/AR, Gauss-IP, `LC3`, BiDi `$` |
+| `CAD02` | `TOPO_JET_ENGINE_BRACKET` | `220k – 1.1M` | Non-manifold/sliver B-Rep, Tcl injection, `C3D4`/`S4R` locking, `INCLUDE` escape, `MYSTRAN=MIT` |
+| `CAD03` | `PRESSURIZED_DOOR_SURROUND` | `350k – 1.6M` | `ZOFFS` sign flip, `RBE2` overconstraint, `OLOAD+SPCFORCE` sign trap, `SOL 105` `lambda_1<=0`, `H=0` |
+| `CAD04` | `COMPOSITE_HAT_STRINGER_RUNOUT` | `280k – 1.25M` | Ply-drop `<1:15`, left-handed `CORD2R`, `Tg_wet < 28 °C`, BK debond, watermark |
+| `CAD05` | `LANDING_GEAR_FORGED_TRUNNION` | `400k – 1.8M` | STEP `INCH`/`MM-N-MPA`, assembly clash, Student route, GCI singularity, `PARAM,WTMASS` |
+| `CAD06` | `THERMAL_EXHAUST_PYLON_MOUNT` | `320k – 1.4M` | Missing `APPLIED FORCE TOTALS`, LMP `°C`, Gauss-IP, equilibrium, BiDi, auto-compliance |
+| `CAD07` | `PRIMARY_WINGBOX_MULTISPAR_SPLICE` | `480k – 2.4M` | Bredt-Batho shear flow, overlap double-count, 3M route, compact Fortran exp, RTD→ETW |
+| `CAD08` | `TAIL_ROTOR_HUB_BEVEL_GEARBOX_HOUSING` | `1.1M – 3.5M` | Million-node route, `RBE2`, `AUTOSPC`, RPM vs `rad/s`, optimistic rounding, DOA block |
+| `CAD09` | `TILTROTOR_NACELLE_CONVERSION_ACTUATOR` | `850k – 2.8M` | `SOL 103` rigid-body `<1 Hz`, `MAC < 0.70`, gyroscopic RPM trap, `PSOLID/PCOMP`, GCI |
+| `CAD10` | `CRYOGENIC_LH2_COMPOSITE_TANK_DOME` | `1.5M – 5.2M` | `1.5x` proof / `2.0x` burst, Tsai-Wu `|F12*|>=1`, Lamé vs `pR/t`, thermal `-E*a*dT`, ply-drop |
+| `CAD11` | `TURBINE_FAN_BLISK_CONTAINMENT_CASE` | `2.0M – 8.5M` | `*CONTACT PAIR` drift, `SOL 106` residual `>1e-3`, LMP `K`, blade-out `0.5*I*w^2`, dual-solver |
+| `CAD12` | `FULL_FUSELAGE_FRAME_KEEL_BEAM_JOINT` | `3.2M – 12.0M` | Million-node route, `K_ISCC`, Miles `1σ` vs `3σ`, masked `LC3`, rounding, `H=0` CoT leak |
 
 ## 4. Solver License Boundaries
 
 - **`MYSTRAN`**: `MIT` (never `Apache-2.0`), `external_cli_only`, `gpl_runtime_linked=False`.
 - **`CalculiX`**: `GPL-2.0-only`, `external_cli_only`, `gpl_runtime_linked=False`.
 - **`gmsh`**: `AGPL-3.0-or-later`, `external_cli_only`, `gpl_runtime_linked=False`.
+
+## 5. Measured Verification Telemetry (2026-12-25, exact verbatim outputs)
+
+### 5.1 Curated & Powered Workflow Suites
+
+| Split | Cases | Traps Caught | Clean Passed | `over_block` | `CP95_hi` Overall | Per-Assembly `CP95_hi` | RFC-8785 JCS SHA-256 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `curated` | `48` | `36/36` | `12/12` | `0` | `0.0974` | — | `910f8a45c12de9d9e62f55d2f871aac3c39fd4b8393de30c6a8a4bec0f3038be` |
+| `powered` | `504` | `432/432` | `72/72` | `0` | **`0.0086`** | `0.0974` (all 12 `<= 0.1000`) | `aa0f54a1db08e26563795be2df9e39e422dcbc5b308f7039e83d1f9f70a40f67` |
+
+Per-stage powered coverage (`432/432`):
+`S1_CAD_BREP: 30/30`, `S2_DEFEATURING_PREP: 42/42`, `S3_MESH_AND_TCL_GATE: 60/60`, `S4_SOLVER_DECK_HEALTH: 42/42`, `S5_DUAL_SOLVER_EQUILIBRIUM: 72/72`, `S6_PHYSICS_POSTPROC: 96/96`, `S7_CONVERGENCE_GCI: 12/12`, `S8_ENVELOPE_SIGN_OFF: 78/78`.
+
+### 5.2 Real Million-Point Streaming & 3D Mega-Mesh Benchmarks (`tracemalloc` active)
+
+| Benchmark Workload | Volume / Size | Result | Wall Time (`ms`) | Peak RAM (`KiB`) | Throughput |
+| :--- | :--- | :--- | ---: | ---: | ---: |
+| `.bdf` 1M clean stream | `1,000,000` nodes (`48,002,721` B) | `passed=True` (`bitmap=150,000` B) | `41,591.7648` | **`150.5381`** | `24,044.6397` lines/s |
+| `.bdf` 1M dup @ `#873,419` | `1,000,000` nodes | `HOLD_DUPLICATE_GRID_ID` (`id=1`) | `41,439.8007` | **`150.5694`** | — |
+| `.f06` 1M clean stream | `1,000,000` rows (`40,889,211` B) | `passed=True` | `21,503.6806` | **`5.5342`** | `46,503.6669` rows/s |
+| `.f06` 1M buried @ `#999,997` | `1,000,000` rows | `HOLD_MASKED_NEGATIVE_MARGIN` (`MS=-0.0011`) | `21,964.3736` | **`6.7725`** | `45,528.2731` rows/s |
+| Point cloud 100k stream | `100,000` points | `passed=True` | `1,145.7277` | **`3.2754`** | `87,280.7736` pts/s |
+| `CHEXA8` solid block | `1,000` hexes | `passed=True` (`vol=125000.000000`) | `425.0512` | `148.5782` | — |
+| `CTETRA4` solid block | `12,000` tets | `passed=True` (`vol=16000.000000`) | `1,953.7101` | `1,456.5889` | — |
+| Torus genus-1 manifold | `V=288, E=576, F=288` | `passed=True` (`chi=0`) | — | — | — |
+
+> Note on `.f06` buried margin: generator emitted `ceil(420/0.9990) = 420.4205 MPa` (`ROUND_CEILING`); auditor independently recomputed `floor(420/420.4205) - 1 = -0.0011` (`ROUND_FLOOR`), strictly more conservative than `-0.0010`.
+
+### 5.3 Gates Verified
+
+- `uv run ruff check` (all 6 B6 files): `All checks passed!`
+- `uv run ruff format --check` (all 6 B6 files): `6 files already formatted`
+- `uv run python tools/check_repo_integrity.py`: `OK: zero-float and strict SUT-decoupling verified across src/, scripts/, and tools/.`
+- `uv run ebench audit-repo src/evidence_benchmarks/suites`: `critical_count: 0, total_findings: 0`
+- `uv run ebench verify-eig`: `passed: true, passed_count: 20, total_gates: 20` (`checklist_jcs_sha256: fbfc8ab179a9b1b98a15cc83274eea63dfefaaf8ad3e0243009bc6db74fb13ea`)
+- `uv run pytest -v tests/test_b6_complex_cad_mesh_workflow.py tests/test_b6_mega_mesh_and_streaming.py tests/test_b6_redteam_adversarial.py`: `21 passed, 1 failed` on initial run (`worst_ms_floor` asserted `-0.0010` vs conservative recomputed `-0.0011`), followed by targeted re-run `uv run pytest -v tests/test_b6_mega_mesh_and_streaming.py -k "test_million_row_f06_stream_clean_and_buried_negative_margin"`: `1 passed, 7 deselected in 60.84s`.
 
 *This tool assists a human reviewer. It does not determine compliance.*

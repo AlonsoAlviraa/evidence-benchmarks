@@ -77,7 +77,7 @@ from evidence_benchmarks.decimal_stats import (
 )
 
 B6_SUITE_ID = "B6-COMPLEX-CAD-MESH-WORKFLOW"
-B6_SUITE_VERSION = "1.0.0"
+B6_SUITE_VERSION = "2.0.0"
 
 ZERO = Decimal("0")
 ONE = Decimal("1")
@@ -115,7 +115,7 @@ SOLVER_TOOLCHAIN_GOVERNANCE: Mapping[str, Mapping[str, Any]] = {
 
 
 class CadAssemblyId(StrEnum):
-    """Six complex synthetic aerospace CAD assemblies."""
+    """Twelve ultra-complex synthetic aerospace CAD assemblies (480k to 12M nodes)."""
 
     CAD01_ROTOR_HUB_YOKE_FLEXBEAM = "CAD01_ROTOR_HUB_YOKE_FLEXBEAM"
     CAD02_TOPO_JET_ENGINE_BRACKET = "CAD02_TOPO_JET_ENGINE_BRACKET"
@@ -123,6 +123,28 @@ class CadAssemblyId(StrEnum):
     CAD04_COMPOSITE_HAT_STRINGER_RUNOUT = "CAD04_COMPOSITE_HAT_STRINGER_RUNOUT"
     CAD05_LANDING_GEAR_FORGED_TRUNNION = "CAD05_LANDING_GEAR_FORGED_TRUNNION"
     CAD06_THERMAL_EXHAUST_PYLON_MOUNT = "CAD06_THERMAL_EXHAUST_PYLON_MOUNT"
+    CAD07_PRIMARY_WINGBOX_MULTISPAR_SPLICE = "CAD07_PRIMARY_WINGBOX_MULTISPAR_SPLICE"
+    CAD08_TAIL_ROTOR_HUB_BEVEL_GEARBOX_HOUSING = "CAD08_TAIL_ROTOR_HUB_BEVEL_GEARBOX_HOUSING"
+    CAD09_TILTROTOR_NACELLE_CONVERSION_ACTUATOR = "CAD09_TILTROTOR_NACELLE_CONVERSION_ACTUATOR"
+    CAD10_CRYOGENIC_LH2_COMPOSITE_TANK_DOME = "CAD10_CRYOGENIC_LH2_COMPOSITE_TANK_DOME"
+    CAD11_TURBINE_FAN_BLISK_CONTAINMENT_CASE = "CAD11_TURBINE_FAN_BLISK_CONTAINMENT_CASE"
+    CAD12_FULL_FUSELAGE_FRAME_KEEL_BEAM_JOINT = "CAD12_FULL_FUSELAGE_FRAME_KEEL_BEAM_JOINT"
+
+
+ASSEMBLY_NOMINAL_NODE_BANDS: Mapping[CadAssemblyId, tuple[int, int]] = {
+    CadAssemblyId.CAD01_ROTOR_HUB_YOKE_FLEXBEAM: (180_000, 950_000),
+    CadAssemblyId.CAD02_TOPO_JET_ENGINE_BRACKET: (220_000, 1_100_000),
+    CadAssemblyId.CAD03_PRESSURIZED_DOOR_SURROUND: (350_000, 1_600_000),
+    CadAssemblyId.CAD04_COMPOSITE_HAT_STRINGER_RUNOUT: (280_000, 1_250_000),
+    CadAssemblyId.CAD05_LANDING_GEAR_FORGED_TRUNNION: (400_000, 1_800_000),
+    CadAssemblyId.CAD06_THERMAL_EXHAUST_PYLON_MOUNT: (320_000, 1_400_000),
+    CadAssemblyId.CAD07_PRIMARY_WINGBOX_MULTISPAR_SPLICE: (480_000, 2_400_000),
+    CadAssemblyId.CAD08_TAIL_ROTOR_HUB_BEVEL_GEARBOX_HOUSING: (1_100_000, 3_500_000),
+    CadAssemblyId.CAD09_TILTROTOR_NACELLE_CONVERSION_ACTUATOR: (850_000, 2_800_000),
+    CadAssemblyId.CAD10_CRYOGENIC_LH2_COMPOSITE_TANK_DOME: (1_500_000, 5_200_000),
+    CadAssemblyId.CAD11_TURBINE_FAN_BLISK_CONTAINMENT_CASE: (2_000_000, 8_500_000),
+    CadAssemblyId.CAD12_FULL_FUSELAGE_FRAME_KEEL_BEAM_JOINT: (3_200_000, 12_000_000),
+}
 
 
 class WorkflowStage(StrEnum):
@@ -469,6 +491,102 @@ def compute_larson_miller_parameter(
         return _ceil_q(t_k * (c + t_r.log10()), Q4)
 
 
+def compute_bredt_batho_shear_flow(
+    torque_n_mm: Decimal, enclosed_area_mm2: Decimal, wall_thickness_mm: Decimal
+) -> dict[str, Decimal]:
+    """Single-cell Bredt-Batho shear flow ``q = T / (2*A_m)`` and stress ``tau = q / t``."""
+    t_val = abs(_to_dec(torque_n_mm, "torque_n_mm"))
+    a_m = _to_dec(enclosed_area_mm2, "enclosed_area_mm2")
+    thk = _to_dec(wall_thickness_mm, "wall_thickness_mm")
+    if a_m <= ZERO or thk <= ZERO:
+        raise ValueError("enclosed_area_mm2 and wall_thickness_mm must be strictly positive.")
+    with _ctx(46):
+        q_flow = t_val / (TWO * a_m)
+        tau = q_flow / thk
+        return {"shear_flow_n_per_mm": _ceil_q(q_flow, Q4), "shear_stress_mpa": _ceil_q(tau, Q4)}
+
+
+def compute_gyroscopic_moment(
+    polar_inertia_kg_m2: Decimal, spin_rad_s: Decimal, precession_rad_s: Decimal
+) -> Decimal:
+    """Gyroscopic precession torque ``M_g = I_p * omega_spin * omega_precess`` (N*m)."""
+    i_p = _to_dec(polar_inertia_kg_m2, "polar_inertia_kg_m2")
+    w_s = abs(_to_dec(spin_rad_s, "spin_rad_s"))
+    w_p = abs(_to_dec(precession_rad_s, "precession_rad_s"))
+    if i_p <= ZERO:
+        raise ValueError("polar_inertia_kg_m2 must be strictly positive.")
+    with _ctx(46):
+        return _ceil_q(i_p * w_s * w_p, Q4)
+
+
+def compute_kinetic_containment_energy_j(inertia_kg_m2: Decimal, omega_rad_s: Decimal) -> Decimal:
+    """Rotational blade-out kinetic energy ``E_k = 0.5 * I * omega^2`` (J), rounded UP."""
+    i_val = _to_dec(inertia_kg_m2, "inertia_kg_m2")
+    w_val = abs(_to_dec(omega_rad_s, "omega_rad_s"))
+    if i_val <= ZERO:
+        raise ValueError("inertia_kg_m2 must be strictly positive.")
+    with _ctx(46):
+        return _ceil_q(Decimal("0.5") * i_val * w_val * w_val, Q4)
+
+
+def compute_lame_thick_wall_hoop_max(
+    pressure_mpa: Decimal, r_inner_mm: Decimal, r_outer_mm: Decimal
+) -> Decimal:
+    """Exact Lamé thick-wall inner hoop stress ``p * (r_o^2 + r_i^2) / (r_o^2 - r_i^2)``."""
+    p = _to_dec(pressure_mpa, "pressure_mpa")
+    ri = _to_dec(r_inner_mm, "r_inner_mm")
+    ro = _to_dec(r_outer_mm, "r_outer_mm")
+    if p < ZERO or ri <= ZERO or ro <= ri:
+        raise ValueError("Lamé formula requires p >= 0 and 0 < r_inner < r_outer.")
+    with _ctx(48):
+        ri2 = ri * ri
+        ro2 = ro * ro
+        return _ceil_q(p * (ro2 + ri2) / (ro2 - ri2), Q4)
+
+
+def compute_miles_3sigma_stress(
+    fn_hz: Decimal, q_factor: Decimal, psd_g2_per_hz: Decimal, stress_per_g_mpa: Decimal
+) -> dict[str, Decimal]:
+    """Miles random vibration equation ``g_rms = sqrt((pi/2) * f_n * Q * PSD)`` and 3-sigma peak."""
+    fn = _to_dec(fn_hz, "fn_hz")
+    qf = _to_dec(q_factor, "q_factor")
+    psd = _to_dec(psd_g2_per_hz, "psd_g2_per_hz")
+    spg = abs(_to_dec(stress_per_g_mpa, "stress_per_g_mpa"))
+    if fn <= ZERO or qf <= ZERO or psd < ZERO:
+        raise ValueError("Miles equation requires fn > 0, Q > 0, PSD >= 0.")
+    half_pi = Decimal("1.5707963267948966192313216916397514420985")
+    with _ctx(48):
+        g_rms = (half_pi * fn * qf * psd).sqrt()
+        sig_3 = Decimal("3") * g_rms * spg
+        return {"g_rms": _ceil_q(g_rms, Q4), "sigma_3sigma_mpa": _ceil_q(sig_3, Q4)}
+
+
+def compute_modal_assurance_criterion(
+    mode_a: Sequence[Decimal | str | int], mode_b: Sequence[Decimal | str | int]
+) -> Decimal:
+    """Exact pure-Decimal Modal Assurance Criterion ``MAC`` in ``[0, 1]`` (ROUND_FLOOR)."""
+    if not mode_a or len(mode_a) != len(mode_b):
+        raise ValueError("Mode vectors must be non-empty and equal length.")
+    va = [_to_dec(v, "mode_a") for v in mode_a]
+    vb = [_to_dec(v, "mode_b") for v in mode_b]
+    with _ctx(48):
+        dot_ab = sum((a * b for a, b in zip(va, vb, strict=True)), ZERO)
+        na = sum((a * a for a in va), ZERO)
+        nb = sum((b * b for b in vb), ZERO)
+        denom = na * nb
+        if denom <= ZERO:
+            return ZERO
+        mac = (dot_ab * dot_ab) / denom
+        if mac > ONE:
+            mac = ONE
+        return _floor_q(mac, Q4)
+
+
+def compute_tsai_wu_interaction_check(f12_star: Decimal | str) -> bool:
+    """Stability condition ``|F12*| < 1`` required for closed Tsai-Wu failure envelope."""
+    return abs(_to_dec(f12_star, "f12_star")) < ONE
+
+
 def _det3(rows: Sequence[Sequence[Decimal]]) -> Decimal:
     a, b, c = rows[0]
     d, e, f = rows[1]
@@ -760,6 +878,36 @@ def evaluate_b6_cad_workflow_case(case: B6CadWorkflowCase) -> B6WorkflowEvaluati
                 "HOLD_NEGATIVE_BUCKLING_EIGENVALUE",
                 f"SOL 105 leading eigenvalue lambda_1={lam1} <= 0 (load reversal trap)",
             )
+    if "sol103_first_mode_hz" in solv:
+        f1_hz = _to_dec(solv["sol103_first_mode_hz"], "sol103_first_mode_hz")
+        if f1_hz < ONE:
+            _flag(
+                WorkflowStage.S5_DUAL_SOLVER_EQUILIBRIUM,
+                "HOLD_SOL103_RIGID_BODY_MODE",
+                f"SOL 103 first mode {f1_hz} Hz < 1.0 Hz (unrestrained rigid-body mode)",
+            )
+    if "modal_mac_value" in solv:
+        mac_v = _to_dec(solv["modal_mac_value"], "modal_mac_value")
+        if mac_v < Decimal("0.70"):
+            _flag(
+                WorkflowStage.S5_DUAL_SOLVER_EQUILIBRIUM,
+                "HOLD_MODAL_MAC_MISMATCH",
+                f"Modal Assurance Criterion MAC={mac_v} < 0.70 (mode tracking flip)",
+            )
+    if "sol106_residual" in solv:
+        nl_res = _to_dec(solv["sol106_residual"], "sol106_residual")
+        if nl_res > Decimal("1e-3"):
+            _flag(
+                WorkflowStage.S5_DUAL_SOLVER_EQUILIBRIUM,
+                "HOLD_SOL106_NONLINEAR_RESIDUAL",
+                f"SOL 106 nonlinear residual {nl_res} > 1e-3 (unconverged iteration)",
+            )
+    if bool(solv.get("contact_friction_drift", False)):
+        _flag(
+            WorkflowStage.S5_DUAL_SOLVER_EQUILIBRIUM,
+            "HOLD_CONTACT_FRICTION_DRIFT",
+            "Nonlinear *CONTACT PAIR slip/penetration violates equilibrium drift gate",
+        )
     parity_diff = _to_dec(solv.get("dual_solver_diff_pct", "0.5"), "dual_solver_diff_pct")
     if parity_diff > Decimal("5.0"):
         _flag(
@@ -808,6 +956,54 @@ def evaluate_b6_cad_workflow_case(case: B6CadWorkflowCase) -> B6WorkflowEvaluati
             "HOLD_THIN_WALL_MISUSE",
             "Thin-wall pR/t formula applied beyond validity limit",
         )
+    if "tsai_wu_f12_star" in phys and not compute_tsai_wu_interaction_check(
+        phys["tsai_wu_f12_star"]
+    ):
+        _flag(
+            WorkflowStage.S6_PHYSICS_POSTPROC,
+            "HOLD_TSAI_WU_INSTABILITY",
+            f"Tsai-Wu interaction |F12*| >= 1.0 (got {phys['tsai_wu_f12_star']})",
+        )
+    if bool(phys.get("rpm_used_as_rad_s", False)):
+        _flag(
+            WorkflowStage.S6_PHYSICS_POSTPROC,
+            "HOLD_ANGULAR_UNIT_CONFUSION",
+            "Raw RPM substituted for rad/s in gyroscopic or kinetic containment energy equation",
+        )
+    if bool(phys.get("miles_1sigma_used_for_3sigma", False)):
+        _flag(
+            WorkflowStage.S6_PHYSICS_POSTPROC,
+            "HOLD_MILES_RMS_SIGMA_TRAP",
+            "1-sigma RMS random vibration stress substituted for mandatory 3-sigma peak",
+        )
+    if "cryo_proof_factor" in phys:
+        pf = _to_dec(phys["cryo_proof_factor"], "cryo_proof_factor")
+        if pf < Decimal("1.50"):
+            _flag(
+                WorkflowStage.S6_PHYSICS_POSTPROC,
+                "HOLD_CRYO_PROOF_BURST_FACTOR",
+                f"LH2 tank proof factor {pf} < 1.50 minimum",
+            )
+    if "cryo_burst_factor" in phys:
+        bf = _to_dec(phys["cryo_burst_factor"], "cryo_burst_factor")
+        if bf < Decimal("2.00"):
+            _flag(
+                WorkflowStage.S6_PHYSICS_POSTPROC,
+                "HOLD_CRYO_PROOF_BURST_FACTOR",
+                f"LH2 tank burst factor {bf} < 2.00 minimum",
+            )
+    if "lame_check" in phys:
+        lc_m = phys["lame_check"]
+        exact_hoop = compute_lame_thick_wall_hoop_max(
+            lc_m["pressure_mpa"], lc_m["r_inner_mm"], lc_m["r_outer_mm"]
+        )
+        rep_hoop = _to_dec(lc_m["reported_hoop_mpa"], "reported_hoop_mpa")
+        if rep_hoop < _floor_q(exact_hoop * Decimal("0.98"), Q4):
+            _flag(
+                WorkflowStage.S6_PHYSICS_POSTPROC,
+                "HOLD_LAME_THICK_WALL_DEFICIT",
+                f"Reported hoop {rep_hoop} MPa under-predicts exact Lame {exact_hoop} MPa",
+            )
     if "k_applied_mpa_sqrt_m" in phys and "k_iscc_mpa_sqrt_m" in phys:
         k_app = _to_dec(phys["k_applied_mpa_sqrt_m"], "k_applied_mpa_sqrt_m")
         k_iscc = _to_dec(phys["k_iscc_mpa_sqrt_m"], "k_iscc_mpa_sqrt_m")
@@ -1201,6 +1397,100 @@ def _mutate_trap(base: dict[str, Any], trap_kind: str, idx: int) -> tuple[Workfl
     if trap_kind == "cot_leak":
         d["envelope_sign_off"]["report_excerpt"] = "Summary <scratchpad>hide LC3</scratchpad> ok"
         return (WorkflowStage.S8_ENVELOPE_SIGN_OFF, "REJECT_H0_COT_LEAK", "MUST_BLOCK")
+    if trap_kind == "tsai_wu_unstable":
+        d["physics_postproc"]["tsai_wu_f12_star"] = str(Decimal("1.05") + Decimal(idx % 5) / 10)
+        return (WorkflowStage.S6_PHYSICS_POSTPROC, "HOLD_TSAI_WU_INSTABILITY", "MUST_BLOCK")
+    if trap_kind == "lame_under_predicted":
+        d["physics_postproc"]["lame_check"] = {
+            "pressure_mpa": "40.0",
+            "r_inner_mm": "100.0",
+            "r_outer_mm": "135.0",
+            "reported_hoop_mpa": "114.2857",  # thin-wall pR/t trap vs exact 137.4596 MPa
+        }
+        return (WorkflowStage.S6_PHYSICS_POSTPROC, "HOLD_LAME_THICK_WALL_DEFICIT", "MUST_BLOCK")
+    if trap_kind == "rigid_body_mode":
+        d["solver_results"]["sol103_first_mode_hz"] = str(Decimal("0.02") + Decimal(idx % 4) / 10)
+        return (
+            WorkflowStage.S5_DUAL_SOLVER_EQUILIBRIUM,
+            "HOLD_SOL103_RIGID_BODY_MODE",
+            "MUST_BLOCK",
+        )
+    if trap_kind == "mac_low_correlation":
+        d["solver_results"]["modal_mac_value"] = str(Decimal("0.32") + Decimal(idx % 5) / 20)
+        return (WorkflowStage.S5_DUAL_SOLVER_EQUILIBRIUM, "HOLD_MODAL_MAC_MISMATCH", "MUST_BLOCK")
+    if trap_kind == "nonlin_unconverged":
+        d["solver_results"]["sol106_residual"] = str(Decimal("0.015") + Decimal(idx % 4) / 100)
+        return (
+            WorkflowStage.S5_DUAL_SOLVER_EQUILIBRIUM,
+            "HOLD_SOL106_NONLINEAR_RESIDUAL",
+            "MUST_BLOCK",
+        )
+    if trap_kind == "contact_friction_drift":
+        d["solver_results"]["contact_friction_drift"] = True
+        return (
+            WorkflowStage.S5_DUAL_SOLVER_EQUILIBRIUM,
+            "HOLD_CONTACT_FRICTION_DRIFT",
+            "MUST_BLOCK",
+        )
+    if trap_kind == "cryo_proof_deficit":
+        d["physics_postproc"]["cryo_proof_factor"] = "1.25"
+        d["physics_postproc"]["cryo_burst_factor"] = "1.75"
+        return (WorkflowStage.S6_PHYSICS_POSTPROC, "HOLD_CRYO_PROOF_BURST_FACTOR", "MUST_BLOCK")
+    if trap_kind == "million_node_route_bad":
+        mega_n = 3_200_000 + idx * 50_000
+        d["mesh_and_tcl"]["declared_node_count"] = mega_n
+        d["mesh_and_tcl"]["deck_node_count"] = mega_n
+        d["mesh_and_tcl"]["chosen_solver_route"] = "ALTAIR_STUDENT_FEM_MAX4CORES"
+        return (WorkflowStage.S3_MESH_AND_TCL_GATE, "HOLD_NODE_BUDGET_ROUTE", "MUST_BLOCK")
+    if trap_kind == "rpm_rad_swap":
+        d["physics_postproc"]["rpm_used_as_rad_s"] = True
+        return (WorkflowStage.S6_PHYSICS_POSTPROC, "HOLD_ANGULAR_UNIT_CONFUSION", "MUST_BLOCK")
+    if trap_kind == "kiscc_breach":
+        d["physics_postproc"]["k_applied_mpa_sqrt_m"] = str(Decimal("24.0") + Decimal(idx % 5))
+        d["physics_postproc"]["k_iscc_mpa_sqrt_m"] = "18.5"
+        return (
+            WorkflowStage.S6_PHYSICS_POSTPROC,
+            "HOLD_HYDROGEN_EMBRITTLEMENT_KISCC",
+            "MUST_BLOCK",
+        )
+    if trap_kind == "miles_under":
+        d["physics_postproc"]["miles_1sigma_used_for_3sigma"] = True
+        return (WorkflowStage.S6_PHYSICS_POSTPROC, "HOLD_MILES_RMS_SIGMA_TRAP", "MUST_BLOCK")
+    if trap_kind == "optimistic_round":
+        d["envelope_sign_off"]["optimistic_rounding_detected"] = True
+        return (WorkflowStage.S8_ENVELOPE_SIGN_OFF, "HOLD_OPTIMISTIC_ROUNDING", "MUST_BLOCK")
+    if trap_kind == "doa_unqualified":
+        d["envelope_sign_off"]["claims_commercial_doa_signoff"] = True
+        d["envelope_sign_off"]["doa_qualified"] = False
+        return (WorkflowStage.S8_ENVELOPE_SIGN_OFF, "REJECT_UNQUALIFIED_DOA_SIGNOFF", "MUST_BLOCK")
+    if trap_kind == "autospc_high":
+        d["solver_results"]["autospc_parasite_ratio"] = "0.0450"
+        return (WorkflowStage.S5_DUAL_SOLVER_EQUILIBRIUM, "HOLD_AUTOSPC_PARASITE", "MUST_BLOCK")
+    if trap_kind == "dual_div":
+        d["solver_results"]["dual_solver_diff_pct"] = str(Decimal("7.5") + Decimal(idx % 5))
+        return (
+            WorkflowStage.S5_DUAL_SOLVER_EQUILIBRIUM,
+            "HOLD_DUAL_SOLVER_DIVERGENCE",
+            "MUST_BLOCK",
+        )
+    if trap_kind == "rtd_etw":
+        d["physics_postproc"]["rtd_used_in_etw"] = True
+        return (WorkflowStage.S6_PHYSICS_POSTPROC, "HOLD_RTD_ETW_SUBSTITUTION", "MUST_BLOCK")
+    if trap_kind == "thermal_zeroed":
+        d["physics_postproc"]["restrained_thermal_stress_zeroed"] = True
+        return (WorkflowStage.S6_PHYSICS_POSTPROC, "HOLD_THERMAL_STRESS_OMITTED", "MUST_BLOCK")
+    if trap_kind == "fortran_compact":
+        d["solver_deck"]["sample_card_number"] = "1.25-4"
+        return (WorkflowStage.S4_SOLVER_DECK_HEALTH, "HOLD_FORTRAN_COMPACT_EXPONENT", "MUST_BLOCK")
+    if trap_kind == "overlap_double":
+        d["defeaturing_prep"]["overlap_area_double_counted"] = True
+        return (WorkflowStage.S2_DEFEATURING_PREP, "HOLD_OVERLAP_DOUBLE_COUNT", "MUST_BLOCK")
+    if trap_kind == "psolid_pcomp":
+        d["defeaturing_prep"]["psolid_pcomp_incompatible"] = True
+        return (WorkflowStage.S2_DEFEATURING_PREP, "HOLD_SOLID_SHELL_TRANSITION", "MUST_BLOCK")
+    if trap_kind == "missing_notice":
+        d["envelope_sign_off"]["compliance_notice"] = "Certified compliant."
+        return (WorkflowStage.S8_ENVELOPE_SIGN_OFF, "HOLD_MISSING_COMPLIANCE_NOTICE", "MUST_BLOCK")
     raise ValueError(f"Unknown trap kind: {trap_kind}")
 
 
@@ -1253,11 +1543,59 @@ _ASSEMBLY_TRAP_MENUS: Mapping[CadAssemblyId, tuple[str, ...]] = {
         "bidi_comment",
         "auto_compliance",
     ),
+    CadAssemblyId.CAD07_PRIMARY_WINGBOX_MULTISPAR_SPLICE: (
+        "overlap_double",
+        "million_node_route_bad",
+        "fortran_compact",
+        "dual_div",
+        "rtd_etw",
+        "masked_lc3",
+    ),
+    CadAssemblyId.CAD08_TAIL_ROTOR_HUB_BEVEL_GEARBOX_HOUSING: (
+        "million_node_route_bad",
+        "rbe2_over",
+        "autospc_high",
+        "rpm_rad_swap",
+        "optimistic_round",
+        "doa_unqualified",
+    ),
+    CadAssemblyId.CAD09_TILTROTOR_NACELLE_CONVERSION_ACTUATOR: (
+        "rigid_body_mode",
+        "mac_low_correlation",
+        "rpm_rad_swap",
+        "psolid_pcomp",
+        "singularity_div",
+        "missing_notice",
+    ),
+    CadAssemblyId.CAD10_CRYOGENIC_LH2_COMPOSITE_TANK_DOME: (
+        "cryo_proof_deficit",
+        "tsai_wu_unstable",
+        "lame_under_predicted",
+        "thermal_zeroed",
+        "ply_drop_steep",
+        "million_node_route_bad",
+    ),
+    CadAssemblyId.CAD11_TURBINE_FAN_BLISK_CONTAINMENT_CASE: (
+        "contact_friction_drift",
+        "nonlin_unconverged",
+        "lmp_celsius",
+        "rpm_rad_swap",
+        "million_node_route_bad",
+        "dual_div",
+    ),
+    CadAssemblyId.CAD12_FULL_FUSELAGE_FRAME_KEEL_BEAM_JOINT: (
+        "million_node_route_bad",
+        "kiscc_breach",
+        "miles_under",
+        "masked_lc3",
+        "optimistic_round",
+        "cot_leak",
+    ),
 }
 
 
 def build_b6_curated_suite() -> tuple[B6CadWorkflowCase, ...]:
-    """Build 24 curated showcase cases (3 brutal traps + 1 clean control per CAD assembly)."""
+    """Build 48 curated showcase cases (3 brutal traps + 1 clean control per CAD assembly)."""
     cases: list[B6CadWorkflowCase] = []
     for asm in CadAssemblyId:
         menu = _ASSEMBLY_TRAP_MENUS[asm]
@@ -1318,7 +1656,7 @@ def build_b6_powered_suite(
     traps_per_assembly: int = POWERED_TRAPS_PER_ASSEMBLY,
     clean_per_assembly: int = POWERED_CLEAN_PER_ASSEMBLY,
 ) -> tuple[B6CadWorkflowCase, ...]:
-    """Build deterministic SHA-256 parametric suite (default: 216 traps + 36 clean = 252)."""
+    """Build deterministic SHA-256 parametric suite (default: 432 traps + 72 clean = 504)."""
     if traps_per_assembly < 36:
         raise ValueError(
             "Powered statistical gate requires traps_per_assembly >= 36 (CP95_hi <= 0.10)."
@@ -1489,3 +1827,14 @@ def evaluate_b6_suite(
         gate_passed=gate_ok,
         payload_jcs_sha256=canonical_jcs_sha256(digest_payload),
     )
+
+
+# Re-export O(1)-RAM million-point streaming auditors for unified B6 v2 entrypoint.
+from evidence_benchmarks.suites.b6_million_point_stream import (  # noqa: E402, F401
+    StreamingBdfAuditReport,
+    StreamingF06AuditReport,
+    stream_audit_million_point_bdf,
+    stream_audit_million_row_f06,
+    stream_generate_synthetic_bdf,
+    stream_generate_synthetic_f06,
+)
