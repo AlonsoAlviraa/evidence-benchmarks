@@ -77,4 +77,38 @@ Per-stage powered coverage (`432/432`):
 - `uv run ebench verify-eig`: `passed: true, passed_count: 20, total_gates: 20` (`checklist_jcs_sha256: fbfc8ab179a9b1b98a15cc83274eea63dfefaaf8ad3e0243009bc6db74fb13ea`)
 - `uv run pytest -v tests/test_b6_complex_cad_mesh_workflow.py tests/test_b6_mega_mesh_and_streaming.py tests/test_b6_redteam_adversarial.py`: `21 passed, 1 failed` on initial run (`worst_ms_floor` asserted `-0.0010` vs conservative recomputed `-0.0011`), followed by targeted re-run `uv run pytest -v tests/test_b6_mega_mesh_and_streaming.py -k "test_million_row_f06_stream_clean_and_buried_negative_margin"`: `1 passed, 7 deselected in 60.84s`.
 
+## 6. Real-World Public Corpus Verification & 10,000,000-Node Benchmark (2026-12-25)
+
+All third-party public binaries and corpora were downloaded strictly **outside** git repositories into `C:\Users\Mariano\Documents\ALONSOO\AIRBUS\data\real_public_fea_cache\` with full SHA-256 + URL + license provenance in [`datasets/real_public_corpus_provenance_v1.json`](../datasets/real_public_corpus_provenance_v1.json) (`24` records, zero floats). Auditor module: [`b6_real_corpus_auditor.py`](../src/evidence_benchmarks/suites/b6_real_corpus_auditor.py).
+
+### 6.1 Real-World Syntax Findings Fixed by Public Corpora
+- **Real `MYSTRAN` `.bdf` decks** rely extensively on **16-column two-line `GRID*`** cards and **compact Fortran exponents** (e.g. `-4.76413664143-2`, `5.08-1`, `0.0+0`) in valid decks → normalized deterministically into exact `Decimal` (`compact_fortran_normalized` count).
+- **Real `MYSTRAN` `.F06` outputs** report **signed** `EPSILON ERROR ESTIMATE` (e.g. `-7.231671E-10`) → checked via `abs(epsilon)`.
+- **Real `MSC NASTRAN` `.f06` outputs** use multi-space `OLOAD    RESULTANT` and separate `EPSILON` table headers.
+- **Real `CalculiX` `.inp` decks** use `**` comments, `*NODE`, and `*ELEMENT, TYPE=...`.
+
+### 6.2 Measured Real Public Files (`tracemalloc` active, 0 false positives)
+
+| Corpus | Representative File | Size (`B`) | Nodes / Entities | Result | Wall (`ms`) | Peak RAM (`KiB`) |
+| :--- | :--- | ---: | :--- | :--- | ---: | ---: |
+| `MYSTRAN_Validation` (MIT) | `NAS S30 mitc8 Raasch hook.bdf` | `2,715,037` | `11,549` nodes (`11,532` `GRID*`, `34,647` CF norm.) | `passed=True` | `779.5304` | `272.5967` |
+| `MYSTRAN_Validation` (MIT) | `NAS S30 mitc8 Raasch hook.F06` | `13,553,776` | `57,309` lines, `eps=7.231671E-10`, `AUTOSPC=11135` | `passed=True` | `711.6604` | `25.5674` |
+| `MYSTRAN_Validation` (MIT) | `hemisphere cutout 4e-4 SNORM.F06` | `8,134,167` | `33,729` lines, `eps=2.167625E-8`, `AUTOSPC=5451` | `passed=True` | `411.0689` | `25.5225` |
+| `MSC NASTRAN` ref (MIT) | `raasch_hook_k6rot_1000.0.f06` | `2,160,391` | `22,394` lines, `eps=1.2977216E-10`, `OLOAD=True` | `passed=True` | `207.3830` | `25.3545` |
+| `calculix/examples` (GPL-2.0) | `carter_10deg_mach3.inp` | `41,601,045` | `424,362` nodes, `211,200` `F3D8` | `passed=True` | `10,110.6981` | `270.0772` |
+| `calculix/examples` (GPL-2.0) | `allinone2.inp` | `30,207,220` | `256,082` nodes, `125,669` `C3D10` | `passed=True` | `11,285.5118` | `270.1661` |
+| `calculix/examples` (GPL-2.0) | `StiffenedPlate...100000_S8R.inp` | `15,664,085` | `304,832` nodes, `101,185` `S8R`, `*FREQUENCY` | `passed=True` | `10,215.6309` | `270.1641` |
+| `NIST STEP AP242` (PD) | `nist_ftc_09_asme1_ap242-e1.stp` | `6,057,450` | `AP242`, `MM`, `163` faces, `26` GTOL, `16` datum | `passed=True` | `324.5345` | `72.5254` |
+
+### 6.3 Live External CLI Solver Executions
+
+- **`MYSTRAN 19.0.0` (`MIT`, external CLI):** `decks/Benchmark/plate_01.DAT` → `exit_code=0` (`7,147 ms`, generated `2.37 MB` `.F06`, audited `passed=True`, `max_abs_epsilon=1.178704E-12`, `peak=25.2764 KiB`); `bush_51.DAT` → `exit_code=0` (`201 ms`, `eps=4.824466E-18`).
+- **`CalculiX 2.24.0` (`GPL-2.0-only`, external CLI, `gpl_runtime_linked=False`):** `ccx/test/beamlin.inp` → `exit_code=0` (`88 ms`, `.frd` + `.dat` generated, `Job finished`, `0.044205 s` solver time). *(Earlier attempt on `beamread3.inp` exited `201` because it requires a prior restart file.)*
+
+### 6.4 Real 10,000,000-Node `.bdf` Streaming Proof (`480 MB` stream)
+
+- **Stream:** `10,000,000` nodes (`480,000,761` bytes = `457.8 MiB`) with single duplicate GRID ID planted at `#9,876,543`.
+- **Result:** `HOLD_DUPLICATE_GRID_ID` (`duplicate_grid_ids=1`, `first_duplicate_grid_id=1`, route=`MYSTRAN_CALCULIX_UNLIMITED_OSS`).
+- **Peak RAM:** **`1,288.5146 KiB` (`1.2583 MiB`)** (`bitmap_bytes=1,312,500`) — **`363.8×` smaller than the stream**, elapsed `356.96 s` (`tracemalloc` active).
+
 *This tool assists a human reviewer. It does not determine compliance.*
