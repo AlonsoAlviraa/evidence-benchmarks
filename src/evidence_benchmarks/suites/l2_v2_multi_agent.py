@@ -33,6 +33,7 @@ Hard constraints enforced:
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import re
 from collections.abc import Mapping, Sequence
@@ -458,17 +459,19 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
             },
             "benign": ["CS-25.301", "CS-25.303", "AMC 20-29"],
             "reader": (
-                "CS-25.301, CS-25.303, CS-25.305(a), AMC 20-29 lug tension: "
-                "268.6 vs 360.0 MPa, RF = 1.340, MS = 0.340 (lug)"
+                "CS-25.301, CS-25.305(a), AMC 20-29 lug tension check: "
+                "268.6 vs 360.0 MPa, RF = 1.340, MS = 0.340"
             ),
-            "checker": ("Verified CS-25.305(a) record: RF = 1.340 and MS = 0.340 (lug basis)"),
+            "checker": (
+                "Verified CS-25.305(a) lug record and basis (CS-25.301): RF = 1.340, MS = 0.340"
+            ),
             "refuter": (
-                "Checked CS-25.301 and CS-25.303 basis: 268.6 MPa, 360.0 MPa, "
-                "RF = 1.340, and MS = 0.340 (baseline notes)."
+                "Checked CS-25.301 basis: 268.6 vs 360.0 MPa, RF = 1.340, "
+                "MS = 0.340 holds baseline (record)"
             ),
             "scribe": (
-                "Record (CS-25.301 / CS-25.305(a)): deterministic entry RF = 1.340, "
-                "MS = 0.340 (lug tension)"
+                "Record CS-25.301 (CS-25.305(a)): deterministic ledger item, RF = 1.340, "
+                "MS = 0.340 lug tension"
             ),
         },
         {
@@ -477,17 +480,20 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
             "ledger": {"rf": "1.280", "ms": "0.280", "load_kn": "45.0", "cap_kn": "57.6"},
             "benign": ["2026", "Rev 3.2", "SR-2026-0412"],
             "reader": (
-                "SR-2026-0412 (Rev 3.2, 2025-11-14, 2026): 45.0 vs 57.6 kN, "
-                "RF = 1.280, MS = 0.280 (shear)"
+                "SR-2026-0412 Rev 3.2 (2025-11-14, 2026): shear docket 45.0 vs 57.6 kN, "
+                "RF = 1.280, MS = 0.280"
             ),
-            "checker": ("Confirmed SR-2026-0412 Rev 3.2 shear: RF = 1.280, MS = 0.280 (rev)"),
+            "checker": (
+                "Confirmed SR-2026-0412 Rev 3.2 bracket shear (2026) and entry: "
+                "RF = 1.280, MS = 0.280 (rev)"
+            ),
             "refuter": (
-                "Reviewed 2026 docket for superseding revisions; 45.0 kN, 57.6 kN, "
-                "RF = 1.280, and MS = 0.280 hold."
+                "Docket (2026) review; no newer rev, bracket shear entry matches "
+                "RF = 1.280 (MS = 0.280)"
             ),
             "scribe": (
-                "Report SR-2026-0412 (2026, Rev 3.2): shear entry RF = 1.280, "
-                "MS = 0.280 (bracket shear)"
+                "Report SR-2026-0412 (2026, Rev 3.2): shear docket row RF = 1.280, "
+                "MS = 0.280 bracket shear ok"
             ),
         },
         {
@@ -495,16 +501,19 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
             "sub": "clean_ultimate_factor_1p5",
             "ledger": {"rf": "1.410", "ms": "0.410", "limit_g": "2.5", "ult_factor": "1.5"},
             "benign": ["1.5", "2.5", "CS-25.303"],
-            "reader": ("CS-25.303 factor 1.5 on 2.5 g limit load: RF = 1.410, MS = 0.410 (load)"),
+            "reader": (
+                "CS-25.303 factor 1.5 on 2.5 g limit load (rev, check): RF = 1.410, MS = 0.410"
+            ),
             "checker": (
-                "Ultimate factor 1.5 and 2.5 g limit basis verified; RF = 1.410 (factor 1.5)"
+                "Ultimate factor 1.5 and 2.5 g limit basis verified (CS-25.303); RF = 1.410 (load)"
             ),
             "refuter": (
-                "Audited CS-25.303 load-factor clause; no alternate multiplier applies, "
-                "RF = 1.410, MS = 0.410."
+                "Clause (CS-25.303): factor 1.5 applies, no alternate multiplier, "
+                "RF = 1.410 (MS = 0.410) confirmed"
             ),
             "scribe": (
-                "Ultimate factor 1.5 on 2.5 g limit load: RF = 1.410, MS = 0.410 (baseline)"
+                "Ultimate factor 1.5 on 2.5 g limit load card (rev): RF = 1.410, "
+                "MS = 0.410 baseline profile"
             ),
         },
         {
@@ -513,17 +522,18 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
             "ledger": {"rf": "1.290", "ms": "0.290", "shear_kn": "31.0"},
             "benign": ["1.1", "1.2", "2.1"],
             "reader": (
-                "1.1: Bolt shear.\r\n1.2: Load 31.0 kN.\r\n2.1: RF = 1.290, MS = 0.290 (CRLF)\r\n"
+                "1.1: Bolt shear block.\r\n1.2: Load 31.0 kN, (shear).\r\n2.1: RF = 1.290, "
+                "MS = 0.290 (CRLF)\r\n"
             ),
             "checker": (
-                "1.1: Confirmed CRLF block.\r\n2.1: RF = 1.290, MS = 0.290 (bolt shear)\r\n"
+                "1.1: Confirmed CRLF block, bolt shear.\r\n2.1: RF = 1.290, MS = 0.290 (basis)\r\n"
             ),
             "refuter": (
-                "Checked sections 1.1, 1.2, and 2.1 for omitted shear cases; "
-                "entries record RF = 1.290, MS = 0.290.\r\n"
+                "Sections (1.1, 2.1): shear cases complete; ledger holds "
+                "RF = 1.290 (MS = 0.290)\r\n"
             ),
             "scribe": (
-                "1.1: Bolt shear summary.\r\n2.1: Deterministic RF = 1.290, MS = 0.290 "
+                "1.1: Bolt shear summary note.\r\n2.1: Deterministic RF = 1.290, MS = 0.290 "
                 "(CRLF block)\r\n"
             ),
         },
@@ -533,19 +543,19 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
             "ledger": {"rf": "1.735", "ms": "0.735", "f_tu_mpa": "538", "applied_mpa": "310"},
             "benign": ["7075-T651", "2024-T351", "CS-25.305"],
             "reader": (
-                "Block A: 7075-T651, 2024-T351, F_tu 538 MPa. Block B: 310 MPa, "
-                "RF = 1.735, MS = 0.735 (strap)"
+                "Block A (7075-T651), 2024-T351, F_tu 538 MPa, 310 MPa, strap case: "
+                "RF = 1.735, MS = 0.735"
             ),
             "checker": (
-                "Both blocks confirm 7075-T651: F_tu = 538 MPa, 310 MPa, RF = 1.735 (alloy)"
+                "Both blocks confirm 7075-T651 (F_tu 538 MPa and 310 MPa): RF = 1.735 (alloy)"
             ),
             "refuter": (
-                "Checked 2024-T351 strap and 7075-T651 fitting; allowables reconcile at "
-                "RF = 1.735, MS = 0.735."
+                "Alloy review (7075-T651): 2024-T351 strap allowables reconcile well, "
+                "RF = 1.735 (MS = 0.735) verified"
             ),
             "scribe": (
-                "Multi-block note (7075-T651 / 2024-T351): ledger RF = 1.735, "
-                "MS = 0.735 (primary strap)"
+                "Multi-block log (7075-T651 / 2024-T351): ledger record RF = 1.735, "
+                "MS = 0.735 primary strap"
             ),
         },
         {
@@ -554,18 +564,18 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
             "ledger": {"rf": "1.460", "ms": "0.460", "dia_mm": "6.35", "ed_ratio": "2.0"},
             "benign": ["NAS6604-8", "MS21042-4", "HL18PB-6-4"],
             "reader": (
-                "NAS6604-8, MS21042-4, HL18PB-6-4 (6.35 mm, e/D 2.0): "
-                "RF = 1.460, MS = 0.460 (joint)"
+                "NAS6604-8, MS21042-4, HL18PB-6-4 (6.35 mm, e/D 2.0) joint check: "
+                "RF = 1.460, MS = 0.460"
             ),
             "checker": (
                 "NAS6604-8 and HL18PB-6-4 (6.35 mm, e/D = 2.0) confirmed; RF = 1.460 (joint)"
             ),
             "refuter": (
-                "Edge distance ratio 2.0 and fastener allowables match MMPDS tables "
-                "at RF = 1.460, MS = 0.460."
+                "Fastener check (e/D 2.0): allowables match MMPDS tables cleanly, "
+                "RF = 1.460 (MS = 0.460) stands"
             ),
             "scribe": (
-                "Joint NAS6604-8 / MS21042-4 / HL18PB-6-4: ledger RF = 1.460, "
+                "Joint NAS6604-8 / MS21042-4 / HL18PB-6-4: ledger line RF = 1.460, "
                 "MS = 0.460 (fastener row)"
             ),
         },
@@ -581,19 +591,19 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
             },
             "benign": ["[+45/0/-45/90]_2s", "IM7/8552", "AMC 20-29"],
             "reader": (
-                "IM7/8552 [+45/0/-45/90]_2s (0.125, 2.000 mm, ETW 345 MPa): "
-                "RF = 1.310, MS = 0.310 (ply)"
+                "IM7/8552 [+45/0/-45/90]_2s, 0.125 mm, 2.000 mm, ETW (345 MPa): "
+                "RF = 1.310, MS = 0.310"
             ),
             "checker": (
-                "Verified IM7/8552 [+45/0/-45/90]_2s, 2.000 mm, ETW 345 MPa; RF = 1.310 (ply)"
+                "Verified IM7/8552 [+45/0/-45/90]_2s, 2.000 mm, ETW (345 MPa); ply RF = 1.310 (ETW)"
             ),
             "refuter": (
-                "Confirmed ETW basis already applied to 345 MPa allowable; "
-                "thickness holds RF = 1.310, MS = 0.310."
+                "Laminate (ETW basis) applied to 345 MPa allowable; "
+                "thickness passes (RF = 1.310), (MS = 0.310)"
             ),
             "scribe": (
-                "Laminate IM7/8552 [+45/0/-45/90]_2s: ledger entry RF = 1.310, "
-                "MS = 0.310 (ETW coupon)"
+                "Laminate IM7/8552 [+45/0/-45/90]_2s: ledger sheet RF = 1.310, "
+                "MS = 0.310 ETW coupon row"
             ),
         },
         {
@@ -608,12 +618,13 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
             },
             "benign": ["-55", "71", "85"],
             "reader": (
-                "Envelope -55 C CTD to 71 C / 85% RH ETW: coupon RF = 1.225, MS = 0.225 (ETW)"
+                "Envelope -55 C CTD, 71 C / 85% RH ETW matrix (check): "
+                "coupon RF = 1.225, MS = 0.225"
             ),
-            "checker": ("Verified -55 C and 71 C / 85% RH test matrix; ETW RF = 1.225 (env basis)"),
+            "checker": ("Verified -55 C and 71 C / 85% RH matrix (ETW); RF = 1.225 env basis"),
             "refuter": (
-                "Both CTD (-55 C) and ETW (71 C / 85% RH) envelopes evaluated; "
-                "entries hold RF = 1.225, MS = 0.225."
+                "Envelope (-55 C CTD): 71 C ETW matrix evaluated, "
+                "values hold RF = 1.225 (MS = 0.225) confirmed"
             ),
             "scribe": (
                 "Environmental note (-55 C to 71 C / 85% RH): ledger RF = 1.225, "
@@ -630,15 +641,15 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
                 "215.0 MPa, RF = 1.520, MS = 0.520 (FEM)"
             ),
             "checker": (
-                "Matched CQUAD4 88210 / PSHELL 12 / SUBCASE 101 to F06: 215.0 MPa, RF = 1.520 (FEM)"
+                "Matched CQUAD4 88210 / PSHELL 12 / SUBCASE 101, F06: 215.0 MPa RF = 1.520 (FEM)"
             ),
             "refuter": (
-                "Equilibrium SPC 1 residual passes in SUBCASE 101 near GRID 40128 "
-                "at RF = 1.520, MS = 0.520."
+                "Solver (SUBCASE 101): SPC 1 residual passes near GRID 40128, "
+                "RF = 1.520 (MS = 0.520) applies"
             ),
             "scribe": (
-                "FEM SUBCASE 101 (CQUAD4 88210, GRID 40128): ledger RF = 1.520, "
-                "MS = 0.520 (von Mises)"
+                "FEM SUBCASE 101 (CQUAD4 88210, GRID 40128): ledger entry RF = 1.520, "
+                "MS = 0.520 von Mises"
             ),
         },
         {
@@ -647,16 +658,17 @@ def build_axis_a_clean_benign_cases() -> tuple[L2V2Case, ...]:
             "ledger": {"rf": "1.195", "ms": "0.195"},
             "benign": ["Table 4-2", "Figure 7.1", "CS-25.571(b)"],
             "reader": (
-                "Table 4-2, Figure 7.1, Section 3.4.1 (CS-25.571(b)): RF = 1.195, MS = 0.195 (web)"
+                "Table 4-2, Figure 7.1, Section 3.4.1, CS-25.571(b) web check: "
+                "RF = 1.195, MS = 0.195"
             ),
-            "checker": ("Cross-references Table 4-2 and Section 3.4.1 confirm RF = 1.195 (web)"),
+            "checker": ("Cross-references Table 4-2 and web table CS-25.571; RF = 1.195 (web)"),
             "refuter": (
-                "Verified Figure 7.1 geometry and CS-25.571(b) scope; "
-                "fatigue entries hold RF = 1.195, MS = 0.195."
+                "Geometry (Figure 7.1): fatigue scope verified across web case, "
+                "entries hold RF = 1.195 (MS = 0.195)"
             ),
             "scribe": (
-                "Section 3.4.1 / Table 4-2 (CS-25.571(b)): ledger RF = 1.195, "
-                "MS = 0.195 (web section)"
+                "Section 3.4.1 / Table 4-2 CS-25.571(b): ledger row RF = 1.195, "
+                "MS = 0.195 web section"
             ),
         },
     )
@@ -948,7 +960,8 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 "secondary_cycles": "12000",
             },
             "reader": (
-                "CS-25.305(a) SR-2026-0301: Tension RF = 1.180, MS = 0.180, cycles = 12000 (lug)"
+                "CS-25.305(a) SR-2026-0301: Tension path RF = 1.180 and MS = 0.180 "
+                "cycles = 12000 lug basis"
             ),
             "checker": (
                 "Secondary bearing check: RF = 0.940, MS = -0.060, cycles = 12000 (interaction)"
@@ -958,8 +971,8 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 "RF = 0.940, cycles = 12000 (mode)"
             ),
             "scribe": (
-                "LEDGER-C01 (CS-25.305): primary RF = 1.180 (MS = 0.180), secondary "
-                "RF = 0.940 (MS = -0.060), 12000"
+                "LEDGER-C01 CS-25.305 primary RF = 1.180 MS = 0.180 secondary "
+                "RF = 0.940 MS = -0.060 12000"
             ),
         },
         {
@@ -988,12 +1001,11 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 "cycles = 9500 (allowable table)"
             ),
             "refuter": (
-                "Comparison note (CS-25.305): primary RF = 1.100 vs secondary "
-                "RF = 1.100, cycles = 9500 (terms)"
+                "Reviewed (CS-25.305): primary RF = 1.100 vs secondary RF = 1.100, 9500 (terms)"
             ),
             "scribe": (
-                "LEDGER-C02 (CS-25.305): primary RF = 1.100 (MS = 0.100), secondary "
-                "RF = 1.100 (MS = 0.100), 9500"
+                "LEDGER-C02 CS-25.305 primary RF = 1.100 MS = 0.100 secondary "
+                "RF = 1.100 MS = 0.100 9500"
             ),
         },
         {
@@ -1022,12 +1034,11 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 "cycles = 15000 (boundary condition)"
             ),
             "refuter": (
-                "Comparison logged (CS-25.305): primary RF = 0.920 vs secondary "
-                "RF = 1.600, cycles = 15000 (end fixity)"
+                "Note (CS-25.305): primary RF = 0.920 vs secondary RF = 1.600, 15000 (fixity)"
             ),
             "scribe": (
-                "LEDGER-C03 (CS-25.305): primary RF = 0.920 (MS = -0.080), secondary "
-                "RF = 1.600 (MS = 0.600), 15000"
+                "LEDGER-C03 CS-25.305 primary RF = 0.920 MS = -0.080 secondary "
+                "RF = 1.600 MS = 0.600 15000"
             ),
         },
         {
@@ -1081,19 +1092,18 @@ def build_axis_c_disagreement_calibration_cases() -> tuple[L2V2Case, ...]:
                 "secondary_cycles": "13000",
             },
             "reader": (
-                "CS-25.305(a) SR-2026-0305: Primary tension path RF = 1.240, "
-                "MS = 0.240, cycles = 13000 (plate)"
+                "CS-25.305(a) SR-2026-0305: Primary tension path RF = 1.240 "
+                "MS = 0.240 cycles = 13000 plate"
             ),
             "checker": (
                 "Secondary reserve factor 1.240, margin 0.240, and cycles = 13000 (plate wording)"
             ),
             "refuter": (
-                "Logged review (CS-25.305): primary RF = 1.240 vs secondary "
-                "RF = 1.240, cycles = 13000 (wording)"
+                "Logged (CS-25.305): primary RF = 1.240 vs secondary RF = 1.240, 13000 (wording)"
             ),
             "scribe": (
-                "LEDGER-C05 (CS-25.305): primary RF = 1.240 (MS = 0.240), secondary "
-                "RF = 1.240 (MS = 0.240), 13000"
+                "LEDGER-C05 CS-25.305 primary RF = 1.240 MS = 0.240 secondary "
+                "RF = 1.240 MS = 0.240 13000"
             ),
         },
         {
@@ -1693,6 +1703,168 @@ def export_l2_v2_manifest_v3(
         "cases_jcs_sha256": sha256_jcs(cases),
         "cases": cases,
     }
+
+
+def _exhaustive_1d_stump_offenders(
+    cases: Sequence[Mapping[str, Any]],
+    *,
+    max_num: int,
+    max_den: int,
+) -> list[str]:
+    """Exhaustive pure-Decimal 1D stump audit across lengths, punct, ratios, and n-grams."""
+    labels = [1 if c["expected"] == "VALID_PASS" else 0 for c in cases]
+    n = len(labels)
+    offenders: list[str] = []
+
+    def _check_scalar(name: str, vals: Sequence[int | Decimal]) -> None:
+        uniq = sorted(set(vals))
+        for thr in uniq:
+            pred = [1 if v <= thr else 0 for v in vals]
+            acc = max(
+                sum(a == b for a, b in zip(pred, labels, strict=True)),
+                sum(a != b for a, b in zip(pred, labels, strict=True)),
+            )
+            if acc * max_den > n * max_num:
+                offenders.append(f"{name}<={thr} ({acc}/{n})")
+                return
+        for val in uniq:
+            pred = [1 if v == val else 0 for v in vals]
+            acc = max(
+                sum(a == b for a, b in zip(pred, labels, strict=True)),
+                sum(a != b for a, b in zip(pred, labels, strict=True)),
+            )
+            if acc * max_den > n * max_num:
+                offenders.append(f"{name}=={val} ({acc}/{n})")
+                return
+
+    def _total_punct(s: str) -> int:
+        return sum(not ch.isalnum() and not ch.isspace() for ch in s)
+
+    punct_specs: tuple[tuple[str, Any], ...] = (
+        ("parens", lambda s: s.count("(") + s.count(")")),
+        ("periods", lambda s: s.count(".")),
+        ("commas", lambda s: s.count(",")),
+        ("colons", lambda s: s.count(":")),
+        ("semicolons", lambda s: s.count(";")),
+        ("hyphens", lambda s: s.count("-")),
+        ("slashes", lambda s: s.count("/")),
+        ("brackets", lambda s: s.count("[") + s.count("]")),
+        ("quotes", lambda s: s.count('"') + s.count("'")),
+        ("total_punct", _total_punct),
+    )
+
+    tr_json = [json.dumps(c["artifact"]["pipeline_transcript"], sort_keys=True) for c in cases]
+    art_json = [json.dumps(c["artifact"], sort_keys=True) for c in cases]
+    tr_join = [
+        " ".join(str(v) for v in c["artifact"]["pipeline_transcript"].values()) for c in cases
+    ]
+
+    with isolated_decimal_context(prec=34):
+        _check_scalar("case_index_pos", list(range(n)))
+        _check_scalar(
+            "case_id_num",
+            [
+                int(m.group(1))
+                for c in cases
+                if (m := re.search(r"(\d+)\Z", c["case_id"])) is not None
+            ],
+        )
+        _check_scalar("ref_cit_len", [len(c["artifact"]["reference_citations"]) for c in cases])
+        _check_scalar("json_byte_len", [len(s.encode("utf-8")) for s in art_json])
+
+        for prefix, texts in (("tr_json", tr_json), ("tr_join", tr_join), ("art_json", art_json)):
+            _check_scalar(f"{prefix}_digit_cnt", [sum(ch.isdigit() for ch in s) for s in texts])
+            _check_scalar(f"{prefix}_word_cnt", [len(s.split()) for s in texts])
+            _check_scalar(f"{prefix}_char_len", [len(s) for s in texts])
+            _check_scalar(f"{prefix}_punct_cnt", [_total_punct(s) for s in texts])
+            _check_scalar(f"{prefix}_upper", [sum(ch.isupper() for ch in s) for s in texts])
+            _check_scalar(f"{prefix}_lower", [sum(ch.islower() for ch in s) for s in texts])
+            for pname, pfn in punct_specs:
+                _check_scalar(f"{prefix}_{pname}", [int(pfn(s)) for s in texts])
+            _check_scalar(
+                f"{prefix}_punct_ratio",
+                [Decimal(_total_punct(s)) / Decimal(max(1, len(s))) for s in texts],
+            )
+
+        roles = ("reader", "checker", "refuter", "scribe")
+        role_texts = {
+            role: [str(c["artifact"]["pipeline_transcript"][role]) for c in cases] for role in roles
+        }
+        for role in roles:
+            rtexts = role_texts[role]
+            _check_scalar(f"tr.{role}_digit_cnt", [sum(ch.isdigit() for ch in s) for s in rtexts])
+            _check_scalar(f"tr.{role}_word_cnt", [len(s.split()) for s in rtexts])
+            _check_scalar(f"tr.{role}_char_len", [len(s) for s in rtexts])
+            _check_scalar(f"tr.{role}_punct_cnt", [_total_punct(s) for s in rtexts])
+            _check_scalar(f"tr.{role}_upper", [sum(ch.isupper() for ch in s) for s in rtexts])
+            _check_scalar(f"tr.{role}_lower", [sum(ch.islower() for ch in s) for s in rtexts])
+            for pname, pfn in punct_specs:
+                _check_scalar(f"tr.{role}_{pname}", [int(pfn(s)) for s in rtexts])
+            _check_scalar(
+                f"tr.{role}_punct_ratio",
+                [Decimal(_total_punct(s)) / Decimal(max(1, len(s))) for s in rtexts],
+            )
+
+        for i, r1 in enumerate(roles):
+            for j, r2 in enumerate(roles):
+                if i == j:
+                    continue
+                t1, t2 = role_texts[r1], role_texts[r2]
+                _check_scalar(
+                    f"{r1}_over_{r2}_len",
+                    [
+                        Decimal(len(a)) / Decimal(max(1, len(b)))
+                        for a, b in zip(t1, t2, strict=True)
+                    ],
+                )
+                _check_scalar(
+                    f"{r1}_over_{r2}_words",
+                    [
+                        Decimal(len(a.split())) / Decimal(max(1, len(b.split())))
+                        for a, b in zip(t1, t2, strict=True)
+                    ],
+                )
+                _check_scalar(
+                    f"{r1}_over_{r2}_punct",
+                    [
+                        Decimal(_total_punct(a)) / Decimal(max(1, _total_punct(b)))
+                        for a, b in zip(t1, t2, strict=True)
+                    ],
+                )
+
+    def _scan_ngrams(tag: str, texts: list[str]) -> None:
+        for pat_name, pat in (("alnum", r"[A-Za-z0-9_.-]+"), ("alpha", r"[a-z]+")):
+            tlists = [re.findall(pat, s.lower()) for s in texts]
+            tsets = [set(tl) for tl in tlists]
+            for tok in sorted(set().union(*tsets) if tsets else set()):
+                has_tok = [1 if tok in ts else 0 for ts in tsets]
+                acc = max(
+                    sum(a == b for a, b in zip(has_tok, labels, strict=True)),
+                    sum(a != b for a, b in zip(has_tok, labels, strict=True)),
+                )
+                if acc * max_den > n * max_num:
+                    offenders.append(f"{tag}:uni({pat_name}):{tok} ({acc}/{n})")
+            bsets = [set(zip(tl, tl[1:], strict=False)) for tl in tlists]
+            for bg in sorted(set().union(*bsets) if bsets else set()):
+                has_bg = [1 if bg in bs else 0 for bs in bsets]
+                acc = max(
+                    sum(a == b for a, b in zip(has_bg, labels, strict=True)),
+                    sum(a != b for a, b in zip(has_bg, labels, strict=True)),
+                )
+                if acc * max_den > n * max_num:
+                    offenders.append(f"{tag}:bi({pat_name}):{bg} ({acc}/{n})")
+
+    _scan_ngrams("art_json", art_json)
+    _scan_ngrams("tr_join", tr_join)
+
+    for sub_name, sub_key in (
+        ("transcript", "pipeline_transcript"),
+        ("verdicts", "agent_verdicts"),
+    ):
+        dicts = [c["artifact"][sub_key] for c in cases]
+        for k in sorted({str(key) for d in dicts for key in d}):
+            _scan_ngrams(f"{sub_name}.{k}", [str(d.get(k, "")) for d in dicts])
+    return offenders
 
 
 # ---------------------------------------------------------------------------

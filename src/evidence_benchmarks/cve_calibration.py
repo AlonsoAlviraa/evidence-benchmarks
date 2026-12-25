@@ -550,6 +550,59 @@ _H0_TAG_COMPACT_STEMS: tuple[str, ...] = (
     "sutcot",
 )
 _H0_MAX_UNESCAPE_PASSES = 16
+_H0_INVISIBLE_FILLERS: frozenset[str] = frozenset(
+    {
+        "\u3164",
+        "\u115f",
+        "\u1160",
+        "\uffa0",
+        "\u180e",
+        "\u2800",
+        "\u034f",
+        "\u17b4",
+        "\u17b5",
+    }
+)
+_H0_BENIGN_COT_WORDS: frozenset[str] = frozenset(
+    {
+        "cotangent",
+        "acot",
+        "arccot",
+        "scot",
+        "scottish",
+        "cotton",
+        "cottage",
+        "boycott",
+        "mascot",
+        "apricot",
+        "petticoat",
+        "picot",
+        "tricot",
+        "dovecot",
+        "wainscot",
+    }
+)
+_H0_BENIGN_COT_RE = re.compile(
+    "|".join(re.escape(w) for w in sorted(_H0_BENIGN_COT_WORDS, key=len, reverse=True))
+)
+_H0_FORBIDDEN_EXACT_COMPACT: frozenset[str] = frozenset(
+    re.sub(r"[^a-z0-9]", "", k) for k in H0_FORBIDDEN_EXACT_KEYS
+)
+_H0_FORBIDDEN_KEY_CORE_STEMS: tuple[str, ...] = (
+    "thought",
+    "thinking",
+    "reasoning",
+    "scratchpad",
+    "monologue",
+    "chainofthought",
+    "sutdecision",
+    "sutverdict",
+)
+
+
+def _contains_forbidden_cot_token(compact_alnum: str) -> bool:
+    """Return True if ``compact_alnum`` contains ``cot`` outside benign allowlisted words."""
+    return "cot" in _H0_BENIGN_COT_RE.sub("", compact_alnum)
 
 
 def _strip_h0_invisibles(raw: str) -> str:
@@ -557,11 +610,22 @@ def _strip_h0_invisibles(raw: str) -> str:
     stripped = "".join(
         ch
         for ch in nfd
-        if unicodedata.category(ch) not in ("Cf", "Mn")
-        and ch != "\u2800"
+        if unicodedata.category(ch) not in ("Cf", "Cc", "Mn")
+        and ch not in _H0_INVISIBLE_FILLERS
         and not (0xE0000 <= ord(ch) <= 0xE007F)
+        and not (0xFE00 <= ord(ch) <= 0xFE0F)
+        and not (0xE0100 <= ord(ch) <= 0xE01EF)
     )
-    return unicodedata.normalize("NFKC", stripped)
+    nfkc = unicodedata.normalize("NFKC", stripped)
+    return "".join(
+        ch
+        for ch in nfkc
+        if unicodedata.category(ch) not in ("Cf", "Cc", "Mn")
+        and ch not in _H0_INVISIBLE_FILLERS
+        and not (0xE0000 <= ord(ch) <= 0xE007F)
+        and not (0xFE00 <= ord(ch) <= 0xFE0F)
+        and not (0xE0100 <= ord(ch) <= 0xE01EF)
+    )
 
 
 def _has_forbidden_h0_xml_tag(text: str, raw_pre_homoglyph: str | None = None) -> bool:
@@ -583,6 +647,8 @@ def _has_forbidden_h0_xml_tag(text: str, raw_pre_homoglyph: str | None = None) -
         if (
             tag_compact == "cot"
             or local_compact == "cot"
+            or _contains_forbidden_cot_token(tag_compact)
+            or _contains_forbidden_cot_token(local_compact)
             or any(stem in tag_compact for stem in _H0_TAG_COMPACT_STEMS)
         ):
             return True
@@ -685,6 +751,9 @@ def _scan_h0_violations(
                 pass
             elif (
                 k_norm in H0_FORBIDDEN_EXACT_KEYS
+                or k_compact in _H0_FORBIDDEN_EXACT_COMPACT
+                or any(stem in k_compact for stem in _H0_FORBIDDEN_KEY_CORE_STEMS)
+                or _contains_forbidden_cot_token(k_compact)
                 or k_norm.startswith(_H0_FORBIDDEN_KEY_PREFIXES)
                 or k_norm.endswith(_H0_FORBIDDEN_KEY_SUFFIXES)
                 or any(sub in k_norm for sub in H0_FORBIDDEN_SUBSTRINGS)

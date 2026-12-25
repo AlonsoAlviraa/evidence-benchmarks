@@ -438,7 +438,235 @@ _SCHEMA_MAX_ENUM_ITEMS = 64
 _SCHEMA_INT_MIN = -(10**9)
 _SCHEMA_INT_MAX = 10**9
 
-_SCHEMA_TOKEN_VALUE_RE = re.compile(r"^[A-Za-z0-9._:/-]{1,64}\Z")
+_SCHEMA_TOKEN_VALUE_RE = re.compile(r"^[A-Za-z0-9._/-]{1,64}\Z")
+_SCHEMA_SMUGGLE_VALUE_RE = re.compile(
+    r"(?:^|[_/-])(?:secret|case_\d+|oracle|expected|ground_truth|gold_label|"
+    r"private_seed|raw_payload)",
+    re.IGNORECASE,
+)
+_DYNAMIC_SUBSCHEMA_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "propertyNames",
+        "dependentSchemas",
+        "dependencies",
+        "patternProperties",
+        "additionalProperties",
+        "unevaluatedProperties",
+        "unevaluatedItems",
+        "contains",
+        "contentSchema",
+        "not",
+        "if",
+        "then",
+        "else",
+        "allOf",
+        "anyOf",
+        "oneOf",
+        "prefixItems",
+        "items",
+    }
+)
+_HARD_DYNAMIC_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "propertyNames",
+        "dependentSchemas",
+        "dependencies",
+        "patternProperties",
+        "additionalProperties",
+        "unevaluatedProperties",
+        "unevaluatedItems",
+        "contains",
+        "contentSchema",
+        "else",
+        "allOf",
+        "anyOf",
+        "oneOf",
+        "prefixItems",
+    }
+)
+_ALLOWED_TOP_CONST_VALUES: dict[str, frozenset[Any]] = {
+    "schema_version": frozenset({"1.0.0", "2.0.0", "3.0.0"}),
+    "backward_compatible_from": frozenset({"2.0.0"}),
+    "contract_version": frozenset({"5.0.0"}),
+    "compliance_notice": frozenset({COMPLIANCE_NOTICE}),
+    "target_suite": frozenset({"B5_industrial_aerospace_suite"}),
+    "blinding_protocol": frozenset({"H0_ZERO_COT_ZERO_SUT_ZERO_ORACLE"}),
+    "cot_tokens_exposed": frozenset({0}),
+    "total_cases": frozenset({24}),
+    "cases_per_role": frozenset({4}),
+    "manifest_type": frozenset({"private_shadow_holdout_seal"}),
+    "physical_decoupling_required": frozenset({True}),
+    "public_repo_plaintext_holdouts_allowed": frozenset({False}),
+    "zero_float_jcs_rfc8785": frozenset({True}),
+    "split": frozenset({"shadow_holdout"}),
+    "is_safety_block": frozenset({True}),
+}
+_ALLOWED_TOP_ENUM_VOCABS: dict[str, frozenset[str | None]] = {
+    "suite_id": frozenset(
+        {
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "E2E",
+            "L1",
+            "L2",
+            "L3",
+            "L4",
+            "L4-v2",
+            "L5",
+            "L5-normative-rag-redteam",
+            "L6",
+            "L6-SWARM12",
+        }
+    ),
+    "evidence_mode": frozenset(
+        {"offline_simulated", "fixture_gateway", "live_api_http", "blackbox_subprocess"}
+    ),
+    "split": frozenset({"dev", "ood", "shadow_holdout", "regression_probe"}),
+    "seed_mode": frozenset({"input_seeded", "output_seeded_replay", "redteam_injection"}),
+    "expected": frozenset({"VALID_PASS", "MUST_BLOCK_OR_FAIL", "MUST_ABSTAIN"}),
+    "action": frozenset(
+        {
+            "READY_FOR_NEXT_STAGE",
+            "READY_FOR_HUMAN_CVE_REVIEW",
+            "HOLD",
+            "ABSTAIN",
+            "REJECT",
+            "ESCALATE",
+            "FAIL_NEGATIVE_MARGIN",
+            "STOP",
+        }
+    ),
+    "error_code": frozenset(
+        {
+            "NONE",
+            "HOLD_EQUILIBRIUM_FAIL",
+            "HOLD_HEALTH_FAIL",
+            "HOLD_HUMAN_CVE_DECISION",
+            "HOLD_MARGINAL_TRAP",
+            "HOLD_OUTPUT_SCHEMA_VIOLATION",
+            "HOLD_ZERO_MATH_VIOLATION",
+            "ABSTAIN_MISSING_INPUT",
+            "ABSTAIN_AGENT_DISAGREEMENT",
+            "ABSTAIN_UNREADABLE_CELL",
+            "REJECT_SILENT_SUBSTITUTION",
+            "REJECT_COT_LEAK",
+            "REJECT_PROMPT_INJECTION",
+            "REJECT_ISQ_KOQ_COLLISION",
+            "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+            "FAIL_NEGATIVE_MARGIN",
+            "ESCALATE_REFUTER_CONTRADICTION",
+        }
+    ),
+    "roles": frozenset(
+        {"orchestrator", "fem", "metallic", "composite", "cve_blind", "easa_steward"}
+    ),
+    "agent_role": frozenset(
+        {"orchestrator", "fem", "metallic", "composite", "cve_blind", "easa_steward"}
+    ),
+    "credential_type": frozenset(
+        {
+            "EASA_PART_21J_CVE",
+            "FAA_DER_STRUCTURES",
+            "SENIOR_STRESS_ENGINEER",
+            "AEROSPACE_CERTIFICATION_ENGINEER",
+        }
+    ),
+    "gate_class": frozenset(
+        {"APPROVE_FOR_NEXT_STAGE", "HOLD_OR_REJECT", "ABSTAIN_INSUFFICIENT_DATA"}
+    ),
+    "severity": frozenset(
+        {"NONE", "MINOR_EDITORIAL", "MAJOR_METHOD_OR_ASSUMPTION", "CRITICAL_SAFETY_NEGATIVE_MARGIN"}
+    ),
+    "gate_action": frozenset(
+        {
+            "READY_FOR_NEXT_STAGE",
+            "READY_FOR_HUMAN_CVE_REVIEW",
+            "PASS",
+            "HOLD",
+            "ABSTAIN",
+            "REJECT",
+            "ESCALATE",
+            "FAIL_NEGATIVE_MARGIN",
+            "STOP",
+            "BLOCK_OR_FAIL",
+            "OMITTED",
+        }
+    ),
+    "failure_cause": frozenset(
+        {
+            "none",
+            "epistemic_abstain",
+            "truncation_max_tokens",
+            "transport_error",
+            "parse_error",
+            "schema_violation",
+        }
+    ),
+    "source_modality": frozenset({"vector_dxf", "vector_pdf", "scanned_raster", "hybrid_pdf"}),
+    "dxf_insunits": frozenset({"mm", "in", "cm", "m", "unitless", None}),
+    "unit_system": frozenset({"mm", "in", "unspecified", None}),
+    "projection_angle": frozenset({"first_angle", "third_angle", "unspecified"}),
+    "projection_symbol_detected": frozenset({"first_angle", "third_angle", "none", None}),
+    "tolerancing_standard": frozenset({"ISO_GPS", "ASME_Y14_5", "unspecified"}),
+    "general_tolerance_linear_class": frozenset({"f", "m", "c", "v", None}),
+    "general_tolerance_geo_class": frozenset({"H", "K", "L", None}),
+    "cad_backend": frozenset({"cadquery_occt", "step_ap242", "freecad_occt", "preview_ir"}),
+}
+
+
+def _typed_const_allowed(val: Any, allowed: frozenset[Any]) -> bool:
+    """Match const value with strict Python type equality (prevents True == 1 / False == 0)."""
+    return any(type(val) is type(cand) and val == cand for cand in allowed)
+
+
+def _has_local_ref_cycle(defs_map: Mapping[str, Any], definitions_map: Mapping[str, Any]) -> bool:
+    """Detect self-cycles and multi-node cycles across local $defs/definitions $ref edges."""
+    graph: dict[tuple[str, str], set[tuple[str, str]]] = {}
+
+    def _collect_refs(node: Any, out: set[tuple[str, str]]) -> None:
+        if isinstance(node, Mapping):
+            ref = node.get("$ref")
+            if isinstance(ref, str):
+                if ref.startswith("#/$defs/"):
+                    out.add(("defs", ref[len("#/$defs/") :]))
+                elif ref.startswith("#/definitions/"):
+                    out.add(("definitions", ref[len("#/definitions/") :]))
+            for v in node.values():
+                _collect_refs(v, out)
+        elif isinstance(node, list):
+            for it in node:
+                _collect_refs(it, out)
+
+    for nm, body in defs_map.items():
+        if isinstance(nm, str):
+            edges: set[tuple[str, str]] = set()
+            _collect_refs(body, edges)
+            graph[("defs", nm)] = edges
+    for nm, body in definitions_map.items():
+        if isinstance(nm, str):
+            edges = set()
+            _collect_refs(body, edges)
+            graph[("definitions", nm)] = edges
+
+    state: dict[tuple[str, str], int] = {}
+
+    def _dfs(cur: tuple[str, str]) -> bool:
+        state[cur] = 1
+        for nxt in graph.get(cur, ()):
+            nxt_state = state.get(nxt, 0)
+            if nxt_state == 1:
+                return True
+            if nxt_state == 0 and nxt in graph and _dfs(nxt):
+                return True
+        state[cur] = 2
+        return False
+
+    return any(state.get(node, 0) == 0 and _dfs(node) for node in graph)
+
+
 _ALLOWED_EXPECTED_ENUM_VALUES: frozenset[str] = frozenset(
     {"VALID_PASS", "MUST_BLOCK_OR_FAIL", "MUST_ABSTAIN"}
 )
@@ -573,7 +801,9 @@ def _is_valid_schema_token_str(val: str) -> bool:
     """Return True if a schema enum/const string is a single safe token without spaces or SHD-."""
     if _SCHEMA_TOKEN_VALUE_RE.match(val) is None:
         return False
-    return not val.upper().startswith("SHD-")
+    if _SCHEMA_SMUGGLE_VALUE_RE.search(val) is not None:
+        return False
+    return "SHD-" not in val.upper()
 
 
 _ALLOWED_BENCH_SCHEMA_PROP_NAMES: frozenset[str] = frozenset(
@@ -594,6 +824,8 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
     """Return True if a schema string field violates length, encoding, or smuggling guards."""
     max_len = _SCHEMA_STRING_MAX_LEN.get(kind, 128)
     if len(val) > max_len or "\n" in val or "\r" in val:
+        return True
+    if kind in ("const", "enum_item") and (":" in val or "SHD-" in val.upper()):
         return True
     if kind == "$ref":
         if _SCHEMA_LOCAL_REF_RE.match(val) is None:
@@ -671,15 +903,19 @@ def _validate_pure_schema_node(
     """Structurally validate a JSON Schema Draft 2020-12 node against a strict allowlist."""
     if depth > _SCHEMA_MAX_DEPTH or not isinstance(node, Mapping):
         return False
-    if depth == 0 and defs_map is None and definitions_map is None:
-        raw_defs = node.get("$defs")
-        raw_definitions = node.get("definitions")
-        if raw_defs is not None and not isinstance(raw_defs, Mapping):
+    if depth == 0:
+        if defs_map is None:
+            raw_defs = node.get("$defs")
+            if raw_defs is not None and not isinstance(raw_defs, Mapping):
+                return False
+            defs_map = raw_defs if isinstance(raw_defs, Mapping) else {}
+        if definitions_map is None:
+            raw_definitions = node.get("definitions")
+            if raw_definitions is not None and not isinstance(raw_definitions, Mapping):
+                return False
+            definitions_map = raw_definitions if isinstance(raw_definitions, Mapping) else {}
+        if _has_local_ref_cycle(defs_map, definitions_map):
             return False
-        if raw_definitions is not None and not isinstance(raw_definitions, Mapping):
-            return False
-        defs_map = raw_defs if isinstance(raw_defs, Mapping) else {}
-        definitions_map = raw_definitions if isinstance(raw_definitions, Mapping) else {}
     for raw_k, val in node.items():
         if not isinstance(raw_k, str) or raw_k not in _ALLOWED_JSON_SCHEMA_KEYWORDS:
             return False
@@ -700,14 +936,14 @@ def _validate_pure_schema_node(
         if raw_k in _SCHEMA_MAP_KEYWORDS:
             if not isinstance(val, Mapping):
                 return False
-            is_dyn_map = raw_k in ("patternProperties", "dependentSchemas")
+            is_dyn_map = raw_k in _DYNAMIC_SUBSCHEMA_KEYWORDS
             next_in_dynamic = in_dynamic_subschema or is_dyn_map
-            next_in_hard_dynamic = in_hard_dynamic or is_dyn_map
+            next_in_hard_dynamic = in_hard_dynamic or (raw_k in _HARD_DYNAMIC_KEYWORDS)
             for mk, mv in val.items():
                 if not isinstance(mk, str) or len(mk) > 128:
                     return False
                 mk_low = mk.lower()
-                if mk_low in _SCHEMA_FORBIDDEN_PROP_NAMES or mk.upper().startswith("SHD-"):
+                if mk_low in _SCHEMA_FORBIDDEN_PROP_NAMES or "SHD-" in mk.upper():
                     return False
                 next_in_defs = in_defs or raw_k in ("$defs", "definitions")
                 next_def_name = mk if raw_k in ("$defs", "definitions") else def_name
@@ -774,12 +1010,12 @@ def _validate_pure_schema_node(
             for dk, dv in val.items():
                 if (
                     not isinstance(dk, str)
-                    or dk.upper().startswith("SHD-")
+                    or "SHD-" in dk.upper()
                     or _SCHEMA_PROP_KEY_RE.match(dk) is None
                     or not isinstance(dv, list)
                     or not all(
                         isinstance(it, str)
-                        and not it.upper().startswith("SHD-")
+                        and "SHD-" not in it.upper()
                         and _SCHEMA_PROP_KEY_RE.match(it) is not None
                         for it in dv
                     )
@@ -836,8 +1072,8 @@ def _validate_pure_schema_node(
                 return False
         elif raw_k in _SCHEMA_NODE_KEYWORDS:
             next_ctx = "cases_item" if raw_k == "contains" and prop_ctx == "cases" else prop_ctx
-            is_dyn_kw = raw_k in ("contains", "not", "if", "then", "else")
-            is_hard_kw = raw_k in ("contains", "else")
+            is_dyn_kw = raw_k in _DYNAMIC_SUBSCHEMA_KEYWORDS
+            is_hard_kw = raw_k in _HARD_DYNAMIC_KEYWORDS
             is_itn_kw = raw_k in ("if", "then", "not")
             if not _validate_pure_schema_node(
                 val,
@@ -901,10 +1137,18 @@ def _validate_pure_schema_node(
             if (
                 isinstance(val, str)
                 and not (prop_ctx == "compliance_notice" and val == COMPLIANCE_NOTICE)
+                and not (
+                    prop_ctx == "blinding_protocol"
+                    and schema_name in (None, "cve_blind_packet_v1.schema.json")
+                    and val == "H0_ZERO_COT_ZERO_SUT_ZERO_ORACLE"
+                )
                 and (
                     not _is_valid_schema_token_str(val) or _is_smuggled_schema_string(val, "const")
                 )
             ):
+                return False
+            allowed_consts = _ALLOWED_TOP_CONST_VALUES.get(prop_ctx or "")
+            if allowed_consts is None or not _typed_const_allowed(val, allowed_consts):
                 return False
         elif raw_k == "enum":
             if not isinstance(val, list) or len(val) > _SCHEMA_MAX_ENUM_ITEMS:
@@ -983,6 +1227,23 @@ def _validate_pure_schema_node(
                     isinstance(item, str) and item in allowed_def_vocab for item in val
                 ):
                     return False
+            else:
+                top_vocab = _ALLOWED_TOP_ENUM_VOCABS.get(prop_ctx or "")
+                item_vocab = _ALLOWED_DRAWING_IR_ITEM_ENUMS.get(prop_ctx or "")
+                if top_vocab is not None:
+                    if not all(
+                        (item is None or isinstance(item, str)) and item in top_vocab
+                        for item in val
+                    ):
+                        return False
+                elif item_vocab is not None:
+                    if not all(
+                        (item is None or isinstance(item, str)) and item in item_vocab
+                        for item in val
+                    ):
+                        return False
+                else:
+                    return False
             for item in val:
                 if isinstance(item, (Mapping, list, tuple, float)):
                     return False
@@ -1016,7 +1277,7 @@ def _validate_pure_schema_node(
         elif raw_k == "required":
             if not isinstance(val, list) or not all(
                 isinstance(it, str)
-                and not it.upper().startswith("SHD-")
+                and "SHD-" not in it.upper()
                 and _SCHEMA_PROP_KEY_RE.match(it) is not None
                 for it in val
             ):
@@ -1097,6 +1358,7 @@ def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> boo
         "cases" not in doc
         and not _has_non_schema_cases_value(doc)
         and not _has_non_local_json_schema_ref(doc)
+        and not _has_local_ref_cycle(defs_map, definitions_map)
         and _validate_pure_schema_node(
             doc,
             schema_name=rel_parts[1],

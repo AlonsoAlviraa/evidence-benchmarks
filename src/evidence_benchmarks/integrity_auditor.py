@@ -477,6 +477,9 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "annotationlib",
         "gettext",
         "gc",
+        "site",
+        "modulefinder",
+        "xml.sax",
     }
 )
 _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
@@ -529,6 +532,9 @@ _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
         "annotationlib",
         "gettext",
         "gc",
+        "site",
+        "modulefinder",
+        "xml.sax",
     }
 )
 
@@ -555,6 +561,14 @@ _DANGEROUS_INSPECT_SYMBOLS: frozenset[str] = frozenset(
         "getouterframes",
         "getinnerframes",
         "getclosurevars",
+        "getgeneratorlocals",
+        "getcoroutinelocals",
+        "signature",
+        "from_callable",
+        "singledispatch",
+        "singledispatchmethod",
+        "_eval_type",
+        "eval_type_backport",
         "getsource",
         "getsourcelines",
         "findsource",
@@ -568,6 +582,14 @@ _DANGEROUS_TYPING_SYMBOLS: frozenset[str] = frozenset(
         "ForwardRef",
         "evaluate_forward_ref",
         "get_type_hints",
+        "_eval_type",
+        "eval_type_backport",
+    }
+)
+_DANGEROUS_FUNCTOOLS_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "singledispatch",
+        "singledispatchmethod",
     }
 )
 _FORMAT_TRAVERSAL_RE = re.compile(r"\{[^{}]*[.\[]")
@@ -585,12 +607,15 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "f_back",
         "f_code",
         "tb_frame",
+        "tb_next",
         "gi_frame",
         "gi_code",
         "cr_frame",
         "cr_code",
         "ag_frame",
         "ag_code",
+        "exc_info",
+        "exception",
         "sys",
         "__class__",
         "__mro__",
@@ -604,6 +629,8 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "__code__",
         "__func__",
         "__self__",
+        "__post_init__",
+        "__new__",
         "__getattribute__",
         "__setattr__",
         "__delattr__",
@@ -644,12 +671,24 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "currentframe",
         "stack",
         "getclosurevars",
+        "getgeneratorlocals",
+        "getcoroutinelocals",
+        "signature",
+        "from_callable",
+        "singledispatch",
+        "singledispatchmethod",
+        "_eval_type",
+        "eval_type_backport",
         "getsource",
         "getsourcelines",
         "findsource",
         "unwrap",
         "ForwardRef",
         "evaluate_forward_ref",
+        "__bound__",
+        "__constraints__",
+        "__default__",
+        "__type_params__",
         "get_type_hints",
         "get_annotations",
         "classify_class_attrs",
@@ -659,6 +698,7 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "load_module",
         "exec_module",
         "create_module",
+        "TestLoader",
         "loadTestsFromName",
         "loadTestsFromNames",
         "loadTestsFromModule",
@@ -1530,6 +1570,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         has_exec_capability = True
                         exec_func_aliases.add(alias.asname or alias.name)
                         exec_lines.append(node.lineno)
+            if mod_name == "functools":
+                for alias in node.names:
+                    if alias.name in _DANGEROUS_FUNCTOOLS_SYMBOLS or alias.name == "*":
+                        has_exec_capability = True
+                        exec_func_aliases.add(alias.asname or alias.name)
+                        exec_lines.append(node.lineno)
             for alias in node.names:
                 if alias.name in _DANGEROUS_INTROSPECTION_ATTRS:
                     has_exec_capability = True
@@ -1877,15 +1923,57 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             cur_p = parent_map.get(id(cur_p))
         if enclosing_fn is None or enclosing_fn.name != "__post_init__":
             return False
+        if enclosing_fn.decorator_list:
+            return False
         pos_params = list(enclosing_fn.args.posonlyargs) + list(enclosing_fn.args.args)
-        if not pos_params or pos_params[0].arg != "self":
+        if (
+            len(pos_params) != 1
+            or pos_params[0].arg != "self"
+            or enclosing_fn.args.kwonlyargs
+            or enclosing_fn.args.vararg is not None
+            or enclosing_fn.args.kwarg is not None
+            or enclosing_fn.args.defaults
+        ):
             return False
         if _is_name_rebound_or_deleted(enclosing_fn, "self"):
             return False
         enclosing_cls = parent_map.get(id(enclosing_fn))
-        return isinstance(enclosing_cls, ast.ClassDef) and any(
-            _is_frozen_dataclass_decorator(d) for d in enclosing_cls.decorator_list
-        )
+        if not isinstance(enclosing_cls, ast.ClassDef):
+            return False
+        if (
+            len(enclosing_cls.decorator_list) != 1
+            or not _is_frozen_dataclass_decorator(enclosing_cls.decorator_list[0])
+            or enclosing_cls.bases
+            or enclosing_cls.keywords
+        ):
+            return False
+        if any(
+            isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and stmt.name in ("__new__", "__init__")
+            for stmt in enclosing_cls.body
+        ):
+            return False
+        declared_fields = {
+            stmt.target.id
+            for stmt in enclosing_cls.body
+            if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name)
+        }
+        if folded_field is not None:
+            return folded_field in declared_fields
+        if isinstance(field_arg, ast.Name):
+            cur_loop = call_node
+            while cur_loop is not None:
+                if (
+                    isinstance(cur_loop, ast.For)
+                    and isinstance(cur_loop.target, ast.Name)
+                    and cur_loop.target.id == field_arg.id
+                ):
+                    iter_fields = _extract_safe_str_tuple(cur_loop.iter)
+                    if iter_fields is None and isinstance(cur_loop.iter, ast.Name):
+                        iter_fields = safe_str_tuple_vars.get(cur_loop.iter.id)
+                    return bool(iter_fields and set(iter_fields).issubset(declared_fields))
+                cur_loop = parent_map.get(id(cur_loop))
+        return False
 
     # Check sys aliases and `from sys import modules`
     sys_aliases: set[str] = set()
@@ -2110,6 +2198,17 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     node.attr in _DANGEROUS_INTROSPECTION_ATTRS
                     and not _is_safe_frozen_dataclass_post_init_setattr(node)
                 )
+                or (
+                    node.attr == "__init__"
+                    and not (
+                        isinstance(node.value, ast.Call)
+                        and isinstance(node.value.func, ast.Name)
+                        and node.value.func.id == "super"
+                        and "super" not in shadowed_names
+                        and not node.value.args
+                        and not node.value.keywords
+                    )
+                )
                 or node.attr == "exec"
                 or (node.attr == "eval" and not _is_allowlisted_eval_receiver(node.value))
                 or (node.attr == "compile" and not _is_allowlisted_compile_receiver(node.value))
@@ -2215,6 +2314,13 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 has_exec_capability = True
                 exec_lines.append(node.lineno)
         elif isinstance(node, ast.Call):
+            if any(
+                kw.arg == "eval_str"
+                and not (isinstance(kw.value, ast.Constant) and kw.value.value is False)
+                for kw in node.keywords
+            ):
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
             if isinstance(node.func, ast.Attribute):
                 if (
                     node.func.attr == "parse"

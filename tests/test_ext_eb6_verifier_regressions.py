@@ -9,7 +9,6 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 from __future__ import annotations
 
 import ast
-import inspect
 import json
 import subprocess
 import sys
@@ -679,8 +678,20 @@ def test_ver_eb_016_readme_and_sample_power_default() -> None:
     assert "n >= 35" not in readme
     assert "n >= 36" in readme
 
-    sig = inspect.signature(audit_sample_power)
-    assert sig.parameters["min_per_category"].default == 36
+    ia_path = REPO_ROOT / "src" / "evidence_benchmarks" / "integrity_auditor.py"
+    ia_tree = ast.parse(ia_path.read_text(encoding="utf-8"), filename=ia_path.name)
+    func_node = next(
+        n for n in ia_tree.body if isinstance(n, ast.FunctionDef) and n.name == "audit_sample_power"
+    )
+    pos_args = list(func_node.args.posonlyargs) + list(func_node.args.args)
+    default_start = len(pos_args) - len(func_node.args.defaults)
+    defaults_map = {
+        pos_args[default_start + idx].arg: d for idx, d in enumerate(func_node.args.defaults)
+    }
+    assert isinstance(defaults_map["min_per_category"], ast.Constant)
+    assert defaults_map["min_per_category"].value == 36
+    assert audit_sample_power([{"category": "cat"}] * 35) != []
+    assert audit_sample_power([{"category": "cat"}] * 36) == []
 
 
 # ---------------------------------------------------------------------------

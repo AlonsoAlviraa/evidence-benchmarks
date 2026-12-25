@@ -38,6 +38,18 @@ _OPERATOR_CHAR_MAP: dict[str, str] = {
     "\u2062": "*",
     "\u2215": "/",
     "\u00f7": "/",
+    "\u22c6": "*",
+    "\u2715": "*",
+    "\u2716": "*",
+    "\u2a2f": "*",
+    "\u30fb": "*",
+    "\uff65": "*",
+    "\u2218": "*",
+    "\u2027": "*",
+    "\u29f8": "/",
+    "\u2044": "/",
+    "\u2015": "-",
+    "\ufe58": "-",
 }
 _INVISIBLE_FILLER_CHARS: frozenset[str] = frozenset(
     {"\u3164", "\u115f", "\u1160", "\uffa0", "\u17b4", "\u17b5", "\u180e"}
@@ -95,6 +107,7 @@ _IMPERIAL_FORCE_AFTER_LENGTH_UNITS: frozenset[str] = frozenset(
 _NUM_PRECEDED_IMPERIAL_LEN_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[ \t]*[\(\[]?[ \t]*(?:in|ft)[ \t]+$"
 )
+_BRACKETED_IMPERIAL_LEN_RE = re.compile(r"[\(\[][ \t]*(?:in|ft)[ \t]+$")
 _SPACED_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)[ \t]+([A-Za-z]+)$")
 _STAR_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)\*([A-Za-z]+)$")
 _UNIT_BOUNDARY_EXTRA = (
@@ -251,9 +264,9 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
             m_hyphen_prev.group(1), first_tok
         ):
             continue
-        if (
-            first_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS
-            and _NUM_PRECEDED_IMPERIAL_LEN_RE.search(before) is not None
+        if first_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS and (
+            _NUM_PRECEDED_IMPERIAL_LEN_RE.search(before) is not None
+            or _BRACKETED_IMPERIAL_LEN_RE.search(before) is not None
         ):
             continue
         return True

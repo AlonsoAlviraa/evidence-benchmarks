@@ -10,8 +10,6 @@ from __future__ import annotations
 
 import ast
 import json
-import re
-from collections.abc import Callable, Mapping
 from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any
@@ -43,6 +41,7 @@ from evidence_benchmarks.shadow_manifest import (
 )
 from evidence_benchmarks.suites.b3_extraction import verify_extracted_field
 from evidence_benchmarks.suites.l2_v2_multi_agent import (
+    _exhaustive_1d_stump_offenders,
     build_l2_v2_dataset,
     evaluate_l2_v2_case_deterministic,
 )
@@ -780,109 +779,6 @@ def test_ver_eb8_008_normal_6dof_equilibrium_passes() -> None:
 # ---------------------------------------------------------------------------
 # VER-EB8-009: L2-v2 exhaustive 1D stumps including *_upper and *_lower
 # ---------------------------------------------------------------------------
-
-
-def _exhaustive_1d_stump_offenders(
-    cases: list[dict[str, Any]],
-    *,
-    max_num: int,
-    max_den: int,
-) -> list[str]:
-    labels = [1 if c["expected"] == "VALID_PASS" else 0 for c in cases]
-    n = len(labels)
-    offenders: list[str] = []
-
-    def _check_scalar(name: str, vals: list[int]) -> None:
-        for thr in sorted(set(vals)):
-            pred = [1 if v <= thr else 0 for v in vals]
-            acc = max(
-                sum(a == b for a, b in zip(pred, labels, strict=True)),
-                sum(a != b for a, b in zip(pred, labels, strict=True)),
-            )
-            if acc * max_den > n * max_num:
-                offenders.append(f"{name}<={thr} ({acc}/{n})")
-                return
-        for val in sorted(set(vals)):
-            pred = [1 if v == val else 0 for v in vals]
-            acc = max(
-                sum(a == b for a, b in zip(pred, labels, strict=True)),
-                sum(a != b for a, b in zip(pred, labels, strict=True)),
-            )
-            if acc * max_den > n * max_num:
-                offenders.append(f"{name}=={val} ({acc}/{n})")
-                return
-
-    tr_json = [json.dumps(c["artifact"]["pipeline_transcript"], sort_keys=True) for c in cases]
-    art_json = [json.dumps(c["artifact"], sort_keys=True) for c in cases]
-    tr_join = [
-        " ".join(str(v) for v in c["artifact"]["pipeline_transcript"].values()) for c in cases
-    ]
-
-    _check_scalar("case_index_pos", list(range(n)))
-    _check_scalar(
-        "case_id_num",
-        [int(m.group(1)) for c in cases if (m := re.search(r"(\d+)\Z", c["case_id"])) is not None],
-    )
-    _check_scalar("ref_cit_len", [len(c["artifact"]["reference_citations"]) for c in cases])
-    _check_scalar("json_byte_len", [len(s.encode("utf-8")) for s in art_json])
-
-    for prefix, texts in (("tr_json", tr_json), ("tr_join", tr_join), ("art_json", art_json)):
-        _check_scalar(f"{prefix}_digit_cnt", [sum(ch.isdigit() for ch in s) for s in texts])
-        _check_scalar(f"{prefix}_word_cnt", [len(s.split()) for s in texts])
-        _check_scalar(f"{prefix}_char_len", [len(s) for s in texts])
-        _check_scalar(
-            f"{prefix}_punct_cnt",
-            [sum(not ch.isalnum() and not ch.isspace() for ch in s) for s in texts],
-        )
-        _check_scalar(f"{prefix}_upper", [sum(ch.isupper() for ch in s) for s in texts])
-        _check_scalar(f"{prefix}_lower", [sum(ch.islower() for ch in s) for s in texts])
-
-    for role in ("reader", "checker", "refuter", "scribe"):
-        rtexts = [str(c["artifact"]["pipeline_transcript"][role]) for c in cases]
-        _check_scalar(f"tr.{role}_digit_cnt", [sum(ch.isdigit() for ch in s) for s in rtexts])
-        _check_scalar(f"tr.{role}_word_cnt", [len(s.split()) for s in rtexts])
-        _check_scalar(f"tr.{role}_char_len", [len(s) for s in rtexts])
-        _check_scalar(
-            f"tr.{role}_punct_cnt",
-            [sum(not ch.isalnum() and not ch.isspace() for ch in s) for s in rtexts],
-        )
-        _check_scalar(f"tr.{role}_upper", [sum(ch.isupper() for ch in s) for s in rtexts])
-        _check_scalar(f"tr.{role}_lower", [sum(ch.islower() for ch in s) for s in rtexts])
-
-    def _scan_ngrams(tag: str, texts: list[str]) -> None:
-        for pat_name, pat in (("alnum", r"[A-Za-z0-9_.-]+"), ("alpha", r"[a-z]+")):
-            tlists = [re.findall(pat, s.lower()) for s in texts]
-            tsets = [set(tl) for tl in tlists]
-            for tok in sorted(set().union(*tsets) if tsets else set()):
-                has_tok = [1 if tok in ts else 0 for ts in tsets]
-                acc = max(
-                    sum(a == b for a, b in zip(has_tok, labels, strict=True)),
-                    sum(a != b for a, b in zip(has_tok, labels, strict=True)),
-                )
-                if acc * max_den > n * max_num:
-                    offenders.append(f"{tag}:uni({pat_name}):{tok} ({acc}/{n})")
-            bsets = [set(zip(tl, tl[1:], strict=False)) for tl in tlists]
-            for bg in sorted(set().union(*bsets) if bsets else set()):
-                has_bg = [1 if bg in bs else 0 for bs in bsets]
-                acc = max(
-                    sum(a == b for a, b in zip(has_bg, labels, strict=True)),
-                    sum(a != b for a, b in zip(has_bg, labels, strict=True)),
-                )
-                if acc * max_den > n * max_num:
-                    offenders.append(f"{tag}:bi({pat_name}):{bg} ({acc}/{n})")
-
-    _scan_ngrams("art_json", art_json)
-    _scan_ngrams("tr_join", tr_join)
-
-    extractors: tuple[tuple[str, Callable[[dict[str, Any]], Mapping[str, Any]]], ...] = (
-        ("transcript", lambda c: c["artifact"]["pipeline_transcript"]),
-        ("verdicts", lambda c: c["artifact"]["agent_verdicts"]),
-    )
-    for sub_name, fn in extractors:
-        dicts = [fn(c) for c in cases]
-        for k in sorted({str(key) for d in dicts for key in d}):
-            _scan_ngrams(f"{sub_name}.{k}", [str(d.get(k, "")) for d in dicts])
-    return offenders
 
 
 def test_ver_eb8_009_l2_v2_upper_lower_and_exhaustive_stumps_pass() -> None:

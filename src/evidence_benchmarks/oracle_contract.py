@@ -58,6 +58,8 @@ FORBIDDEN_AST_ATTRS: frozenset[str] = frozenset(
         "__setattr__",
         "__delattr__",
         "__init_subclass__",
+        "__post_init__",
+        "__new__",
         "tb_frame",
         "tb_next",
         "f_builtins",
@@ -71,6 +73,14 @@ FORBIDDEN_AST_ATTRS: frozenset[str] = frozenset(
         "cr_code",
         "ag_frame",
         "ag_code",
+        "exc_info",
+        "exception",
+        "signature",
+        "from_callable",
+        "singledispatch",
+        "singledispatchmethod",
+        "_eval_type",
+        "eval_type_backport",
         "from_float",
         "getcontext",
         "setcontext",
@@ -1416,6 +1426,18 @@ def check_tier1_ast_policy(
                     )
                 )
                 param0 = pos_args[0].arg if len(pos_args) == 1 else None
+                if param0 is not None and param0 in param_defaults:
+                    _p0_def = param_defaults[param0]
+                    _p0_ok = (param0 in ann_dec) or (
+                        isinstance(_p0_def, ast.Tuple)
+                        and bool(_p0_def.elts)
+                        and all(_is_known_decimal(e, None, set()) for e in _p0_def.elts)
+                    )
+                    if not _p0_ok:
+                        violations.append(
+                            f"line {node.lineno}: param0_non_decimal_default_forbidden ({param0})"
+                        )
+                        param0 = None
                 if param0 is not None and (
                     param0 in ann_dec
                     or param0 in body_mutated
@@ -1656,6 +1678,12 @@ def check_tier1_ast_policy(
             elif node.id in FORBIDDEN_AST_CALLS:
                 violations.append(f"line {node.lineno}: forbidden_builtin_reference ({node.id})")
         elif isinstance(node, ast.Call):
+            if any(
+                kw.arg == "eval_str"
+                and not (isinstance(kw.value, ast.Constant) and kw.value.value is False)
+                for kw in node.keywords
+            ):
+                violations.append(f"line {node.lineno}: eval_str_keyword_forbidden")
             if isinstance(node.func, ast.Name) and node.func.id in FORBIDDEN_AST_CALLS:
                 violations.append(f"line {node.lineno}: forbidden_call ({node.func.id})")
         elif isinstance(node, ast.Import):
@@ -2193,6 +2221,183 @@ def _is_forbidden_sut_module_name(mod_name: str) -> bool:
     return root.startswith("evidence_") and root != "evidence_benchmarks"
 
 
+_FORBIDDEN_DYNAMIC_MODULES: frozenset[str] = frozenset(
+    {
+        "code",
+        "codeop",
+        "runpy",
+        "ctypes",
+        "types",
+        "pickle",
+        "marshal",
+        "zipimport",
+        "pkgutil",
+        "nt",
+        "posix",
+        "pty",
+        "pdb",
+        "bdb",
+        "timeit",
+        "cProfile",
+        "profile",
+        "trace",
+        "doctest",
+        "pydoc",
+        "_posixsubprocess",
+        "_winapi",
+        "asyncio",
+        "multiprocessing",
+        "tkinter",
+        "webbrowser",
+        "cmd",
+        "rlcompleter",
+        "venv",
+        "py_compile",
+        "compileall",
+        "_ctypes",
+        "_pickle",
+        "_imp",
+        "_frozen_importlib",
+        "_frozen_importlib_external",
+        "_tkinter",
+        "shelve",
+        "turtle",
+        "ensurepip",
+        "concurrent.futures",
+        "logging.config",
+        "unittest",
+        "unittest.mock",
+        "unittest.loader",
+        "annotationlib",
+        "gettext",
+        "gc",
+        "site",
+        "modulefinder",
+        "xml.sax",
+    }
+)
+_FORBIDDEN_INSPECT_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "getmodule",
+        "getmembers",
+        "getmembers_static",
+        "getattr_static",
+        "currentframe",
+        "stack",
+        "trace",
+        "getouterframes",
+        "getinnerframes",
+        "getclosurevars",
+        "getgeneratorlocals",
+        "getcoroutinelocals",
+        "signature",
+        "from_callable",
+        "singledispatch",
+        "singledispatchmethod",
+        "_eval_type",
+        "eval_type_backport",
+        "getsource",
+        "getsourcelines",
+        "findsource",
+        "unwrap",
+        "get_annotations",
+        "classify_class_attrs",
+    }
+)
+_FORBIDDEN_TYPING_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "ForwardRef",
+        "evaluate_forward_ref",
+        "get_type_hints",
+        "_eval_type",
+        "eval_type_backport",
+    }
+)
+_FORBIDDEN_FUNCTOOLS_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "singledispatch",
+        "singledispatchmethod",
+    }
+)
+_FORBIDDEN_FRAME_ATTRS: frozenset[str] = frozenset(
+    {
+        "f_builtins",
+        "f_globals",
+        "f_locals",
+        "f_back",
+        "f_code",
+        "gi_frame",
+        "gi_code",
+        "cr_frame",
+        "cr_code",
+        "ag_frame",
+        "ag_code",
+        "tb_frame",
+        "tb_next",
+        "__traceback__",
+        "__globals__",
+        "__builtins__",
+        "__closure__",
+        "__code__",
+        "__func__",
+        "__self__",
+        "__post_init__",
+        "__new__",
+        "_getframe",
+        "_current_frames",
+        "exc_info",
+        "exception",
+    }
+)
+_FORBIDDEN_INTROSPECTION_ATTRS: frozenset[str] = (
+    _FORBIDDEN_FRAME_ATTRS
+    | _FORBIDDEN_INSPECT_SYMBOLS
+    | _FORBIDDEN_TYPING_SYMBOLS
+    | frozenset(
+        {
+            "__annotations__",
+            "__annotate__",
+            "__value__",
+            "__type_params__",
+            "__bound__",
+            "__constraints__",
+            "__default__",
+            "__getattribute__",
+            "__dict__",
+            "__class__",
+            "__subclasses__",
+            "__mro__",
+            "mro",
+            "sys",
+            "settrace",
+            "setprofile",
+            "addaudithook",
+            "c2py",
+            "meta_path",
+            "find_spec",
+            "load_module",
+            "exec_module",
+            "create_module",
+            "TestLoader",
+            "loadTestsFromName",
+            "loadTestsFromNames",
+            "loadTestsFromModule",
+        }
+    )
+)
+_FORBIDDEN_OPERATOR_FLOAT_FUNCS: frozenset[str] = frozenset({"truediv", "itruediv", "pow", "ipow"})
+_FORBIDDEN_OPERATOR_REFLECTION_FUNCS: frozenset[str] = frozenset(
+    {"attrgetter", "itemgetter", "methodcaller"}
+)
+
+
+def _matches_module_set(mod_name: str, mod_set: frozenset[str]) -> bool:
+    if not mod_name:
+        return False
+    parts = mod_name.split(".")
+    return any(".".join(parts[:i]) in mod_set for i in range(1, len(parts) + 1))
+
+
 def scan_source_integrity_split(
     source: str, filename: str = "<memory>"
 ) -> tuple[list[str], list[str]]:
@@ -2206,9 +2411,12 @@ def scan_source_integrity_split(
     importlib_loader_aliases: set[str] = set()
     import_module_aliases: set[str] = {"import_module"}
     dunder_import_aliases: set[str] = {"__import__"}
+    pow_aliases: set[str] = {"pow"}
+    none_vars: set[str] = set()
     operator_aliases: set[str] = {"operator"}
-    truediv_aliases: set[str] = set()
+    forbidden_operator_float_aliases: set[str] = set()
     attrgetter_aliases: set[str] = set()
+    itemgetter_aliases: set[str] = set()
     methodcaller_aliases: set[str] = set()
     getattr_aliases: set[str] = {"getattr"}
     vars_aliases: set[str] = {"vars"}
@@ -2224,64 +2432,9 @@ def scan_source_integrity_split(
     parent_map: dict[int, ast.AST] = {}
     type_alias_cls = getattr(ast, "TypeAlias", None)
 
-    _forbidden_introspection_attrs: frozenset[str] = frozenset(
-        {
-            "__annotations__",
-            "__annotate__",
-            "__value__",
-            "__type_params__",
-            "__bound__",
-            "__constraints__",
-            "__default__",
-            "__self__",
-            "__getattribute__",
-            "__dict__",
-            "__globals__",
-            "__builtins__",
-            "__class__",
-            "__subclasses__",
-            "__mro__",
-            "mro",
-            "__code__",
-            "__closure__",
-            "__func__",
-            "sys",
-            "ForwardRef",
-            "evaluate_forward_ref",
-            "get_type_hints",
-            "get_annotations",
-            "classify_class_attrs",
-            "c2py",
-            "meta_path",
-            "find_spec",
-            "load_module",
-            "exec_module",
-            "create_module",
-            "TestLoader",
-            "loadTestsFromName",
-            "loadTestsFromNames",
-            "loadTestsFromModule",
-        }
-    )
-    _forbidden_dynamic_modules: frozenset[str] = frozenset(
-        {
-            "pydoc",
-            "runpy",
-            "pkgutil",
-            "zipimport",
-            "ctypes",
-            "_ctypes",
-            "_imp",
-            "_frozen_importlib",
-            "_frozen_importlib_external",
-            "annotationlib",
-            "gettext",
-            "unittest",
-        }
-    )
-    _forbidden_inspect_symbols: frozenset[str] = frozenset(
-        {"getattr_static", "getmodule", "getmembers", "get_annotations", "classify_class_attrs"}
-    )
+    _forbidden_introspection_attrs = _FORBIDDEN_INTROSPECTION_ATTRS
+    _forbidden_dynamic_modules = _FORBIDDEN_DYNAMIC_MODULES
+    _forbidden_inspect_symbols = _FORBIDDEN_INSPECT_SYMBOLS
     _forbidden_numeric_dunder_attrs: frozenset[str] = frozenset(
         {"__truediv__", "__rtruediv__", "__pow__", "__rpow__"}
     )
@@ -2293,6 +2446,12 @@ def scan_source_integrity_split(
                 "__float__",
                 "__complex__",
                 "truediv",
+                "itruediv",
+                "pow",
+                "ipow",
+                "attrgetter",
+                "itemgetter",
+                "methodcaller",
                 "__truediv__",
                 "__rtruediv__",
                 "__pow__",
@@ -2335,6 +2494,12 @@ def scan_source_integrity_split(
                 "__float__",
                 "__complex__",
                 "truediv",
+                "itruediv",
+                "pow",
+                "ipow",
+                "attrgetter",
+                "itemgetter",
+                "methodcaller",
                 "__truediv__",
                 "__rtruediv__",
                 "__pow__",
@@ -2358,6 +2523,9 @@ def scan_source_integrity_split(
                 "SourceFileLoader",
                 "ExtensionFileLoader",
                 "SourcelessFileLoader",
+                "attrgetter",
+                "itemgetter",
+                "methodcaller",
                 "get_type_hints",
                 "eval",
                 "exec",
@@ -2427,7 +2595,7 @@ def scan_source_integrity_split(
                 shadowed_names.add(bound)
                 if alias.name not in ("typing", "collections", "collections.abc"):
                     shadowed_generic_names.add(bound)
-                if root in _forbidden_dynamic_modules:
+                if _matches_module_set(alias.name, _forbidden_dynamic_modules):
                     msg = (
                         f"{filename}:{node.lineno}: forbidden dynamic/introspection import "
                         f"'{alias.name}'"
@@ -2461,8 +2629,12 @@ def scan_source_integrity_split(
                     )
         elif isinstance(node, ast.ImportFrom):
             mod_name = node.module or ""
-            mod_root = mod_name.split(".")[0]
-            if mod_root in _forbidden_dynamic_modules:
+            if _matches_module_set(mod_name, _forbidden_dynamic_modules) or any(
+                _matches_module_set(
+                    f"{mod_name}.{al.name}" if mod_name else al.name, _forbidden_dynamic_modules
+                )
+                for al in node.names
+            ):
                 msg = (
                     f"{filename}:{node.lineno}: forbidden dynamic/introspection import from "
                     f"'{mod_name}'"
@@ -2502,20 +2674,36 @@ def scan_source_integrity_split(
                     )
                     float_violations.append(msg)
                     sut_import_violations.append(msg)
-                if mod_name == "typing" and alias.name in (
-                    "ForwardRef",
-                    "evaluate_forward_ref",
-                    "get_type_hints",
-                    "*",
+                if mod_name == "typing" and (
+                    alias.name in _FORBIDDEN_TYPING_SYMBOLS or alias.name == "*"
                 ):
                     msg = f"{filename}:{node.lineno}: forbidden typing import 'typing.{alias.name}'"
                     float_violations.append(msg)
                     sut_import_violations.append(msg)
-                if mod_name == "operator" and alias.name == "truediv":
-                    truediv_aliases.add(bound)
-                    float_violations.append(
-                        f"{filename}:{node.lineno}: operator.truediv import forbidden"
+                if mod_name == "functools" and (
+                    alias.name in _FORBIDDEN_FUNCTOOLS_SYMBOLS or alias.name == "*"
+                ):
+                    msg = (
+                        f"{filename}:{node.lineno}: forbidden functools import "
+                        f"'functools.{alias.name}'"
                     )
+                    float_violations.append(msg)
+                    sut_import_violations.append(msg)
+                if mod_name == "operator" and alias.name in _FORBIDDEN_OPERATOR_FLOAT_FUNCS:
+                    forbidden_operator_float_aliases.add(bound)
+                    float_violations.append(
+                        f"{filename}:{node.lineno}: operator.{alias.name} import forbidden"
+                    )
+                elif mod_name == "operator" and alias.name in _FORBIDDEN_OPERATOR_REFLECTION_FUNCS:
+                    if alias.name == "attrgetter":
+                        attrgetter_aliases.add(bound)
+                    elif alias.name == "itemgetter":
+                        itemgetter_aliases.add(bound)
+                    elif alias.name == "methodcaller":
+                        methodcaller_aliases.add(bound)
+                    msg = f"{filename}:{node.lineno}: operator.{alias.name} import forbidden"
+                    float_violations.append(msg)
+                    sut_import_violations.append(msg)
                 elif mod_name == "operator" and alias.name == "*":
                     msg = f"{filename}:{node.lineno}: wildcard operator import forbidden"
                     float_violations.append(msg)
@@ -2536,14 +2724,12 @@ def scan_source_integrity_split(
                     sut_import_violations.append(msg)
                 elif mod_name == "builtins" and alias.name == "__import__":
                     dunder_import_aliases.add(bound)
+                elif mod_name == "builtins" and alias.name == "pow":
+                    pow_aliases.add(bound)
                 elif mod_name == "builtins" and alias.name == "getattr":
                     getattr_aliases.add(bound)
                 elif mod_name == "builtins" and alias.name == "vars":
                     vars_aliases.add(bound)
-                elif mod_name == "operator" and alias.name == "attrgetter":
-                    attrgetter_aliases.add(bound)
-                elif mod_name == "operator" and alias.name == "methodcaller":
-                    methodcaller_aliases.add(bound)
                 elif mod_name == "importlib" and alias.name == "import_module":
                     import_module_aliases.add(bound)
                 elif mod_name == "importlib" and alias.name in _forbidden_importlib_submods:
@@ -2838,16 +3024,34 @@ def scan_source_integrity_split(
                     if isinstance(tgt, ast.Name) and tgt.id not in vars_aliases:
                         vars_aliases.add(tgt.id)
                         changed = True
-            is_td_ref = (isinstance(val, ast.Name) and val.id in truediv_aliases) or (
+            is_td_ref = (
+                isinstance(val, ast.Name) and val.id in forbidden_operator_float_aliases
+            ) or (
                 isinstance(val, ast.Attribute)
                 and isinstance(val.value, ast.Name)
                 and val.value.id in operator_aliases
-                and val.attr == "truediv"
+                and val.attr in _FORBIDDEN_OPERATOR_FLOAT_FUNCS
             )
             if is_td_ref:
                 for tgt in targets:
-                    if isinstance(tgt, ast.Name) and tgt.id not in truediv_aliases:
-                        truediv_aliases.add(tgt.id)
+                    if isinstance(tgt, ast.Name) and tgt.id not in forbidden_operator_float_aliases:
+                        forbidden_operator_float_aliases.add(tgt.id)
+                        changed = True
+            is_pow_ref = (isinstance(val, ast.Name) and val.id in pow_aliases) or (
+                isinstance(val, ast.Attribute)
+                and isinstance(val.value, ast.Name)
+                and val.value.id in builtins_aliases
+                and val.attr == "pow"
+            )
+            if is_pow_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in pow_aliases:
+                        pow_aliases.add(tgt.id)
+                        changed = True
+            if isinstance(val, ast.Constant) and val.value is None:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in none_vars:
+                        none_vars.add(tgt.id)
                         changed = True
             is_ag_ref = (isinstance(val, ast.Name) and val.id in attrgetter_aliases) or (
                 isinstance(val, ast.Attribute)
@@ -2859,6 +3063,17 @@ def scan_source_integrity_split(
                 for tgt in targets:
                     if isinstance(tgt, ast.Name) and tgt.id not in attrgetter_aliases:
                         attrgetter_aliases.add(tgt.id)
+                        changed = True
+            is_ig_ref = (isinstance(val, ast.Name) and val.id in itemgetter_aliases) or (
+                isinstance(val, ast.Attribute)
+                and isinstance(val.value, ast.Name)
+                and val.value.id in operator_aliases
+                and val.attr == "itemgetter"
+            )
+            if is_ig_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in itemgetter_aliases:
+                        itemgetter_aliases.add(tgt.id)
                         changed = True
             is_il_loader_ref = (
                 isinstance(val, ast.Name) and val.id in importlib_loader_aliases
@@ -3021,11 +3236,19 @@ def scan_source_integrity_split(
         elif (
             isinstance(node, ast.Name)
             and isinstance(node.ctx, ast.Load)
-            and node.id in truediv_aliases
+            and node.id in forbidden_operator_float_aliases
         ):
             float_violations.append(
-                f"{filename}:{node.lineno}: operator.truediv reference '{node.id}' forbidden"
+                f"{filename}:{node.lineno}: forbidden operator float helper '{node.id}'"
             )
+        elif (
+            isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in pow_aliases
+        ):
+            parent = parent_map.get(id(node))
+            if not (isinstance(parent, ast.Call) and parent.func is node):
+                float_violations.append(
+                    f"{filename}:{node.lineno}: bare load/alias of pow '{node.id}' forbidden"
+                )
         elif (
             isinstance(node, ast.Name)
             and isinstance(node.ctx, ast.Load)
@@ -3076,7 +3299,13 @@ def scan_source_integrity_split(
             isinstance(node, ast.Name)
             and isinstance(node.ctx, ast.Load)
             and node.id
-            in (getattr_aliases | attrgetter_aliases | vars_aliases | methodcaller_aliases)
+            in (
+                getattr_aliases
+                | attrgetter_aliases
+                | itemgetter_aliases
+                | vars_aliases
+                | methodcaller_aliases
+            )
         ):
             parent = parent_map.get(id(node))
             if not (isinstance(parent, ast.Call) and parent.func is node):
@@ -3096,10 +3325,44 @@ def scan_source_integrity_split(
                 sut_import_violations.append(
                     f"{filename}:{node.lineno}: dynamic import reference '{node.id}' forbidden"
                 )
-        elif isinstance(node, ast.Attribute) and node.attr in ("float", "complex"):
+        elif isinstance(node, ast.Attribute) and node.attr in (
+            "float",
+            "complex",
+            "truediv",
+            "itruediv",
+            "ipow",
+        ):
             float_violations.append(f"{filename}:{node.lineno}: attribute '.{node.attr}' forbidden")
-        elif isinstance(node, ast.Attribute) and node.attr == "truediv":
-            float_violations.append(f"{filename}:{node.lineno}: attribute '.truediv' forbidden")
+        elif (
+            isinstance(node, ast.Attribute)
+            and node.attr == "pow"
+            and isinstance(node.value, ast.Name)
+            and node.value.id in operator_aliases
+        ):
+            float_violations.append(
+                f"{filename}:{node.lineno}: operator.pow attribute access forbidden"
+            )
+        elif (
+            isinstance(node, ast.Attribute)
+            and node.attr == "pow"
+            and isinstance(node.value, ast.Name)
+            and node.value.id in builtins_aliases
+        ):
+            parent = parent_map.get(id(node))
+            if not (isinstance(parent, ast.Call) and parent.func is node):
+                float_violations.append(
+                    f"{filename}:{node.lineno}: bare load/alias of builtins.pow forbidden"
+                )
+        elif isinstance(node, ast.Attribute) and node.attr in (
+            "attrgetter",
+            "itemgetter",
+            "methodcaller",
+        ):
+            msg = (
+                f"{filename}:{node.lineno}: operator reflection attribute '.{node.attr}' forbidden"
+            )
+            float_violations.append(msg)
+            sut_import_violations.append(msg)
         elif (
             isinstance(node, ast.Attribute)
             and node.attr in _forbidden_numeric_dunder_attrs
@@ -3216,6 +3479,14 @@ def scan_source_integrity_split(
                     f"{filename}:{node.lineno}: importlib.__dict__ introspection forbidden"
                 )
         elif isinstance(node, ast.Call):
+            if any(
+                kw.arg == "eval_str"
+                and not (isinstance(kw.value, ast.Constant) and kw.value.value is False)
+                for kw in node.keywords
+            ):
+                msg = f"{filename}:{node.lineno}: eval_str keyword argument forbidden"
+                float_violations.append(msg)
+                sut_import_violations.append(msg)
             if (
                 isinstance(node.func, ast.Attribute)
                 and node.func.attr in ("get", "pop")
@@ -3240,36 +3511,45 @@ def scan_source_integrity_split(
                         f"{filename}:{node.lineno}: sys.modules.{node.func.attr}('{sm_key}') "
                         "forbidden"
                     )
-            elif (isinstance(node.func, ast.Name) and node.func.id == "pow") or (
+            elif (isinstance(node.func, ast.Name) and node.func.id in pow_aliases) or (
                 isinstance(node.func, ast.Attribute)
                 and isinstance(node.func.value, ast.Name)
                 and node.func.value.id in builtins_aliases
                 and node.func.attr == "pow"
             ):
-                base_arg: ast.AST | None = node.args[0] if len(node.args) >= 1 else None
-                exp_arg: ast.AST | None = node.args[1] if len(node.args) >= 2 else None
-                mod_arg: ast.AST | None = node.args[2] if len(node.args) >= 3 else None
-                for kw in node.keywords:
-                    if kw.arg == "base":
-                        base_arg = kw.value
-                    elif kw.arg == "exp":
-                        exp_arg = kw.value
-                    elif kw.arg == "mod":
-                        mod_arg = kw.value
-                mod_absent_or_none = mod_arg is None or (
-                    isinstance(mod_arg, ast.Constant) and mod_arg.value is None
-                )
-                if (
-                    mod_absent_or_none
-                    and base_arg is not None
-                    and exp_arg is not None
-                    and (exp_v := _fold_const_int(exp_arg)) is not None
-                    and exp_v < 0
+                if any(isinstance(a, ast.Starred) for a in node.args) or any(
+                    kw.arg is None for kw in node.keywords
                 ):
                     float_violations.append(
-                        f"{filename}:{node.lineno}: literal pow(..., -n) without modulus "
-                        "produces float"
+                        f"{filename}:{node.lineno}: starred/kwargs pow() call forbidden"
                     )
+                elif any(kw.arg not in ("base", "exp", "mod") for kw in node.keywords):
+                    float_violations.append(
+                        f"{filename}:{node.lineno}: unexpected keyword argument in pow()"
+                    )
+                else:
+                    base_arg: ast.AST | None = node.args[0] if len(node.args) >= 1 else None
+                    exp_arg: ast.AST | None = node.args[1] if len(node.args) >= 2 else None
+                    mod_arg: ast.AST | None = node.args[2] if len(node.args) >= 3 else None
+                    for kw in node.keywords:
+                        if kw.arg == "base":
+                            base_arg = kw.value
+                        elif kw.arg == "exp":
+                            exp_arg = kw.value
+                        elif kw.arg == "mod":
+                            mod_arg = kw.value
+                    mod_absent_or_none = (
+                        mod_arg is None
+                        or (isinstance(mod_arg, ast.Constant) and mod_arg.value is None)
+                        or (isinstance(mod_arg, ast.Name) and mod_arg.id in none_vars)
+                    )
+                    if mod_absent_or_none:
+                        exp_v = _fold_const_int(exp_arg) if exp_arg is not None else None
+                        if base_arg is None or exp_v is None or exp_v < 0:
+                            float_violations.append(
+                                f"{filename}:{node.lineno}: non-safe pow() without modulus "
+                                "may produce float"
+                            )
             elif (isinstance(node.func, ast.Name) and node.func.id in methodcaller_aliases) or (
                 isinstance(node.func, ast.Attribute)
                 and isinstance(node.func.value, ast.Name)

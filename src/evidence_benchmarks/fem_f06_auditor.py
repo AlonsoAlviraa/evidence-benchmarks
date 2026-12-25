@@ -42,7 +42,7 @@ DEFAULT_MAX_EPSILON = Decimal("1e-9")
 DEFAULT_MAX_MAXRATIO = Decimal("1e7")
 
 _NASTRAN_COMPACT_EXP_RE = re.compile(r"^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([+-])\s*(\d+)\Z")
-_OVERFLOW_SCI_TOKEN_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[Ee]\+?(\d+)\Z")
+_OVERFLOW_SCI_TOKEN_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[EeDd][+-]?(\d+)\Z")
 _MAX_SAFE_DECIMAL_EXPONENT = 100_000
 
 
@@ -51,18 +51,40 @@ class FortranNumericOverflowError(ValueError):
 
 
 _SCI_NUM_RE = re.compile(
-    r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+(?![.\dEeDd]))?"
+    r"(?:[+-]|(?<![0-9A-Za-z_.#]))"
+    r"(?:\d++(?:\.\d*+)?|\.\d++)"
+    r"(?:[EeDd][ \t]*+[+-]?[ \t]*+\d++|[+-]\d++(?![.\dEeDd]))?"
+    r"(?![0-9#A-Za-z._])"
 )
 _FORTRAN_OVERFLOW_RE = re.compile(
     r"(?:EPSILON|MAXRATIO|STRAIN\s+ENERGY\s+ERROR\s+RATIO|RATIO\s+OF\s+MATRIX\s+DIAGONAL"
     r"|BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA|TOTALS)[^\r\n]*\*{4,}",
     re.IGNORECASE,
 )
+_NONFINITE_TOK_PAT = (
+    r"(?:[+-]?(?:\d++(?:\.\d*+)?|\.\d++)?#(?:Q?S?NAN|IND|INF(?:INITY)?)"
+    r"|[+-]?(?:Q?S?NAN|IND|INF(?:INITY)?)(?![A-Za-z0-9_]))"
+)
+_NONFINITE_TOKEN_RE = re.compile(
+    rf"(?<![0-9A-Za-z_.#]){_NONFINITE_TOK_PAT}",
+    re.IGNORECASE,
+)
 _NONFINITE_METRIC_RE = re.compile(
     r"(?:EPSILON|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?"
     r"|MAXRATIO|MAX(?:IMUM)?\s+RATIO\s+OF\s+MATRIX\s+DIAGONAL\s+TO\s+FACTOR\s+DIAGONAL"
     r"|BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA)\s*(?:=|:|\bIS\b)?\s*"
-    r"[+-]?(?:NaN|sNaN|Infinity|Inf)\b",
+    rf"{_NONFINITE_TOK_PAT}",
+    re.IGNORECASE,
+)
+_TOTALS_KW_RE = re.compile(r"\bTOTALS\b", re.IGNORECASE)
+_EPSILON_ASSIGN_RE = re.compile(
+    r"(?:\bEPSILON\b|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)"
+    r"(?:\s*(?:=|:|\bIS\b)\s*|\s+(?=[+-.\d#*]))(\S+)",
+    re.IGNORECASE,
+)
+_MAXRATIO_ASSIGN_RE = re.compile(
+    r"(?:MAXRATIO|MAX(?:IMUM)?\s+RATIO\s+OF\s+MATRIX\s+DIAGONAL\s+TO\s+FACTOR\s+DIAGONAL)"
+    r"(?:\s*(?:=|:|\bIS\b)\s*|\s+(?=[+-.\d#*]))(\S+)",
     re.IGNORECASE,
 )
 
@@ -206,9 +228,13 @@ _UNIT_TOKEN_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ),
 )
 
-_F06_MANTISSA_PAT = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)"
-_F06_NUM_PAT = rf"{_F06_MANTISSA_PAT}(?:[EeDd][ \t]*[+-]?[ \t]*\d+|[+-]\d+(?![.\dEeDd]))?"
-_F06_SPACED_EXP_BASE_PAT = rf"{_F06_MANTISSA_PAT}[ \t]{{1,2}}[+-]\d{{1,3}}(?![.\dEeDd])"
+_F06_MANTISSA_PAT = r"[+-]?(?:\d++(?:\.\d*+)?|\.\d++)"
+_F06_NUM_PAT = (
+    rf"{_F06_MANTISSA_PAT}"
+    r"(?:[EeDd][ \t]*+[+-]?[ \t]*+\d++|[+-]\d++(?![.\dEeDd]))?"
+    r"(?![0-9#A-Za-z._])"
+)
+_F06_SPACED_EXP_BASE_PAT = rf"{_F06_MANTISSA_PAT}[ \t]{{1,2}}[+-]\d{{1,3}}(?![.\dEeDd#A-Za-z_])"
 _F06_COL3_PAT = rf"(?:{_F06_SPACED_EXP_BASE_PAT}|{_F06_NUM_PAT})"
 _F06_SPACED_EXP_NUM_PAT = (
     rf"{_F06_SPACED_EXP_BASE_PAT}(?=(?:\s+|(?=[+-])){_F06_COL3_PAT}(?:\s*\*+)?\s*$)"
@@ -431,17 +457,22 @@ def parse_nastran_decimal(raw: str) -> Decimal:
         m = _NASTRAN_COMPACT_EXP_RE.match(tok)
         if m:
             tok = f"{m.group(1)}E{m.group(2)}{m.group(3)}"
+    m_ovf = _OVERFLOW_SCI_TOKEN_RE.match(tok)
+    if m_ovf is not None:
+        exp_digits = m_ovf.group(1).lstrip("0")
+        if len(exp_digits) > 6 or (exp_digits and int(exp_digits) > _MAX_SAFE_DECIMAL_EXPONENT):
+            raise FortranNumericOverflowError(f"Fortran numeric exponent overflow: {raw!r}")
     try:
         val = Decimal(tok)
     except (InvalidOperation, Overflow) as exc:
-        if _OVERFLOW_SCI_TOKEN_RE.match(tok) is not None:
+        if m_ovf is not None:
             raise FortranNumericOverflowError(
                 f"Fortran numeric exponent overflow: {raw!r}"
             ) from exc
         raise ValueError(f"Invalid NASTRAN decimal token: {raw!r}") from exc
     if not val.is_finite():
         raise ValueError(f"Non-finite NASTRAN decimal token: {raw!r}")
-    if not val.is_zero() and abs(val.adjusted()) > _MAX_SAFE_DECIMAL_EXPONENT:
+    if abs(val.adjusted()) > _MAX_SAFE_DECIMAL_EXPONENT:
         raise FortranNumericOverflowError(f"Fortran numeric exponent overflow: {raw!r}")
     return val
 
@@ -1568,19 +1599,24 @@ def audit_bdf_stream(
 
 
 def _parse_6dof_vector_from_line(line: str) -> list[Decimal] | None:
-    """Extract the trailing 6 numeric components (T1..R3) from an OLOAD/SPCFORCE TOTALS line."""
-    tokens = _SCI_NUM_RE.findall(line)
-    if len(tokens) < 6:
-        return None
-    last_six = tokens[-6:]
+    """Extract the 6 numeric components (T1..R3) from an OLOAD/SPCFORCE TOTALS line."""
+    m_tot = _TOTALS_KW_RE.search(line)
+    tail = line[m_tot.end() :] if m_tot is not None else line
+    if _NONFINITE_TOKEN_RE.search(tail):
+        raise ValueError(f"Non-finite token in TOTALS line: {tail.strip()[:120]!r}")
+    if "****" in tail:
+        raise FortranNumericOverflowError(
+            f"Fortran fixed-width overflow in TOTALS line: {tail.strip()[:120]!r}"
+        )
+    remainder = _SCI_NUM_RE.sub("", tail).strip()
+    tokens = _SCI_NUM_RE.findall(tail)
+    if remainder or len(tokens) != 6:
+        raise ValueError(
+            f"Malformed TOTALS line (expected exactly 6 finite numerics): {tail.strip()[:120]!r}"
+        )
     vals: list[Decimal] = []
-    for tok in last_six:
-        try:
-            vals.append(parse_nastran_decimal(tok))
-        except FortranNumericOverflowError:
-            raise
-        except ValueError:
-            return None
+    for tok in tokens:
+        vals.append(parse_nastran_decimal(tok))
     return vals
 
 
@@ -1650,6 +1686,12 @@ def audit_f06_stream(
             )
             return None
         except (Overflow, InvalidOperation, ValueError):
+            _add_finding(
+                "FEM_F06_MALFORMED_METRIC",
+                "CRITICAL",
+                line_no,
+                f"Malformed numeric token in F06 metric: {tok[:64]!r}",
+            )
             return None
 
     def _record_epsilon(eps_val: Decimal, line_no: int) -> None:
@@ -1772,16 +1814,15 @@ def audit_f06_stream(
                 f"{line.strip()[:120]!r}",
             )
 
-        # Non-finite IEEE NaN / Inf in solver conditioning or eigenvalue metrics must fail closed
+        # Non-finite IEEE/MSVC NaN / IND / Inf in solver metrics or TOTALS must fail closed
         if _NONFINITE_METRIC_RE.search(line) or (
-            "TOTALS" in upper
-            and re.search(r"\b[+-]?(?:NAN|SNAN|INFINITY|INF)\b", upper) is not None
+            "TOTALS" in upper and _NONFINITE_TOKEN_RE.search(line) is not None
         ):
             _add_finding(
                 "FEM_F06_NONFINITE_METRIC",
                 "CRITICAL",
                 line_no,
-                f"Non-finite (NaN/Inf) solver metric in F06 line: {line.strip()[:120]!r}",
+                f"Non-finite (NaN/IND/Inf) solver metric in F06 line: {line.strip()[:120]!r}",
             )
 
         # Subcase context tracking
@@ -1820,6 +1861,23 @@ def audit_f06_stream(
                     )
                     current_table = None
                     continue
+                except ValueError as exc:
+                    if _NONFINITE_TOKEN_RE.search(line) is not None:
+                        _add_finding(
+                            "FEM_F06_NONFINITE_METRIC",
+                            "CRITICAL",
+                            line_no,
+                            f"Non-finite token in {current_table} TOTALS line: {exc}",
+                        )
+                    else:
+                        _add_finding(
+                            "FEM_F06_MALFORMED_METRIC",
+                            "CRITICAL",
+                            line_no,
+                            f"Malformed {current_table} TOTALS line: {exc}",
+                        )
+                    current_table = None
+                    continue
                 if vec is not None:
                     dof_map = dict(zip(DOF_NAMES, vec, strict=True))
                     if current_table == "OLOAD":
@@ -1833,7 +1891,7 @@ def audit_f06_stream(
             if m_row_sub and "SUBCASE" not in upper and "T1" not in upper:
                 current_subcase = int(m_row_sub.group(1))
 
-        # EPSILON extraction (inline)
+        # EPSILON extraction (inline, fail closed on malformed/non-finite assigned tokens)
         matched_inline_eps = False
         m_eps = _EPSILON_RE.search(line)
         if m_eps:
@@ -1841,6 +1899,27 @@ def audit_f06_stream(
             eps_val = _parse_f06_metric_or_flag(m_eps.group(1), line_no)
             if eps_val is not None:
                 _record_epsilon(eps_val, line_no)
+        else:
+            m_ea = _EPSILON_ASSIGN_RE.search(line)
+            if m_ea:
+                matched_inline_eps = True
+                raw_tok = m_ea.group(1)
+                if _NONFINITE_TOKEN_RE.search(raw_tok):
+                    _add_finding(
+                        "FEM_F06_NONFINITE_METRIC",
+                        "CRITICAL",
+                        line_no,
+                        f"Non-finite EPSILON metric token: {raw_tok[:64]!r}",
+                    )
+                elif "****" in raw_tok:
+                    _add_finding(
+                        "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                        "CRITICAL",
+                        line_no,
+                        f"Fortran overflow in EPSILON metric token: {raw_tok[:64]!r}",
+                    )
+                else:
+                    _parse_f06_metric_or_flag(raw_tok, line_no)
 
         # Multi-line NASTRAN UIM 5293 table parsing
         if in_uim_5293:
@@ -1878,6 +1957,25 @@ def audit_f06_stream(
                     uim_5293_idle_lines += 1
                 elif "LOAD SEQ" in upper or "EPSILON" in upper or "EXTERNAL WORK" in upper:
                     uim_5293_idle_lines = 0
+                elif (m_bad_5293 := re.match(r"^\s*(?:[01+]\s+)?\d+\s+(\S+)", line)) is not None:
+                    bad_tok = m_bad_5293.group(1)
+                    if _NONFINITE_TOKEN_RE.search(line):
+                        _add_finding(
+                            "FEM_F06_NONFINITE_METRIC",
+                            "CRITICAL",
+                            line_no,
+                            f"Non-finite token in UIM 5293 EPSILON row: {line.strip()[:120]!r}",
+                        )
+                    elif "****" in line:
+                        _add_finding(
+                            "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                            "CRITICAL",
+                            line_no,
+                            f"Fortran overflow in UIM 5293 EPSILON row: {line.strip()[:120]!r}",
+                        )
+                    else:
+                        _parse_f06_metric_or_flag(bad_tok, line_no)
+                    uim_5293_idle_lines = 0
                 elif uim_5293_rows_seen > 0:
                     in_uim_5293 = False
                 else:
@@ -1901,6 +1999,27 @@ def audit_f06_stream(
             mr_val = _parse_f06_metric_or_flag(m_mr.group(1), line_no)
             if mr_val is not None:
                 _record_maxratio(mr_val, line_no)
+        else:
+            m_ma = _MAXRATIO_ASSIGN_RE.search(line)
+            if m_ma:
+                matched_inline_mr = True
+                raw_tok = m_ma.group(1)
+                if _NONFINITE_TOKEN_RE.search(raw_tok):
+                    _add_finding(
+                        "FEM_F06_NONFINITE_METRIC",
+                        "CRITICAL",
+                        line_no,
+                        f"Non-finite MAXRATIO metric token: {raw_tok[:64]!r}",
+                    )
+                elif "****" in raw_tok:
+                    _add_finding(
+                        "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                        "CRITICAL",
+                        line_no,
+                        f"Fortran overflow in MAXRATIO metric token: {raw_tok[:64]!r}",
+                    )
+                else:
+                    _parse_f06_metric_or_flag(raw_tok, line_no)
 
         if in_uim_4158 and not matched_inline_mr:
             if (
