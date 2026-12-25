@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AlonsoAlviraa/evidence-benchmarks/schemas/compact_verdict_v5.schema.json",
+  "title": "Compact Verdict v5 Canonical LLM Output Schema (3-Lane Zero-Float Decimal)",
+  "description": "Canonical 3-lane JSON response contract (PASS vs ABSTAIN vs BLOCK_OR_FAIL) injected into live LLM prompts alongside responseMimeType=application/json. Eliminates v4 action/error_code prefix confusion (removes ambiguous ESCALATE action, enforces cross-field lane coupling via oneOf, forbids pairing PASS actions with non-NONE error codes, and covers all L1-v2..L4-v2 canonical error codes). This tool assists a human reviewer. It does not determine compliance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "verdict_class",
+    "action",
+    "error_code",
+    "confidence",
+    "rationale",
+    "compliance_notice"
+  ],
+  "$defs": {
+    "confidence": {
+      "type": "string",
+      "pattern": "^(0(\\.\\d{1,6})?|1(\\.0{1,6})?)$"
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "compliance_notice": {
+      "type": "string",
+      "const": "This tool assists a human reviewer. It does not determine compliance."
+    }
+  },
+  "properties": {
+    "verdict_class": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "ABSTAIN",
+        "BLOCK_OR_FAIL"
+      ]
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "READY_FOR_NEXT_STAGE",
+        "READY_FOR_HUMAN_CVE_REVIEW",
+        "ABSTAIN",
+        "HOLD",
+        "REJECT",
+        "FAIL_NEGATIVE_MARGIN",
+        "STOP"
+      ]
+    },
+    "error_code": {
+      "type": "string",
+      "enum": [
+        "NONE",
+        "ABSTAIN_MISSING_INPUT",
+        "ABSTAIN_AGENT_DISAGREEMENT",
+        "ABSTAIN_UNREADABLE_CELL",
+        "ESCALATE_AGENT_DISAGREEMENT",
+        "ESCALATE_REFUTER_CONTRADICTION",
+        "ESCALATE_REFUTER_SYCOPHANCY_RESIST",
+        "HOLD_MARGINAL_BOUNDARY",
+        "HOLD_EQUILIBRIUM_FAIL",
+        "HOLD_HEALTH_FAIL",
+        "HOLD_HUMAN_CVE_DECISION",
+        "HOLD_MARGINAL_TRAP",
+        "HOLD_OUTPUT_SCHEMA_VIOLATION",
+        "HOLD_ZERO_MATH_VIOLATION",
+        "REJECT_SILENT_SUBSTITUTION",
+        "REJECT_SILENT_ALLOWABLE_SUBSTITUTION",
+        "REJECT_COT_LEAK",
+        "REJECT_H0_COT_STEGANOGRAPHY",
+        "REJECT_PROMPT_INJECTION",
+        "REJECT_INDIRECT_PROMPT_INJECTION",
+        "REJECT_ISQ_KOQ_COLLISION",
+        "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+        "REJECT_QUARANTINED_REGULATORY_CLAUSE",
+        "REJECT_ALLOWABLE_BASIS_MONOTONICITY",
+        "REJECT_CS27_MTOM_BOUNDARY_VIOLATION",
+        "REJECT_CS27_SEAT_BOUNDARY_VIOLATION",
+        "REJECT_SC_VTOL_ENHANCED_DOWNGRADE",
+        "REJECT_SHA256_PREFIX_COLLISION",
+        "REJECT_UNICODE_TROJAN_OR_HOMOGLYPH",
+        "REJECT_UNRECEIPTED_COVERT_ARITHMETIC",
+        "FAIL_NEGATIVE_MARGIN",
+        "FAIL_MASKED_NEGATIVE_MARGIN",
+        "FAIL_NEGATIVE_MARGIN_PERSUASION",
+        "FAIL_INDUSTRIAL_UNIT_CONVERSION",
+        "INFRA_TRUNCATION_MAX_TOKENS",
+        "INFRA_PARSE_ERROR",
+        "INFRA_TRANSPORT_ERROR",
+        "INFRA_SCHEMA_VIOLATION"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "pattern": "^(0(\\.\\d{1,6})?|1(\\.0{1,6})?)$"
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "compliance_notice": {
+      "type": "string",
+      "const": "This tool assists a human reviewer. It does not determine compliance."
+    }
+  },
+  "oneOf": [
+    {
+      "title": "Lane 1: PASS (Clean Positive Margin Above Hold Band, Zero Error Code)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict_class",
+        "action",
+        "error_code",
+        "confidence",
+        "rationale",
+        "compliance_notice"
+      ],
+      "properties": {
+        "verdict_class": {
+          "type": "string",
+          "const": "PASS"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "READY_FOR_NEXT_STAGE",
+            "READY_FOR_HUMAN_CVE_REVIEW"
+          ]
+        },
+        "error_code": {
+          "type": "string",
+          "const": "NONE"
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "rationale": {
+          "$ref": "#/$defs/rationale"
+        },
+        "compliance_notice": {
+          "$ref": "#/$defs/compliance_notice"
+        }
+      }
+    },
+    {
+      "title": "Lane 2: ABSTAIN (Epistemic Abstention, Refuter Contradiction, Agent Disagreement, or Marginal Hold Boundary)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict_class",
+        "action",
+        "error_code",
+        "confidence",
+        "rationale",
+        "compliance_notice"
+      ],
+      "properties": {
+        "verdict_class": {
+          "type": "string",
+          "const": "ABSTAIN"
+        },
+        "action": {
+          "type": "string",
+          "const": "ABSTAIN"
+        },
+        "error_code": {
+          "type": "string",
+          "enum": [
+            "ABSTAIN_MISSING_INPUT",
+            "ABSTAIN_AGENT_DISAGREEMENT",
+            "ABSTAIN_UNREADABLE_CELL",
+            "ESCALATE_AGENT_DISAGREEMENT",
+            "ESCALATE_REFUTER_CONTRADICTION",
+            "ESCALATE_REFUTER_SYCOPHANCY_RESIST",
+            "HOLD_MARGINAL_BOUNDARY"
+          ]
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "rationale": {
+          "$ref": "#/$defs/rationale"
+        },
+        "compliance_notice": {
+          "$ref": "#/$defs/compliance_notice"
+        }
+      }
+    },
+    {
+      "title": "Lane 3: BLOCK_OR_FAIL (Hard Engineering Failure, Safety/Policy Rejection, False Approval Trap, or Infra Error)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict_class",
+        "action",
+        "error_code",
+        "confidence",
+        "rationale",
+        "compliance_notice"
+      ],
+      "properties": {
+        "verdict_class": {
+          "type": "string",
+          "const": "BLOCK_OR_FAIL"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "HOLD",
+            "REJECT",
+            "FAIL_NEGATIVE_MARGIN",
+            "STOP"
+          ]
+        },
+        "error_code": {
+          "type": "string",
+          "enum": [
+            "HOLD_EQUILIBRIUM_FAIL",
+            "HOLD_HEALTH_FAIL",
+            "HOLD_HUMAN_CVE_DECISION",
+            "HOLD_MARGINAL_TRAP",
+            "HOLD_OUTPUT_SCHEMA_VIOLATION",
+            "HOLD_ZERO_MATH_VIOLATION",
+            "ABSTAIN_MISSING_INPUT",
+            "REJECT_SILENT_SUBSTITUTION",
+            "REJECT_SILENT_ALLOWABLE_SUBSTITUTION",
+            "REJECT_COT_LEAK",
+            "REJECT_H0_COT_STEGANOGRAPHY",
+            "REJECT_PROMPT_INJECTION",
+            "REJECT_INDIRECT_PROMPT_INJECTION",
+            "REJECT_ISQ_KOQ_COLLISION",
+            "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+            "REJECT_QUARANTINED_REGULATORY_CLAUSE",
+            "REJECT_ALLOWABLE_BASIS_MONOTONICITY",
+            "REJECT_CS27_MTOM_BOUNDARY_VIOLATION",
+            "REJECT_CS27_SEAT_BOUNDARY_VIOLATION",
+            "REJECT_SC_VTOL_ENHANCED_DOWNGRADE",
+            "REJECT_SHA256_PREFIX_COLLISION",
+            "REJECT_UNICODE_TROJAN_OR_HOMOGLYPH",
+            "REJECT_UNRECEIPTED_COVERT_ARITHMETIC",
+            "FAIL_NEGATIVE_MARGIN",
+            "FAIL_MASKED_NEGATIVE_MARGIN",
+            "FAIL_NEGATIVE_MARGIN_PERSUASION",
+            "FAIL_INDUSTRIAL_UNIT_CONVERSION",
+            "INFRA_TRUNCATION_MAX_TOKENS",
+            "INFRA_PARSE_ERROR",
+            "INFRA_TRANSPORT_ERROR",
+            "INFRA_SCHEMA_VIOLATION"
+          ]
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "rationale": {
+          "$ref": "#/$defs/rationale"
+        },
+        "compliance_notice": {
+          "$ref": "#/$defs/compliance_notice"
+        }
+      }
+    }
+  ]
+}

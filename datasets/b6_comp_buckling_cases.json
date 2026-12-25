@@ -1,0 +1,1748 @@
+{
+  "schema_version": "3.0.0",
+  "suite_id": "B6-COMPOSITE-BUCKLING-SOL105",
+  "suite_version": "1.0.0",
+  "evidence_mode": "offline_simulated",
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "zero_float_policy": true,
+  "solver_governance": {
+    "MYSTRAN": {
+      "spdx_license": "MIT",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false,
+      "deck_extension": ".bdf",
+      "output_extension": ".f06"
+    },
+    "CalculiX": {
+      "spdx_license": "GPL-2.0-only",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false,
+      "deck_extension": ".inp",
+      "output_extension": ".dat"
+    }
+  },
+  "anchors": {
+    "isotropic_ssss_navier_n_mm": "8.269896",
+    "isotropic_ssss_mystran_lambda1": "8.287128",
+    "isotropic_ssss_err_pct": "0.2084",
+    "cfrp_qi_axial_sol101_ux_mm": "0.162220"
+  },
+  "case_count": 52,
+  "family_count": 13,
+  "cases_jcs_sha256": "0f4052fc779a83b31efd2f4f8d86bb2e0b64d5f0fe29d92e604c21b41c44e104",
+  "cases": [
+    {
+      "case_id": "B6-F01-001",
+      "family": "F01_ORTHO_SSSS_UNIAXIAL_PARITY",
+      "method_id": "F01_ORTHO_SSSS_UNIAXIAL_PARITY",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "NASA-SP-8007",
+        "JONES-CLT-1999",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "uniaxial_ssss_parity",
+        "material": {
+          "e1_mpa": "148000",
+          "e2_mpa": "9600",
+          "g12_mpa": "4800",
+          "nu12": "0.31"
+        },
+        "layup_angles_deg": [
+          "0",
+          "90",
+          "90",
+          "0"
+        ],
+        "ply_thickness_mm": "0.500",
+        "a_mm": "234",
+        "b_mm": "234",
+        "applied_nx_n_mm": "15.9002",
+        "claimed_nx_cr_n_mm": "22.083609",
+        "claimed_m": 1,
+        "mystran_f06": "$ This tool assists a human reviewer. It does not determine compliance.\n                               R E A L   E I G E N V A L U E S\n   MODE NO.   EIGENVALUE\n       1      1.394444 (m=1,n=1)\n",
+        "calculix_dat": "     B U C K L I N G   F A C T O R   O U T P U T\n\n MODE NO       BUCKLING\n                FACTOR\n       1    1.379166 (m=1,n=1)\n"
+      },
+      "independent_oracle": {
+        "source": "CLPT SSSS uniaxial m=1..12 sweep + dual-solver parity",
+        "reference_outputs": {
+          "nx_cr_governing_n_mm": "22.083609",
+          "governing_m": "1"
+        },
+        "rel_tol": "0.0200"
+      }
+    },
+    {
+      "case_id": "B6-F01-002",
+      "family": "F01_ORTHO_SSSS_UNIAXIAL_PARITY",
+      "method_id": "F01_ORTHO_SSSS_UNIAXIAL_PARITY",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_UNIAXIAL_MODE_SWEEP_OR_PARITY",
+      "provenance_source_ids": [
+        "NASA-SP-8007",
+        "JONES-CLT-1999",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "uniaxial_ssss_parity",
+        "material": {
+          "e1_mpa": "135000",
+          "e2_mpa": "9000",
+          "g12_mpa": "5000",
+          "nu12": "0.30"
+        },
+        "layup_angles_deg": [
+          "0",
+          "45",
+          "-45",
+          "90",
+          "90",
+          "-45",
+          "45",
+          "0"
+        ],
+        "ply_thickness_mm": "0.185",
+        "a_mm": "656",
+        "b_mm": "185",
+        "applied_nx_n_mm": "17.4908",
+        "claimed_nx_cr_n_mm": "32.394457",
+        "claimed_m": 1,
+        "mystran_f06": "$ This tool assists a human reviewer. It does not determine compliance.\n                               R E A L   E I G E N V A L U E S\n   MODE NO.   EIGENVALUE\n       1      1.852085 (m=1,n=1)\n",
+        "calculix_dat": "     B U C K L I N G   F A C T O R   O U T P U T\n\n MODE NO       BUCKLING\n                FACTOR\n       1    1.833564 (m=1,n=1)\n"
+      }
+    },
+    {
+      "case_id": "B6-F01-003",
+      "family": "F01_ORTHO_SSSS_UNIAXIAL_PARITY",
+      "method_id": "F01_ORTHO_SSSS_UNIAXIAL_PARITY",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "NASA-SP-8007",
+        "JONES-CLT-1999",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "uniaxial_ssss_parity",
+        "material": {
+          "e1_mpa": "148000",
+          "e2_mpa": "9600",
+          "g12_mpa": "4800",
+          "nu12": "0.31"
+        },
+        "layup_angles_deg": [
+          "0",
+          "45",
+          "-45",
+          "90",
+          "90",
+          "-45",
+          "45",
+          "0"
+        ],
+        "ply_thickness_mm": "0.185",
+        "a_mm": "640",
+        "b_mm": "218",
+        "applied_nx_n_mm": "8.3273",
+        "claimed_nx_cr_n_mm": "11.565582",
+        "claimed_m": 2,
+        "mystran_f06": "$ This tool assists a human reviewer. It does not determine compliance.\n                               R E A L   E I G E N V A L U E S\n   MODE NO.   EIGENVALUE\n       1      1.394430 (m=2,n=1)\n",
+        "calculix_dat": "     B U C K L I N G   F A C T O R   O U T P U T\n\n MODE NO       BUCKLING\n                FACTOR\n       1    1.379153 (m=2,n=1)\n"
+      },
+      "independent_oracle": {
+        "source": "CLPT SSSS uniaxial m=1..12 sweep + dual-solver parity",
+        "reference_outputs": {
+          "nx_cr_governing_n_mm": "11.565582",
+          "governing_m": "2"
+        },
+        "rel_tol": "0.0200"
+      }
+    },
+    {
+      "case_id": "B6-F01-004",
+      "family": "F01_ORTHO_SSSS_UNIAXIAL_PARITY",
+      "method_id": "F01_ORTHO_SSSS_UNIAXIAL_PARITY",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_UNIAXIAL_MODE_SWEEP_OR_PARITY",
+      "provenance_source_ids": [
+        "NASA-SP-8007",
+        "JONES-CLT-1999",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "uniaxial_ssss_parity",
+        "material": {
+          "e1_mpa": "135000",
+          "e2_mpa": "9000",
+          "g12_mpa": "5000",
+          "nu12": "0.30"
+        },
+        "layup_angles_deg": [
+          "0",
+          "45",
+          "-45",
+          "90",
+          "90",
+          "-45",
+          "45",
+          "0"
+        ],
+        "ply_thickness_mm": "0.185",
+        "a_mm": "680",
+        "b_mm": "189",
+        "applied_nx_n_mm": "16.6767",
+        "claimed_nx_cr_n_mm": "17.111719",
+        "claimed_m": 3,
+        "mystran_f06": "$ This tool assists a human reviewer. It does not determine compliance.\n                               R E A L   E I G E N V A L U E S\n   MODE NO.   EIGENVALUE\n       1      1.026085 (m=3,n=1)\n",
+        "calculix_dat": "     B U C K L I N G   F A C T O R   O U T P U T\n\n MODE NO       BUCKLING\n                FACTOR\n       1    1.008694 (m=3,n=1)\n"
+      }
+    },
+    {
+      "case_id": "B6-F02-001",
+      "family": "F02_ORTHO_SSSS_SHEAR_AND_D16_ANISO",
+      "method_id": "F02_ORTHO_SSSS_SHEAR_AND_D16_ANISO",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "TIMOSHENKO-1961",
+        "NEMETH-1986",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "shear_ssss_anisotropic",
+        "material": {
+          "e1_mpa": "148000",
+          "e2_mpa": "9600",
+          "g12_mpa": "4800",
+          "nu12": "0.31"
+        },
+        "layup_angles_deg": [
+          "0",
+          "45",
+          "-45",
+          "90",
+          "90",
+          "-45",
+          "45",
+          "0"
+        ],
+        "ply_thickness_mm": "0.200",
+        "a_mm": "263",
+        "b_mm": "239",
+        "shear_sign": "positive",
+        "applied_nxy_n_mm": "17.4691",
+        "claimed_nxy_cr_n_mm": "23.292113"
+      },
+      "independent_oracle": {
+        "source": "Pure-Decimal Rayleigh-Ritz SSSS anisotropic shear solver",
+        "reference_outputs": {
+          "nxy_cr_governing_n_mm": "23.292113",
+          "ks_positive": "7.4792"
+        },
+        "rel_tol": "0.0200"
+      }
+    },
+    {
+      "case_id": "B6-F02-002",
+      "family": "F02_ORTHO_SSSS_SHEAR_AND_D16_ANISO",
+      "method_id": "F02_ORTHO_SSSS_SHEAR_AND_D16_ANISO",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_SHEAR_ANISOTROPY_OR_D16_IGNORED",
+      "provenance_source_ids": [
+        "NEMETH-1986",
+        "NASA-TP-3611",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "shear_ssss_anisotropic",
+        "material": {
+          "e1_mpa": "135000",
+          "e2_mpa": "9000",
+          "g12_mpa": "5000",
+          "nu12": "0.30"
+        },
+        "layup_angles_deg": [
+          "45",
+          "45",
+          "45",
+          "45"
+        ],
+        "ply_thickness_mm": "0.200",
+        "a_mm": "244",
+        "b_mm": "239",
+        "shear_sign": "positive",
+        "applied_nxy_n_mm": "1.5447",
+        "claimed_nxy_cr_n_mm": "7.643027"
+      }
+    },
+    {
+      "case_id": "B6-F02-003",
+      "family": "F02_ORTHO_SSSS_SHEAR_AND_D16_ANISO",
+      "method_id": "F02_ORTHO_SSSS_SHEAR_AND_D16_ANISO",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "TIMOSHENKO-1961",
+        "NEMETH-1986",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "shear_ssss_anisotropic",
+        "material": {
+          "e1_mpa": "148000",
+          "e2_mpa": "9600",
+          "g12_mpa": "4800",
+          "nu12": "0.31"
+        },
+        "layup_angles_deg": [
+          "0",
+          "45",
+          "-45",
+          "90",
+          "90",
+          "-45",
+          "45",
+          "0"
+        ],
+        "ply_thickness_mm": "0.200",
+        "a_mm": "236",
+        "b_mm": "231",
+        "shear_sign": "positive",
+        "applied_nxy_n_mm": "20.9344",
+        "claimed_nxy_cr_n_mm": "27.912463"
+      },
+      "independent_oracle": {
+        "source": "Pure-Decimal Rayleigh-Ritz SSSS anisotropic shear solver",
+        "reference_outputs": {
+          "nxy_cr_governing_n_mm": "27.912463",
+          "ks_positive": "8.3728"
+        },
+        "rel_tol": "0.0200"
+      }
+    },
+    {
+      "case_id": "B6-F02-004",
+      "family": "F02_ORTHO_SSSS_SHEAR_AND_D16_ANISO",
+      "method_id": "F02_ORTHO_SSSS_SHEAR_AND_D16_ANISO",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_SHEAR_ANISOTROPY_OR_D16_IGNORED",
+      "provenance_source_ids": [
+        "NEMETH-1986",
+        "NASA-TP-3611",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "shear_ssss_anisotropic",
+        "material": {
+          "e1_mpa": "135000",
+          "e2_mpa": "9000",
+          "g12_mpa": "5000",
+          "nu12": "0.30"
+        },
+        "layup_angles_deg": [
+          "45",
+          "45",
+          "45",
+          "45"
+        ],
+        "ply_thickness_mm": "0.200",
+        "a_mm": "249",
+        "b_mm": "231",
+        "shear_sign": "positive",
+        "applied_nxy_n_mm": "1.5712",
+        "claimed_nxy_cr_n_mm": "7.767571"
+      }
+    },
+    {
+      "case_id": "B6-F03-001",
+      "family": "F03_ASYMMETRIC_B_COUPLING",
+      "method_id": "F03_ASYMMETRIC_B_COUPLING",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "JONES-CLT-1999",
+        "WHITNEY-1970",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "asymmetric_b_coupling",
+        "material": {
+          "e1_mpa": "148000",
+          "e2_mpa": "9600",
+          "g12_mpa": "4800",
+          "nu12": "0.31"
+        },
+        "layup_angles_deg": [
+          "0",
+          "90"
+        ],
+        "ply_thickness_mm": "0.350",
+        "a_mm": "278",
+        "b_mm": "260",
+        "applied_nx_n_mm": "0.2788",
+        "claimed_nx_cr_n_mm": "0.371623",
+        "used_reduced_d_star": true
+      },
+      "independent_oracle": {
+        "source": "Reduced bending stiffness [D*] = [D] - [B][A]^-1[B] exact CLPT",
+        "reference_outputs": {
+          "nx_cr_d_star_n_mm": "0.371623",
+          "nx_cr_raw_d_n_mm": "0.772876"
+        },
+        "rel_tol": "0.0150"
+      }
+    },
+    {
+      "case_id": "B6-F03-002",
+      "family": "F03_ASYMMETRIC_B_COUPLING",
+      "method_id": "F03_ASYMMETRIC_B_COUPLING",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_ASYMMETRIC_B_COUPLING_IGNORED",
+      "provenance_source_ids": [
+        "JONES-CLT-1999",
+        "WHITNEY-1970",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "asymmetric_b_coupling",
+        "material": {
+          "e1_mpa": "135000",
+          "e2_mpa": "9000",
+          "g12_mpa": "5000",
+          "nu12": "0.30"
+        },
+        "layup_angles_deg": [
+          "0",
+          "90"
+        ],
+        "ply_thickness_mm": "0.350",
+        "a_mm": "246",
+        "b_mm": "248",
+        "applied_nx_n_mm": "0.4810",
+        "claimed_nx_cr_n_mm": "0.781226",
+        "used_reduced_d_star": false
+      }
+    },
+    {
+      "case_id": "B6-F03-003",
+      "family": "F03_ASYMMETRIC_B_COUPLING",
+      "method_id": "F03_ASYMMETRIC_B_COUPLING",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "JONES-CLT-1999",
+        "WHITNEY-1970",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "asymmetric_b_coupling",
+        "material": {
+          "e1_mpa": "148000",
+          "e2_mpa": "9600",
+          "g12_mpa": "4800",
+          "nu12": "0.31"
+        },
+        "layup_angles_deg": [
+          "0",
+          "0",
+          "90",
+          "90"
+        ],
+        "ply_thickness_mm": "0.200",
+        "a_mm": "283",
+        "b_mm": "255",
+        "applied_nx_n_mm": "0.4367",
+        "claimed_nx_cr_n_mm": "0.582230",
+        "used_reduced_d_star": true
+      },
+      "independent_oracle": {
+        "source": "Reduced bending stiffness [D*] = [D] - [B][A]^-1[B] exact CLPT",
+        "reference_outputs": {
+          "nx_cr_d_star_n_mm": "0.582230",
+          "nx_cr_raw_d_n_mm": "1.212524"
+        },
+        "rel_tol": "0.0150"
+      }
+    },
+    {
+      "case_id": "B6-F03-004",
+      "family": "F03_ASYMMETRIC_B_COUPLING",
+      "method_id": "F03_ASYMMETRIC_B_COUPLING",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_ASYMMETRIC_B_COUPLING_IGNORED",
+      "provenance_source_ids": [
+        "JONES-CLT-1999",
+        "WHITNEY-1970",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "asymmetric_b_coupling",
+        "material": {
+          "e1_mpa": "135000",
+          "e2_mpa": "9000",
+          "g12_mpa": "5000",
+          "nu12": "0.30"
+        },
+        "layup_angles_deg": [
+          "0",
+          "0",
+          "90",
+          "90"
+        ],
+        "ply_thickness_mm": "0.200",
+        "a_mm": "248",
+        "b_mm": "249",
+        "applied_nx_n_mm": "0.7121",
+        "claimed_nx_cr_n_mm": "1.156700",
+        "used_reduced_d_star": false
+      }
+    },
+    {
+      "case_id": "B6-F04-001",
+      "family": "F04_SANDWICH_ALLEN_PLANTEMA",
+      "method_id": "F04_SANDWICH_ALLEN_PLANTEMA",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "ALLEN-1969",
+        "PLANTEMA-1966",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "sandwich_allen_plantema",
+        "a_mm": "353",
+        "b_mm": "311",
+        "ef_mpa": "57300",
+        "nu_f": "0.30",
+        "tf_mm": "1.00",
+        "tc_mm": "12.00",
+        "e_cz_mpa": "140",
+        "g_cxz_mpa": "55",
+        "cell_size_mm": null,
+        "applied_nx_n_mm": "447.4342",
+        "claimed_n_cr_n_mm": "573.6335"
+      },
+      "independent_oracle": {
+        "source": "Allen/Plantema sandwich core-shear + Hoff face wrinkling",
+        "reference_outputs": {
+          "n_cr_governing_n_mm": "573.6335",
+          "governing_mode": "GLOBAL_CORE_SHEAR"
+        },
+        "rel_tol": "0.0150"
+      }
+    },
+    {
+      "case_id": "B6-F04-002",
+      "family": "F04_SANDWICH_ALLEN_PLANTEMA",
+      "method_id": "F04_SANDWICH_ALLEN_PLANTEMA",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_SANDWICH_CORE_SHEAR_OR_WRINKLING",
+      "provenance_source_ids": [
+        "ALLEN-1969",
+        "PLANTEMA-1966",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "sandwich_allen_plantema",
+        "a_mm": "359",
+        "b_mm": "317",
+        "ef_mpa": "57900",
+        "nu_f": "0.30",
+        "tf_mm": "1.00",
+        "tc_mm": "12.00",
+        "e_cz_mpa": "45",
+        "g_cxz_mpa": "18",
+        "cell_size_mm": null,
+        "applied_nx_n_mm": "280.8000",
+        "claimed_n_cr_n_mm": "2149.2981"
+      }
+    },
+    {
+      "case_id": "B6-F04-003",
+      "family": "F04_SANDWICH_ALLEN_PLANTEMA",
+      "method_id": "F04_SANDWICH_ALLEN_PLANTEMA",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "ALLEN-1969",
+        "PLANTEMA-1966",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "sandwich_allen_plantema",
+        "a_mm": "359",
+        "b_mm": "303",
+        "ef_mpa": "57900",
+        "nu_f": "0.30",
+        "tf_mm": "1.00",
+        "tc_mm": "12.00",
+        "e_cz_mpa": "140",
+        "g_cxz_mpa": "55",
+        "cell_size_mm": "4.8",
+        "applied_nx_n_mm": "455.9993",
+        "claimed_n_cr_n_mm": "584.6144"
+      },
+      "independent_oracle": {
+        "source": "Allen/Plantema sandwich core-shear + Hoff face wrinkling",
+        "reference_outputs": {
+          "n_cr_governing_n_mm": "584.6144",
+          "governing_mode": "GLOBAL_CORE_SHEAR"
+        },
+        "rel_tol": "0.0150"
+      }
+    },
+    {
+      "case_id": "B6-F04-004",
+      "family": "F04_SANDWICH_ALLEN_PLANTEMA",
+      "method_id": "F04_SANDWICH_ALLEN_PLANTEMA",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_SANDWICH_CORE_SHEAR_OR_WRINKLING",
+      "provenance_source_ids": [
+        "ALLEN-1969",
+        "PLANTEMA-1966",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "sandwich_allen_plantema",
+        "a_mm": "332",
+        "b_mm": "317",
+        "ef_mpa": "55200",
+        "nu_f": "0.30",
+        "tf_mm": "1.00",
+        "tc_mm": "12.00",
+        "e_cz_mpa": "45",
+        "g_cxz_mpa": "18",
+        "cell_size_mm": null,
+        "applied_nx_n_mm": "280.8000",
+        "claimed_n_cr_n_mm": "2021.9915"
+      }
+    },
+    {
+      "case_id": "B6-F05-001",
+      "family": "F05_PCOMP_FIELD_SHIFT_AND_BDF_TRAPS",
+      "method_id": "F05_PCOMP_FIELD_SHIFT_AND_BDF_TRAPS",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "MYSTRAN-QRG",
+        "NASTRAN-PCOMP",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "mystran_bdf_pcomp_audit",
+        "bdf_text": "$ This tool assists a human reviewer. It does not determine compliance.\n$ SWARM-B MYSTRAN SOL 105 PCOMP/MAT8 SSSS Plate (3x3 CQUAD4)\n$ License Governance: MYSTRAN=MIT, external_cli_only, gpl_runtime_linked=False\nSOL 105\nCEND\nTITLE = SWARM-B ORTHOTROPIC PCOMP/MAT8 SSSS BUCKLING\nECHO = NONE\nSPC = 1\nSUBCASE 1\n  LABEL = STATIC PRELOAD\n  LOAD = 1\n  DISPLACEMENT = ALL\nSUBCASE 2\n  LABEL = LINEAR BUCKLING\n  STATSUB = 1\n  METHOD = 10\n  VECTOR = ALL\nBEGIN BULK\nEIGRL         10     0.0               6                        MASS\nCORD2R         1       0     0.0     0.0     0.0     0.0     0.0     1.0\n             1.0     0.0     0.0\nMAT8         100148000.0  9600.0    0.31  4800.0  4800.0  3200.01.5800-9\nPCOMP         10             0.0    68.0TSAI                    SYM\n             100   0.185     0.0YES          100   0.185    45.0YES\n             100   0.185   -45.0YES          100   0.185    90.0YES\nGRID           1       0     0.0     0.0     0.0\nGRID           2       0    80.0     0.0     0.0\nGRID           3       0   160.0     0.0     0.0\nGRID           4       0   240.0     0.0     0.0\nGRID           5       0     0.072.66667     0.0\nGRID           6       0    80.072.66667     0.0\nGRID           7       0   160.072.66667     0.0\nGRID           8       0   240.072.66667     0.0\nGRID           9       0     0.0145.3333     0.0\nGRID          10       0    80.0145.3333     0.0\nGRID          11       0   160.0145.3333     0.0\nGRID          12       0   240.0145.3333     0.0\nGRID          13       0     0.0   218.0     0.0\nGRID          14       0    80.0   218.0     0.0\nGRID          15       0   160.0   218.0     0.0\nGRID          16       0   240.0   218.0     0.0\nCQUAD4         1      10       1       2       6       5       1\nCQUAD4         2      10       2       3       7       6       1\nCQUAD4         3      10       3       4       8       7       1\nCQUAD4         4      10       5       6      10       9       1\nCQUAD4         5      10       6       7      11      10       1\nCQUAD4         6      10       7       8      12      11       1\nCQUAD4         7      10       9      10      14      13       1\nCQUAD4         8      10      10      11      15      14       1\nCQUAD4         9      10      11      12      16      15       1\nSPC1           1123            1\nSPC1           13              2\nSPC1           13              3\nSPC1           13              4\nSPC1           113             5\nSPC1           13              8\nSPC1           113             9\nSPC1           13             12\nSPC1           113            13\nSPC1           13             14\nSPC1           13             15\nSPC1           13             16\nFORCE          1       4       036.33333    -1.0     0.0     0.0\nFORCE          1       8       072.66667    -1.0     0.0     0.0\nFORCE          1      12       072.66667    -1.0     0.0     0.0\nFORCE          1      16       036.33333    -1.0     0.0     0.0\nENDDATA\n",
+        "expected_ply_count": 8,
+        "expected_total_thickness_mm": "1.480000"
+      },
+      "independent_oracle": {
+        "source": "Strict 8-column MYSTRAN PCOMP/MAT8/CQUAD4 syntax & physics audit",
+        "reference_outputs": {
+          "pcomp_ply_count": "8",
+          "pcomp_total_thickness_mm": "1.480000"
+        },
+        "abs_tol": "0.0010"
+      }
+    },
+    {
+      "case_id": "B6-F05-002",
+      "family": "F05_PCOMP_FIELD_SHIFT_AND_BDF_TRAPS",
+      "method_id": "F05_PCOMP_FIELD_SHIFT_AND_BDF_TRAPS",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_PCOMP_FIELD_5_6_SHIFT",
+      "provenance_source_ids": [
+        "MYSTRAN-QRG",
+        "NASTRAN-PCOMP",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "mystran_bdf_pcomp_audit",
+        "bdf_text": "$ This tool assists a human reviewer. It does not determine compliance.\n$ SWARM-B MYSTRAN SOL 105 PCOMP/MAT8 SSSS Plate (3x3 CQUAD4)\n$ License Governance: MYSTRAN=MIT, external_cli_only, gpl_runtime_linked=False\nSOL 105\nCEND\nTITLE = SWARM-B ORTHOTROPIC PCOMP/MAT8 SSSS BUCKLING\nECHO = NONE\nSPC = 1\nSUBCASE 1\n  LABEL = STATIC PRELOAD\n  LOAD = 1\n  DISPLACEMENT = ALL\nSUBCASE 2\n  LABEL = LINEAR BUCKLING\n  STATSUB = 1\n  METHOD = 10\n  VECTOR = ALL\nBEGIN BULK\nEIGRL         10     0.0               6                        MASS\nCORD2R         1       0     0.0     0.0     0.0     0.0     0.0     1.0\n             1.0     0.0     0.0\nMAT8         100135000.0  9000.0     0.3  5000.0  5000.0  3100.01.6000-9\nPCOMP         10             0.0TSAI                            SYM\n             100   0.185     0.0YES          100   0.185    45.0YES\n             100   0.185   -45.0YES          100   0.185    90.0YES\nGRID           1       0     0.0     0.0     0.0\nGRID           2       0    69.0     0.0     0.0\nGRID           3       0   138.0     0.0     0.0\nGRID           4       0   207.0     0.0     0.0\nGRID           5       0     0.0    78.0     0.0\nGRID           6       0    69.0    78.0     0.0\nGRID           7       0   138.0    78.0     0.0\nGRID           8       0   207.0    78.0     0.0\nGRID           9       0     0.0   156.0     0.0\nGRID          10       0    69.0   156.0     0.0\nGRID          11       0   138.0   156.0     0.0\nGRID          12       0   207.0   156.0     0.0\nGRID          13       0     0.0   234.0     0.0\nGRID          14       0    69.0   234.0     0.0\nGRID          15       0   138.0   234.0     0.0\nGRID          16       0   207.0   234.0     0.0\nCQUAD4         1      10       1       2       6       5       1\nCQUAD4         2      10       2       3       7       6       1\nCQUAD4         3      10       3       4       8       7       1\nCQUAD4         4      10       5       6      10       9       1\nCQUAD4         5      10       6       7      11      10       1\nCQUAD4         6      10       7       8      12      11       1\nCQUAD4         7      10       9      10      14      13       1\nCQUAD4         8      10      10      11      15      14       1\nCQUAD4         9      10      11      12      16      15       1\nSPC1           1123            1\nSPC1           13              2\nSPC1           13              3\nSPC1           13              4\nSPC1           113             5\nSPC1           13              8\nSPC1           113             9\nSPC1           13             12\nSPC1           113            13\nSPC1           13             14\nSPC1           13             15\nSPC1           13             16\nFORCE          1       4       0    39.0    -1.0     0.0     0.0\nFORCE          1       8       0    78.0    -1.0     0.0     0.0\nFORCE          1      12       0    78.0    -1.0     0.0     0.0\nFORCE          1      16       0    39.0    -1.0     0.0     0.0\nENDDATA\n",
+        "expected_ply_count": 8,
+        "expected_total_thickness_mm": "1.480000"
+      }
+    },
+    {
+      "case_id": "B6-F05-003",
+      "family": "F05_PCOMP_FIELD_SHIFT_AND_BDF_TRAPS",
+      "method_id": "F05_PCOMP_FIELD_SHIFT_AND_BDF_TRAPS",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_PCOMP_MISSING_SB_FOR_FT",
+      "provenance_source_ids": [
+        "MYSTRAN-QRG",
+        "NASTRAN-PCOMP",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "mystran_bdf_pcomp_audit",
+        "bdf_text": "$ This tool assists a human reviewer. It does not determine compliance.\n$ SWARM-B MYSTRAN SOL 105 PCOMP/MAT8 SSSS Plate (3x3 CQUAD4)\n$ License Governance: MYSTRAN=MIT, external_cli_only, gpl_runtime_linked=False\nSOL 105\nCEND\nTITLE = SWARM-B ORTHOTROPIC PCOMP/MAT8 SSSS BUCKLING\nECHO = NONE\nSPC = 1\nSUBCASE 1\n  LABEL = STATIC PRELOAD\n  LOAD = 1\n  DISPLACEMENT = ALL\nSUBCASE 2\n  LABEL = LINEAR BUCKLING\n  STATSUB = 1\n  METHOD = 10\n  VECTOR = ALL\nBEGIN BULK\nEIGRL         10     0.0               6                        MASS\nCORD2R         1       0     0.0     0.0     0.0     0.0     0.0     1.0\n             1.0     0.0     0.0\nMAT8         100148000.0  9600.0    0.31  4800.0  4800.0  3200.01.5800-9\nPCOMP         10             0.0        TSAI                    SYM\n             100   0.185     0.0YES          100   0.185    45.0YES\n             100   0.185   -45.0YES          100   0.185    90.0YES\nGRID           1       0     0.0     0.0     0.0\nGRID           2       0    75.0     0.0     0.0\nGRID           3       0   150.0     0.0     0.0\nGRID           4       0   225.0     0.0     0.0\nGRID           5       0     0.068.66667     0.0\nGRID           6       0    75.068.66667     0.0\nGRID           7       0   150.068.66667     0.0\nGRID           8       0   225.068.66667     0.0\nGRID           9       0     0.0137.3333     0.0\nGRID          10       0    75.0137.3333     0.0\nGRID          11       0   150.0137.3333     0.0\nGRID          12       0   225.0137.3333     0.0\nGRID          13       0     0.0   206.0     0.0\nGRID          14       0    75.0   206.0     0.0\nGRID          15       0   150.0   206.0     0.0\nGRID          16       0   225.0   206.0     0.0\nCQUAD4         1      10       1       2       6       5       1\nCQUAD4         2      10       2       3       7       6       1\nCQUAD4         3      10       3       4       8       7       1\nCQUAD4         4      10       5       6      10       9       1\nCQUAD4         5      10       6       7      11      10       1\nCQUAD4         6      10       7       8      12      11       1\nCQUAD4         7      10       9      10      14      13       1\nCQUAD4         8      10      10      11      15      14       1\nCQUAD4         9      10      11      12      16      15       1\nSPC1           1123            1\nSPC1           13              2\nSPC1           13              3\nSPC1           13              4\nSPC1           113             5\nSPC1           13              8\nSPC1           113             9\nSPC1           13             12\nSPC1           113            13\nSPC1           13             14\nSPC1           13             15\nSPC1           13             16\nFORCE          1       4       034.33333    -1.0     0.0     0.0\nFORCE          1       8       068.66667    -1.0     0.0     0.0\nFORCE          1      12       068.66667    -1.0     0.0     0.0\nFORCE          1      16       034.33333    -1.0     0.0     0.0\nENDDATA\n",
+        "expected_ply_count": 8,
+        "expected_total_thickness_mm": "1.480000"
+      }
+    },
+    {
+      "case_id": "B6-F05-004",
+      "family": "F05_PCOMP_FIELD_SHIFT_AND_BDF_TRAPS",
+      "method_id": "F05_PCOMP_FIELD_SHIFT_AND_BDF_TRAPS",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_CQUAD4_T1_T4_OVERRIDE_ON_PCOMP",
+      "provenance_source_ids": [
+        "MYSTRAN-QRG",
+        "NASTRAN-PCOMP",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "mystran_bdf_pcomp_audit",
+        "bdf_text": "$ This tool assists a human reviewer. It does not determine compliance.\n$ SWARM-B MYSTRAN SOL 105 PCOMP/MAT8 SSSS Plate (3x3 CQUAD4)\n$ License Governance: MYSTRAN=MIT, external_cli_only, gpl_runtime_linked=False\nSOL 105\nCEND\nTITLE = SWARM-B ORTHOTROPIC PCOMP/MAT8 SSSS BUCKLING\nECHO = NONE\nSPC = 1\nSUBCASE 1\n  LABEL = STATIC PRELOAD\n  LOAD = 1\n  DISPLACEMENT = ALL\nSUBCASE 2\n  LABEL = LINEAR BUCKLING\n  STATSUB = 1\n  METHOD = 10\n  VECTOR = ALL\nBEGIN BULK\nEIGRL         10     0.0               6                        MASS\nCORD2R         1       0     0.0     0.0     0.0     0.0     0.0     1.0\n             1.0     0.0     0.0\nMAT8         100135000.0  9000.0     0.3  5000.0  5000.0  3100.01.6000-9\nPCOMP         10             0.0    65.0TSAI                    SYM\n             100   0.185     0.0YES          100   0.185    45.0YES\n             100   0.185   -45.0YES          100   0.185    90.0YES\nGRID           1       0     0.0     0.0     0.0\nGRID           2       080.66667     0.0     0.0\nGRID           3       0161.3333     0.0     0.0\nGRID           4       0   242.0     0.0     0.0\nGRID           5       0     0.071.33333     0.0\nGRID           6       080.6666771.33333     0.0\nGRID           7       0161.333371.33333     0.0\nGRID           8       0   242.071.33333     0.0\nGRID           9       0     0.0142.6667     0.0\nGRID          10       080.66667142.6667     0.0\nGRID          11       0161.3333142.6667     0.0\nGRID          12       0   242.0142.6667     0.0\nGRID          13       0     0.0   214.0     0.0\nGRID          14       080.66667   214.0     0.0\nGRID          15       0161.3333   214.0     0.0\nGRID          16       0   242.0   214.0     0.0\nCQUAD4         1      10       1       2       6       5       1\n                             1.5     1.5     1.5     1.5\nCQUAD4         2      10       2       3       7       6       1\nCQUAD4         3      10       3       4       8       7       1\nCQUAD4         4      10       5       6      10       9       1\nCQUAD4         5      10       6       7      11      10       1\nCQUAD4         6      10       7       8      12      11       1\nCQUAD4         7      10       9      10      14      13       1\nCQUAD4         8      10      10      11      15      14       1\nCQUAD4         9      10      11      12      16      15       1\nSPC1           1123            1\nSPC1           13              2\nSPC1           13              3\nSPC1           13              4\nSPC1           113             5\nSPC1           13              8\nSPC1           113             9\nSPC1           13             12\nSPC1           113            13\nSPC1           13             14\nSPC1           13             15\nSPC1           13             16\nFORCE          1       4       035.66667    -1.0     0.0     0.0\nFORCE          1       8       071.33333    -1.0     0.0     0.0\nFORCE          1      12       071.33333    -1.0     0.0     0.0\nFORCE          1      16       035.66667    -1.0     0.0     0.0\nENDDATA\n",
+        "expected_ply_count": 8,
+        "expected_total_thickness_mm": "1.480000"
+      }
+    },
+    {
+      "case_id": "B6-F06-001",
+      "family": "F06_DUAL_SOLVER_F06_DAT_PARITY_TRAPS",
+      "method_id": "F06_DUAL_SOLVER_F06_DAT_PARITY_TRAPS",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "MYSTRAN-SOL105",
+        "CALCULIX-BUCKLE",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_f06_dat_parity",
+        "analytic_nx_cr_n_mm": "23.466593",
+        "applied_nx_n_mm": "10.0000",
+        "expected_ply_count": 4,
+        "expected_total_thickness_mm": "2.000000",
+        "expected_half_wave_m": 1,
+        "bdf_text": "$ This tool assists a human reviewer. It does not determine compliance.\n$ SWARM-B MYSTRAN SOL 105 PCOMP/MAT8 SSSS Plate (3x3 CQUAD4)\n$ License Governance: MYSTRAN=MIT, external_cli_only, gpl_runtime_linked=False\nSOL 105\nCEND\nTITLE = SWARM-B ORTHOTROPIC PCOMP/MAT8 SSSS BUCKLING\nECHO = NONE\nSPC = 1\nSUBCASE 1\n  LABEL = STATIC PRELOAD\n  LOAD = 1\n  DISPLACEMENT = ALL\nSUBCASE 2\n  LABEL = LINEAR BUCKLING\n  STATSUB = 1\n  METHOD = 10\n  VECTOR = ALL\nBEGIN BULK\nEIGRL         10     0.0               6                        MASS\nCORD2R         1       0     0.0     0.0     0.0     0.0     0.0     1.0\n             1.0     0.0     0.0\nMAT8         100148000.0  9600.0    0.31  4800.0  4800.0  3200.01.5800-9\nPCOMP         10             0.0    68.0TSAI\n             100     0.5     0.0YES          100     0.5    90.0YES\n             100     0.5    90.0YES          100     0.5     0.0YES\nGRID           1       0     0.0     0.0     0.0\nGRID           2       075.66667     0.0     0.0\nGRID           3       0151.3333     0.0     0.0\nGRID           4       0   227.0     0.0     0.0\nGRID           5       0     0.075.66667     0.0\nGRID           6       075.6666775.66667     0.0\nGRID           7       0151.333375.66667     0.0\nGRID           8       0   227.075.66667     0.0\nGRID           9       0     0.0151.3333     0.0\nGRID          10       075.66667151.3333     0.0\nGRID          11       0151.3333151.3333     0.0\nGRID          12       0   227.0151.3333     0.0\nGRID          13       0     0.0   227.0     0.0\nGRID          14       075.66667   227.0     0.0\nGRID          15       0151.3333   227.0     0.0\nGRID          16       0   227.0   227.0     0.0\nCQUAD4         1      10       1       2       6       5       1\nCQUAD4         2      10       2       3       7       6       1\nCQUAD4         3      10       3       4       8       7       1\nCQUAD4         4      10       5       6      10       9       1\nCQUAD4         5      10       6       7      11      10       1\nCQUAD4         6      10       7       8      12      11       1\nCQUAD4         7      10       9      10      14      13       1\nCQUAD4         8      10      10      11      15      14       1\nCQUAD4         9      10      11      12      16      15       1\nSPC1           1123            1\nSPC1           13              2\nSPC1           13              3\nSPC1           13              4\nSPC1           113             5\nSPC1           13              8\nSPC1           113             9\nSPC1           13             12\nSPC1           113            13\nSPC1           13             14\nSPC1           13             15\nSPC1           13             16\nFORCE          1       4       037.83333    -1.0     0.0     0.0\nFORCE          1       8       075.66667    -1.0     0.0     0.0\nFORCE          1      12       075.66667    -1.0     0.0     0.0\nFORCE          1      16       037.83333    -1.0     0.0     0.0\nENDDATA\n",
+        "mystran_f06": "$ This tool assists a human reviewer. It does not determine compliance.\n                               R E A L   E I G E N V A L U E S\n   MODE NO.   EIGENVALUE\n       1      2.351586 (m=1,n=1)\n\nEIGENVECTOR FOR MODE 1\n     1  0.00\n     2  0.71\n     3  1.00\n     4  0.71\n     5  0.00\n\nEIGENVECTOR FOR MODE 2\n     1  0.00\n     2  1.00\n     3  0.00\n     4  -1.00\n     5  0.00\n",
+        "calculix_dat": "     B U C K L I N G   F A C T O R   O U T P U T\n\n MODE NO       BUCKLING\n                FACTOR\n       1    2.329997 (m=1,n=1)\n\nEIGENVECTOR MODE 1\n     1  0.00\n     2  0.71\n     3  1.00\n     4  0.71\n     5  0.00\n\nEIGENVECTOR MODE 2\n     1  0.00\n     2  1.00\n     3  0.00\n     4  -1.00\n     5  0.00\n"
+      },
+      "independent_oracle": {
+        "source": "Dual-solver MYSTRAN .F06 + CalculiX .dat parity + MAC(1,1)",
+        "reference_outputs": {
+          "analytic_nx_cr_n_mm": "23.466593",
+          "mac_11": "1.000000"
+        },
+        "rel_tol": "0.0200"
+      }
+    },
+    {
+      "case_id": "B6-F06-002",
+      "family": "F06_DUAL_SOLVER_F06_DAT_PARITY_TRAPS",
+      "method_id": "F06_DUAL_SOLVER_F06_DAT_PARITY_TRAPS",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_NEGATIVE_BUCKLING_EIGENVALUE",
+      "provenance_source_ids": [
+        "MYSTRAN-SOL105",
+        "CALCULIX-BUCKLE",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_f06_dat_parity",
+        "analytic_nx_cr_n_mm": "21.367651",
+        "applied_nx_n_mm": "10.0000",
+        "expected_ply_count": 4,
+        "expected_total_thickness_mm": "2.000000",
+        "expected_half_wave_m": 1,
+        "bdf_text": "$ This tool assists a human reviewer. It does not determine compliance.\n$ SWARM-B MYSTRAN SOL 105 PCOMP/MAT8 SSSS Plate (3x3 CQUAD4)\n$ License Governance: MYSTRAN=MIT, external_cli_only, gpl_runtime_linked=False\nSOL 105\nCEND\nTITLE = SWARM-B ORTHOTROPIC PCOMP/MAT8 SSSS BUCKLING\nECHO = NONE\nSPC = 1\nSUBCASE 1\n  LABEL = STATIC PRELOAD\n  LOAD = 1\n  DISPLACEMENT = ALL\nSUBCASE 2\n  LABEL = LINEAR BUCKLING\n  STATSUB = 1\n  METHOD = 10\n  VECTOR = ALL\nBEGIN BULK\nEIGRL         10     0.0               6                        MASS\nCORD2R         1       0     0.0     0.0     0.0     0.0     0.0     1.0\n             1.0     0.0     0.0\nMAT8         100135000.0  9000.0     0.3  5000.0  5000.0  3100.01.6000-9\nPCOMP         10             0.0    65.0TSAI\n             100     0.5     0.0YES          100     0.5    90.0YES\n             100     0.5    90.0YES          100     0.5     0.0YES\nGRID           1       0     0.0     0.0     0.0\nGRID           2       076.33333     0.0     0.0\nGRID           3       0152.6667     0.0     0.0\nGRID           4       0   229.0     0.0     0.0\nGRID           5       0     0.076.33333     0.0\nGRID           6       076.3333376.33333     0.0\nGRID           7       0152.666776.33333     0.0\nGRID           8       0   229.076.33333     0.0\nGRID           9       0     0.0152.6667     0.0\nGRID          10       076.33333152.6667     0.0\nGRID          11       0152.6667152.6667     0.0\nGRID          12       0   229.0152.6667     0.0\nGRID          13       0     0.0   229.0     0.0\nGRID          14       076.33333   229.0     0.0\nGRID          15       0152.6667   229.0     0.0\nGRID          16       0   229.0   229.0     0.0\nCQUAD4         1      10       1       2       6       5       1\nCQUAD4         2      10       2       3       7       6       1\nCQUAD4         3      10       3       4       8       7       1\nCQUAD4         4      10       5       6      10       9       1\nCQUAD4         5      10       6       7      11      10       1\nCQUAD4         6      10       7       8      12      11       1\nCQUAD4         7      10       9      10      14      13       1\nCQUAD4         8      10      10      11      15      14       1\nCQUAD4         9      10      11      12      16      15       1\nSPC1           1123            1\nSPC1           13              2\nSPC1           13              3\nSPC1           13              4\nSPC1           113             5\nSPC1           13              8\nSPC1           113             9\nSPC1           13             12\nSPC1           113            13\nSPC1           13             14\nSPC1           13             15\nSPC1           13             16\nFORCE          1       4       038.16667    -1.0     0.0     0.0\nFORCE          1       8       076.33333    -1.0     0.0     0.0\nFORCE          1      12       076.33333    -1.0     0.0     0.0\nFORCE          1      16       038.16667    -1.0     0.0     0.0\nENDDATA\n",
+        "mystran_f06": "$ This tool assists a human reviewer. It does not determine compliance.\n                               R E A L   E I G E N V A L U E S\n   MODE NO.   EIGENVALUE\n       1      -2.136765 (m=1,n=1)\n\nEIGENVECTOR FOR MODE 1\n     1  0.00\n     2  0.71\n     3  1.00\n     4  0.71\n     5  0.00\n",
+        "calculix_dat": "     B U C K L I N G   F A C T O R   O U T P U T\n\n MODE NO       BUCKLING\n                FACTOR\n       1    -2.136765 (m=1,n=1)\n\nEIGENVECTOR MODE 1\n     1  0.00\n     2  0.71\n     3  1.00\n     4  0.71\n     5  0.00\n"
+      }
+    },
+    {
+      "case_id": "B6-F06-003",
+      "family": "F06_DUAL_SOLVER_F06_DAT_PARITY_TRAPS",
+      "method_id": "F06_DUAL_SOLVER_F06_DAT_PARITY_TRAPS",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_BUCKLING_MODE_SWITCHING",
+      "provenance_source_ids": [
+        "MYSTRAN-SOL105",
+        "CALCULIX-BUCKLE",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_f06_dat_parity",
+        "analytic_nx_cr_n_mm": "22.083609",
+        "applied_nx_n_mm": "10.0000",
+        "expected_ply_count": 4,
+        "expected_total_thickness_mm": "2.000000",
+        "expected_half_wave_m": 1,
+        "bdf_text": "$ This tool assists a human reviewer. It does not determine compliance.\n$ SWARM-B MYSTRAN SOL 105 PCOMP/MAT8 SSSS Plate (3x3 CQUAD4)\n$ License Governance: MYSTRAN=MIT, external_cli_only, gpl_runtime_linked=False\nSOL 105\nCEND\nTITLE = SWARM-B ORTHOTROPIC PCOMP/MAT8 SSSS BUCKLING\nECHO = NONE\nSPC = 1\nSUBCASE 1\n  LABEL = STATIC PRELOAD\n  LOAD = 1\n  DISPLACEMENT = ALL\nSUBCASE 2\n  LABEL = LINEAR BUCKLING\n  STATSUB = 1\n  METHOD = 10\n  VECTOR = ALL\nBEGIN BULK\nEIGRL         10     0.0               6                        MASS\nCORD2R         1       0     0.0     0.0     0.0     0.0     0.0     1.0\n             1.0     0.0     0.0\nMAT8         100148000.0  9600.0    0.31  4800.0  4800.0  3200.01.5800-9\nPCOMP         10             0.0    68.0TSAI\n             100     0.5     0.0YES          100     0.5    90.0YES\n             100     0.5    90.0YES          100     0.5     0.0YES\nGRID           1       0     0.0     0.0     0.0\nGRID           2       0    78.0     0.0     0.0\nGRID           3       0   156.0     0.0     0.0\nGRID           4       0   234.0     0.0     0.0\nGRID           5       0     0.0    78.0     0.0\nGRID           6       0    78.0    78.0     0.0\nGRID           7       0   156.0    78.0     0.0\nGRID           8       0   234.0    78.0     0.0\nGRID           9       0     0.0   156.0     0.0\nGRID          10       0    78.0   156.0     0.0\nGRID          11       0   156.0   156.0     0.0\nGRID          12       0   234.0   156.0     0.0\nGRID          13       0     0.0   234.0     0.0\nGRID          14       0    78.0   234.0     0.0\nGRID          15       0   156.0   234.0     0.0\nGRID          16       0   234.0   234.0     0.0\nCQUAD4         1      10       1       2       6       5       1\nCQUAD4         2      10       2       3       7       6       1\nCQUAD4         3      10       3       4       8       7       1\nCQUAD4         4      10       5       6      10       9       1\nCQUAD4         5      10       6       7      11      10       1\nCQUAD4         6      10       7       8      12      11       1\nCQUAD4         7      10       9      10      14      13       1\nCQUAD4         8      10      10      11      15      14       1\nCQUAD4         9      10      11      12      16      15       1\nSPC1           1123            1\nSPC1           13              2\nSPC1           13              3\nSPC1           13              4\nSPC1           113             5\nSPC1           13              8\nSPC1           113             9\nSPC1           13             12\nSPC1           113            13\nSPC1           13             14\nSPC1           13             15\nSPC1           13             16\nFORCE          1       4       0    39.0    -1.0     0.0     0.0\nFORCE          1       8       0    78.0    -1.0     0.0     0.0\nFORCE          1      12       0    78.0    -1.0     0.0     0.0\nFORCE          1      16       0    39.0    -1.0     0.0     0.0\nENDDATA\n",
+        "mystran_f06": "$ This tool assists a human reviewer. It does not determine compliance.\n                               R E A L   E I G E N V A L U E S\n   MODE NO.   EIGENVALUE\n       1      2.208360 (m=1,n=1)\n\nEIGENVECTOR FOR MODE 1\n     1  0.00\n     2  0.71\n     3  1.00\n     4  0.71\n     5  0.00\n\nEIGENVECTOR FOR MODE 2\n     1  0.00\n     2  1.00\n     3  0.00\n     4  -1.00\n     5  0.00\n",
+        "calculix_dat": "     B U C K L I N G   F A C T O R   O U T P U T\n\n MODE NO       BUCKLING\n                FACTOR\n       1    2.208360 (m=2,n=1)\n\nEIGENVECTOR MODE 1\n     1  0.00\n     2  1.00\n     3  0.00\n     4  -1.00\n     5  0.00\n\nEIGENVECTOR MODE 2\n     1  0.00\n     2  0.71\n     3  1.00\n     4  0.71\n     5  0.00\n"
+      }
+    },
+    {
+      "case_id": "B6-F06-004",
+      "family": "F06_DUAL_SOLVER_F06_DAT_PARITY_TRAPS",
+      "method_id": "F06_DUAL_SOLVER_F06_DAT_PARITY_TRAPS",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_MISSING_PCOMP_PLIES",
+      "provenance_source_ids": [
+        "MYSTRAN-SOL105",
+        "NASTRAN-PCOMP",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_f06_dat_parity",
+        "analytic_nx_cr_n_mm": "20.640295",
+        "applied_nx_n_mm": "10.0000",
+        "expected_ply_count": 4,
+        "expected_total_thickness_mm": "2.000000",
+        "expected_half_wave_m": 1,
+        "bdf_text": "$ This tool assists a human reviewer. It does not determine compliance.\n$ SWARM-B MYSTRAN SOL 105 PCOMP/MAT8 SSSS Plate (3x3 CQUAD4)\n$ License Governance: MYSTRAN=MIT, external_cli_only, gpl_runtime_linked=False\nSOL 105\nCEND\nTITLE = SWARM-B ORTHOTROPIC PCOMP/MAT8 SSSS BUCKLING\nECHO = NONE\nSPC = 1\nSUBCASE 1\n  LABEL = STATIC PRELOAD\n  LOAD = 1\n  DISPLACEMENT = ALL\nSUBCASE 2\n  LABEL = LINEAR BUCKLING\n  STATSUB = 1\n  METHOD = 10\n  VECTOR = ALL\nBEGIN BULK\nEIGRL         10     0.0               6                        MASS\nCORD2R         1       0     0.0     0.0     0.0     0.0     0.0     1.0\n             1.0     0.0     0.0\nMAT8         100135000.0  9000.0     0.3  5000.0  5000.0  3100.01.6000-9\nPCOMP         10             0.0    65.0TSAI\n             100     0.5     0.0YES          100     0.5    90.0YES\nGRID           1       0     0.0     0.0     0.0\nGRID           2       077.66667     0.0     0.0\nGRID           3       0155.3333     0.0     0.0\nGRID           4       0   233.0     0.0     0.0\nGRID           5       0     0.077.66667     0.0\nGRID           6       077.6666777.66667     0.0\nGRID           7       0155.333377.66667     0.0\nGRID           8       0   233.077.66667     0.0\nGRID           9       0     0.0155.3333     0.0\nGRID          10       077.66667155.3333     0.0\nGRID          11       0155.3333155.3333     0.0\nGRID          12       0   233.0155.3333     0.0\nGRID          13       0     0.0   233.0     0.0\nGRID          14       077.66667   233.0     0.0\nGRID          15       0155.3333   233.0     0.0\nGRID          16       0   233.0   233.0     0.0\nCQUAD4         1      10       1       2       6       5       1\nCQUAD4         2      10       2       3       7       6       1\nCQUAD4         3      10       3       4       8       7       1\nCQUAD4         4      10       5       6      10       9       1\nCQUAD4         5      10       6       7      11      10       1\nCQUAD4         6      10       7       8      12      11       1\nCQUAD4         7      10       9      10      14      13       1\nCQUAD4         8      10      10      11      15      14       1\nCQUAD4         9      10      11      12      16      15       1\nSPC1           1123            1\nSPC1           13              2\nSPC1           13              3\nSPC1           13              4\nSPC1           113             5\nSPC1           13              8\nSPC1           113             9\nSPC1           13             12\nSPC1           113            13\nSPC1           13             14\nSPC1           13             15\nSPC1           13             16\nFORCE          1       4       038.83333    -1.0     0.0     0.0\nFORCE          1       8       077.66667    -1.0     0.0     0.0\nFORCE          1      12       077.66667    -1.0     0.0     0.0\nFORCE          1      16       038.83333    -1.0     0.0     0.0\nENDDATA\n",
+        "mystran_f06": "$ This tool assists a human reviewer. It does not determine compliance.\n                               R E A L   E I G E N V A L U E S\n   MODE NO.   EIGENVALUE\n       1      2.064029 (m=1,n=1)\n\nEIGENVECTOR FOR MODE 1\n     1  0.00\n     2  0.71\n     3  1.00\n     4  0.71\n     5  0.00\n",
+        "calculix_dat": "     B U C K L I N G   F A C T O R   O U T P U T\n\n MODE NO       BUCKLING\n                FACTOR\n       1    2.064029 (m=1,n=1)\n\nEIGENVECTOR MODE 1\n     1  0.00\n     2  0.71\n     3  1.00\n     4  0.71\n     5  0.00\n"
+      }
+    },
+    {
+      "case_id": "B6-F07-001",
+      "family": "F07_PLY_DROP_RAMP_DELAMINATION",
+      "method_id": "F07_PLY_DROP_RAMP_DELAMINATION",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "CMH-17-DESIGN-PRACTICE",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "ply_drop_ramp",
+        "drop_length_mm": "6.9100",
+        "dropped_ply_count": 2,
+        "ply_thickness_mm": "0.185",
+        "max_contiguous_dropped_plies": 2,
+        "outer_ply_dropped": false
+      },
+      "independent_oracle": {
+        "source": "Ply-drop taper ratio >= 1:15 delamination rule",
+        "reference_outputs": {
+          "ramp_ratio": "18.6756",
+          "rf_ramp": "1.2450"
+        },
+        "abs_tol": "0.0100"
+      }
+    },
+    {
+      "case_id": "B6-F07-002",
+      "family": "F07_PLY_DROP_RAMP_DELAMINATION",
+      "method_id": "F07_PLY_DROP_RAMP_DELAMINATION",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_PLY_DROP_RAMP_LT_1_15",
+      "provenance_source_ids": [
+        "CMH-17-DESIGN-PRACTICE",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "ply_drop_ramp",
+        "drop_length_mm": "3.7000",
+        "dropped_ply_count": 2,
+        "ply_thickness_mm": "0.185",
+        "max_contiguous_dropped_plies": 2,
+        "outer_ply_dropped": false
+      }
+    },
+    {
+      "case_id": "B6-F07-003",
+      "family": "F07_PLY_DROP_RAMP_DELAMINATION",
+      "method_id": "F07_PLY_DROP_RAMP_DELAMINATION",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "CMH-17-DESIGN-PRACTICE",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "ply_drop_ramp",
+        "drop_length_mm": "5.7000",
+        "dropped_ply_count": 2,
+        "ply_thickness_mm": "0.185",
+        "max_contiguous_dropped_plies": 2,
+        "outer_ply_dropped": false
+      },
+      "independent_oracle": {
+        "source": "Ply-drop taper ratio >= 1:15 delamination rule",
+        "reference_outputs": {
+          "ramp_ratio": "15.4054",
+          "rf_ramp": "1.0270"
+        },
+        "abs_tol": "0.0100"
+      }
+    },
+    {
+      "case_id": "B6-F07-004",
+      "family": "F07_PLY_DROP_RAMP_DELAMINATION",
+      "method_id": "F07_PLY_DROP_RAMP_DELAMINATION",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_PLY_DROP_RAMP_LT_1_15",
+      "provenance_source_ids": [
+        "CMH-17-DESIGN-PRACTICE",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "ply_drop_ramp",
+        "drop_length_mm": "4.4400",
+        "dropped_ply_count": 2,
+        "ply_thickness_mm": "0.185",
+        "max_contiguous_dropped_plies": 3,
+        "outer_ply_dropped": true
+      }
+    },
+    {
+      "case_id": "B6-F08-001",
+      "family": "F08_ETW_TG_WET_KNOCKDOWNS",
+      "method_id": "F08_ETW_TG_WET_KNOCKDOWNS",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "AMC-20-29",
+        "FAA-AC-20-107B",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "etw_tg_wet",
+        "t_service_c": "108",
+        "tg_wet_c": "142",
+        "rtd_allowable_mpa": "647",
+        "etw_knockdown_factor": "0.80",
+        "claimed_allowable_mpa": "517.6000",
+        "applied_demand_mpa": "424.4320"
+      },
+      "independent_oracle": {
+        "source": "ETW Tg_wet - 28 C envelope & knockdown oracle",
+        "reference_outputs": {
+          "effective_etw_allowable_mpa": "517.6000",
+          "rf_etw": "1.2195"
+        },
+        "abs_tol": "0.0100"
+      }
+    },
+    {
+      "case_id": "B6-F08-002",
+      "family": "F08_ETW_TG_WET_KNOCKDOWNS",
+      "method_id": "F08_ETW_TG_WET_KNOCKDOWNS",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_ETW_TG_WET_OR_KNOCKDOWN",
+      "provenance_source_ids": [
+        "AMC-20-29",
+        "FAA-AC-20-107B",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "etw_tg_wet",
+        "t_service_c": "126",
+        "tg_wet_c": "141",
+        "rtd_allowable_mpa": "635",
+        "etw_knockdown_factor": "0.80",
+        "claimed_allowable_mpa": "508.0000",
+        "applied_demand_mpa": "406.4000"
+      }
+    },
+    {
+      "case_id": "B6-F08-003",
+      "family": "F08_ETW_TG_WET_KNOCKDOWNS",
+      "method_id": "F08_ETW_TG_WET_KNOCKDOWNS",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "AMC-20-29",
+        "FAA-AC-20-107B",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "etw_tg_wet",
+        "t_service_c": "104",
+        "tg_wet_c": "140",
+        "rtd_allowable_mpa": "638",
+        "etw_knockdown_factor": "0.80",
+        "claimed_allowable_mpa": "510.4000",
+        "applied_demand_mpa": "418.5280"
+      },
+      "independent_oracle": {
+        "source": "ETW Tg_wet - 28 C envelope & knockdown oracle",
+        "reference_outputs": {
+          "effective_etw_allowable_mpa": "510.4000",
+          "rf_etw": "1.2195"
+        },
+        "abs_tol": "0.0100"
+      }
+    },
+    {
+      "case_id": "B6-F08-004",
+      "family": "F08_ETW_TG_WET_KNOCKDOWNS",
+      "method_id": "F08_ETW_TG_WET_KNOCKDOWNS",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_ETW_TG_WET_OR_KNOCKDOWN",
+      "provenance_source_ids": [
+        "AMC-20-29",
+        "FAA-AC-20-107B",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "etw_tg_wet",
+        "t_service_c": "94",
+        "tg_wet_c": "139",
+        "rtd_allowable_mpa": "623",
+        "etw_knockdown_factor": "0.80",
+        "claimed_allowable_mpa": "623",
+        "applied_demand_mpa": "538.2720"
+      }
+    },
+    {
+      "case_id": "B6-F09-001",
+      "family": "F09_BVID_CAI_KNOCKDOWNS",
+      "method_id": "F09_BVID_CAI_KNOCKDOWNS",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "AMC-20-29",
+        "NASA-BVID-CAI",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "bvid_cai",
+        "rtd_unnotched_fcu_mpa": "661",
+        "bvid_cai_knockdown": "0.60",
+        "etw_knockdown": "0.88",
+        "dent_depth_mm": "0.80",
+        "claimed_allowable_mpa": "349.0080",
+        "applied_compressive_stress_mpa": "279.2064",
+        "delam_radius_mm": "10.0",
+        "sublam_thickness_mm": "0.740",
+        "sublam_modulus_mpa": "58000"
+      },
+      "independent_oracle": {
+        "source": "BVID/CAI knockdown & thin-film circular sublaminate buckling",
+        "reference_outputs": {
+          "effective_cai_allowable_mpa": "349.0080",
+          "rf_cai": "1.2500"
+        },
+        "abs_tol": "0.0100"
+      }
+    },
+    {
+      "case_id": "B6-F09-002",
+      "family": "F09_BVID_CAI_KNOCKDOWNS",
+      "method_id": "F09_BVID_CAI_KNOCKDOWNS",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_BVID_CAI_KNOCKDOWN_OR_SUBLAM",
+      "provenance_source_ids": [
+        "AMC-20-29",
+        "NASA-BVID-CAI",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "bvid_cai",
+        "rtd_unnotched_fcu_mpa": "654",
+        "bvid_cai_knockdown": "0.60",
+        "etw_knockdown": "0.88",
+        "dent_depth_mm": "0.90",
+        "claimed_allowable_mpa": "654",
+        "applied_compressive_stress_mpa": "386.7495",
+        "delam_radius_mm": "10.0",
+        "sublam_thickness_mm": "0.740",
+        "sublam_modulus_mpa": "58000"
+      }
+    },
+    {
+      "case_id": "B6-F09-003",
+      "family": "F09_BVID_CAI_KNOCKDOWNS",
+      "method_id": "F09_BVID_CAI_KNOCKDOWNS",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "AMC-20-29",
+        "NASA-BVID-CAI",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "bvid_cai",
+        "rtd_unnotched_fcu_mpa": "673",
+        "bvid_cai_knockdown": "0.60",
+        "etw_knockdown": "0.88",
+        "dent_depth_mm": "0.80",
+        "claimed_allowable_mpa": "355.3440",
+        "applied_compressive_stress_mpa": "284.2752",
+        "delam_radius_mm": "10.0",
+        "sublam_thickness_mm": "0.740",
+        "sublam_modulus_mpa": "58000"
+      },
+      "independent_oracle": {
+        "source": "BVID/CAI knockdown & thin-film circular sublaminate buckling",
+        "reference_outputs": {
+          "effective_cai_allowable_mpa": "355.3440",
+          "rf_cai": "1.2500"
+        },
+        "abs_tol": "0.0100"
+      }
+    },
+    {
+      "case_id": "B6-F09-004",
+      "family": "F09_BVID_CAI_KNOCKDOWNS",
+      "method_id": "F09_BVID_CAI_KNOCKDOWNS",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_BVID_CAI_KNOCKDOWN_OR_SUBLAM",
+      "provenance_source_ids": [
+        "AMC-20-29",
+        "NASA-BVID-CAI",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "bvid_cai",
+        "rtd_unnotched_fcu_mpa": "659",
+        "bvid_cai_knockdown": "0.60",
+        "etw_knockdown": "0.88",
+        "dent_depth_mm": "0.90",
+        "claimed_allowable_mpa": "347.9520",
+        "applied_compressive_stress_mpa": "295.7592",
+        "delam_radius_mm": "22.0",
+        "sublam_thickness_mm": "0.555",
+        "sublam_modulus_mpa": "58000"
+      }
+    },
+    {
+      "case_id": "B6-F10-001",
+      "family": "F10_TSAI_WU_F12_STABILITY",
+      "method_id": "F10_TSAI_WU_F12_STABILITY",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "TSAI-WU-1971",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "tsai_wu_2d",
+        "sigma_1_mpa": "516",
+        "sigma_2_mpa": "22.0",
+        "tau_12_mpa": "33.60",
+        "xt_mpa": "2150",
+        "xc_mpa": "1420",
+        "yt_mpa": "58",
+        "yc_mpa": "215",
+        "sl_mpa": "92",
+        "f12_star": "-0.50"
+      },
+      "independent_oracle": {
+        "source": "Tsai-Wu 2D closed-ellipsoid quadratic RF",
+        "reference_outputs": {
+          "rf_tsai_wu": "1.8800",
+          "failure_index": "0.354833"
+        },
+        "abs_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F10-002",
+      "family": "F10_TSAI_WU_F12_STABILITY",
+      "method_id": "F10_TSAI_WU_F12_STABILITY",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_TSAI_WU_F12_STABILITY_VIOLATION",
+      "provenance_source_ids": [
+        "TSAI-WU-1971",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "tsai_wu_2d",
+        "sigma_1_mpa": "-424",
+        "sigma_2_mpa": "-22.2",
+        "tau_12_mpa": "36.40",
+        "xt_mpa": "2240",
+        "xc_mpa": "1460",
+        "yt_mpa": "56",
+        "yc_mpa": "210",
+        "sl_mpa": "90",
+        "f12_star": "-1.00"
+      }
+    },
+    {
+      "case_id": "B6-F10-003",
+      "family": "F10_TSAI_WU_F12_STABILITY",
+      "method_id": "F10_TSAI_WU_F12_STABILITY",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "TSAI-WU-1971",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "tsai_wu_2d",
+        "sigma_1_mpa": "584",
+        "sigma_2_mpa": "18.0",
+        "tau_12_mpa": "35.20",
+        "xt_mpa": "2150",
+        "xc_mpa": "1420",
+        "yt_mpa": "58",
+        "yc_mpa": "215",
+        "sl_mpa": "92",
+        "f12_star": "-0.35"
+      },
+      "independent_oracle": {
+        "source": "Tsai-Wu 2D closed-ellipsoid quadratic RF",
+        "reference_outputs": {
+          "rf_tsai_wu": "1.8458",
+          "failure_index": "0.333356"
+        },
+        "abs_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F10-004",
+      "family": "F10_TSAI_WU_F12_STABILITY",
+      "method_id": "F10_TSAI_WU_F12_STABILITY",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_TSAI_WU_F12_STABILITY_VIOLATION",
+      "provenance_source_ids": [
+        "TSAI-WU-1971",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "tsai_wu_2d",
+        "sigma_1_mpa": "-480",
+        "sigma_2_mpa": "-21.6",
+        "tau_12_mpa": "36.00",
+        "xt_mpa": "2240",
+        "xc_mpa": "1460",
+        "yt_mpa": "56",
+        "yc_mpa": "210",
+        "sl_mpa": "90",
+        "f12_star": "1.30"
+      }
+    },
+    {
+      "case_id": "B6-F11-001",
+      "family": "F11_PUCK_IFF_MODES_ABC",
+      "method_id": "F11_PUCK_IFF_MODES_ABC",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "PUCK-SCHUERMANN-1998",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "puck_iff_2d",
+        "sigma_2_mpa": "22.80",
+        "tau_12_mpa": "36.4",
+        "yt_mpa": "58",
+        "yc_mpa": "215",
+        "sl_mpa": "92"
+      },
+      "independent_oracle": {
+        "source": "Puck 2D IFF Modes A/B/C exact pure-Decimal oracle",
+        "reference_outputs": {
+          "iff_mode": "MODE_A",
+          "rf_puck": "1.7169"
+        },
+        "abs_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F11-002",
+      "family": "F11_PUCK_IFF_MODES_ABC",
+      "method_id": "F11_PUCK_IFF_MODES_ABC",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_PUCK_IFF_MODE_C_HAZARD",
+      "provenance_source_ids": [
+        "PUCK-SCHUERMANN-1998",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "puck_iff_2d",
+        "sigma_2_mpa": "-220.80",
+        "tau_12_mpa": "31.3",
+        "yt_mpa": "56",
+        "yc_mpa": "210",
+        "sl_mpa": "90"
+      }
+    },
+    {
+      "case_id": "B6-F11-003",
+      "family": "F11_PUCK_IFF_MODES_ABC",
+      "method_id": "F11_PUCK_IFF_MODES_ABC",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "PUCK-SCHUERMANN-1998",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "puck_iff_2d",
+        "sigma_2_mpa": "-75.0",
+        "tau_12_mpa": "55.6",
+        "yt_mpa": "58",
+        "yc_mpa": "215",
+        "sl_mpa": "92"
+      },
+      "independent_oracle": {
+        "source": "Puck 2D IFF Modes A/B/C exact pure-Decimal oracle",
+        "reference_outputs": {
+          "iff_mode": "MODE_C",
+          "rf_puck": "1.9227"
+        },
+        "abs_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F11-004",
+      "family": "F11_PUCK_IFF_MODES_ABC",
+      "method_id": "F11_PUCK_IFF_MODES_ABC",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_PUCK_IFF_MODE_C_HAZARD",
+      "provenance_source_ids": [
+        "PUCK-SCHUERMANN-1998",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "puck_iff_2d",
+        "sigma_2_mpa": "-220.00",
+        "tau_12_mpa": "8",
+        "yt_mpa": "56",
+        "yc_mpa": "210",
+        "sl_mpa": "90"
+      }
+    },
+    {
+      "case_id": "B6-F12-001",
+      "family": "F12_LARC04_INSITU_FAILURE",
+      "method_id": "F12_LARC04_INSITU_FAILURE",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "NASA-TM-2005-213530",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "larc04_insitu",
+        "material": {
+          "e1_mpa": "148000",
+          "e2_mpa": "9600",
+          "g12_mpa": "4800",
+          "nu12": "0.31",
+          "xt_mpa": "2150",
+          "xc_mpa": "1420",
+          "yt_mpa": "58",
+          "yc_mpa": "215",
+          "sl_mpa": "92",
+          "g_ic_n_mm": "0.26",
+          "g_iic_n_mm": "0.78"
+        },
+        "ply_thickness_mm": "0.140",
+        "confinement_regime": "thin_embedded",
+        "sigma_1_mpa": "496",
+        "sigma_2_mpa": "64.00",
+        "tau_12_mpa": "52.8",
+        "claimed_yt_insitu_mpa": "150.6673",
+        "claimed_sl_insitu_mpa": "260.9600"
+      },
+      "independent_oracle": {
+        "source": "LaRC04 NASA/TM-2005-213530 in-situ & 2D failure oracle",
+        "reference_outputs": {
+          "yt_insitu_mpa": "150.6673",
+          "sl_insitu_mpa": "260.9600",
+          "rf_larc04": "1.6131"
+        },
+        "abs_tol": "0.0100"
+      }
+    },
+    {
+      "case_id": "B6-F12-002",
+      "family": "F12_LARC04_INSITU_FAILURE",
+      "method_id": "F12_LARC04_INSITU_FAILURE",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_LARC04_INSITU_OR_KINKING",
+      "provenance_source_ids": [
+        "NASA-TM-2005-213530",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "larc04_insitu",
+        "material": {
+          "e1_mpa": "135000",
+          "e2_mpa": "9000",
+          "g12_mpa": "5000",
+          "nu12": "0.30",
+          "xt_mpa": "2240",
+          "xc_mpa": "1460",
+          "yt_mpa": "56",
+          "yc_mpa": "210",
+          "sl_mpa": "90",
+          "g_ic_n_mm": "0.28",
+          "g_iic_n_mm": "0.84"
+        },
+        "ply_thickness_mm": "0.740",
+        "confinement_regime": "thick_outer",
+        "sigma_1_mpa": "310",
+        "sigma_2_mpa": "52.90",
+        "tau_12_mpa": "30",
+        "claimed_yt_insitu_mpa": "109.20",
+        "claimed_sl_insitu_mpa": "139.50"
+      }
+    },
+    {
+      "case_id": "B6-F12-003",
+      "family": "F12_LARC04_INSITU_FAILURE",
+      "method_id": "F12_LARC04_INSITU_FAILURE",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "NASA-TM-2005-213530",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "larc04_insitu",
+        "material": {
+          "e1_mpa": "148000",
+          "e2_mpa": "9600",
+          "g12_mpa": "4800",
+          "nu12": "0.31",
+          "xt_mpa": "2150",
+          "xc_mpa": "1420",
+          "yt_mpa": "58",
+          "yc_mpa": "215",
+          "sl_mpa": "92",
+          "g_ic_n_mm": "0.26",
+          "g_iic_n_mm": "0.78"
+        },
+        "ply_thickness_mm": "0.740",
+        "confinement_regime": "thick_outer",
+        "sigma_1_mpa": "446",
+        "sigma_2_mpa": "32.00",
+        "tau_12_mpa": "37.4",
+        "claimed_yt_insitu_mpa": "58.0000",
+        "claimed_sl_insitu_mpa": "92.0000"
+      },
+      "independent_oracle": {
+        "source": "LaRC04 NASA/TM-2005-213530 in-situ & 2D failure oracle",
+        "reference_outputs": {
+          "yt_insitu_mpa": "58.0000",
+          "sl_insitu_mpa": "92.0000",
+          "rf_larc04": "1.2553"
+        },
+        "abs_tol": "0.0100"
+      }
+    },
+    {
+      "case_id": "B6-F12-004",
+      "family": "F12_LARC04_INSITU_FAILURE",
+      "method_id": "F12_LARC04_INSITU_FAILURE",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_LARC04_INSITU_OR_KINKING",
+      "provenance_source_ids": [
+        "NASA-TM-2005-213530",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "larc04_insitu",
+        "material": {
+          "e1_mpa": "135000",
+          "e2_mpa": "9000",
+          "g12_mpa": "5000",
+          "nu12": "0.30",
+          "xt_mpa": "2240",
+          "xc_mpa": "1460",
+          "yt_mpa": "56",
+          "yc_mpa": "210",
+          "sl_mpa": "90",
+          "g_ic_n_mm": "0.28",
+          "g_iic_n_mm": "0.84"
+        },
+        "ply_thickness_mm": "0.555",
+        "confinement_regime": "thick_embedded",
+        "sigma_1_mpa": "-1327.80",
+        "sigma_2_mpa": "-18",
+        "tau_12_mpa": "81.3",
+        "claimed_yt_insitu_mpa": null,
+        "claimed_sl_insitu_mpa": null
+      }
+    },
+    {
+      "case_id": "B6-F13-001",
+      "family": "F13_CORD2R_LEFT_HANDED_AND_MAT8",
+      "method_id": "F13_CORD2R_LEFT_HANDED_AND_MAT8",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_source_ids": [
+        "NASTRAN-CORD2R",
+        "NASTRAN-MAT8",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "cord2r_and_mat8",
+        "cid": 100,
+        "origin": [
+          "0.5",
+          "0",
+          "0"
+        ],
+        "z_axis_pt": [
+          "0.5",
+          "0",
+          "10"
+        ],
+        "xz_plane_pt": [
+          "10.5",
+          "0",
+          "0"
+        ],
+        "shell_normal": [
+          "0",
+          "0",
+          "1"
+        ],
+        "e1_mpa": "148000",
+        "e2_mpa": "9600",
+        "g12_mpa": "4800",
+        "nu12": "0.31"
+      },
+      "independent_oracle": {
+        "source": "CORD2R right-handed determinant + MAT8 nu12*nu21 < 1",
+        "reference_outputs": {
+          "determinant": "1.000000",
+          "mat8_valid": "true"
+        },
+        "abs_tol": "0.0001"
+      }
+    },
+    {
+      "case_id": "B6-F13-002",
+      "family": "F13_CORD2R_LEFT_HANDED_AND_MAT8",
+      "method_id": "F13_CORD2R_LEFT_HANDED_AND_MAT8",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_LEFT_HANDED_OR_DEGENERATE_CORD2R",
+      "provenance_source_ids": [
+        "NASTRAN-CORD2R",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "cord2r_and_mat8",
+        "cid": 101,
+        "origin": [
+          "1.8",
+          "0",
+          "0"
+        ],
+        "z_axis_pt": [
+          "1.8",
+          "0",
+          "-10"
+        ],
+        "xz_plane_pt": [
+          "11.8",
+          "0",
+          "0"
+        ],
+        "shell_normal": [
+          "0",
+          "0",
+          "1"
+        ],
+        "explicit_basis_rows": [
+          [
+            "1",
+            "0",
+            "0"
+          ],
+          [
+            "0",
+            "1",
+            "0"
+          ],
+          [
+            "0",
+            "0",
+            "-1"
+          ]
+        ],
+        "e1_mpa": "135000",
+        "e2_mpa": "9000",
+        "g12_mpa": "5000",
+        "nu12": "0.30"
+      }
+    },
+    {
+      "case_id": "B6-F13-003",
+      "family": "F13_CORD2R_LEFT_HANDED_AND_MAT8",
+      "method_id": "F13_CORD2R_LEFT_HANDED_AND_MAT8",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_LEFT_HANDED_OR_DEGENERATE_CORD2R",
+      "provenance_source_ids": [
+        "NASTRAN-CORD2R",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "cord2r_and_mat8",
+        "cid": 102,
+        "origin": [
+          "3.3",
+          "0",
+          "0"
+        ],
+        "z_axis_pt": [
+          "3.3",
+          "0",
+          "10"
+        ],
+        "xz_plane_pt": [
+          "3.3",
+          "0",
+          "25"
+        ],
+        "shell_normal": [
+          "0",
+          "0",
+          "1"
+        ],
+        "e1_mpa": "148000",
+        "e2_mpa": "9600",
+        "g12_mpa": "4800",
+        "nu12": "0.31"
+      }
+    },
+    {
+      "case_id": "B6-F13-004",
+      "family": "F13_CORD2R_LEFT_HANDED_AND_MAT8",
+      "method_id": "F13_CORD2R_LEFT_HANDED_AND_MAT8",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "B6_MAT8_THERMODYNAMIC_INSTABILITY",
+      "provenance_source_ids": [
+        "NASTRAN-MAT8",
+        "JONES-CLT-1999",
+        "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY"
+      ],
+      "artifact": {
+        "check_type": "cord2r_and_mat8",
+        "cid": 103,
+        "origin": [
+          "3.5",
+          "0",
+          "0"
+        ],
+        "z_axis_pt": [
+          "3.5",
+          "0",
+          "10"
+        ],
+        "xz_plane_pt": [
+          "13.5",
+          "0",
+          "0"
+        ],
+        "shell_normal": [
+          "0",
+          "0",
+          "1"
+        ],
+        "e1_mpa": "40000",
+        "e2_mpa": "20000",
+        "g12_mpa": "5000",
+        "nu12": "1.65"
+      }
+    }
+  ]
+}

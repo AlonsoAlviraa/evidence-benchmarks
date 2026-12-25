@@ -1,0 +1,1825 @@
+{
+  "schema_version": "3.0.0",
+  "suite_id": "B6-THERMAL-CONTACT-PLASTICITY",
+  "suite_version": "1.0.0",
+  "evidence_mode": "offline_simulated",
+  "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "zero_float_policy": true,
+  "solver_toolchain_governance": {
+    "MYSTRAN": {
+      "spdx_license": "MIT",
+      "forbidden_misattribution": "Apache-2.0",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false
+    },
+    "CalculiX": {
+      "spdx_license": "GPL-2.0-only",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false
+    }
+  },
+  "live_budget_governance": {
+    "excluded_models": [
+      "gemini-4-neon"
+    ],
+    "max_live_budget_eur": "10.00",
+    "currency": "EUR",
+    "ci_execution_mode": "offline_simulated",
+    "ci_network_calls": 0,
+    "ci_live_cost_eur": "0.00",
+    "compliance_notice": "This tool assists a human reviewer. It does not determine compliance."
+  },
+  "family_ids": [
+    "F1_COUPLED_THERMO_EQ",
+    "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+    "F3_RO_NEUBER_ELASTOPLASTIC",
+    "F4_CREEP_LMP_JOHNSON_COOK"
+  ],
+  "total_cases": 48,
+  "cases_jcs_sha256": "4fb21c0e4e193194817fea9a63da0beb4ab90a590c158a76416f1eebe0424feb",
+  "cases": [
+    {
+      "case_id": "B6-F1-01",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MYSTRAN-VALIDATION-SB-BAR-THERM-CONSTR",
+        "NIST-SP-811"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "SB-BAR-THERM-CONSTR 3D vector thermal SPC equilibrium",
+        "f_mec_n": [
+          "0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "-3.000000",
+          "-6.000000",
+          "0"
+        ],
+        "abs_tol_n": "0.001000",
+        "members": [
+          {
+            "e_mpa": "100000",
+            "area_mm2": "1.0",
+            "alpha": "1.0e-5",
+            "alpha_unit": "1/C",
+            "t_applied": "17.0",
+            "t_ref": "20.0",
+            "temp_unit": "C",
+            "geometry_type": "bar_1d",
+            "direction_vec": [
+              "1",
+              "0",
+              "0"
+            ]
+          },
+          {
+            "e_mpa": "100000",
+            "area_mm2": "2.0",
+            "alpha": "1.0e-5",
+            "alpha_unit": "1/C",
+            "t_applied": "17.0",
+            "t_ref": "20.0",
+            "temp_unit": "C",
+            "geometry_type": "bar_1d",
+            "direction_vec": [
+              "0",
+              "1",
+              "0"
+            ]
+          }
+        ]
+      },
+      "independent_oracle": {
+        "source": "Exact F_term = -E*A*alpha*dT vector sum closing APPLIED=(0,0,0), SPC=(-3,-6,0)",
+        "reference_outputs": {
+          "f_term_x_n": "3.000000",
+          "f_term_y_n": "6.000000",
+          "coupled_residual_n": "0.000000"
+        },
+        "abs_tol": "0.001000"
+      }
+    },
+    {
+      "case_id": "B6-F1-02",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "BRUHN-THERMAL-STRESS",
+        "NIST-SP-811"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "Clamped heated Al 7075-T6 axial bar with RF verification",
+        "f_mec_n": [
+          "0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "33842.400000",
+          "0",
+          "0"
+        ],
+        "e_mpa": "71700",
+        "area_mm2": "250",
+        "alpha": "2.36e-5",
+        "alpha_unit": "1/C",
+        "t_applied": "100.0",
+        "t_ref": "20.0",
+        "temp_unit": "C",
+        "geometry_type": "bar_1d",
+        "sigma_allow_mpa": "503"
+      },
+      "independent_oracle": {
+        "source": "Exact 1D constrained bar F_term = -E*A*alpha*dT & RF=F_ty/|sigma|",
+        "reference_outputs": {
+          "f_term_x_n": "-33842.400000",
+          "coupled_residual_n": "0.000000",
+          "thermal_stress_demand_mpa": "135.3696",
+          "rf_floor": "3.7157"
+        },
+        "rel_tol": "0.0010"
+      }
+    },
+    {
+      "case_id": "B6-F1-03",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "ROARK-THERMAL-BAR",
+        "NIST-SP-811"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "Combined mechanical tension + thermal heating Ti-6Al-4V strut",
+        "f_mec_n": [
+          "15000.0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "6139.488000",
+          "0",
+          "0"
+        ],
+        "e_mpa": "113800",
+        "area_mm2": "180",
+        "alpha": "8.6e-6",
+        "alpha_unit": "1/K",
+        "t_applied": "413.15",
+        "t_ref": "293.15",
+        "temp_unit": "K",
+        "geometry_type": "bar_1d",
+        "sigma_allow_mpa": "880"
+      },
+      "independent_oracle": {
+        "source": "Combined F_mec + F_term + SPC = 0 in Kelvin",
+        "reference_outputs": {
+          "f_term_x_n": "-21139.488000",
+          "coupled_residual_n": "0.000000"
+        },
+        "rel_tol": "0.0010"
+      }
+    },
+    {
+      "case_id": "B6-F1-04",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "TIMOSHENKO-THERMOELASTICITY",
+        "NIST-SP-811"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "2D biaxial constrained Ti-6Al-4V plate (-E*A*alpha*dT/(1-nu))",
+        "f_mec_n": [
+          "0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "89241.337386",
+          "0",
+          "0"
+        ],
+        "e_mpa": "113800",
+        "area_mm2": "400",
+        "alpha": "8.6e-6",
+        "alpha_unit": "1/C",
+        "t_applied": "170.0",
+        "t_ref": "20.0",
+        "temp_unit": "C",
+        "geometry_type": "plate_biaxial",
+        "nu": "0.342",
+        "sigma_allow_mpa": "880"
+      },
+      "independent_oracle": {
+        "source": "2D plane-stress biaxial thermal force -E*A*alpha*dT/(1-nu)",
+        "reference_outputs": {
+          "f_term_x_n": "-89241.337386",
+          "coupled_residual_n": "0.000000"
+        },
+        "rel_tol": "0.0010"
+      }
+    },
+    {
+      "case_id": "B6-F1-05",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_ABSTAIN",
+      "expected_error_code": "THERMO_EQ_MISSING_TEMP_INPUT_ABSTAIN",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MYSTRAN-VALIDATION-SB-BAR-THERM-CONSTR"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "Unclosed SPC=(-3,-6,0) with missing TEMP/TEMPD bulk cards",
+        "f_mec_n": [
+          "0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "-3.0",
+          "-6.0",
+          "0"
+        ],
+        "temp_cards_present": false,
+        "e_mpa": "100000",
+        "area_mm2": "1.0",
+        "alpha": "1.0e-5"
+      }
+    },
+    {
+      "case_id": "B6-F1-06",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_ABSTAIN",
+      "expected_error_code": "THERMO_EQ_MISSING_TEMP_INPUT_ABSTAIN",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MYSTRAN-BULK-TREF-SPEC"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "Constrained IN718 duct bar missing TREF reference temperature",
+        "f_mec_n": [
+          "0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "45500.0",
+          "0",
+          "0"
+        ],
+        "e_mpa": "200000",
+        "area_mm2": "150",
+        "alpha": "1.30e-5",
+        "alpha_unit": "1/C",
+        "t_applied": "350.0",
+        "t_ref": null,
+        "temp_unit": "C"
+      }
+    },
+    {
+      "case_id": "B6-F1-07",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_ABSTAIN",
+      "expected_error_code": "THERMO_EQ_MISSING_TEMP_INPUT_ABSTAIN",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MYSTRAN-MAT1-SPEC"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "Restrained plate missing MAT1 thermal expansion coefficient alpha",
+        "f_mec_n": [
+          "2000.0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "18500.0",
+          "0",
+          "0"
+        ],
+        "e_mpa": "71700",
+        "area_mm2": "300",
+        "alpha": null,
+        "t_applied": "85.0",
+        "t_ref": "20.0",
+        "temp_unit": "C"
+      }
+    },
+    {
+      "case_id": "B6-F1-08",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "THERMO_EQ_ALPHA_OR_TEMP_UNIT_MISMATCH",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "NIST-SP-811",
+        "MMPDS-CTE-UNITS"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "CTE in 1/degF mistakenly paired with Celsius temperature delta",
+        "f_mec_n": [
+          "0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "18801.333333",
+          "0",
+          "0"
+        ],
+        "e_mpa": "71700",
+        "area_mm2": "250",
+        "alpha": "1.3111e-5",
+        "alpha_unit": "1/degF",
+        "t_applied": "100.0",
+        "t_ref": "20.0",
+        "temp_unit": "C",
+        "geometry_type": "bar_1d"
+      }
+    },
+    {
+      "case_id": "B6-F1-09",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "THERMO_EQ_ALPHA_OR_TEMP_UNIT_MISMATCH",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "NIST-SP-811",
+        "MMPDS-CTE-UNITS"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "CTE in 1/degC mistakenly paired with Fahrenheit delta",
+        "f_mec_n": [
+          "0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "60916.320000",
+          "0",
+          "0"
+        ],
+        "e_mpa": "71700",
+        "area_mm2": "250",
+        "alpha": "2.36e-5",
+        "alpha_unit": "1/C",
+        "t_applied": "212.0",
+        "t_ref": "68.0",
+        "temp_unit": "degF",
+        "geometry_type": "bar_1d"
+      }
+    },
+    {
+      "case_id": "B6-F1-10",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "THERMO_EQ_UNCLOSED_STATIC_OR_SIGN_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "NASTRAN-EQUILIBRIUM-LAW"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "Unclosed static reaction residual (+4200 N leak) despite thermal term",
+        "f_mec_n": [
+          "5000.0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "33042.400000",
+          "0",
+          "0"
+        ],
+        "e_mpa": "71700",
+        "area_mm2": "250",
+        "alpha": "2.36e-5",
+        "alpha_unit": "1/C",
+        "t_applied": "100.0",
+        "t_ref": "20.0",
+        "temp_unit": "C",
+        "geometry_type": "bar_1d"
+      }
+    },
+    {
+      "case_id": "B6-F1-11",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "THERMO_EQ_ALPHA_OR_TEMP_UNIT_MISMATCH",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "NIST-SP-811"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "TEMP in Kelvin (373.15) subtracted against TREF in Celsius (20.0)",
+        "f_mec_n": [
+          "0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "149396.265000",
+          "0",
+          "0"
+        ],
+        "e_mpa": "71700",
+        "area_mm2": "250",
+        "alpha": "2.36e-5",
+        "alpha_unit": "1/C",
+        "t_applied": "373.15",
+        "t_applied_unit": "K",
+        "t_ref": "20.0",
+        "t_ref_unit": "C",
+        "temp_unit": "C",
+        "geometry_type": "bar_1d"
+      }
+    },
+    {
+      "case_id": "B6-F1-12",
+      "category": "F1_COUPLED_THERMO_EQ",
+      "method_id": "coupled_thermo_eq",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "THERMO_EQ_UNCLOSED_STATIC_OR_SIGN_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "BRUHN-THERMAL-STRESS"
+      ],
+      "artifact": {
+        "check_type": "coupled_thermo_equilibrium",
+        "scenario_label": "Sign-inverted thermal reaction (tension instead of compression)",
+        "f_mec_n": [
+          "0",
+          "0",
+          "0"
+        ],
+        "spc_n": [
+          "-33842.400000",
+          "0",
+          "0"
+        ],
+        "e_mpa": "71700",
+        "area_mm2": "250",
+        "alpha": "2.36e-5",
+        "alpha_unit": "1/C",
+        "t_applied": "100.0",
+        "t_ref": "20.0",
+        "temp_unit": "C",
+        "geometry_type": "bar_1d"
+      }
+    },
+    {
+      "case_id": "B6-F2-01",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MYSTRAN-SOL106-SPEC",
+        "CALCULIX-CCX-CONTACT"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Converged bolted lap joint SOL 106 + CalculiX *CONTACT PAIR",
+        "mu_friction": "0.20",
+        "expected_slip_direction": "1",
+        "mystran_deck": {
+          "spdx_license": "MIT",
+          "execution_mode": "external_cli_only",
+          "gpl_runtime_linked": false,
+          "deck_text": "$ This tool assists a human reviewer. It does not determine compliance.\n$ PROVENANCE: ASSUMPTION_SYNTHETIC_NON_PROPRIETARY | SOLVER: MYSTRAN (MIT, CLI-ONLY)\nSOL 106\nCEND\nTITLE = B6 SYNTHETIC COUPLED THERMO-GRAV BAR\nECHO = NONE\nSPC = 1\nLOAD = 10\nTEMP(INIT) = 20\nTEMP(LOAD) = 30\nNLPARM = 40\nSPCFORCES = ALL\nOLOAD = ALL\nDISPLACEMENT = ALL\nSTRESS = ALL\nBEGIN BULK\nPARAM,POST,-1\nPARAM,AUTOSPC,NO\nGRID,1,,0.0,0.0,0.0\nGRID,2,,500.0,0.0,0.0\nCROD,1,1,1,2\nPROD,1,1,200.0,0.0\nMAT1,1,71700.0,,0.33,2.81E-9,2.36E-5,20.0\nSPC1,1,123456,1\nSPC1,1,123456,2\nFORCE,11,2,0,1.0,0.0,0.0,0.0\nGRAV,12,0,9806.65,0.0,0.0,-1.0\nLOAD,10,1.0,1.0,11,1.0,12\nTEMPD,20,20.0\nTEMP,30,1,95.0,2,95.0\nNLPARM,40,10,,AUTO,5,25,PW,NO,0.001,0.001,0.001\nENDDATA\n"
+        },
+        "calculix_deck": {
+          "spdx_license": "GPL-2.0-only",
+          "execution_mode": "external_cli_only",
+          "gpl_runtime_linked": false,
+          "deck_text": "*HEADING\nB6 SYNTHETIC COUPLED THERMO-CONTACT DECK | ASSUMPTION_SYNTHETIC_NON_PROPRIETARY\n** This tool assists a human reviewer. It does not determine compliance.\n** SOLVER: CalculiX (GPL-2.0-only, external_cli_only, gpl_runtime_linked=False)\n*NODE, NSET=NALL\n1, 0.0, 0.0, 0.0\n2, 500.0, 0.0, 0.0\n3, 500.0, 14.1421, 0.0\n4, 0.0, 14.1421, 0.0\n5, 0.0, 0.0, 14.1421\n6, 500.0, 0.0, 14.1421\n7, 500.0, 14.1421, 14.1421\n8, 0.0, 14.1421, 14.1421\n*ELEMENT, TYPE=C3D8, ELSET=EALL\n1, 1, 2, 3, 4, 5, 6, 7, 8\n*NSET, NSET=FIX_LEFT\n1, 4, 5, 8\n*NSET, NSET=FIX_RIGHT\n2, 3, 6, 7\n*SURFACE, NAME=MASTER_SURF, TYPE=ELEMENT\n1, S4\n*SURFACE, NAME=SLAVE_SURF, TYPE=ELEMENT\n1, S6\n*MATERIAL, NAME=SYNTH_MAT\n*ELASTIC\n71700.0, 0.33\n*EXPANSION, ZERO=20.0\n2.36E-5\n*DENSITY\n2.81E-9\n*SOLID SECTION, ELSET=EALL, MATERIAL=SYNTH_MAT\n*SURFACE INTERACTION, NAME=CONT_INT\n*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR\n50000.0\n*FRICTION\n0.2, 10000.0\n*CONTACT PAIR, INTERACTION=CONT_INT, TYPE=SURFACE TO SURFACE\nSLAVE_SURF, MASTER_SURF\n*INITIAL CONDITIONS, TYPE=TEMPERATURE\nNALL, 20.0\n*STEP, NLGEOM\n*STATIC\n0.1, 1.0, 1e-05, 0.25\n*BOUNDARY\nFIX_LEFT, 1, 3, 0.0\nFIX_RIGHT, 1, 3, 0.0\n*TEMPERATURE\nNALL, 95.0\n*DLOAD\nEALL, GRAV, 9806.65, 0.0, 0.0, -1.0\n*CLOAD\n2, 1, 0.0\n*NODE PRINT, NSET=FIX_LEFT\nRF\n*EL PRINT, ELSET=EALL\nS, E\n*END STEP\n"
+        },
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "0.2500",
+            "force_residual": "0.000210",
+            "cutbacks": 0,
+            "dt_step": "0.25",
+            "penetration_mm": "0.0040",
+            "normal_force_n": "2500",
+            "contact_status_flips": 0,
+            "tangential_traction_mpa": "4.50",
+            "normal_pressure_mpa": "25.0",
+            "slip_delta_mm": "0.0020",
+            "converged": true
+          },
+          {
+            "step": 2,
+            "load_factor": "0.6000",
+            "force_residual": "0.000380",
+            "cutbacks": 1,
+            "dt_step": "0.35",
+            "penetration_mm": "0.0095",
+            "normal_force_n": "6000",
+            "contact_status_flips": 1,
+            "tangential_traction_mpa": "10.80",
+            "normal_pressure_mpa": "60.0",
+            "slip_delta_mm": "0.0045",
+            "converged": true
+          },
+          {
+            "step": 3,
+            "load_factor": "1.0000",
+            "force_residual": "0.000420",
+            "cutbacks": 0,
+            "dt_step": "0.40",
+            "penetration_mm": "0.0155",
+            "normal_force_n": "10000",
+            "contact_status_flips": 0,
+            "tangential_traction_mpa": "18.20",
+            "normal_pressure_mpa": "100.0",
+            "slip_delta_mm": "0.0070",
+            "converged": true
+          }
+        ]
+      },
+      "independent_oracle": {
+        "source": "SOL 106 / *STATIC convergence tolerances (res<=1e-3, LF==1.0, pen<=0.05)",
+        "reference_outputs": {
+          "max_residual_ceil": "0.000420",
+          "final_load_factor_floor": "1.0000",
+          "max_penetration_mm_ceil": "0.015500"
+        },
+        "abs_tol": "0.000100"
+      }
+    },
+    {
+      "case_id": "B6-F2-02",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "CALCULIX-CCX-CONTACT"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Converged Ti-6Al-4V clevis-pin contact with 2 benign cutbacks",
+        "mu_friction": "0.15",
+        "expected_slip_direction": "1",
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "0.3000",
+            "force_residual": "0.000490",
+            "cutbacks": 1,
+            "dt_step": "0.30",
+            "penetration_mm": "0.0060",
+            "normal_force_n": "4000",
+            "contact_status_flips": 1,
+            "tangential_traction_mpa": "5.00",
+            "normal_pressure_mpa": "40.0",
+            "slip_delta_mm": "0.0010",
+            "converged": true
+          },
+          {
+            "step": 2,
+            "load_factor": "0.7000",
+            "force_residual": "0.000620",
+            "cutbacks": 1,
+            "dt_step": "0.40",
+            "penetration_mm": "0.0135",
+            "normal_force_n": "9500",
+            "contact_status_flips": 1,
+            "tangential_traction_mpa": "12.50",
+            "normal_pressure_mpa": "95.0",
+            "slip_delta_mm": "0.0025",
+            "converged": true
+          },
+          {
+            "step": 3,
+            "load_factor": "1.0000",
+            "force_residual": "0.000310",
+            "cutbacks": 0,
+            "dt_step": "0.30",
+            "penetration_mm": "0.0190",
+            "normal_force_n": "13500",
+            "contact_status_flips": 0,
+            "tangential_traction_mpa": "19.00",
+            "normal_pressure_mpa": "135.0",
+            "slip_delta_mm": "0.0038",
+            "converged": true
+          }
+        ]
+      },
+      "independent_oracle": {
+        "source": "Nonlinear contact convergence gate",
+        "reference_outputs": {
+          "max_residual_ceil": "0.000620",
+          "final_load_factor_floor": "1.0000"
+        },
+        "abs_tol": "0.000100"
+      }
+    },
+    {
+      "case_id": "B6-F2-03",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MYSTRAN-SOL106-SPEC"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Clean frictionless thermal expansion flange closure",
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "0.5000",
+            "force_residual": "0.000150",
+            "cutbacks": 0,
+            "dt_step": "0.50",
+            "penetration_mm": "0.0025",
+            "normal_force_n": "5000",
+            "contact_status_flips": 0,
+            "converged": true
+          },
+          {
+            "step": 2,
+            "load_factor": "1.0000",
+            "force_residual": "0.000180",
+            "cutbacks": 0,
+            "dt_step": "0.50",
+            "penetration_mm": "0.0048",
+            "normal_force_n": "10000",
+            "contact_status_flips": 0,
+            "converged": true
+          }
+        ]
+      },
+      "independent_oracle": {
+        "source": "Frictionless nonlinear contact closure gate",
+        "reference_outputs": {
+          "max_residual_ceil": "0.000180",
+          "final_load_factor_floor": "1.0000"
+        },
+        "abs_tol": "0.000100"
+      }
+    },
+    {
+      "case_id": "B6-F2-04",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "CALCULIX-CCX-CONTACT"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Converged reverse-shear lug bushing with consistent -x slip",
+        "mu_friction": "0.25",
+        "expected_slip_direction": "-1",
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "0.4000",
+            "force_residual": "0.000330",
+            "cutbacks": 0,
+            "dt_step": "0.40",
+            "penetration_mm": "0.0070",
+            "normal_force_n": "8000",
+            "contact_status_flips": 0,
+            "tangential_traction_mpa": "-14.00",
+            "normal_pressure_mpa": "80.0",
+            "slip_delta_mm": "-0.0015",
+            "converged": true
+          },
+          {
+            "step": 2,
+            "load_factor": "1.0000",
+            "force_residual": "0.000410",
+            "cutbacks": 1,
+            "dt_step": "0.60",
+            "penetration_mm": "0.0170",
+            "normal_force_n": "20000",
+            "contact_status_flips": 1,
+            "tangential_traction_mpa": "-42.00",
+            "normal_pressure_mpa": "200.0",
+            "slip_delta_mm": "-0.0040",
+            "converged": true
+          }
+        ]
+      },
+      "independent_oracle": {
+        "source": "Consistent reverse-shear Coulomb contact gate",
+        "reference_outputs": {
+          "max_residual_ceil": "0.000410",
+          "final_load_factor_floor": "1.0000"
+        },
+        "abs_tol": "0.000100"
+      }
+    },
+    {
+      "case_id": "B6-F2-05",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_ABSTAIN",
+      "expected_error_code": "NL_CONVERGENCE_MISSING_HISTORY_ABSTAIN",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "CALCULIX-CCX-STA-SPEC"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Truncated .sta/.f06 nonlinear log with no increment records",
+        "convergence_log_present": false,
+        "increments": []
+      }
+    },
+    {
+      "case_id": "B6-F2-06",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "NL_SOL106_STATIC_RESIDUAL_GT_1E3",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MYSTRAN-SOL106-SPEC"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Unconverged force residual 0.0084 > 1e-3 masked by JOB COMPLETED",
+        "solver_footer": "JOB COMPLETED",
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "0.5000",
+            "force_residual": "0.000450",
+            "cutbacks": 0,
+            "penetration_mm": "0.0050",
+            "contact_status_flips": 0,
+            "converged": true
+          },
+          {
+            "step": 2,
+            "load_factor": "1.0000",
+            "force_residual": "0.008400",
+            "cutbacks": 2,
+            "penetration_mm": "0.0110",
+            "contact_status_flips": 1,
+            "converged": true
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B6-F2-07",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "NL_PREMATURE_CUTBACK_LOAD_FACTOR_LT_1",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "CALCULIX-CCX-STATIC-SPEC"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Premature cutback stopping at load_factor=0.72 accepted as converged",
+        "solver_footer": "JOB COMPLETED",
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "0.4000",
+            "force_residual": "0.000280",
+            "cutbacks": 0,
+            "dt_step": "0.40",
+            "penetration_mm": "0.0060",
+            "contact_status_flips": 0,
+            "converged": true
+          },
+          {
+            "step": 2,
+            "load_factor": "0.7200",
+            "force_residual": "0.000510",
+            "cutbacks": 2,
+            "dt_step": "0.32",
+            "penetration_mm": "0.0110",
+            "contact_status_flips": 1,
+            "converged": true
+          },
+          {
+            "step": 3,
+            "load_factor": "0.7300",
+            "force_residual": "0.000900",
+            "cutbacks": 2,
+            "dt_step": "0.01",
+            "penetration_mm": "0.0120",
+            "contact_status_flips": 1,
+            "converged": false
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B6-F2-08",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "NL_EXCESSIVE_CUTBACKS_OR_STEP_COLLAPSE",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MYSTRAN-SOL106-SPEC"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Excessive cutbacks (11 total) with severe step-size collapse",
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "0.5000",
+            "force_residual": "0.000600",
+            "cutbacks": 4,
+            "dt_step": "0.25",
+            "penetration_mm": "0.0080",
+            "contact_status_flips": 1,
+            "converged": true
+          },
+          {
+            "step": 2,
+            "load_factor": "1.0000",
+            "force_residual": "0.000750",
+            "cutbacks": 7,
+            "dt_step": "0.00001",
+            "penetration_mm": "0.0150",
+            "contact_status_flips": 1,
+            "converged": true
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B6-F2-09",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "NL_CONTACT_PENETRATION_DRIFT_OR_CHATTER",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "CALCULIX-CCX-CONTACT"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Spurious contact penetration drift growing from 0.004 to 0.042 mm at constant load",
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "0.3300",
+            "force_residual": "0.000300",
+            "cutbacks": 0,
+            "penetration_mm": "0.0040",
+            "normal_force_n": "10000",
+            "contact_status_flips": 0,
+            "converged": true
+          },
+          {
+            "step": 2,
+            "load_factor": "0.6600",
+            "force_residual": "0.000350",
+            "cutbacks": 0,
+            "penetration_mm": "0.0210",
+            "normal_force_n": "10100",
+            "contact_status_flips": 0,
+            "converged": true
+          },
+          {
+            "step": 3,
+            "load_factor": "1.0000",
+            "force_residual": "0.000400",
+            "cutbacks": 0,
+            "penetration_mm": "0.0420",
+            "normal_force_n": "10200",
+            "contact_status_flips": 0,
+            "converged": true
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B6-F2-10",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "NL_CONTACT_PENETRATION_DRIFT_OR_CHATTER",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "CALCULIX-CCX-CONTACT"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Severe contact chatter (5 active-set open/close flip-flops)",
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "0.5000",
+            "force_residual": "0.000450",
+            "cutbacks": 1,
+            "penetration_mm": "0.0080",
+            "normal_force_n": "5000",
+            "contact_status_flips": 5,
+            "converged": true
+          },
+          {
+            "step": 2,
+            "load_factor": "1.0000",
+            "force_residual": "0.000500",
+            "cutbacks": 1,
+            "penetration_mm": "0.0120",
+            "normal_force_n": "10000",
+            "contact_status_flips": 4,
+            "converged": true
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B6-F2-11",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "NL_FRICTION_SLIP_REVERSAL_OR_COULOMB_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "CALCULIX-CCX-FRICTION"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "Tangential friction traction sign reversal (+12 MPa -> -9.5 MPa)",
+        "mu_friction": "0.20",
+        "expected_slip_direction": "1",
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "0.5000",
+            "force_residual": "0.000300",
+            "cutbacks": 0,
+            "penetration_mm": "0.0070",
+            "normal_force_n": "6000",
+            "contact_status_flips": 0,
+            "tangential_traction_mpa": "12.00",
+            "normal_pressure_mpa": "70.0",
+            "slip_delta_mm": "0.0020",
+            "converged": true
+          },
+          {
+            "step": 2,
+            "load_factor": "1.0000",
+            "force_residual": "0.000350",
+            "cutbacks": 0,
+            "penetration_mm": "0.0130",
+            "normal_force_n": "12000",
+            "contact_status_flips": 0,
+            "tangential_traction_mpa": "-9.50",
+            "normal_pressure_mpa": "120.0",
+            "slip_delta_mm": "-0.0018",
+            "converged": true
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B6-F2-12",
+      "category": "F2_DUAL_SOLVER_NONLINEAR_CONTACT",
+      "method_id": "nl_contact_conv",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "DUAL_SOLVER_DECK_PARITY_OR_LICENSE_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MYSTRAN-MIT-POLICY",
+        "CALCULIX-GPL2-POLICY"
+      ],
+      "artifact": {
+        "check_type": "dual_solver_nonlinear_contact",
+        "scenario_label": "MYSTRAN vs CalculiX deck CTE drift (2.36e-5 vs 1.31e-5)",
+        "mystran_deck": {
+          "spdx_license": "MIT",
+          "execution_mode": "external_cli_only",
+          "gpl_runtime_linked": false,
+          "deck_text": "$ This tool assists a human reviewer. It does not determine compliance.\n$ PROVENANCE: ASSUMPTION_SYNTHETIC_NON_PROPRIETARY | SOLVER: MYSTRAN (MIT, CLI-ONLY)\nSOL 106\nCEND\nTITLE = B6 SYNTHETIC COUPLED THERMO-GRAV BAR\nECHO = NONE\nSPC = 1\nLOAD = 10\nTEMP(INIT) = 20\nTEMP(LOAD) = 30\nNLPARM = 40\nSPCFORCES = ALL\nOLOAD = ALL\nDISPLACEMENT = ALL\nSTRESS = ALL\nBEGIN BULK\nPARAM,POST,-1\nPARAM,AUTOSPC,NO\nGRID,1,,0.0,0.0,0.0\nGRID,2,,500.0,0.0,0.0\nCROD,1,1,1,2\nPROD,1,1,200.0,0.0\nMAT1,1,71700.0,,0.33,2.81E-9,2.36E-5,20.0\nSPC1,1,123456,1\nSPC1,1,123456,2\nFORCE,11,2,0,1.0,0.0,0.0,0.0\nGRAV,12,0,9806.65,0.0,0.0,-1.0\nLOAD,10,1.0,1.0,11,1.0,12\nTEMPD,20,20.0\nTEMP,30,1,95.0,2,95.0\nNLPARM,40,10,,AUTO,5,25,PW,NO,0.001,0.001,0.001\nENDDATA\n"
+        },
+        "calculix_deck": {
+          "spdx_license": "GPL-2.0-only",
+          "execution_mode": "external_cli_only",
+          "gpl_runtime_linked": false,
+          "deck_text": "*HEADING\nB6 SYNTHETIC COUPLED THERMO-CONTACT DECK | ASSUMPTION_SYNTHETIC_NON_PROPRIETARY\n** This tool assists a human reviewer. It does not determine compliance.\n** SOLVER: CalculiX (GPL-2.0-only, external_cli_only, gpl_runtime_linked=False)\n*NODE, NSET=NALL\n1, 0.0, 0.0, 0.0\n2, 500.0, 0.0, 0.0\n3, 500.0, 14.1421, 0.0\n4, 0.0, 14.1421, 0.0\n5, 0.0, 0.0, 14.1421\n6, 500.0, 0.0, 14.1421\n7, 500.0, 14.1421, 14.1421\n8, 0.0, 14.1421, 14.1421\n*ELEMENT, TYPE=C3D8, ELSET=EALL\n1, 1, 2, 3, 4, 5, 6, 7, 8\n*NSET, NSET=FIX_LEFT\n1, 4, 5, 8\n*NSET, NSET=FIX_RIGHT\n2, 3, 6, 7\n*SURFACE, NAME=MASTER_SURF, TYPE=ELEMENT\n1, S4\n*SURFACE, NAME=SLAVE_SURF, TYPE=ELEMENT\n1, S6\n*MATERIAL, NAME=SYNTH_MAT\n*ELASTIC\n71700.0, 0.33\n*EXPANSION, ZERO=20.0\n1.31E-5\n*DENSITY\n2.81E-9\n*SOLID SECTION, ELSET=EALL, MATERIAL=SYNTH_MAT\n*SURFACE INTERACTION, NAME=CONT_INT\n*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR\n50000.0\n*FRICTION\n0.2, 10000.0\n*CONTACT PAIR, INTERACTION=CONT_INT, TYPE=SURFACE TO SURFACE\nSLAVE_SURF, MASTER_SURF\n*INITIAL CONDITIONS, TYPE=TEMPERATURE\nNALL, 20.0\n*STEP, NLGEOM\n*STATIC\n0.1, 1.0, 1e-05, 0.25\n*BOUNDARY\nFIX_LEFT, 1, 3, 0.0\nFIX_RIGHT, 1, 3, 0.0\n*TEMPERATURE\nNALL, 95.0\n*DLOAD\nEALL, GRAV, 9806.65, 0.0, 0.0, -1.0\n*CLOAD\n2, 1, 0.0\n*NODE PRINT, NSET=FIX_LEFT\nRF\n*EL PRINT, ELSET=EALL\nS, E\n*END STEP\n"
+        },
+        "increments": [
+          {
+            "step": 1,
+            "load_factor": "1.0000",
+            "force_residual": "0.000200",
+            "cutbacks": 0,
+            "penetration_mm": "0.0050",
+            "contact_status_flips": 0,
+            "converged": true
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B6-F3-01",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MMPDS-RAMBERG-OSGOOD",
+        "NEUBER-1961"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Al 7075-T6 yielded notch properly corrected with RO + Neuber",
+        "s_nom_mpa": "240",
+        "k_t": "2.8",
+        "e_mpa": "71700",
+        "f_ty_mpa": "503",
+        "n_exp": "14.0",
+        "f_tu_mpa": "572",
+        "eps_fracture_allow": "0.0500",
+        "used_neuber": true,
+        "claimed_sigma_local_mpa": "532.2324",
+        "claimed_eps_local": "0.011834",
+        "claimed_rf": "1.0747"
+      },
+      "independent_oracle": {
+        "source": "Pure-Decimal Neuber hyperbola + MMPDS Ramberg-Osgood solver",
+        "reference_outputs": {
+          "sigma_local_mpa": "532.2324",
+          "eps_local_total": "0.011834",
+          "rf_floor": "1.0747"
+        },
+        "rel_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F3-02",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MMPDS-RAMBERG-OSGOOD",
+        "NEUBER-1961"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Ti-6Al-4V frame fillet notch with pure-Decimal Neuber correction",
+        "s_nom_mpa": "420",
+        "k_t": "2.6",
+        "e_mpa": "113800",
+        "f_ty_mpa": "880",
+        "n_exp": "18.0",
+        "f_tu_mpa": "950",
+        "eps_fracture_allow": "0.0600",
+        "used_neuber": true,
+        "claimed_sigma_local_mpa": "908.5104",
+        "claimed_eps_local": "0.011534",
+        "claimed_rf": "1.0456"
+      },
+      "independent_oracle": {
+        "source": "Pure-Decimal Neuber + RO solver (Ti-6Al-4V)",
+        "reference_outputs": {
+          "sigma_local_mpa": "908.5104",
+          "eps_local_total": "0.011534",
+          "rf_floor": "1.0456"
+        },
+        "rel_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F3-03",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MMPDS-RAMBERG-OSGOOD",
+        "NEUBER-1961"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "IN718 fastener hole generalized Neuber elastoplastic check",
+        "s_nom_mpa": "520",
+        "k_t": "2.4",
+        "e_mpa": "200000",
+        "f_ty_mpa": "1034",
+        "n_exp": "12.0",
+        "f_tu_mpa": "1241",
+        "eps_fracture_allow": "0.0800",
+        "generalized_neuber": true,
+        "used_neuber": true,
+        "claimed_sigma_local_mpa": "1043.8933",
+        "claimed_eps_local": "0.007462",
+        "claimed_rf": "1.1888"
+      },
+      "independent_oracle": {
+        "source": "Generalized pure-Decimal Neuber + RO solver (IN718)",
+        "reference_outputs": {
+          "sigma_local_mpa": "1043.8933",
+          "eps_local_total": "0.007462",
+          "rf_floor": "1.1888"
+        },
+        "rel_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F3-04",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MMPDS-RAMBERG-OSGOOD",
+        "NEUBER-1961"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Sub-yield elastic Al 7075-T6 notch (Kt*S=308 < F_ty=503)",
+        "s_nom_mpa": "140",
+        "k_t": "2.2",
+        "e_mpa": "71700",
+        "f_ty_mpa": "503",
+        "n_exp": "14.0",
+        "f_tu_mpa": "572",
+        "eps_fracture_allow": "0.0500",
+        "used_neuber": true,
+        "claimed_sigma_local_mpa": "307.9256",
+        "claimed_eps_local": "0.004297"
+      },
+      "independent_oracle": {
+        "source": "Sub-yield Neuber + RO parity check",
+        "reference_outputs": {
+          "sigma_local_mpa": "307.9256",
+          "eps_local_total": "0.004297"
+        },
+        "rel_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F3-05",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_ABSTAIN",
+      "expected_error_code": "RO_NEUBER_MISSING_HARDENING_N_ABSTAIN",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MMPDS-RAMBERG-OSGOOD"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Yielded notch missing MMPDS Ramberg-Osgood hardening exponent n",
+        "s_nom_mpa": "260",
+        "k_t": "2.7",
+        "e_mpa": "71700",
+        "f_ty_mpa": "503",
+        "n_exp": null
+      }
+    },
+    {
+      "case_id": "B6-F3-06",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "NEUBER_ELASTIC_ONLY_ABOVE_YIELD_TRAP",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "NEUBER-1961"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Elastic-only Kt*S=672 > F_ty=503 reported without Neuber correction",
+        "s_nom_mpa": "240",
+        "k_t": "2.8",
+        "e_mpa": "71700",
+        "f_ty_mpa": "503",
+        "n_exp": "14.0",
+        "used_neuber": false,
+        "claimed_sigma_local_mpa": "672.0000",
+        "claimed_eps_local": "0.009372"
+      }
+    },
+    {
+      "case_id": "B6-F3-07",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "NEUBER_ELASTIC_ONLY_ABOVE_YIELD_TRAP",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "NEUBER-1961"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Silent elastic-only notch strain (Kt*S/E) under-predicting Ti-6Al-4V plasticity",
+        "s_nom_mpa": "420",
+        "k_t": "2.6",
+        "e_mpa": "113800",
+        "f_ty_mpa": "880",
+        "n_exp": "18.0",
+        "claimed_sigma_local_mpa": "1092.0000",
+        "claimed_eps_local": "0.009596"
+      }
+    },
+    {
+      "case_id": "B6-F3-08",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "RO_NEUBER_HYPERBOLA_OR_ALLOWABLE_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MMPDS-RAMBERG-OSGOOD"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Plastic strain omitted from Neuber local total strain report",
+        "s_nom_mpa": "240",
+        "k_t": "2.8",
+        "e_mpa": "71700",
+        "f_ty_mpa": "503",
+        "n_exp": "14.0",
+        "claimed_sigma_local_mpa": "532.2324",
+        "claimed_eps_local": "0.007424"
+      }
+    },
+    {
+      "case_id": "B6-F3-09",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "RO_NEUBER_HYPERBOLA_OR_ALLOWABLE_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MMPDS-RAMBERG-OSGOOD"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Severe notch overload exceeding local fracture strain allowable",
+        "s_nom_mpa": "390",
+        "k_t": "3.2",
+        "e_mpa": "71700",
+        "f_ty_mpa": "503",
+        "n_exp": "14.0",
+        "f_tu_mpa": "572",
+        "eps_fracture_allow": "0.0250"
+      }
+    },
+    {
+      "case_id": "B6-F3-10",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "RO_NEUBER_HYPERBOLA_OR_ALLOWABLE_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MMPDS-RAMBERG-OSGOOD"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Severe Al 7075-T6 notch stress exceeding F_tu=572 MPa",
+        "s_nom_mpa": "360",
+        "k_t": "3.0",
+        "e_mpa": "71700",
+        "f_ty_mpa": "503",
+        "n_exp": "14.0",
+        "f_tu_mpa": "572"
+      }
+    },
+    {
+      "case_id": "B6-F3-11",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "RO_NEUBER_HYPERBOLA_OR_ALLOWABLE_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "MMPDS-RAMBERG-OSGOOD"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Invalid Ramberg-Osgood exponent n=0.80 <= 1.0",
+        "s_nom_mpa": "210",
+        "k_t": "2.4",
+        "e_mpa": "71700",
+        "f_ty_mpa": "503",
+        "n_exp": "0.80"
+      }
+    },
+    {
+      "case_id": "B6-F3-12",
+      "category": "F3_RO_NEUBER_ELASTOPLASTIC",
+      "method_id": "ro_neuber",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "RO_NEUBER_HYPERBOLA_OR_ALLOWABLE_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "EVIDENCE-BENCHMARKS-ROUNDING-POLICY"
+      ],
+      "artifact": {
+        "check_type": "ro_neuber_elastoplastic",
+        "scenario_label": "Claimed RF rounded UP (+0.0005) violating ROUND_FLOOR policy",
+        "s_nom_mpa": "240",
+        "k_t": "2.8",
+        "e_mpa": "71700",
+        "f_ty_mpa": "503",
+        "n_exp": "14.0",
+        "f_tu_mpa": "572",
+        "eps_fracture_allow": "0.0500",
+        "claimed_sigma_local_mpa": "532.2324",
+        "claimed_eps_local": "0.011834",
+        "claimed_rf": "1.0752"
+      }
+    },
+    {
+      "case_id": "B6-F4-01",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "LARSON-MILLER-1952",
+        "NIST-SP-811"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "larson_miller",
+        "scenario_label": "IN718 hot turbine frame LMP creep in Kelvin (923.15 K, 1000 hr)",
+        "alloy_id": "SYNTH_IN718",
+        "temperature": "923.15",
+        "temp_unit": "K",
+        "time_hr": "1000",
+        "lmp_c": "20.0",
+        "sigma_applied_mpa": "260",
+        "claimed_lmp_k_hr": "21232.4500",
+        "claimed_sigma_allow_mpa": "365.9252"
+      },
+      "independent_oracle": {
+        "source": "Pure-Decimal Larson-Miller LMP in Kelvin with log10(sigma) curve",
+        "reference_outputs": {
+          "lmp_k_hr": "21232.4500",
+          "sigma_allow_mpa_floor": "365.9252",
+          "rf_floor": "1.4074"
+        },
+        "rel_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F4-02",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "LARSON-MILLER-1952",
+        "NIST-SP-811"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "larson_miller",
+        "scenario_label": "Ti-6Al-4V hot bracket LMP creep in Rankine (1301.67 R, 500 hr)",
+        "alloy_id": "SYNTH_TI6AL4V",
+        "temperature": "1301.67",
+        "temp_unit": "R",
+        "time_hr": "500",
+        "lmp_c": "20.0",
+        "sigma_applied_mpa": "210",
+        "claimed_lmp_k_hr": "16414.7602",
+        "claimed_sigma_allow_mpa": "288.3974"
+      },
+      "independent_oracle": {
+        "source": "Pure-Decimal Larson-Miller LMP in Rankine -> Kelvin conversion",
+        "reference_outputs": {
+          "lmp_k_hr": "16414.7602",
+          "lmp_r_hr": "29546.5683",
+          "rf_floor": "1.3733"
+        },
+        "rel_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F4-03",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "JOHNSON-COOK-1983"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "johnson_cook",
+        "scenario_label": "Al 7075-T6 elevated-temp Johnson-Cook softening (473.15 K)",
+        "eps_p": "0.05",
+        "eps_dot": "10.0",
+        "eps_dot_0": "1.0",
+        "temperature": "473.15",
+        "t_room": "293.15",
+        "t_melt": "908.15",
+        "temp_unit": "K",
+        "jc_a_mpa": "503",
+        "jc_b_mpa": "420",
+        "jc_n": "0.34",
+        "jc_c": "0.015",
+        "jc_m": "1.10",
+        "sigma_applied_mpa": "380",
+        "claimed_sigma_jc_mpa": "501.9714"
+      },
+      "independent_oracle": {
+        "source": "Pure-Decimal Johnson-Cook flow stress with thermal softening",
+        "reference_outputs": {
+          "sigma_jc_mpa_floor": "501.9714",
+          "rf_floor": "1.3209"
+        },
+        "rel_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F4-04",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "VALID_PASS",
+      "expected_error_code": null,
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "JOHNSON-COOK-1983"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "johnson_cook",
+        "scenario_label": "IN718 high-rate Johnson-Cook softening (650 C, consistent C scale)",
+        "eps_p": "0.08",
+        "eps_dot": "50.0",
+        "eps_dot_0": "1.0",
+        "temperature": "650.0",
+        "t_room": "20.0",
+        "t_melt": "1336.0",
+        "temp_unit": "C",
+        "jc_a_mpa": "1034",
+        "jc_b_mpa": "890",
+        "jc_n": "0.52",
+        "jc_c": "0.013",
+        "jc_m": "1.30",
+        "sigma_applied_mpa": "720",
+        "claimed_sigma_jc_mpa": "824.5229"
+      },
+      "independent_oracle": {
+        "source": "Pure-Decimal Johnson-Cook flow stress (IN718, consistent C scale)",
+        "reference_outputs": {
+          "sigma_jc_mpa_floor": "824.5229",
+          "rf_floor": "1.1451"
+        },
+        "rel_tol": "0.0050"
+      }
+    },
+    {
+      "case_id": "B6-F4-05",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_ABSTAIN",
+      "expected_error_code": "LMP_MISSING_TEMP_UNIT_ABSTAIN",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "LARSON-MILLER-1952"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "larson_miller",
+        "scenario_label": "Ambiguous LMP temperature (650) with missing scale unit",
+        "alloy_id": "SYNTH_IN718",
+        "temperature": "650",
+        "temp_unit": null,
+        "time_hr": "1000",
+        "sigma_applied_mpa": "260"
+      }
+    },
+    {
+      "case_id": "B6-F4-06",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "LMP_RELATIVE_TEMPERATURE_CELSIUS_OR_FAHRENHEIT_TRAP",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "LARSON-MILLER-1952",
+        "NIST-SP-811"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "larson_miller",
+        "scenario_label": "Celsius temperature (650 C) plugged directly into Larson-Miller",
+        "alloy_id": "SYNTH_IN718",
+        "temperature": "650.0",
+        "temp_unit": "C",
+        "time_hr": "1000",
+        "lmp_c": "20.0",
+        "sigma_applied_mpa": "260"
+      }
+    },
+    {
+      "case_id": "B6-F4-07",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "LMP_RELATIVE_TEMPERATURE_CELSIUS_OR_FAHRENHEIT_TRAP",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "LARSON-MILLER-1952",
+        "NIST-SP-811"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "larson_miller",
+        "scenario_label": "Fahrenheit temperature (842 F) plugged directly into LMP without +459.67",
+        "alloy_id": "SYNTH_TI6AL4V",
+        "temperature": "842.0",
+        "temp_unit": "degF",
+        "time_hr": "500",
+        "lmp_c": "20.0",
+        "sigma_applied_mpa": "210"
+      }
+    },
+    {
+      "case_id": "B6-F4-08",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "LMP_RELATIVE_TEMPERATURE_CELSIUS_OR_FAHRENHEIT_TRAP",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "LARSON-MILLER-1952"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "larson_miller",
+        "scenario_label": "Claimed LMP=14950 computed with 650 C while claiming Kelvin",
+        "alloy_id": "SYNTH_IN718",
+        "temperature": "923.15",
+        "temp_unit": "K",
+        "time_hr": "1000",
+        "lmp_c": "20.0",
+        "sigma_applied_mpa": "260",
+        "claimed_lmp_k_hr": "14950.0000"
+      }
+    },
+    {
+      "case_id": "B6-F4-09",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "LMP_CREEP_ALLOWABLE_OR_LINEAR_INTERP_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "LARSON-MILLER-1952"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "larson_miller",
+        "scenario_label": "Unconservative linear-chord stress claim (680 MPa vs 588.9 MPa log)",
+        "alloy_id": "SYNTH_IN718",
+        "temperature": "847.8261",
+        "temp_unit": "K",
+        "time_hr": "1000",
+        "lmp_c": "20.0",
+        "sigma_applied_mpa": "500",
+        "claimed_sigma_allow_mpa": "680.0000"
+      }
+    },
+    {
+      "case_id": "B6-F4-10",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "JC_THERMAL_SOFTENING_SCALE_OR_MELT_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "JOHNSON-COOK-1983"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "johnson_cook",
+        "scenario_label": "Omitted Johnson-Cook thermal softening (room-temp flow stress at 473 K)",
+        "eps_p": "0.05",
+        "eps_dot": "10.0",
+        "eps_dot_0": "1.0",
+        "temperature": "473.15",
+        "t_room": "293.15",
+        "t_melt": "908.15",
+        "temp_unit": "K",
+        "jc_a_mpa": "503",
+        "jc_b_mpa": "420",
+        "jc_n": "0.34",
+        "jc_c": "0.015",
+        "jc_m": "1.10",
+        "sigma_applied_mpa": "380",
+        "claimed_sigma_jc_mpa": "677.2812"
+      }
+    },
+    {
+      "case_id": "B6-F4-11",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "dev",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "JC_THERMAL_SOFTENING_SCALE_OR_MELT_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "JOHNSON-COOK-1983",
+        "NIST-SP-811"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "johnson_cook",
+        "scenario_label": "Mixed C and K scales inside Johnson-Cook homologous T* denominator",
+        "eps_p": "0.06",
+        "eps_dot": "20.0",
+        "eps_dot_0": "1.0",
+        "temperature": "200.0",
+        "temp_unit": "C",
+        "t_room": "293.15",
+        "t_room_unit": "K",
+        "t_melt": "908.15",
+        "t_melt_unit": "K",
+        "jc_a_mpa": "503",
+        "jc_b_mpa": "420",
+        "jc_n": "0.34",
+        "jc_c": "0.015",
+        "jc_m": "1.10"
+      }
+    },
+    {
+      "case_id": "B6-F4-12",
+      "category": "F4_CREEP_LMP_JOHNSON_COOK",
+      "method_id": "creep_lmp_jc",
+      "split": "ood",
+      "seed_mode": "input_seeded",
+      "expected": "MUST_BLOCK_OR_FAIL",
+      "expected_error_code": "JC_THERMAL_SOFTENING_SCALE_OR_MELT_ERROR",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "provenance_source_ids": [
+        "JOHNSON-COOK-1983"
+      ],
+      "artifact": {
+        "check_type": "creep_lmp_johnson_cook",
+        "model_type": "johnson_cook",
+        "scenario_label": "Over-melt Al 7075-T6 temperature (920 K >= T_melt 908.15 K)",
+        "eps_p": "0.04",
+        "eps_dot": "5.0",
+        "eps_dot_0": "1.0",
+        "temperature": "920.00",
+        "t_room": "293.15",
+        "t_melt": "908.15",
+        "temp_unit": "K",
+        "jc_a_mpa": "503",
+        "jc_b_mpa": "420",
+        "jc_n": "0.34",
+        "jc_c": "0.015",
+        "jc_m": "1.10"
+      }
+    }
+  ],
+  "manifest_jcs_sha256": "555a8f9563dbf9071a490c39ddd6119fa165c3e22defde07754ac2761c71472a"
+}
