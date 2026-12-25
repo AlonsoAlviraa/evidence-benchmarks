@@ -92,15 +92,20 @@ _BAD_PATH_TOKEN_RE = re.compile(
 _WIN_FORTRAN_NONFINITE_RE = re.compile(
     r"(?i)(?:[+-]?\d*\.#(?:q?nan|s?nan|ind|inf)[a-z0-9]*|"
     r"(?<![A-Za-z0-9_])(?:s?nanq?|nan)(?![A-Za-z0-9_])|"
-    r"(?<![A-Za-z0-9_])[+-]?infinity(?![A-Za-z0-9_])|"
+    r"(?<![A-Za-z0-9_])[+-]?infinity(?=\s|$|[,;)\]])(?!\s+norm)|"
     r"(?<![A-Za-z0-9_])[+-]?inf(?=\s|$|[,;)\]])(?!\s+norm))"
 )
-# Real Fortran field overflow (6..16 stars NOT part of a >=20-star decorative banner line).
+# Real Fortran field overflow (6..16 stars NOT part of a decorative border line).
 _FORTRAN_STAR_OVERFLOW_RE = re.compile(r"(?:^|\s)\*{6,16}(?=\s|$)")
 _MYSTRAN_FACTOR_RATIO_RE = re.compile(
-    r"RATIO\s+OF\s+MATRIX\s+DIAG\s+TO\s+FACTOR\s+DIAG\s*=\s*([^\s(,;]+)",
+    r"RATIO\s+OF\s+MATRIX\s+DIAG\s+TO\s+FACTOR\s+DIAG\s*=\s*([^\s(,;)]+)",
     re.IGNORECASE,
 )
+_MYSTRAN_VEC6_RE = re.compile(
+    r"^\s*(APPLIED|SPC|AUTOSPC)\s+FORCE\s+TOTALS\s*:\s*(.*)$", re.IGNORECASE
+)
+_MSC_RES_ROW_RE = re.compile(r"^\s*0?\s*(\d+)\s+(FX|FY|FZ|MX|MY|MZ)\s+(.*)$", re.IGNORECASE)
+_BORDER_CHARS = frozenset("* -|\t")
 
 _MYSTRAN_ERROR_RE = re.compile(r"^\s*\*ERROR\s+\d+\s*:", re.IGNORECASE)
 _MYSTRAN_EPS_RE = re.compile(
@@ -108,7 +113,7 @@ _MYSTRAN_EPS_RE = re.compile(
     re.IGNORECASE,
 )
 _SHORT_EPS_RE = re.compile(r"^\s*EPSILON\s*=\s*([^\s,;]+)", re.IGNORECASE)
-_MAXRATIO_RE = re.compile(r"MAXRATIO\s*[:=]\s*([^\s,;]+)", re.IGNORECASE)
+_MAXRATIO_RE = re.compile(r"(?<!PARAM\s)MAXRATIO\s*[:=]\s*([^\s(,;)]+)", re.IGNORECASE)
 _AUTOSPC_TOTAL_DOF_RE = re.compile(
     r"Total\s+number\s+of\s+DOF'?s\s+identified\s+overall\s*=\s*(\d+)",
     re.IGNORECASE,
@@ -499,6 +504,33 @@ def audit_real_nastran_bdf_stream(
             continue
 
         head = s_upper[:8].split(",")[0].strip().rstrip("*")
+        if head == "MAT8":
+            elem_counts[head] += 1
+            if len(stripped) >= 48 and "," not in stripped:
+                e1, _ = parse_real_nastran_decimal(stripped[16:24])
+                e2, _ = parse_real_nastran_decimal(stripped[24:32])
+                nu12, _ = parse_real_nastran_decimal(stripped[32:40])
+                g12, _ = parse_real_nastran_decimal(stripped[40:48])
+                if (
+                    e1 is None
+                    or e2 is None
+                    or g12 is None
+                    or e1 <= ZERO
+                    or e2 <= ZERO
+                    or g12 <= ZERO
+                    or (nu12 is not None and e2 > ZERO and (nu12 * nu12 * e2 / e1) >= ONE)
+                ):
+                    _add_unique(codes, seen_codes, "HOLD_INVALID_MAT8_ORTHOTROPIC")
+            continue
+        if head in ("PCOMP", "PCOMPG"):
+            elem_counts[head] += 1
+            if "," in stripped:
+                toks = [t.strip() for t in stripped.split(",")]
+                if len(toks) >= 11:
+                    t_ply, _ = parse_real_nastran_decimal(toks[10])
+                    if t_ply is not None and t_ply <= ZERO:
+                        _add_unique(codes, seen_codes, "HOLD_INVALID_PCOMP_PLY_THICKNESS")
+            continue
         if head in (
             "CQUAD4",
             "CQUAD8",
@@ -512,11 +544,8 @@ def audit_real_nastran_bdf_stream(
             "CBUSH",
             "CROD",
             "CSHEAR",
-            "PCOMP",
-            "PCOMPG",
             "CORD2R",
             "MAT1",
-            "MAT8",
         ):
             elem_counts[head] += 1
         elif head == "RBE2":
@@ -588,6 +617,11 @@ class RealF06AuditReport:
     min_buckling_eigenvalue: Decimal | None
     has_oload_or_applied_totals: bool
     has_spcforce_totals: bool
+    applied_force_6dof: tuple[Decimal, ...] | None
+    spc_force_6dof: tuple[Decimal, ...] | None
+    autospc_force_6dof: tuple[Decimal, ...] | None
+    force_residual_3dof: Decimal | None
+    equilibrium_3dof_ok: bool | None
     comment_injections: int
     elapsed_ms: Decimal
     peak_tracemalloc_kib: Decimal
@@ -615,6 +649,23 @@ class RealF06AuditReport:
             ),
             "has_oload_or_applied_totals": self.has_oload_or_applied_totals,
             "has_spcforce_totals": self.has_spcforce_totals,
+            "applied_force_6dof": (
+                None
+                if self.applied_force_6dof is None
+                else [str(v) for v in self.applied_force_6dof]
+            ),
+            "spc_force_6dof": (
+                None if self.spc_force_6dof is None else [str(v) for v in self.spc_force_6dof]
+            ),
+            "autospc_force_6dof": (
+                None
+                if self.autospc_force_6dof is None
+                else [str(v) for v in self.autospc_force_6dof]
+            ),
+            "force_residual_3dof": (
+                None if self.force_residual_3dof is None else str(self.force_residual_3dof)
+            ),
+            "equilibrium_3dof_ok": self.equilibrium_3dof_ok,
             "comment_injections": self.comment_injections,
             "elapsed_ms": str(self.elapsed_ms),
             "peak_tracemalloc_kib": str(self.peak_tracemalloc_kib),
@@ -670,8 +721,27 @@ def audit_real_f06_stream(
     min_eig: Decimal | None = None
     has_oload = False
     has_spc = False
+    applied_6dof: tuple[Decimal, ...] | None = None
+    spc_6dof: tuple[Decimal, ...] | None = None
+    autospc_6dof: tuple[Decimal, ...] | None = None
+    msc_res_mode = ""
     expect_msc_eps_row = False
     in_real_eig_table = False
+
+    def _parse_6dof_tokens(tail: str) -> tuple[Decimal, ...] | None:
+        toks = tail.split()
+        if len(toks) < 6:
+            return None
+        vals: list[Decimal] = []
+        for tk in toks[:6]:
+            if tk.strip("-") == "":
+                vals.append(ZERO)
+                continue
+            d, _ = parse_real_nastran_decimal(tk)
+            if d is None:
+                return None
+            vals.append(d)
+        return tuple(vals)
 
     for raw in lines:
         lines_scanned += 1
@@ -720,27 +790,49 @@ def audit_real_f06_stream(
             warnings += 1
 
         # Windows Fortran non-finite tokens (1.#QNAN, -1.#IND, 1.#INF, NaNQ, ******)
+        # Ignore pure ASCII decorative box borders composed only of '*', '-', '|', spaces.
+        is_border_line = bool(stripped) and set(stripped) <= _BORDER_CHARS
         if _WIN_FORTRAN_NONFINITE_RE.search(stripped) or (
-            "****************" not in stripped and _FORTRAN_STAR_OVERFLOW_RE.search(stripped)
+            not is_border_line and _FORTRAN_STAR_OVERFLOW_RE.search(stripped)
         ):
             nan_inf_lines += 1
             _add_unique(codes, seen_codes, "HOLD_NON_FINITE_SOLVER_OUTPUT")
 
-        if (
-            "OLOAD    RESULTANT" in upper
-            or "OLOAD RESULTANT" in upper
-            or "APPLIED FORCE TOTALS" in upper
-        ):
+        m_v6 = _MYSTRAN_VEC6_RE.match(stripped)
+        if m_v6 is not None:
+            kind = m_v6.group(1).upper()
+            vec6 = _parse_6dof_tokens(m_v6.group(2))
+            if kind == "APPLIED":
+                has_oload = True
+                if vec6 is not None:
+                    applied_6dof = vec6
+            elif kind == "SPC":
+                has_spc = True
+                if vec6 is not None:
+                    spc_6dof = vec6
+            elif kind == "AUTOSPC" and vec6 is not None:
+                autospc_6dof = vec6
+        elif "OLOAD    RESULTANT" in upper or "OLOAD RESULTANT" in upper:
             has_oload = True
-        # Strictly exclude "SPC Force Summary on AUTOSPC'd DOF's" header!
-        if (
-            "SPCFORCE RESULTANT" in upper
-            or "SPCFORCE TOTALS" in upper
-            or "SPC FORCE TOTALS" in upper
-        ):
+            msc_res_mode = "OLOAD"
+        elif "SPCFORCE RESULTANT" in upper:
             has_spc = True
+            msc_res_mode = "SPC"
+        elif msc_res_mode:
+            m_rr = _MSC_RES_ROW_RE.match(stripped)
+            if m_rr is not None:
+                vec6 = _parse_6dof_tokens(m_rr.group(3))
+                if vec6 is not None:
+                    if msc_res_mode == "OLOAD":
+                        applied_6dof = vec6
+                    else:
+                        spc_6dof = vec6
+                    msc_res_mode = ""
 
-        m_mr = _MAXRATIO_RE.search(stripped) or _MYSTRAN_FACTOR_RATIO_RE.search(stripped)
+        # Check actual computed factor ratio FIRST (before PARAM MAXRATIO threshold text!).
+        m_mr = _MYSTRAN_FACTOR_RATIO_RE.search(stripped)
+        if m_mr is None and "PARAM MAXRATIO" not in upper:
+            m_mr = _MAXRATIO_RE.search(stripped)
         if m_mr is not None:
             mr_d, _ = parse_real_nastran_decimal(m_mr.group(1))
             if mr_d is not None:
@@ -761,14 +853,16 @@ def audit_real_f06_stream(
             expect_msc_eps_row = True
         elif expect_msc_eps_row:
             toks = stripped.split()
-            # MSC row: <seq_no> <epsilon> <external_work>
-            if len(toks) >= 2 and _MSC_EPS_ROW_NUM_RE.fullmatch(toks[1]):
-                ae = _check_eps_bands(toks[1], codes, seen_codes)
-                if ae is not None and (max_abs_eps is None or ae > max_abs_eps):
-                    max_abs_eps = ae
+            # MSC row: <seq_no> <epsilon> <external_work>; skip prose lines ("User information:")
+            if toks and _ASCII_POS_INT_RE.match(toks[0]) and len(toks) >= 2:
+                if _MSC_EPS_ROW_NUM_RE.fullmatch(toks[1]):
+                    ae = _check_eps_bands(toks[1], codes, seen_codes)
+                    if ae is not None and (max_abs_eps is None or ae > max_abs_eps):
+                        max_abs_eps = ae
+                else:
+                    _add_unique(codes, seen_codes, "ABSTAIN_SOLVER_MECHANISM")
                 expect_msc_eps_row = False
-            elif toks:
-                _add_unique(codes, seen_codes, "ABSTAIN_SOLVER_MECHANISM")
+            elif "SUBCASE" in upper or "RESULTANT" in upper or "PAGE" in upper:
                 expect_msc_eps_row = False
 
         if _REAL_EIG_HEADER_RE.search(upper):
@@ -785,6 +879,19 @@ def audit_real_f06_stream(
         m_auto = _AUTOSPC_TOTAL_DOF_RE.search(stripped)
         if m_auto is not None:
             autospc_dof_total = int(m_auto.group(1))
+
+    force_res_3dof: Decimal | None = None
+    eq_3dof_ok: bool | None = None
+    if applied_6dof is not None and spc_6dof is not None:
+        with _ctx(40):
+            auto_t = autospc_6dof[:3] if autospc_6dof is not None else (ZERO, ZERO, ZERO)
+            res_t = [abs(applied_6dof[i] + spc_6dof[i] + auto_t[i]) for i in range(3)]
+            force_res_3dof = _ceil_q(max(res_t), Q4)
+            scale = max([abs(applied_6dof[i]) for i in range(3)] + [ONE])
+            tol = max(Decimal("0.01") * scale, ONE)
+        eq_3dof_ok = force_res_3dof <= tol
+        if not eq_3dof_ok:
+            _add_unique(codes, seen_codes, "HOLD_EQUILIBRIUM_BREACH")
 
     elapsed_ms = _ceil_q(Decimal(time.perf_counter_ns() - t0) / Decimal("1000000"), Q4)
     if measure_tracemalloc:
@@ -812,6 +919,11 @@ def audit_real_f06_stream(
         min_buckling_eigenvalue=min_eig,
         has_oload_or_applied_totals=has_oload,
         has_spcforce_totals=has_spc,
+        applied_force_6dof=applied_6dof,
+        spc_force_6dof=spc_6dof,
+        autospc_force_6dof=autospc_6dof,
+        force_residual_3dof=force_res_3dof,
+        equilibrium_3dof_ok=eq_3dof_ok,
         comment_injections=comment_inj,
         elapsed_ms=elapsed_ms,
         peak_tracemalloc_kib=peak_kib,

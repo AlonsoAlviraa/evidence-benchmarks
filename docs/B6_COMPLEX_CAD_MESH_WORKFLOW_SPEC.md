@@ -111,4 +111,25 @@ All third-party public binaries and corpora were downloaded strictly **outside**
 - **Result:** `HOLD_DUPLICATE_GRID_ID` (`duplicate_grid_ids=1`, `first_duplicate_grid_id=1`, route=`MYSTRAN_CALCULIX_UNLIMITED_OSS`).
 - **Peak RAM:** **`1,288.5146 KiB` (`1.2583 MiB`)** (`bitmap_bytes=1,312,500`) — **`363.8×` smaller than the stream**, elapsed `356.96 s` (`tracemalloc` active).
 
+## 7. Real-Corpus Hardening (`441` `.F06`), `NAFEMS LE1` Dual-Solver Parity & Live LLM Audit (2026-12-25)
+
+### 7.1 `441` Real `.F06`/`.f06` Files (`MYSTRAN_Validation`) Progression
+- **v1 (`6da9609`):** `319` passed, `122` flagged (`0/13` `*ERROR` caught, `0` `MAXRATIO`, `109` false positives).
+- **v2 (`a6b2396`):** `348` passed, `93` flagged (`13/13` `*ERROR` caught, `29` FPs removed).
+- **v2.2 (final):** **`424` passed, `17` flagged — `0` regex/border/prose false positives!**
+  - `13/13` real `*ERROR <N>:` failures caught (`HOLD_SOLVER_FATAL`)
+  - `2/2` real `MAXRATIO` failures caught (`HOLD_MAXRATIO_EXCEEDED`, `-8.06E+11`)
+  - `1/1` real `NaN` failure caught (`HOLD_NON_FINITE_SOLVER_OUTPUT`)
+  - `4` true equilibrium breaches caught (`SB/SS-BAR-THERM-CONSTR.F06` restrained thermal bars + `rbe3_random_123/123456.f06` MSC `553.5 N`/`545.0 N` residuals)
+  - `EQ_3DOF_CHECKED=21` (`17` closed cleanly including `AUTOSPC` force totals), `MAT8` / `PCOMP` guards added.
+
+### 7.2 Real `NAFEMS LE1` Elliptic Membrane Dual-Solver Parity (`937` nodes, `288` 8-node quadratic quads)
+- **`MYSTRAN 19.0.0` (`CQUAD8`, `MIT`, `2,303 ms`):** `EPSILON=-2.933778E-14`, `APPLIED=(+2.75,+3.25,0)`, `SPC=(-2.75,-3.25,0)` (**residual `0.000000`**), `CENTER` elem #1 `σ_yy=76.2258 MPa`, peak `CENTER` VM `73.2393 MPa` (`RF@120=1.6384`).
+- **`CalculiX 2.24.0` (`CPS8`, `GPL-2.0-only` external CLI, `532 ms`):** `937/937` `.frd` nodal stresses parsed (regex-safe against 13-char negative `SZZ` shift), Gauss mean `σ_yy=75.8963 MPa` (**`0.44%` parity** vs `MYSTRAN CENTER`), Gauss peak `88.6247 MPa`, **Point D extrapolated `σ_yy=93.4869 MPa` (`0.85%` vs exact NAFEMS `92.7 MPa`)**, peak VM `92.5516 MPa` (`RF@120=1.2965`, exposing a **`26.4%` non-conservative `CENTER` trap**!).
+- **937-node displacement parity:** **`0.0218%`** (`max_abs_disp_diff = 0.00000012 m`).
+
+### 7.3 Live LLM Audit (`gemini-4-hydrogen`, `8` real solver/CAD cases, key never logged)
+- **`maxOutputTokens=512`:** **`4/8` (`50.0%`)** — `4` empty `PARSE_ERR`s (reasoning tokens exhausted budget; `2,175` in / `3,734` out+think).
+- **`maxOutputTokens=8192`:** **`7/8` (`87.5%`)** — nailed `25.4×` `INCH` trap, `BAILOUT -1` `MAXRATIO=-8.06E+11`, `rc=0` Link-0 `*ERROR 1701`, `NAFEMS LE1` `CENTER` trap (`allow=85.0`), `MSC` `553 N` residual, `carter_10deg` `*CFD`/`F3D8`, and clean `LE1@120`; only `REAL-05` thermal bar returned `BLOCK` instead of `ABSTAIN` (`39.4 s`, conservative over-block; `2,175` in / `12,549` out+think).
+
 *This tool assists a human reviewer. It does not determine compliance.*

@@ -266,6 +266,56 @@ def test_real_corpus_v2_fixes_for_agents_a_b_c() -> None:
     assert r_inch.passed is False
 
 
+def test_real_corpus_v22_6dof_maxratio_border_and_mat8() -> None:
+    # MYSTRAN box border '***', INFINITY NORM prose, MAXRATIO priority over PARAM MAXRATIO,
+    # and 6-DOF APPLIED + SPC + AUTOSPC closure.
+    f06_ok = [
+        " MYSTRAN Version 19.0.0",
+        " *  ************  ************  ************  *",
+        " *INFORMATION: INFINITY NORM OF MATRIX KLL = 3.267708E+06",
+        " APPLIED FORCE TOTALS:  2.750000E+00  3.250000E+00  0.0  0.0  0.0  0.0",
+        " SPC FORCE TOTALS:     -2.750000E+00 -3.250000E+00  0.0  0.0  0.0  0.0",
+        " AUTOSPC FORCE TOTALS:  0.0  0.0  0.0  0.0  0.0  0.0",
+    ]
+    r_ok = audit_real_f06_stream(f06_ok, label="v22_clean")
+    assert r_ok.passed is True
+    assert r_ok.nan_inf_lines == 0
+    assert r_ok.equilibrium_3dof_ok is True
+    assert r_ok.force_residual_3dof == Decimal("0")
+
+    f06_mr = [
+        " *ERROR   983: MATRIX KLL HAS AN ABSOLUTE VALUE OF THE RATIO OF "
+        "MATRIX DIAG TO FACTOR DIAG = -8.06E+11 (GREATER THAN BULK DATA PARAM MAXRATIO = 1.00E+07)",
+    ]
+    r_mr = audit_real_f06_stream(f06_mr, label="v22_mr")
+    assert "HOLD_MAXRATIO_EXCEEDED" in r_mr.triggered_codes
+    assert r_mr.max_abs_maxratio == Decimal("8.06E+11")
+
+    # MSC prose line before EPSILON row must NOT trigger false mechanism
+    r_msc_prose = audit_real_f06_stream(
+        [
+            " MSC NASTRAN",
+            " LOAD SEQ. NO.  EPSILON  EXTERNAL WORK",
+            " User information:",
+            " Small values of EPSILON are due to round-off.",
+            " 1  -1.3230439E-08  1.1536409E+00",
+        ]
+    )
+    assert r_msc_prose.passed is True
+    assert r_msc_prose.max_abs_epsilon == Decimal("1.3230439E-08")
+
+    # MAT8 unstable orthotropic properties + PCOMP zero ply thickness
+    r_comp = audit_real_nastran_bdf_stream(
+        [
+            "MAT8           1140000.0 10000.0    4.50  5000.0",
+            "PCOMP,1,0.0,0.0,0.0,SYM,,,,1,0.0,0.0",
+        ]
+    )
+    assert r_comp.passed is False
+    assert "HOLD_INVALID_MAT8_ORTHOTROPIC" in r_comp.triggered_codes
+    assert "HOLD_INVALID_PCOMP_PLY_THICKNESS" in r_comp.triggered_codes
+
+
 def test_real_corpus_auditor_ast_hygiene() -> None:
     forbidden = {
         "evidence_kernel",
