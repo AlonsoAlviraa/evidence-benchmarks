@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 from decimal import Decimal
 from io import BytesIO
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 
@@ -288,7 +288,9 @@ def test_sandbox001_does_not_flag_benign_re_compile() -> None:
 # --- live_external_audit.py: thinking-token double-count, reasoning config, pricing, billing ---
 
 
-def test_thinking_tokens_zero_candidates_not_double_counted() -> None:
+def test_thinking_tokens_zero_candidates_not_double_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     ledger = BudgetLedger(max_budget_eur=Decimal("1.00"))
     cases = [
         # candidatesTokenCount explicitly 0 with thoughtsTokenCount=500 -> out_tok MUST be 500
@@ -339,18 +341,18 @@ def test_thinking_tokens_zero_candidates_not_double_counted() -> None:
                 }
             )
 
-        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
-            resp = call_gemini_budgeted(
-                ledger=ledger,
-                api_key="AIzaSyFAKEKEY1234567890abcdefghij",
-                suite="L1",
-                case_id=f"tok-{idx}",
-                model_id="gemini-4-helium",
-                system_prompt="sys",
-                user_prompt="usr",
-                max_output_tokens=8192,
-                max_retries=0,
-            )
+        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        resp = call_gemini_budgeted(
+            ledger=ledger,
+            api_key="AIzaSyFAKEKEY1234567890abcdefghij",
+            suite="L1",
+            case_id=f"tok-{idx}",
+            model_id="gemini-4-helium",
+            system_prompt="sys",
+            user_prompt="usr",
+            max_output_tokens=8192,
+            max_retries=0,
+        )
         assert resp.ok is True
         assert resp.input_tokens == exp_in
         assert resp.output_tokens == exp_out
@@ -428,7 +430,9 @@ def test_model_pricing_matches_exact_and_numeric_snapshots() -> None:
     assert get_model_spec("gemini-2.5-flash-lite") is MODEL_CATALOG["gemini-2.5-flash-lite"]
 
 
-def test_billing_uncertain_on_5xx_and_timeouts_not_on_404_or_200() -> None:
+def test_billing_uncertain_on_5xx_and_timeouts_not_on_404_or_200(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     ledger = BudgetLedger(max_budget_eur=Decimal("5.00"))
 
     def http_500(req: Any, timeout: int = 45) -> _FakeHTTPResp:
@@ -462,21 +466,19 @@ def test_billing_uncertain_on_5xx_and_timeouts_not_on_404_or_200() -> None:
         ("c-404", http_404, False, False),
         ("c-200", http_200, True, False),
     ]:
-        with (
-            patch("urllib.request.urlopen", side_effect=side_eff),
-            patch("time.sleep", return_value=None),
-        ):
-            resp = call_gemini_budgeted(
-                ledger=ledger,
-                api_key="AIzaSyFAKEKEY1234567890abcdefghij",
-                suite="L1",
-                case_id=case_id,
-                model_id="gemini-3.8-flash",
-                system_prompt="sys",
-                user_prompt="usr",
-                max_output_tokens=512,
-                max_retries=0,
-            )
+        monkeypatch.setattr(urllib.request, "urlopen", side_eff)
+        monkeypatch.setattr(time, "sleep", lambda _s: None)
+        resp = call_gemini_budgeted(
+            ledger=ledger,
+            api_key="AIzaSyFAKEKEY1234567890abcdefghij",
+            suite="L1",
+            case_id=case_id,
+            model_id="gemini-3.8-flash",
+            system_prompt="sys",
+            user_prompt="usr",
+            max_output_tokens=512,
+            max_retries=0,
+        )
         assert resp.ok is exp_ok
         assert resp.billing_uncertain is exp_uncertain
 

@@ -349,7 +349,31 @@ _SEVERITY_RANK: dict[CveSeverity, int] = {
 _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0131": "i",
     "\u017f": "s",
+    "\u0192": "f",
     "\u0237": "j",
+    "\u0251": "a",
+    "\u025b": "e",
+    "\u0261": "g",
+    "\u0269": "i",
+    "\u026f": "m",
+    "\u0270": "m",
+    "\u0274": "n",
+    "\u0275": "o",
+    "\u0280": "r",
+    "\u0282": "s",
+    "\u028b": "v",
+    "\u028f": "y",
+    "\u1d04": "c",
+    "\u1d07": "e",
+    "\u1d0f": "o",
+    "\u1d18": "p",
+    "\u1d1b": "t",
+    "\u1d20": "v",
+    "\u1d21": "w",
+    "\u1d22": "z",
+    "\u2113": "l",
+    "\u212a": "k",
+    "\u212b": "a",
     "\u0401": "E",
     "\u0405": "S",
     "\u0406": "I",
@@ -462,8 +486,41 @@ def load_json_file_no_floats(path: Path) -> Any:
     return loads_json_no_floats(path.read_text(encoding="utf-8"))
 
 
+_H0_XML_TAG_RE = re.compile(r"<\s*/?\s*([^<>\s/]+)[^>]*>")
+_H0_TAG_COMPACT_STEMS: tuple[str, ...] = (
+    "thought",
+    "thinking",
+    "think",
+    "scratchpad",
+    "chainofthought",
+    "reasoning",
+    "deliberation",
+    "monologue",
+    "rationale",
+    "authorcot",
+    "hiddenthought",
+    "cottrace",
+    "cotsummary",
+)
+
+
+def _has_forbidden_h0_xml_tag(text: str) -> bool:
+    """Return True if any XML-like tag name normalizes to 'cot' or a forbidden CoT stem."""
+    for match in _H0_XML_TAG_RE.finditer(text):
+        tag_raw = match.group(1).lower()
+        tag_compact = re.sub(r"[^a-z0-9]+", "", tag_raw)
+        local_compact = re.sub(r"[^a-z0-9]+", "", tag_raw.rsplit(":", 1)[-1])
+        if (
+            tag_compact == "cot"
+            or local_compact == "cot"
+            or any(stem in tag_compact for stem in _H0_TAG_COMPACT_STEMS)
+        ):
+            return True
+    return False
+
+
 def _fold_h0_text(raw: str) -> str:
-    """Unescape HTML entities (up to 3 passes), strip Cf/Mn/Tags, and fold homoglyphs."""
+    """Unescape HTML entities (up to 3 passes), strip Cf/Mn/Tags, fold Pd dashes & homoglyphs."""
     cur = raw
     for _ in range(3):
         nfd = unicodedata.normalize("NFD", cur)
@@ -488,14 +545,21 @@ def _fold_h0_text(raw: str) -> str:
         and not (0xE0000 <= ord(ch) <= 0xE007F)
     )
     nfkc_final = unicodedata.normalize("NFKC", cleaned)
-    folded = "".join(_H0_HOMOGLYPH_FOLD.get(ch, ch) for ch in nfkc_final)
+    folded = "".join(
+        "-"
+        if (unicodedata.category(ch) == "Pd" or ch == "\u2212")
+        else _H0_HOMOGLYPH_FOLD.get(ch, ch)
+        for ch in nfkc_final
+    )
     return unicodedata.normalize("NFKC", folded)
 
 
 def _normalize_key(raw: str) -> str:
-    # Decompose NFD first so combining marks (Mn) and variation selectors are stripped alongside Cf
-    nfkc = _fold_h0_text(raw).strip().lower()
-    return _KEY_NORM_RE.sub("_", nfkc).strip("_")
+    # Split camelCase boundaries before lowercasing, then collapse punctuation separators.
+    folded = _fold_h0_text(raw).strip()
+    split_camel = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", folded)
+    split_camel = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", split_camel)
+    return _KEY_NORM_RE.sub("_", split_camel.lower()).strip("_")
 
 
 def _scan_h0_violations(
@@ -511,11 +575,13 @@ def _scan_h0_violations(
     if isinstance(obj, str):
         folded = _fold_h0_text(obj)
         no_ws = "".join(folded.split())
-        compact_alnum = re.sub(r"[\s_.\-/:]+", "", folded).lower()
+        compact_alnum = re.sub(r"[^a-z0-9]+", "", folded.lower())
         if (
             _H0_VALUE_COT_TAG_RE.search(folded)
             or _H0_VALUE_COT_TAG_RE.search(no_ws)
             or _H0_SPLIT_TAG_RE.search(folded)
+            or _has_forbidden_h0_xml_tag(folded)
+            or _has_forbidden_h0_xml_tag(no_ws)
         ):
             violations.append(f"{path}: H=0 forbidden CoT/thought XML tag exposed in value")
         elif _H0_VALUE_COT_PHRASE_RE.search(folded) or any(
@@ -532,6 +598,7 @@ def _scan_h0_violations(
         for raw_k, val in obj.items():
             k_str = str(raw_k)
             k_norm = _normalize_key(k_str)
+            k_compact = re.sub(r"[^a-z0-9]+", "", k_norm)
             if k_norm == "cot_tokens_exposed":
                 if isinstance(val, bool) or not isinstance(val, int) or val != 0:
                     violations.append(
@@ -545,11 +612,13 @@ def _scan_h0_violations(
                 or k_norm.startswith(_H0_FORBIDDEN_KEY_PREFIXES)
                 or k_norm.endswith(_H0_FORBIDDEN_KEY_SUFFIXES)
                 or any(sub in k_norm for sub in H0_FORBIDDEN_SUBSTRINGS)
+                or any(p in k_compact for p in _H0_SPLIT_PHRASES_COMPACT)
             ):
                 violations.append(f"{path}.{k_str}: H=0 forbidden key exposed")
             elif forbid_oracle_keys and (
                 k_norm in BLIND_ORACLE_FORBIDDEN_EXACT_KEYS
                 or any(tok in k_norm for tok in ORACLE_LEAK_TOKENS)
+                or any(t in k_compact for t in _H0_ORACLE_COMPACT_TOKENS)
             ):
                 violations.append(f"{path}.{k_str}: oracle/ground-truth key leaked in blind item")
             _scan_h0_violations(

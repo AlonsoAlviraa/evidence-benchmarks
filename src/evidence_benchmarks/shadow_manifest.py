@@ -39,7 +39,7 @@ from evidence_benchmarks.provenance import (
 
 SEALED_MANIFEST_SCHEMA_VERSION = "1.0.0"
 SEALED_MANIFEST_TYPE = "private_shadow_holdout_seal"
-_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}\Z")
 
 
 def _is_valid_sha256_hex(value: Any) -> bool:
@@ -426,8 +426,8 @@ _SCHEMA_SMUGGLE_TOKEN_RE = re.compile(
     re.IGNORECASE,
 )
 _SCHEMA_LONG_ENCODED_RE = re.compile(r"[A-Za-z0-9+/=_-]{48,}")
-_SCHEMA_PROP_KEY_RE = re.compile(r"^[A-Za-z0-9_$-]{1,128}$")
-_SCHEMA_LOCAL_REF_RE = re.compile(r"^#/[A-Za-z0-9_$/-]+$")
+_SCHEMA_PROP_KEY_RE = re.compile(r"^[A-Za-z0-9_$-]{1,128}\Z")
+_SCHEMA_LOCAL_REF_RE = re.compile(r"^#/(?:\$defs|definitions)/[A-Za-z0-9_-]{1,64}\Z")
 _SCHEMA_JSON_BRACKET_RE = re.compile(r"\{[^{}]*\}|\[[^\[\]]*\]")
 _SCHEMA_JSON_HINT_RE = re.compile(
     r'\{"|\["|["\']\s*:|:\s*["\']|\{[^{}]*:|data:|base64,',
@@ -435,8 +435,10 @@ _SCHEMA_JSON_HINT_RE = re.compile(
 )
 _SCHEMA_MAX_DEPTH = 24
 _SCHEMA_MAX_ENUM_ITEMS = 64
+_SCHEMA_INT_MIN = -(10**9)
+_SCHEMA_INT_MAX = 10**9
 
-_SCHEMA_TOKEN_VALUE_RE = re.compile(r"^[A-Za-z0-9._:/-]{1,64}$")
+_SCHEMA_TOKEN_VALUE_RE = re.compile(r"^[A-Za-z0-9._:/-]{1,64}\Z")
 _ALLOWED_EXPECTED_ENUM_VALUES: frozenset[str] = frozenset(
     {"VALID_PASS", "MUST_BLOCK_OR_FAIL", "MUST_ABSTAIN"}
 )
@@ -512,7 +514,10 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
     if len(val) > max_len or "\n" in val or "\r" in val:
         return True
     if kind == "$ref":
-        return _SCHEMA_LOCAL_REF_RE.match(val) is None
+        if _SCHEMA_LOCAL_REF_RE.match(val) is None:
+            return True
+        if "SHD-" in val.rsplit("/", 1)[-1].upper():
+            return True
     if kind == "$id":
         if (
             not val.startswith(("https://", "http://"))
@@ -574,16 +579,43 @@ def _validate_pure_schema_node(
     in_defs: bool = False,
     def_name: str | None = None,
     in_case_commitments: bool = False,
+    in_dynamic_subschema: bool = False,
+    defs_map: Mapping[str, Any] | None = None,
 ) -> bool:
     """Structurally validate a JSON Schema Draft 2020-12 node against a strict allowlist."""
     if depth > _SCHEMA_MAX_DEPTH or not isinstance(node, Mapping):
         return False
+    if depth == 0 and defs_map is None:
+        raw_defs = node.get("$defs")
+        raw_definitions = node.get("definitions")
+        if raw_defs is not None and not isinstance(raw_defs, Mapping):
+            return False
+        if raw_definitions is not None and not isinstance(raw_definitions, Mapping):
+            return False
+        merged_defs: dict[str, Any] = {}
+        if isinstance(raw_defs, Mapping):
+            merged_defs.update(raw_defs)
+        if isinstance(raw_definitions, Mapping):
+            for dk, dv in raw_definitions.items():
+                merged_defs.setdefault(dk, dv)
+        defs_map = merged_defs
     for raw_k, val in node.items():
         if not isinstance(raw_k, str) or raw_k not in _ALLOWED_JSON_SCHEMA_KEYWORDS:
             return False
+        if raw_k == "$ref":
+            if not isinstance(val, str) or _is_smuggled_schema_string(val, "$ref"):
+                return False
+            ref_name = val.rsplit("/", 1)[-1]
+            if defs_map is None or ref_name not in defs_map:
+                return False
+            continue
         if raw_k in _SCHEMA_MAP_KEYWORDS:
             if not isinstance(val, Mapping):
                 return False
+            next_in_dynamic = in_dynamic_subschema or raw_k in (
+                "patternProperties",
+                "dependentSchemas",
+            )
             for mk, mv in val.items():
                 if not isinstance(mk, str) or len(mk) > 128:
                     return False
@@ -622,7 +654,12 @@ def _validate_pure_schema_node(
                     next_prop_ctx = mk_low
                 else:
                     next_in_cases = in_cases
-                    next_prop_ctx = mk_low if raw_k == "properties" else None
+                    if raw_k == "properties":
+                        next_prop_ctx = mk_low
+                    elif raw_k in ("$defs", "definitions"):
+                        next_prop_ctx = None
+                    else:
+                        next_prop_ctx = prop_ctx
                 if raw_k == "patternProperties":
                     if _is_smuggled_schema_string(mk, "pattern"):
                         return False
@@ -636,6 +673,8 @@ def _validate_pure_schema_node(
                     in_defs=next_in_defs,
                     def_name=next_def_name,
                     in_case_commitments=next_in_commitments,
+                    in_dynamic_subschema=next_in_dynamic,
+                    defs_map=defs_map,
                 ):
                     return False
         elif raw_k == "dependentRequired":
@@ -663,6 +702,8 @@ def _validate_pure_schema_node(
                     in_defs=in_defs,
                     def_name=def_name,
                     in_case_commitments=in_case_commitments,
+                    in_dynamic_subschema=in_dynamic_subschema,
+                    defs_map=defs_map,
                 )
                 for it in val
             ):
@@ -677,7 +718,8 @@ def _validate_pure_schema_node(
                 return False
             if isinstance(val, bool):
                 continue
-            next_ctx = "cases_item" if (raw_k == "items" and prop_ctx == "cases") else None
+            next_ctx = "cases_item" if (raw_k == "items" and prop_ctx == "cases") else prop_ctx
+            next_in_dynamic = in_dynamic_subschema or (raw_k == "additionalProperties")
             if not _validate_pure_schema_node(
                 val,
                 depth=depth + 1,
@@ -686,6 +728,8 @@ def _validate_pure_schema_node(
                 in_defs=in_defs,
                 def_name=def_name,
                 in_case_commitments=in_case_commitments,
+                in_dynamic_subschema=next_in_dynamic,
+                defs_map=defs_map,
             ):
                 return False
         elif raw_k in _SCHEMA_NODE_KEYWORDS:
@@ -698,9 +742,13 @@ def _validate_pure_schema_node(
                 in_defs=in_defs,
                 def_name=def_name,
                 in_case_commitments=in_case_commitments,
+                in_dynamic_subschema=in_dynamic_subschema,
+                defs_map=defs_map,
             ):
                 return False
         elif raw_k == "const":
+            if in_dynamic_subschema:
+                return False
             if in_defs:
                 if not (
                     prop_ctx == "compliance_notice"
@@ -718,6 +766,12 @@ def _validate_pure_schema_node(
             if isinstance(val, (Mapping, list, tuple, float)):
                 return False
             if (
+                isinstance(val, int)
+                and not isinstance(val, bool)
+                and not (_SCHEMA_INT_MIN <= val <= _SCHEMA_INT_MAX)
+            ):
+                return False
+            if (
                 isinstance(val, str)
                 and not (prop_ctx == "compliance_notice" and val == COMPLIANCE_NOTICE)
                 and (
@@ -726,6 +780,8 @@ def _validate_pure_schema_node(
             ):
                 return False
         elif raw_k == "enum":
+            if in_dynamic_subschema:
+                return False
             if prop_ctx in (
                 "cases",
                 "cases_item",
@@ -747,6 +803,12 @@ def _validate_pure_schema_node(
                     return False
             for item in val:
                 if isinstance(item, (Mapping, list, tuple, float)):
+                    return False
+                if (
+                    isinstance(item, int)
+                    and not isinstance(item, bool)
+                    and not (_SCHEMA_INT_MIN <= item <= _SCHEMA_INT_MAX)
+                ):
                     return False
                 if prop_ctx == "expected" and (
                     not isinstance(item, str) or item not in _ALLOWED_EXPECTED_ENUM_VALUES
@@ -798,13 +860,22 @@ def _validate_pure_schema_node(
             "minLength",
             "maxLength",
         ):
-            if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+            if (
+                isinstance(val, bool)
+                or not isinstance(val, int)
+                or val < 0
+                or val > _SCHEMA_INT_MAX
+            ):
                 return False
         elif raw_k == "uniqueItems":
             if not isinstance(val, bool):
                 return False
         elif raw_k in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"):
-            if isinstance(val, (bool, float)) or not isinstance(val, int):
+            if (
+                isinstance(val, (bool, float))
+                or not isinstance(val, int)
+                or not (_SCHEMA_INT_MIN <= val <= _SCHEMA_INT_MAX)
+            ):
                 return False
         else:
             return False
@@ -827,11 +898,23 @@ def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> boo
         or schema_uri.startswith("http://json-schema.org/")
     ):
         return False
+    raw_defs = doc.get("$defs")
+    raw_definitions = doc.get("definitions")
+    if raw_defs is not None and not isinstance(raw_defs, Mapping):
+        return False
+    if raw_definitions is not None and not isinstance(raw_definitions, Mapping):
+        return False
+    defs_map: dict[str, Any] = {}
+    if isinstance(raw_defs, Mapping):
+        defs_map.update(raw_defs)
+    if isinstance(raw_definitions, Mapping):
+        for dk, dv in raw_definitions.items():
+            defs_map.setdefault(dk, dv)
     return (
         "cases" not in doc
         and not _has_non_schema_cases_value(doc)
         and not _has_non_local_json_schema_ref(doc)
-        and _validate_pure_schema_node(doc)
+        and _validate_pure_schema_node(doc, defs_map=defs_map)
     )
 
 

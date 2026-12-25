@@ -13,6 +13,7 @@ Operationalizes automated detection of the major benchmark failure modes identif
 from __future__ import annotations
 
 import ast
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -469,6 +470,9 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "turtle",
         "ensurepip",
         "concurrent.futures",
+        "logging.config",
+        "unittest.mock",
+        "gc",
     }
 )
 _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
@@ -514,6 +518,9 @@ _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
         "turtle",
         "ensurepip",
         "concurrent.futures",
+        "logging.config",
+        "unittest.mock",
+        "gc",
     }
 )
 
@@ -528,6 +535,26 @@ def _matches_module_set(mod_name: str, mod_set: frozenset[str]) -> bool:
 _SENSITIVE_VALUE_MODULES: frozenset[str] = frozenset(
     {"builtins", "sys", "operator", "os", "importlib", "ctypes", "subprocess"}
 )
+_DANGEROUS_INSPECT_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "getmodule",
+        "getmembers",
+        "getmembers_static",
+        "getattr_static",
+        "currentframe",
+        "stack",
+        "trace",
+        "getouterframes",
+        "getinnerframes",
+        "getclosurevars",
+        "getsource",
+        "getsourcelines",
+        "findsource",
+        "unwrap",
+    }
+)
+_FORMAT_TRAVERSAL_RE = re.compile(r"\{[^{}]*[.\[]")
+_Z3_SOLVER_CTORS: frozenset[str] = frozenset({"Solver", "Optimize", "SimpleSolver"})
 _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
     {
         "_getframe",
@@ -547,7 +574,10 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "cr_code",
         "ag_frame",
         "ag_code",
+        "sys",
+        "__class__",
         "__mro__",
+        "mro",
         "__subclasses__",
         "__bases__",
         "__base__",
@@ -555,21 +585,51 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "__builtins__",
         "__closure__",
         "__code__",
+        "__func__",
+        "__self__",
+        "__getattribute__",
+        "__setattr__",
+        "__delattr__",
+        "__reduce__",
+        "__reduce_ex__",
+        "__import__",
         "__loader__",
         "__spec__",
+        "__annotations__",
+        "__value__",
         "__dict__",
+        "__init_subclass__",
+        "__class_getitem__",
         "__traceback__",
+        "getmodule",
+        "getmembers",
+        "getmembers_static",
+        "getattr_static",
+        "get_field",
+        "get_value",
+        "vformat",
+        "_resolve",
+        "_importer",
+        "load_extension",
+        "enable_load_extension",
+        "create_function",
+        "create_aggregate",
+        "create_window_function",
+        "locate",
+        "resolve_name",
         "get_objects",
         "get_referrers",
         "get_referents",
         "trace",
         "getouterframes",
         "getinnerframes",
-        "getattr_static",
         "currentframe",
         "stack",
-        "__self__",
-        "__getattribute__",
+        "getclosurevars",
+        "getsource",
+        "getsourcelines",
+        "findsource",
+        "unwrap",
     }
 )
 _FORBIDDEN_REFLECTION_NAMES: frozenset[str] = frozenset(
@@ -1202,7 +1262,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     setattr_aliases: set[str] = {"setattr"}
     delattr_aliases: set[str] = {"delattr"}
     os_aliases: set[str] = {"os"}
-    re_aliases: set[str] = {"re", "regex"}
+    re_imported_names: set[str] = set()
+    non_re_imported_names: set[str] = set()
+    llg_other_imported_names: set[str] = set()
+    string_aliases: set[str] = set()
+    dataclass_aliases: set[str] = set()
+    dataclasses_mod_aliases: set[str] = set()
     has_ast_parse = False
     has_exec_capability = False
     has_dunder_guard = _has_code_dunder_guard(tree)
@@ -1223,30 +1288,95 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 return True
         return False
 
-    # First pass: collect import bindings and all shadowed/bound names in the module.
+    # First pass: collect import bindings, assignments, and all shadowed/bound names.
     sensitive_module_bindings: set[str] = set()
     shadowed_names: set[str] = set()
+    assigned_exprs: dict[str, list[ast.AST]] = {}
+    other_bound_names: set[str] = set()
+    param_names: set[str] = set()
+    non_import_sys_bindings: set[str] = set()
+
+    def _collect_target_names_local(target: ast.AST) -> set[str]:
+        return {sub.id for sub in ast.walk(target) if isinstance(sub, ast.Name)}
+
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             shadowed_names.add(node.name)
+            other_bound_names.add(node.name)
+            non_import_sys_bindings.add(node.name)
         elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
             shadowed_names.add(node.id)
+            non_import_sys_bindings.add(node.id)
+        elif isinstance(node, ast.Assign):
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name):
+                    assigned_exprs.setdefault(tgt.id, []).append(node.value)
+                else:
+                    other_bound_names.update(_collect_target_names_local(tgt))
+        elif isinstance(node, ast.AnnAssign):
+            if isinstance(node.target, ast.Name) and node.value is not None:
+                assigned_exprs.setdefault(node.target.id, []).append(node.value)
+            else:
+                other_bound_names.update(_collect_target_names_local(node.target))
+        elif isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+            assigned_exprs.setdefault(node.target.id, []).append(node.value)
+        elif isinstance(node, ast.AugAssign):
+            if isinstance(node.target, ast.Name):
+                assigned_exprs.setdefault(node.target.id, []).append(
+                    ast.BinOp(left=node.target, op=node.op, right=node.value)
+                )
+            else:
+                other_bound_names.update(_collect_target_names_local(node.target))
+        elif isinstance(node, ast.Delete):
+            for tgt in node.targets:
+                other_bound_names.update(_collect_target_names_local(tgt))
+        elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+            other_bound_names.update(_collect_target_names_local(node.target))
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                if item.optional_vars is not None:
+                    other_bound_names.update(_collect_target_names_local(item.optional_vars))
         elif isinstance(node, ast.ExceptHandler) and node.name is not None:
             shadowed_names.add(node.name)
+            other_bound_names.add(node.name)
+            non_import_sys_bindings.add(node.name)
         elif isinstance(node, ast.arg):
             shadowed_names.add(node.arg)
+            param_names.add(node.arg)
+            non_import_sys_bindings.add(node.arg)
         elif isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name is not None:
             shadowed_names.add(node.name)
+            other_bound_names.add(node.name)
+            non_import_sys_bindings.add(node.name)
         elif isinstance(node, ast.MatchMapping) and node.rest is not None:
             shadowed_names.add(node.rest)
+            other_bound_names.add(node.rest)
+            non_import_sys_bindings.add(node.rest)
         elif isinstance(node, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)):
             shadowed_names.add(node.name)
+            other_bound_names.add(node.name)
+            non_import_sys_bindings.add(node.name)
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                shadowed_names.add(alias.asname or alias.name.split(".")[0])
+                bound = alias.asname or alias.name.split(".")[0]
+                shadowed_names.add(bound)
+                if alias.name != "sys":
+                    non_import_sys_bindings.add(bound)
+                if alias.name != "llguidance" or (
+                    alias.asname is not None and alias.asname != "llguidance"
+                ):
+                    llg_other_imported_names.add(bound)
+                if alias.name in ("re", "regex"):
+                    re_imported_names.add(bound)
+                else:
+                    non_re_imported_names.add(bound)
         elif isinstance(node, ast.ImportFrom):
             for alias in node.names:
-                shadowed_names.add(alias.asname or alias.name)
+                bound = alias.asname or alias.name
+                shadowed_names.add(bound)
+                non_import_sys_bindings.add(bound)
+                non_re_imported_names.add(bound)
+                llg_other_imported_names.add(bound)
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -1263,12 +1393,14 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     operator_aliases.add(bound)
                 if root == "subprocess":
                     subprocess_aliases.add(bound)
-                if root in ("re", "regex"):
-                    re_aliases.add(bound)
+                if alias.name == "string":
+                    string_aliases.add(bound)
+                if alias.name == "dataclasses":
+                    dataclasses_mod_aliases.add(bound)
                 if _matches_module_set(alias.name, _EXECUTION_IMPORTS):
                     has_exec_capability = True
                     exec_aliases.add(bound)
-                    re_aliases.discard(bound)
+                    re_imported_names.discard(bound)
                     if _matches_module_set(alias.name, _DIRECT_EXEC_MODULES):
                         exec_lines.append(node.lineno)
                     if root == "ctypes":
@@ -1288,6 +1420,22 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         elif isinstance(node, ast.ImportFrom):
             mod_name = node.module or ""
             root = mod_name.split(".")[0]
+            if mod_name == "dataclasses":
+                for alias in node.names:
+                    if alias.name == "dataclass":
+                        dataclass_aliases.add(alias.asname or alias.name)
+            if mod_name == "string":
+                for alias in node.names:
+                    if alias.name in ("Formatter", "*"):
+                        has_exec_capability = True
+                        exec_func_aliases.add(alias.asname or alias.name)
+                        exec_lines.append(node.lineno)
+            if mod_name == "inspect":
+                for alias in node.names:
+                    if alias.name in _DANGEROUS_INSPECT_SYMBOLS or alias.name == "*":
+                        has_exec_capability = True
+                        exec_func_aliases.add(alias.asname or alias.name)
+                        exec_lines.append(node.lineno)
             for alias in node.names:
                 if alias.name in _DANGEROUS_INTROSPECTION_ATTRS:
                     has_exec_capability = True
@@ -1318,7 +1466,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 for alias in node.names:
                     bound = alias.asname or alias.name
                     exec_aliases.add(bound)
-                    re_aliases.discard(bound)
+                    re_imported_names.discard(bound)
                     if root == "ctypes":
                         ctypes_aliases.add(bound)
                     elif root == "subprocess":
@@ -1515,8 +1663,99 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             return folded in _DANGEROUS_GETATTR_TARGETS or "__" in folded
         return not _is_safe_self_loop_getattr(call_node)
 
+    def _is_frozen_dataclass_decorator(dec: ast.AST) -> bool:
+        if not isinstance(dec, ast.Call):
+            return False
+        fn = dec.func
+        is_dc = (
+            isinstance(fn, ast.Name)
+            and fn.id in dataclass_aliases
+            and fn.id not in assigned_exprs
+            and fn.id not in other_bound_names
+            and fn.id not in param_names
+        ) or (
+            isinstance(fn, ast.Attribute)
+            and fn.attr == "dataclass"
+            and isinstance(fn.value, ast.Name)
+            and fn.value.id in dataclasses_mod_aliases
+            and fn.value.id not in assigned_exprs
+            and fn.value.id not in other_bound_names
+            and fn.value.id not in param_names
+        )
+        if not is_dc:
+            return False
+        return any(
+            kw.arg == "frozen" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+            for kw in dec.keywords
+        )
+
+    def _is_safe_frozen_dataclass_post_init_setattr(attr_node: ast.Attribute) -> bool:
+        if (
+            attr_node.attr != "__setattr__"
+            or not (isinstance(attr_node.value, ast.Name) and attr_node.value.id == "object")
+            or "object" in shadowed_names
+        ):
+            return False
+        call_node = parent_map.get(id(attr_node))
+        if (
+            not isinstance(call_node, ast.Call)
+            or call_node.func is not attr_node
+            or len(call_node.args) != 3
+            or any(isinstance(a, ast.Starred) for a in call_node.args)
+            or bool(call_node.keywords)
+            or not (isinstance(call_node.args[0], ast.Name) and call_node.args[0].id == "self")
+        ):
+            return False
+        field_arg = call_node.args[1]
+        folded_field = _fold_str_constant(field_arg)
+        if folded_field is not None:
+            field_ok = (
+                bool(folded_field)
+                and "__" not in folded_field
+                and "." not in folded_field
+                and folded_field not in _ATTRGETTER_DANGEROUS_PARTS
+            )
+        elif isinstance(field_arg, ast.Name):
+            field_ok = False
+            cur_loop: ast.AST | None = call_node
+            while cur_loop is not None:
+                if (
+                    isinstance(cur_loop, ast.For)
+                    and isinstance(cur_loop.target, ast.Name)
+                    and cur_loop.target.id == field_arg.id
+                ):
+                    iter_safe = _extract_safe_str_tuple(cur_loop.iter) is not None or (
+                        isinstance(cur_loop.iter, ast.Name)
+                        and cur_loop.iter.id in safe_str_tuple_vars
+                    )
+                    field_ok = bool(
+                        iter_safe and not _is_var_mutated_in_body(field_arg.id, cur_loop.body)
+                    )
+                    break
+                cur_loop = parent_map.get(id(cur_loop))
+        else:
+            field_ok = False
+        if not field_ok:
+            return False
+        enclosing_fn: ast.FunctionDef | None = None
+        enclosing_cls: ast.ClassDef | None = None
+        cur_p: ast.AST | None = parent_map.get(id(call_node))
+        while cur_p is not None:
+            if isinstance(cur_p, ast.FunctionDef) and enclosing_fn is None:
+                enclosing_fn = cur_p
+            elif isinstance(cur_p, ast.ClassDef) and enclosing_fn is not None:
+                enclosing_cls = cur_p
+                break
+            cur_p = parent_map.get(id(cur_p))
+        return (
+            enclosing_fn is not None
+            and enclosing_fn.name == "__post_init__"
+            and enclosing_cls is not None
+            and any(_is_frozen_dataclass_decorator(d) for d in enclosing_cls.decorator_list)
+        )
+
     # Check sys aliases and `from sys import modules`
-    sys_aliases: set[str] = {"sys"}
+    sys_aliases: set[str] = set()
     sys_modules_aliases: set[str] = set()
     for _n in ast.walk(tree):
         if isinstance(_n, ast.Import):
@@ -1528,9 +1767,9 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 if _al.name == "modules":
                     sys_modules_aliases.add(_al.asname or _al.name)
 
-    # Preserve read-only module-name iteration over direct `sys.modules` / `modules`
-    # while blocking indirect bridges (e.g. `dataclasses.sys.modules`), subscripting,
-    # `.get`/`.values`/`.items`, mutations, and bare assignment/return.
+    # Preserve read-only module-name iteration over direct unshadowed `sys.modules` / `modules`
+    # while blocking indirect bridges (e.g. `dataclasses.sys.modules`, `s.modules`),
+    # subscripting, `.get`/`.values`/`.items`, mutations, and bare assignment/return.
     _readonly_iter_wrappers: frozenset[str] = frozenset(
         {"tuple", "list", "set", "frozenset", "sorted", "iter", "len"}
     )
@@ -1540,8 +1779,15 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             isinstance(expr, ast.Attribute)
             and isinstance(expr.value, ast.Name)
             and expr.value.id in sys_aliases
+            and expr.value.id not in non_import_sys_bindings
             and expr.attr == "modules"
-        ) or (isinstance(expr, ast.Name) and expr.id in sys_modules_aliases)
+        ) or (
+            isinstance(expr, ast.Name)
+            and expr.id in sys_modules_aliases
+            and expr.id not in assigned_exprs
+            and expr.id not in other_bound_names
+            and expr.id not in param_names
+        )
 
     benign_sys_modules_nodes: set[int] = set()
     for _n in ast.walk(tree):
@@ -1589,26 +1835,83 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         builtins_aliases | _REFLECTION_ROOTS | exec_aliases | sensitive_module_bindings
     )
 
+    def _is_z3_solver_ctor_call(expr: ast.AST) -> bool:
+        if not isinstance(expr, ast.Call):
+            return False
+        fn = expr.func
+        if isinstance(fn, ast.Name) and fn.id in _Z3_SOLVER_CTORS:
+            return fn.id not in _forbidden_exec_receivers
+        return (
+            isinstance(fn, ast.Attribute)
+            and isinstance(fn.value, ast.Name)
+            and fn.value.id == "z3"
+            and fn.value.id not in _forbidden_exec_receivers
+            and fn.attr in _Z3_SOLVER_CTORS
+        )
+
     def _is_allowlisted_eval_receiver(expr: ast.AST) -> bool:
         if isinstance(expr, ast.Name):
-            return expr.id == "model" and expr.id not in _forbidden_exec_receivers
-        return (
+            if (
+                expr.id != "model"
+                or expr.id in _forbidden_exec_receivers
+                or expr.id in other_bound_names
+                or expr.id in non_re_imported_names
+                or expr.id in re_imported_names
+            ):
+                return False
+            rhs_list = assigned_exprs.get("model")
+            if not rhs_list:
+                return True
+            return all(
+                isinstance(rhs, ast.Call)
+                and isinstance(rhs.func, ast.Attribute)
+                and rhs.func.attr == "model"
+                and not rhs.args
+                and not rhs.keywords
+                and not (
+                    isinstance(rhs.func.value, ast.Name)
+                    and rhs.func.value.id in _forbidden_exec_receivers
+                )
+                for rhs in rhs_list
+            )
+        if (
             isinstance(expr, ast.Call)
             and isinstance(expr.func, ast.Attribute)
             and isinstance(expr.func.value, ast.Name)
             and expr.func.value.id == "solver"
-            and expr.func.value.id not in _forbidden_exec_receivers
             and expr.func.attr == "model"
             and not expr.args
             and not expr.keywords
-        )
+        ):
+            s_name = expr.func.value.id
+            if (
+                s_name in _forbidden_exec_receivers
+                or s_name in other_bound_names
+                or s_name in non_re_imported_names
+                or s_name in re_imported_names
+            ):
+                return False
+            rhs_list = assigned_exprs.get("solver")
+            return (not rhs_list) or all(_is_z3_solver_ctor_call(rhs) for rhs in rhs_list)
+        return False
 
     def _is_allowlisted_compile_receiver(expr: ast.AST) -> bool:
-        return (
-            isinstance(expr, ast.Name)
-            and (expr.id in re_aliases or expr.id == "llguidance")
-            and expr.id not in _forbidden_exec_receivers
-        )
+        if not isinstance(expr, ast.Name) or expr.id in _forbidden_exec_receivers:
+            return False
+        if expr.id in re_imported_names:
+            return (
+                expr.id not in assigned_exprs
+                and expr.id not in other_bound_names
+                and expr.id not in param_names
+                and expr.id not in non_re_imported_names
+            )
+        if expr.id == "llguidance":
+            return (
+                "llguidance" not in assigned_exprs
+                and "llguidance" not in other_bound_names
+                and "llguidance" not in llg_other_imported_names
+            )
+        return False
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and (
@@ -1651,10 +1954,26 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 )
             )
             if (
-                node.attr in _DANGEROUS_INTROSPECTION_ATTRS
+                (
+                    node.attr in _DANGEROUS_INTROSPECTION_ATTRS
+                    and not _is_safe_frozen_dataclass_post_init_setattr(node)
+                )
                 or node.attr == "exec"
                 or (node.attr == "eval" and not _is_allowlisted_eval_receiver(node.value))
                 or (node.attr == "compile" and not _is_allowlisted_compile_receiver(node.value))
+                or (
+                    isinstance(node.value, ast.Name)
+                    and node.value.id in string_aliases
+                    and node.attr == "Formatter"
+                )
+                or (
+                    node.attr in ("format", "format_map")
+                    and not (isinstance(parent, ast.Call) and parent.func is node)
+                    and (
+                        (isinstance(node.value, ast.Constant) and isinstance(node.value.value, str))
+                        or (isinstance(node.value, ast.Name) and node.value.id == "str")
+                    )
+                )
                 or is_os_exec_attr
                 or (
                     (_is_importlib_chain(node.value) and node.attr in _IMPORTLIB_DYNAMIC_FUNCS)
@@ -1710,18 +2029,9 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 if not (isinstance(parent, ast.Call) and parent.func is node):
                     has_exec_capability = True
                     exec_lines.append(node.lineno)
-            elif node.attr == "modules":
-                is_indirect_sys_modules = (
-                    isinstance(node.value, ast.Attribute) and node.value.attr == "sys"
-                )
-                is_direct_sys_modules = (
-                    isinstance(node.value, ast.Name)
-                    and node.value.id in sys_aliases
-                    and id(node) not in benign_sys_modules_nodes
-                )
-                if is_indirect_sys_modules or is_direct_sys_modules:
-                    has_exec_capability = True
-                    exec_lines.append(node.lineno)
+            elif node.attr == "modules" and id(node) not in benign_sys_modules_nodes:
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
         elif isinstance(node, ast.Subscript):
             is_dunder_dict = (
                 isinstance(node.value, ast.Attribute)
@@ -1760,13 +2070,23 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     and node.func.value.id in ast_aliases
                 ):
                     has_ast_parse = True
-                elif (
-                    node.func.attr == "compile"
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id in re_aliases
+                elif node.func.attr == "compile" and _is_allowlisted_compile_receiver(
+                    node.func.value
                 ):
-                    continue  # Benign re.compile / regex.compile
+                    continue  # Benign unshadowed re.compile / regex.compile / llguidance.compile
                 elif (
+                    node.func.attr in ("format", "format_map")
+                    and (
+                        not (
+                            isinstance(node.func.value, ast.Constant)
+                            and isinstance(node.func.value.value, str)
+                        )
+                        or _FORMAT_TRAVERSAL_RE.search(
+                            node.func.value.value.replace("{{", "").replace("}}", "")
+                        )
+                        is not None
+                    )
+                ) or (
                     node.func.attr == "__import__"
                     or _is_importlib_loader_chain(node.func.value)
                     or (

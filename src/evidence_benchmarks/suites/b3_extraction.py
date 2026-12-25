@@ -31,16 +31,29 @@ _UNICODE_SPACE_OR_INVISIBLE_CHARS: frozenset[str] = frozenset(
 
 
 def _normalize_space_and_invisible(text: str) -> str:
-    """Replace Unicode spaces, Cf/Zl/Zp/Zs format controls, and CR/LF with ASCII space."""
+    """Strip zero-width/Cf/VS/tag invisibles, map U+2062->'*', and normalize spaces to ASCII ' '."""
     out: list[str] = []
     for ch in text:
+        if ch == "\u2062":
+            out.append("*")
+            continue
+        cp = ord(ch)
+        if (
+            ch in ("\u00ad", "\ufeff")
+            or 0x200B <= cp <= 0x200F
+            or 0x2060 <= cp <= 0x206F
+            or 0xFE00 <= cp <= 0xFE0F
+            or 0xE0100 <= cp <= 0xE01EF
+            or 0xE0000 <= cp <= 0xE007F
+            or unicodedata.category(ch) == "Cf"
+        ):
+            continue
         if ch == " ":
             out.append(ch)
-        elif ch in _UNICODE_SPACE_OR_INVISIBLE_CHARS or unicodedata.category(ch) in (
-            "Cf",
-            "Zl",
-            "Zp",
-            "Zs",
+        elif (
+            ch in ("\r", "\n", "\t", "\x0b", "\x0c", "\u2800")
+            or ch in _UNICODE_SPACE_OR_INVISIBLE_CHARS
+            or unicodedata.category(ch) in ("Zl", "Zp", "Zs")
         ):
             out.append(" ")
         else:
@@ -51,25 +64,28 @@ def _normalize_space_and_invisible(text: str) -> str:
 _TRAILING_NUM_UNIT_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[ \t]*"
     r"([A-Za-z%\u00b0\u03bc]"
-    r"[A-Za-z0-9_*/^\u00b7\u22c5\u00d7\u2044\u2219\u2022\u00b0\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b.-]*)"
+    r"[A-Za-z0-9_*/^\u00b7\u22c5\u00d7\u2044\u2215\u00f7\u2219\u2022\u00b0\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b.-]*)"
     r"(?:[ \t]+([A-Za-z]+))?$"
 )
 _EXTRA_UNIT_TOKENS: frozenset[str] = frozenset(
     {"%", "degC", "degF", "in", "MJ", "MW", "rpm", "sr", "lbm"}
 )
 _IMPERIAL_PRECEDING_IN_UNITS: frozenset[str] = frozenset(
-    {"lbf", "lb", "kip", "ozf", "ksi", "psi", "ft"}
+    {"lbf", "lb", "lbs", "kip", "kips", "ozf", "oz", "ksi", "psi", "ft"}
 )
-_IMPERIAL_FORCE_AFTER_LENGTH_UNITS: frozenset[str] = frozenset({"lbf", "lb", "kip", "ozf"})
+_IMPERIAL_FORCE_AFTER_LENGTH_UNITS: frozenset[str] = frozenset(
+    {"lbf", "lb", "lbs", "kip", "kips", "ozf", "oz", "ton", "tons"}
+)
 _NUM_PRECEDED_IMPERIAL_LEN_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[ \t]*(?:in|ft)[ \t]+$"
 )
 _SPACED_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)[ \t]+([A-Za-z]+)$")
 _STAR_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)\*([A-Za-z]+)$")
 _UNIT_BOUNDARY_EXTRA = (
-    r"\u00b7\u22c5\u00d7\u2044\u2219\u2022\u00b0\-\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b"
+    r"\u00b7\u22c5\u00d7\u2044\u2215\u00f7\u2219\u2022"
+    r"\u00b0\-\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b"
 )
-_COMPOUND_OP_CHARS: frozenset[str] = frozenset("*/\u00b7\u22c5\u00d7\u2044\u2219\u2022")
+_COMPOUND_OP_CHARS: frozenset[str] = frozenset("*/\u00b7\u22c5\u00d7\u2044\u2215\u00f7\u2219\u2022")
 _SPACED_SI_UNIT_TOKENS: frozenset[str] = frozenset(
     {
         "m",
@@ -191,8 +207,10 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
         m_next = re.match(r"^[ \t]+([A-Za-z]+)(?![A-Za-z])", after)
         if m_next is not None:
             next_tok = m_next.group(1)
-            if next_tok in _SPACED_SI_UNIT_TOKENS or (
-                next_tok == "in" and last_tok in _IMPERIAL_PRECEDING_IN_UNITS
+            if (
+                next_tok in _SPACED_SI_UNIT_TOKENS
+                or (next_tok == "in" and last_tok in _IMPERIAL_PRECEDING_IN_UNITS)
+                or (last_tok in ("in", "ft") and next_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS)
             ):
                 continue
         m_prev = re.search(r"(?<![A-Za-z])([A-Za-z]+)[ \t]+$", before)

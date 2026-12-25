@@ -27,7 +27,7 @@ import unicodedata
 from collections import deque
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation, localcontext
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation, Overflow, localcontext
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +41,15 @@ DEFAULT_MAX_EQ_RESIDUAL = Decimal("1e-4")
 DEFAULT_MAX_EPSILON = Decimal("1e-9")
 DEFAULT_MAX_MAXRATIO = Decimal("1e7")
 
-_NASTRAN_COMPACT_EXP_RE = re.compile(r"^([+-]?(?:\d+\.?\d*|\.\d+))\s*([+-])\s*(\d+)$")
+_NASTRAN_COMPACT_EXP_RE = re.compile(r"^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([+-])\s*(\d+)\Z")
+_OVERFLOW_SCI_TOKEN_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[Ee]\+?(\d+)\Z")
+_MAX_SAFE_DECIMAL_EXPONENT = 999999
+
+
+class FortranNumericOverflowError(ValueError):
+    """Raised when a Fortran numeric token exceeds safe finite Decimal bounds."""
+
+
 _SCI_NUM_RE = re.compile(
     r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+(?![.\dEeDd]))?"
 )
@@ -198,10 +206,12 @@ _UNIT_TOKEN_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ),
 )
 
-_F06_NUM_PAT = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+(?![.\dEeDd]))?"
+_F06_MANTISSA_PAT = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)"
+_F06_NUM_PAT = rf"{_F06_MANTISSA_PAT}(?:[EeDd][ \t]*[+-]?[ \t]*\d+|[+-]\d+(?![.\dEeDd]))?"
+_F06_SPACED_EXP_BASE_PAT = rf"{_F06_MANTISSA_PAT}[ \t]{{1,2}}[+-]\d{{1,3}}(?![.\dEeDd])"
+_F06_COL3_PAT = rf"(?:{_F06_SPACED_EXP_BASE_PAT}|{_F06_NUM_PAT})"
 _F06_SPACED_EXP_NUM_PAT = (
-    rf"[+-]?(?:\d+\.?\d*|\.\d+)[ \t][+-]\d{{1,3}}(?![.\dEeDd])"
-    rf"(?=\s+{_F06_NUM_PAT}(?:\s*\*+)?\s*$)"
+    rf"{_F06_SPACED_EXP_BASE_PAT}(?=(?:\s+|(?=[+-])){_F06_COL3_PAT}(?:\s*\*+)?\s*$)"
 )
 _EPSILON_RE = re.compile(
     r"(?:\bEPSILON\b|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)"
@@ -211,7 +221,7 @@ _EPSILON_RE = re.compile(
 )
 _UIM_5293_ROW_RE = re.compile(
     rf"^\s*(\d+)\s+({_F06_SPACED_EXP_NUM_PAT}|{_F06_NUM_PAT})"
-    rf"(?:\s+({_F06_NUM_PAT}))?(?:\s*\*+)?\s*$"
+    rf"(?:(?:\s+|(?=[+-]))({_F06_COL3_PAT}))?(?:\s*\*+)?\s*$"
 )
 _UIM_4158_ROW_RE = re.compile(
     rf"^\s*\d+(?:\s+\d+)?(?:\s+[TR]?[1-6])?(?:\s+{_F06_NUM_PAT})*\s+({_F06_NUM_PAT})"
@@ -237,7 +247,7 @@ _EIGENVALUE_RE = re.compile(
 )
 _STRESS_SUMMARY_RE = re.compile(
     r"\b(?:TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)\s*(?:\(([^)]+)\))?\s*[=:]\s*"
-    r"([+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+)?)",
+    r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][ \t]*[+-]?[ \t]*\d+|[+-]\d+)?)",
     re.IGNORECASE,
 )
 
@@ -423,10 +433,16 @@ def parse_nastran_decimal(raw: str) -> Decimal:
             tok = f"{m.group(1)}E{m.group(2)}{m.group(3)}"
     try:
         val = Decimal(tok)
-    except InvalidOperation as exc:
+    except (InvalidOperation, Overflow) as exc:
+        if _OVERFLOW_SCI_TOKEN_RE.match(tok) is not None:
+            raise FortranNumericOverflowError(
+                f"Fortran numeric exponent overflow: {raw!r}"
+            ) from exc
         raise ValueError(f"Invalid NASTRAN decimal token: {raw!r}") from exc
     if not val.is_finite():
         raise ValueError(f"Non-finite NASTRAN decimal token: {raw!r}")
+    if not val.is_zero() and abs(val.adjusted()) > _MAX_SAFE_DECIMAL_EXPONENT:
+        raise FortranNumericOverflowError(f"Fortran numeric exponent overflow: {raw!r}")
     return val
 
 
@@ -537,7 +553,7 @@ _SPLIT_XML_TAG_RE = re.compile(
     re.IGNORECASE,
 )
 _F06_NUMERIC_DATA_ROW_RE = re.compile(
-    r"^\s*\d+(?:\s+[A-Z])?(?:\s+[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][+-]?\d+)?){2,}\s*$"
+    r"^\s*\d+(?:\s+[A-Z])?(?:\s+[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+)?){2,}\s*$"
 )
 _F06_SLIDING_BUF_CHARS = 512
 _KNOWN_BDF_CARDS: frozenset[str] = frozenset(
@@ -1617,35 +1633,78 @@ def audit_f06_stream(
     eig_rows_seen = 0
     eig_idle_lines = 0
 
-    def _record_epsilon(eps_val: Decimal, line_no: int) -> None:
-        nonlocal max_abs_epsilon
-        abs_eps = abs(eps_val)
-        if max_abs_epsilon is None or abs_eps > max_abs_epsilon:
-            max_abs_epsilon = abs_eps
-        if abs_eps >= eps_gate:
+    def _parse_f06_metric_or_flag(raw: str, line_no: int) -> Decimal | None:
+        tok = raw.strip()
+        if not tok:
+            return None
+        try:
+            return parse_nastran_decimal(tok)
+        except FortranNumericOverflowError as exc:
             _add_finding(
-                "FEM_EPSILON_EXCEEDED",
+                "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
                 "CRITICAL",
                 line_no,
-                f"Solver EPSILON={eps_val} (|EPSILON|={abs_eps} >= {eps_gate}).",
+                f"Fortran numeric overflow in F06 metric token {tok[:64]!r}: {exc}",
+            )
+            return None
+        except (Overflow, InvalidOperation, ValueError):
+            return None
+
+    def _record_epsilon(eps_val: Decimal, line_no: int) -> None:
+        nonlocal max_abs_epsilon
+        try:
+            abs_eps = abs(eps_val)
+            if max_abs_epsilon is None or abs_eps > max_abs_epsilon:
+                max_abs_epsilon = abs_eps
+            if abs_eps >= eps_gate:
+                _add_finding(
+                    "FEM_EPSILON_EXCEEDED",
+                    "CRITICAL",
+                    line_no,
+                    f"Solver EPSILON={eps_val} (|EPSILON|={abs_eps} >= {eps_gate}).",
+                )
+        except (Overflow, InvalidOperation, ValueError) as exc:
+            _add_finding(
+                "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                "CRITICAL",
+                line_no,
+                f"Fortran numeric overflow recording EPSILON: {exc}",
             )
 
     def _record_maxratio(mr_val: Decimal, line_no: int) -> None:
         nonlocal max_maxratio
-        abs_mr = abs(mr_val)
-        if max_maxratio is None or abs_mr > max_maxratio:
-            max_maxratio = abs_mr
-        if abs_mr >= mr_gate:
+        try:
+            abs_mr = abs(mr_val)
+            if max_maxratio is None or abs_mr > max_maxratio:
+                max_maxratio = abs_mr
+            if abs_mr >= mr_gate:
+                _add_finding(
+                    "FEM_MAXRATIO_EXCEEDED",
+                    "CRITICAL",
+                    line_no,
+                    f"Stiffness conditioning MAXRATIO={mr_val} (>= {mr_gate}).",
+                )
+        except (Overflow, InvalidOperation, ValueError) as exc:
             _add_finding(
-                "FEM_MAXRATIO_EXCEEDED",
+                "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
                 "CRITICAL",
                 line_no,
-                f"Stiffness conditioning MAXRATIO={mr_val} (>= {mr_gate}).",
+                f"Fortran numeric overflow recording MAXRATIO: {exc}",
             )
 
     def _record_eigenvalue(ev: Decimal, line_no: int) -> None:
+        try:
+            is_non_pos = ev <= Decimal("0")
+        except (Overflow, InvalidOperation, ValueError) as exc:
+            _add_finding(
+                "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                "CRITICAL",
+                line_no,
+                f"Fortran numeric overflow recording eigenvalue: {exc}",
+            )
+            return
         extracted_eigenvalues.append(ev)
-        if ev <= Decimal("0"):
+        if is_non_pos:
             _add_finding(
                 "FEM_NEGATIVE_BUCKLING_EIGENVALUE",
                 "CRITICAL",
@@ -1766,9 +1825,9 @@ def audit_f06_stream(
         matched_inline_eps = False
         m_eps = _EPSILON_RE.search(line)
         if m_eps:
-            eps_val = _parse_optional_decimal(m_eps.group(1))
+            matched_inline_eps = True
+            eps_val = _parse_f06_metric_or_flag(m_eps.group(1), line_no)
             if eps_val is not None:
-                matched_inline_eps = True
                 _record_epsilon(eps_val, line_no)
 
         # Multi-line NASTRAN UIM 5293 table parsing
@@ -1800,7 +1859,7 @@ def audit_f06_stream(
                 if m_u5293:
                     uim_5293_rows_seen += 1
                     uim_5293_idle_lines = 0
-                    eps_val = _parse_optional_decimal(m_u5293.group(2))
+                    eps_val = _parse_f06_metric_or_flag(m_u5293.group(2), line_no)
                     if eps_val is not None:
                         _record_epsilon(eps_val, line_no)
                 elif not line.strip():
@@ -1826,9 +1885,9 @@ def audit_f06_stream(
         matched_inline_mr = False
         m_mr = _MAXRATIO_RE.search(line)
         if m_mr:
-            mr_val = _parse_optional_decimal(m_mr.group(1))
+            matched_inline_mr = True
+            mr_val = _parse_f06_metric_or_flag(m_mr.group(1), line_no)
             if mr_val is not None:
-                matched_inline_mr = True
                 _record_maxratio(mr_val, line_no)
 
         if in_uim_4158 and not matched_inline_mr:
@@ -1849,7 +1908,7 @@ def audit_f06_stream(
                 if m_u4158:
                     uim_4158_rows_seen += 1
                     uim_4158_idle_lines = 0
-                    mr_val = _parse_optional_decimal(m_u4158.group(1))
+                    mr_val = _parse_f06_metric_or_flag(m_u4158.group(1), line_no)
                     if mr_val is not None:
                         _record_maxratio(mr_val, line_no)
                 elif not line.strip():
@@ -1917,9 +1976,9 @@ def audit_f06_stream(
         matched_inline_eig = False
         m_eig = _EIGENVALUE_RE.search(line)
         if m_eig:
-            ev = _parse_optional_decimal(m_eig.group(1))
+            matched_inline_eig = True
+            ev = _parse_f06_metric_or_flag(m_eig.group(1), line_no)
             if ev is not None:
-                matched_inline_eig = True
                 _record_eigenvalue(ev, line_no)
 
         if in_eigenvalue_table and not matched_inline_eig:
@@ -1953,7 +2012,7 @@ def audit_f06_stream(
                 if m_erow:
                     eig_rows_seen += 1
                     eig_idle_lines = 0
-                    ev = _parse_optional_decimal(m_erow.group(3))
+                    ev = _parse_f06_metric_or_flag(m_erow.group(3), line_no)
                     if ev is not None:
                         _record_eigenvalue(ev, line_no)
                 elif not line.strip():
@@ -1979,7 +2038,7 @@ def audit_f06_stream(
         m_str = _STRESS_SUMMARY_RE.search(line)
         if m_str:
             label = (m_str.group(1) or line.split("=")[0].split(":")[0].strip()).strip()
-            sval = _parse_optional_decimal(m_str.group(2))
+            sval = _parse_f06_metric_or_flag(m_str.group(2), line_no)
             if sval is not None and label:
                 extracted_stresses[label] = sval
 
