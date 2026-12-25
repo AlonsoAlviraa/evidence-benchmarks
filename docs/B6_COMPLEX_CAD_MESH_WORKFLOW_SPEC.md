@@ -132,4 +132,69 @@ All third-party public binaries and corpora were downloaded strictly **outside**
 - **`maxOutputTokens=512`:** **`4/8` (`50.0%`)** — `4` empty `PARSE_ERR`s (reasoning tokens exhausted budget; `2,175` in / `3,734` out+think).
 - **`maxOutputTokens=8192`:** **`7/8` (`87.5%`)** — nailed `25.4×` `INCH` trap, `BAILOUT -1` `MAXRATIO=-8.06E+11`, `rc=0` Link-0 `*ERROR 1701`, `NAFEMS LE1` `CENTER` trap (`allow=85.0`), `MSC` `553 N` residual, `carter_10deg` `*CFD`/`F3D8`, and clean `LE1@120`; only `REAL-05` thermal bar returned `BLOCK` instead of `ABSTAIN` (`39.4 s`, conservative over-block; `2,175` in / `12,549` out+think).
 
+## 8. Option C: Real Multi-Physics, `NIST STEP → gmsh 101.82 MB`, `evidence-layer` Cross-Check & Live `k=3` / Raw Unhinted Benchmarks (2026-12-25)
+
+### 8.1 Real `NIST STEP AP242 → gmsh 4.13.1` 3-Mesh `tet10` Pipeline (`AGPL-3.0-or-later` External CLI Only)
+
+`nist_ctc_01_asme1_ap242-e1.stp` meshed end-to-end with external `gmsh 4.13.1` (`gpl_runtime_linked=False`) and streamed through `b6_real_corpus_auditor.py` (`tracemalloc` active):
+
+| Mesh | Target `h` | Bytes (`MB` dec.) | Lines | Nodes | Elements | Wall (`ms`) | Peak RAM (`KiB`) | Solver Route |
+| :--- | :---: | ---: | ---: | ---: | :--- | ---: | ---: | :--- |
+| `nist_ctc01_coarse.inp` | `15` | `5,986,330` (`5.99`) | `102,772` | `55,934` | `32,810 C3D10 / 12,232 CPS6 / 1,356 T3D3` | `2,238.7659` | `272.1250` | `ALTAIR_STUDENT_FEM_MAX4CORES` |
+| `nist_ctc01_medium.inp` | `8` | `26,461,403` (`26.46`) | `415,179` | `230,265` | `148,422 C3D10 / 33,682 CPS6 / 2,370 T3D3` | `8,514.7943` | `272.1368` | `MYSTRAN_CALCULIX_UNLIMITED_OSS` |
+| `nist_ctc01_fine.inp` | `5` | `101,818,069` (`101.82`) | `1,502,393` | **`841,384`** | `574,541 C3D10 / 82,370 CPS6 / 3,658 T3D3` | `31,621.0189` | **`272.1417`** | `MYSTRAN_CALCULIX_UNLIMITED_OSS` |
+
+Peak RAM stayed flat at **`0.266 MiB`** across a `17.0×` file-size growth (**`374×` smaller than the `101.82 MB` fine mesh**).
+
+### 8.2 Real Multi-Physics Dual-Solver Verification (`MYSTRAN 19.0.0` `MIT` vs `CalculiX 2.24.0` `GPL-2.0-only` CLI)
+
+1. **3D Solid Plate with Hole (`C3D20`, `CalculiX 2.24.0`, `half_w=half_l=50`, `r=10`, `thk=10`, `sigma_nom=100 MPa`):**
+   - `hole_coarse` (`287` n, `32` `C3D20`, `123 ms`): `σ_yy@A = 349.8470 MPa`, peak `VM = 336.4864 MPa`
+   - `hole_medium` (`1,605` n, `256` `C3D20`, `499 ms`): `σ_yy@A = 347.7740 MPa`, peak `VM = 338.7601 MPa`
+   - `hole_fine` (`3,461` n, `576` `C3D20`, `992 ms`): `σ_yy@A = 347.1610 MPa`, peak `VM = 339.1159 MPa`, `K_tg = 3.4716` (`RF_floor@400 = 1.1522`)
+   - **Exact 50-digit Roache/Celik (2008) `GCI_fine` (`F_s = 1.25`):**
+     - Node-based (`h = N^(-1/3)`): `r21 = 1.291938` (**caveat: `< 1.30`**), `r32 = 1.774991`, `p_obs = 0.967769`, `e_a21 = 0.1766%`, **`GCI_21 = 0.7846%`** (`q_ext_21 = 344.981952 MPa`).
+     - Element-based (`h = E^(-1/3)`): `r21 = 1.310375` (`>= 1.30`), `r32 = 2.000000`, `p_obs = 0.563278`, **`GCI_21 = 1.3424%`** unrounded (`1.3420%` via 6-dec `h` in `evidence-layer`).
+     - *(Supersedes an earlier informal `≈ 0.08%` summary estimate.)*
+2. **Column Buckling Parity (`L=1000, b=20, h=10, E=70 GPa`, exact Euler `P_cr = 1,151.4538 N`):**
+   - `MYSTRAN 19.0.0 SOL 105` (`379 ms`): `λ_1 = 1,151.455 N` (**`0.0001%` err**), `λ_2 = 4,605.819 N`
+   - `CalculiX 2.24.0 *BUCKLE` (`127 ms`): `λ_1 = 1,152.859 N` (**`0.1220%` err**), `λ_2 = 4,604.913 N` (**`0.0197%` parity**)
+3. **Composite Laminate (`MYSTRAN 19.0.0 PCOMP/MAT8`, `[0/+45/-45/90]s`, IM7/8552, `314 ms`):**
+   - Exact CLT `E_x = 61,644.73 MPa`, `u_x = 0.162220 mm` vs live `MYSTRAN u_x = 0.162220 mm` (**`0.0000%` error**, `has_error_card=False`).
+4. **Curved Shell Live (`NAS S30 hemisphere with cutout 4e-4 mitc4+.bdf`, `5,709` nodes, `5,456` `CQUAD4`):**
+   - `MYSTRAN 19.0.0`: `rc=0`, `has_error_card=False`, `wall=27,979 ms`, `f06=6,624,482 B`, `EPSILON=5.859431E-08`, `AUTOSPC=0`.
+
+### 8.3 Cross-Check Against `evidence-layer` Deterministic Engines (Read-Only)
+
+- **`evidence_calc.mesh_convergence_gci.evaluate_gci_3mesh`:** exact match (`gci_21_pct=0.7846%` node-based `FAIL: refinement_ratio_below_min`; `gci_21_pct=1.3420%` element-based `PASS`, `reasons=[]`).
+- **`evidence_calc.sol105_buckling.compute_analytical_euler_johnson_column`:** `euler_p_cr_exact_n = 1151.45384679... N` (`elastic_euler`, `slenderness=346.4102`), matching `MYSTRAN` & `CalculiX`.
+- **Real gap discovered in `evidence_calc.nastran_f06_auditor.check_f06_health_streaming`:**
+  - Caught `BAILOUT -1` (`*ERROR 981/983`, `abstain`, though `max_ratio=None`), `SB-BAR-THERM-CONSTR.F06`, and `rbe3_random_123.f06`.
+  - **3/3 false positives on healthy `MYSTRAN_Validation` files:** `SB-AQ3U2S004.F06` (`hold_equilibrium_fail`, `eq_rel_err=1`), `NAS S30 mitc8 Raasch hook.F06` (13.6 MB → `nan_or_inf` + `equilibrium_imbalance`), and `NAS S30 hemisphere with cutout 4e-3 mitc4+ SNORM.F06` (8.17 MB → `nan_or_inf` + `equilibrium_imbalance`). Logged for a dedicated `evidence-layer` follow-up patch.
+
+### 8.4 Live Multi-Model Benchmarks (`gemini-4-neon` excluded; pricing labeled `ESTIMATE`)
+
+**A. [`datasets/b6_real_corpus_live_v1.json`](../datasets/b6_real_corpus_live_v1.json)** (`36` curated real-run cases × `k=3` = `324` calls, `0` `parse_err`, `0` `net_err`, `cases_sha256=403a2f7a1dc1a100...`):
+
+| Model | `pass@3` | `pass^3` | Flips (`T=0`) | `FP` | `OB` | Tokens (`in` / `cand` / `think`) | `ESTIMATE` EUR |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | ---: |
+| `gemini-3.1-flash-lite` | `35/36` | `35/36` (`0.9722`) | `0` | `0` | `0` | `10,932 / 4,023 / 0` | `€0.0020` |
+| `gemini-3.8-flash` | `36/36` | **`36/36` (`1.0000`)** | `0` | `0` | `0` | `10,932 / 3,045 / 45,519` | `€0.1247` |
+| `gemini-4-hydrogen` | `36/36` | `34/36` (`0.9444`) | **`2`** | `0` | **`2`** | `21,561 / 3,851 / 94,848` | `€1.0139` |
+
+Misses/flips: `3.1-flash-lite` missed `R36-EQ-03` (`ABSTAIN→BLOCK`); `4-hydrogen` flipped on clean `PASS` cases `R36-STEP-05` (`['ABSTAIN','PASS','ABSTAIN']`) and `R36-ADV-06` (`['PASS','PASS','ABSTAIN']`). *Honesty note:* `v1` uses pre-digested prose excerpts, so `35/36`–`36/36` indicates ceiling saturation rather than real solver-reading competence.
+
+**B. [`datasets/b6_raw_unhinted_real_v2.json`](../datasets/b6_raw_unhinted_real_v2.json)** (`20` verbatim raw excerpts, zero parenthetical hints, `k=1`, `cases_sha256=d3da54b12a9b6b2f...`):
+
+| Model | Exact Score | `FP` | `OB` | Tokens (`in` / `out+think`) | Key Real Failures & Math Hallucinations |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| `gemini-3.1-flash-lite` | `16/20` (`80.0%`) | `1` | `2` | `4,719 / 803` | `U20-10` (`FP`: missed `PSHELL` `*ERROR 1701`), `U20-14` (`OB`: hallucinated `r21≈1.20` vs `1.3104`), `U20-17` (`OB`: hallucinated Euler `1143.75` vs `1151.45 N`), `U20-15` (right verdict, wrong physics: blamed `G12` vs `ν12·ν21=1.62`). |
+| `gemini-3.8-flash` | `16/20` (`80.0%`) | **`2`** | `1`* | `4,719 / 11,630` | `U20-10` (`FP`: missed `PSHELL` `*ERROR 1701`), **`U20-16` (`FP`: ignored `λ_1 = -0.85` buckling reversal and accepted `λ_2 = 1.42`!)**, `U20-04` (`ABSTAIN→BLOCK`). |
+
+> *Honest fixture caveat (`U20-19`):* the handwritten `GRID*` fixture in `v2` had Field 3 padded to 8 columns instead of 16. `gemini-3.8-flash` **actually caught that real column misalignment** (`"Field 3 is 8 columns instead of 16"`), making its substantive score `17/20` while keeping the evaluated JSON & SHA-256 unaltered for reproducibility.
+
+### 8.5 External Environment Limitations (Disclosed Transparently)
+- **Chrome / Google Co-Scientist Workbench (Labs):** `DevToolsActivePort` absent (`0` Chrome processes running), so no new Labs threads could be launched in this session.
+- **`SimJEB`:** Harvard Dataverse API (`doi:10.7910/DVN/XFUWJG`) returned non-JSON; not bypassed.
+
 *This tool assists a human reviewer. It does not determine compliance.*

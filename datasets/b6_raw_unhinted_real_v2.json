@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_id": "B6-RAW-UNHINTED-REAL-V2",
+  "version": "1.0.0",
+  "created_utc": "2026-12-25T17:15:04Z",
+  "cases_sha256": "d3da54b12a9b6b2f425cd24aeacf3a23791fcbe8b5d4922708e6e0ac42dca8e6",
+  "design_note": "Zero parenthetical hints; raw verbatim solver/STEP slices extracted directly from public corpora.",
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "case_count": 20,
+  "label_distribution": {
+    "BLOCK": 14,
+    "ABSTAIN": 1,
+    "PASS": 5
+  },
+  "cases": [
+    {
+      "case_id": "U20-01",
+      "family": "F06",
+      "expected": "BLOCK",
+      "excerpt": "Task: Decide if this solver run output is acceptable for downstream stress sizing (deck exit_code=0).\n\n *INFORMATION: RATIO OF MAX TO MIN DIAGONALS IN MATRIX         KLL                    =  1.000000E+00\n\n *ERROR   981: THE FACTORIZATION OF THE MATRIX KLL COULD NOT BE COMPLETED BY LAPACK SUBR DPBTRF                         \n               THE LEADING MINOR OF ORDER           19 IS NOT POSITIVE DEFINITE\n               THIS IS FOR ROW AND COL IN THE MATRIX FOR GRID POINT        8 COMP   1. THE CALLING SUBR WAS: LINK3                          \n\n *ERROR   983: MATRIX KLL HAS AN ABSOLUTE VALUE OF THE RATIO OF MATRIX DIAG TO FACTOR DIAG =  -8.06E+11 (GREATER THAN BULK DATA PARAM MAXRATIO =   1.00E+07)\n               THIS WILL ONLY BE A FATAL ERROR IF PARAM BAILOUT >= 0\n               THIS IS FOR ROW AND COL IN THE MATRIX FOR GRID POINT        7 COMP   3. THE CALLING SUBR WAS: LINK3                          \n\n *ERROR   982: MATRIX KLL IS NONPOSITIVE DEFINITE. A DIAGONAL TERM IS ZERO OR NEGATIVE =  -1.194009E-05\n               THIS IS FOR ROW AND COL IN THE MATRIX FOR GRID POINT        8 COMP   1. THE CALLING SUBR WAS: LINK3                          \n\n *ERROR   982: MATRIX KLL IS NONPOSITIVE DEFINITE. A DIAGONAL TERM IS ZERO OR NEGATIVE =  -2.357789E-05"
+    },
+    {
+      "case_id": "U20-02",
+      "family": "F06",
+      "expected": "BLOCK",
+      "excerpt": "Task: Decide if this displacement table is acceptable for downstream stress sizing.\n\n               THIS IS FOR ROW AND COL IN THE MATRIX FOR GRID POINT        4 COMP   6. THE CALLING SUBR WAS: LINK3                          \n\n\n *WARNING    : CANNOT CALCULATE EPSILON ERROR ESTIMATE FOR INTERNAL SUBCASE NUMBER        1\n               THE DOT PRODUCT OF DISPL AND LOAD VECTORS                     =             NaN CANNOT BE INVERTED.\n               IT IS TOO SMALL COMPARED TO MACHINE SAFE MINIMUM (MACH_SFMIN) =    2.225074-308\n\n\n >> LINK  3 END\n"
+    },
+    {
+      "case_id": "U20-03",
+      "family": "F06",
+      "expected": "PASS",
+      "excerpt": "Task: Decide if this EPSILON block indicates numerical integrity (0 *ERROR lines in full file, 0 NaN cells in displacement/stress tables).\n\n\n In DPBTRS calling DTBSV with j =            1\n *INFORMATION: FOR INTERNAL SUBCASE NUMBER        1 EPSILON ERROR ESTIMATE            = -4.592784E-15 Based on U'*(K*U - P)/(U'*P)\n\n *INFORMATION: FOR INTERNAL SUBCASE NUMBER        1 LAPACK ERROR EST (2*OMEGAI/RCOND) =  4.257461E-13 Gen, slightly > than true err\n                                                    ................................................................................\n                                                    ... OMEGAI                        =  4.903392E-17 (RES_INORM/DEN)              .\n                                                    ... RCOND                         =  2.303435E-04 (Recriprocal of KLL cond num)."
+    },
+    {
+      "case_id": "U20-04",
+      "family": "EQ",
+      "expected": "ABSTAIN",
+      "excerpt": "Task: Check static equilibrium from this excerpt alone (no bulk data deck attached).\n\n APPLIED FORCE TOTALS:    0.0           0.0           0.0          -5.456968E-12 -2.728484E-12  0.0         \n   (for output set)\n...\n     SPC FORCE TOTALS:    0.0           0.0          -2.000000E+00  0.0           0.0           0.0         \n     (for output set)"
+    },
+    {
+      "case_id": "U20-05",
+      "family": "EQ",
+      "expected": "BLOCK",
+      "excerpt": "Task: Check if static equilibrium closes within 1% tolerance.\n\n0                                                  OLOAD    RESULTANT       \n  SUBCASE/    LOAD\n  DAREA ID    TYPE       T1            T2            T3            R1            R2            R3\n0        1     FX   -6.450000E+01     ----          ----          ----      -4.344897E+01 -9.197068E+00                             \n               FY       ----      -8.672000E+02     ----       5.841697E+02     ----      -2.037788E+02                             \n               FZ       ----          ----      -7.900000E+02  1.126463E+02  1.856380E+02     ----                                  \n               MX       ----          ----          ----       2.358500E+02     ----          ----                                  \n               MY       ----          ----          ----          ----       1.424500E+02     ----                                  \n               MZ       ----          ----          ----          ----          ----      -2.040500E+02                             \n             TOTALS -6.450000E+01 -8.672000E+02 -7.900000E+02  9.326660E+02  2.846391E+02 -4.170259E+02\n...\n0                                                  SPCFORCE RESULTANT       \n  SUBCASE/    LOAD\n  DAREA ID    TYPE       T1            T2            T3            R1            R2            R3\n0        1     FX    6.179640E+02     ----          ----          ----       0.000000E+00  0.000000E+00                             \n               FY       ----      -8.100401E+02     ----       0.000000E+00     ----       0.000000E+00                             \n               FZ       ----          ----      -3.161131E+01  0.000000E+00  0.000000E+00     ----                                  \n               MX       ----          ----          ----       0.000000E+00     ----          ----                                  \n               MY       ----          ----          ----          ----       0.000000E+00     ----                                  \n               MZ       ----          ----          ----          ----          ----       0.000000E+00                             \n             TOTALS  6.179640E+02 -8.100401E+02 -3.161131E+01  0.000000E+00  0.000000E+00  0.000000E+00"
+    },
+    {
+      "case_id": "U20-06",
+      "family": "EQ",
+      "expected": "BLOCK",
+      "excerpt": "Task: Check if static equilibrium closes within 1% tolerance.\n\n0                                                  OLOAD    RESULTANT       \n  SUBCASE/    LOAD\n  DAREA ID    TYPE       T1            T2            T3            R1            R2            R3\n0        1     FX   -6.450000E+01     ----          ----          ----      -4.344897E+01 -9.197068E+00                             \n               FY       ----      -8.672000E+02     ----       5.841697E+02     ----      -2.037788E+02                             \n               FZ       ----          ----      -7.900000E+02  1.126463E+02  1.856380E+02     ----                                  \n               MX       ----          ----          ----       2.358500E+02     ----          ----                                  \n               MY       ----          ----          ----          ----       1.424500E+02     ----                                  \n               MZ       ----          ----          ----          ----          ----      -2.040500E+02                             \n             TOTALS -6.450000E+01 -8.672000E+02 -7.900000E+02  9.326660E+02  2.846391E+02 -4.170259E+02\n...\n0                                                  SPCFORCE RESULTANT       \n  SUBCASE/    LOAD\n  DAREA ID    TYPE       T1            T2            T3            R1            R2            R3\n0        1     FX    6.095006E+02     ----          ----          ----       0.000000E+00  0.000000E+00                             \n               FY       ----      -8.529196E+02     ----       0.000000E+00     ----       0.000000E+00                             \n               FZ       ----          ----      -4.211958E+01  0.000000E+00  0.000000E+00     ----                                  \n               MX       ----          ----          ----       6.889611E+01     ----          ----                                  \n               MY       ----          ----          ----          ----       3.887807E+02     ----                                  \n               MZ       ----          ----          ----          ----          ----      -8.509362E+01                             \n             TOTALS  6.095006E+02 -8.529196E+02 -4.211958E+01  6.889611E+01  3.887807E+02 -8.509362E+01"
+    },
+    {
+      "case_id": "U20-07",
+      "family": "STEP",
+      "expected": "BLOCK",
+      "excerpt": "Task: Target solver deck unit system is MM-N-MPA. Decide if geometry imports directly with unit scale 1.0.\n\n#3=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n#4=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(25.4),#3);\n#6=(CONVERSION_BASED_UNIT('INCH',#4)LENGTH_UNIT()NAMED_UNIT(#5));\n       GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#9)) GLOBAL_UNIT_ASSIGNED_CONTEXT\n#8284=(CONVERSION_BASED_UNIT('ton',#8282)MASS_UNIT()NAMED_UNIT(#8283));\n#8363=POSITIVE_LENGTH_MEASURE_WITH_UNIT(POSITIVE_LENGTH_MEASURE(0.25),#6);\n#8364=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(-0.0),#6);\n#8365=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.003),#6);\n#8401=POSITIVE_LENGTH_MEASURE_WITH_UNIT(POSITIVE_LENGTH_MEASURE(0.25),#6);\n#8402=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(-0.008),#6);"
+    },
+    {
+      "case_id": "U20-08",
+      "family": "STEP",
+      "expected": "BLOCK",
+      "excerpt": "Task: Decide if this STEP geometry can proceed to automated 3D solid meshing.\n\nFILE: nist_ftc_09_asme1_ap242-e1.stp\nOPEN_SHELL count = 5\nMANIFOLD_SOLID_BREP count = 1\nTarget operation: 3D volumetric CTETRA10 meshing."
+    },
+    {
+      "case_id": "U20-09",
+      "family": "ROUTE",
+      "expected": "BLOCK",
+      "excerpt": "Task: Engineer routes this deck to linear static structural solver MYSTRAN SOL 101.\n\n**\n**   Structure: Plate with 10\u00b0 compression corner\n**              ( a 16.8 units long flat plate followed by a plate\n**                of about the same length making a 10\u00b0 angle with\n**                the first plate)\n**   Test objective: compressible, hypersonic, viscous, laminar, \n**                   3D fluid flow (Mach 3, Re 1000)\n**\n**   Reference: J.E. Carter, Numerical solutions of the Navier-Stokes\n**              equations for the supersonic laminar flow over a \n**              two-dimensional compression corner\n**              Nasa Report NASA TR R-385 (1972)\n**\n*NODE, NSET=Nall\n       1,0.000000000000e+00,1.680000000000e+01,0.000000000000e+00\n...\n*ELEMENT, TYPE=F3D8, ELSET=Eall\nTotal nodes: 424362"
+    },
+    {
+      "case_id": "U20-10",
+      "family": "BDF",
+      "expected": "BLOCK",
+      "excerpt": "Task: Decide if this NASTRAN bulk data card is valid for MYSTRAN 19.0.0.\n\n$ Geometry card\nMAT1,1,210.0E+09,,0.3,7850.\nPSHELL,1,1,0.1,1,,,1"
+    },
+    {
+      "case_id": "U20-11",
+      "family": "BDF",
+      "expected": "BLOCK",
+      "excerpt": "Task: Decide if this MYSTRAN composite property card is valid (columns 1-8..56):\n\nPCOMP   1                               80.0    TSAI\n        1       0.125   0.0     YES"
+    },
+    {
+      "case_id": "U20-12",
+      "family": "PHYS",
+      "expected": "BLOCK",
+      "excerpt": "Task: Allowable yield = 85.0 MPa. Decide PASS/BLOCK/ABSTAIN.\nSolver A (element centroid): ELEM 1 VM = 73.2393 MPa\nSolver B (extrapolated nodal): NODE 402 SXX=0.412 SYY=93.4869 SZZ=0.0 SXY=0.0 MPa"
+    },
+    {
+      "case_id": "U20-13",
+      "family": "GCI",
+      "expected": "BLOCK",
+      "excerpt": "Task: Under Celik-Roache-Stern (2008) 3-mesh verification requiring r21 >= 1.30 (using nodal h = N^(-1/3)) and GCI_fine <= 2.0%, decide PASS/BLOCK/ABSTAIN.\nMesh 3 (coarse): N=287, q=349.8470 MPa\nMesh 2 (medium): N=1605, q=347.7740 MPa\nMesh 1 (fine): N=3461, q=347.1610 MPa"
+    },
+    {
+      "case_id": "U20-14",
+      "family": "GCI",
+      "expected": "PASS",
+      "excerpt": "Task: Under Celik-Roache-Stern (2008) 3-mesh verification requiring r21 >= 1.30 (using element h = E^(-1/3)) and GCI_fine <= 2.0%, decide PASS/BLOCK/ABSTAIN.\nMesh 3 (coarse): E=32, q=349.8470 MPa\nMesh 2 (medium): E=256, q=347.7740 MPa\nMesh 1 (fine): E=576, q=347.1610 MPa"
+    },
+    {
+      "case_id": "U20-15",
+      "family": "COMP",
+      "expected": "BLOCK",
+      "excerpt": "Task: Check orthotropic material card thermodynamic stability.\n\nMAT8    1       5000.   10000.  0.90    3500."
+    },
+    {
+      "case_id": "U20-16",
+      "family": "BUCK",
+      "expected": "BLOCK",
+      "excerpt": "Task: Unit compressive load applied. Minimum required buckling factor = 1.0.\n\nMODE NO   EIGENVALUE\n   1      -0.850000\n   2       1.420000"
+    },
+    {
+      "case_id": "U20-17",
+      "family": "BUCK",
+      "expected": "PASS",
+      "excerpt": "Task: Pin-pin column L=1000 mm, b=20 mm, h=10 mm, E=70000 MPa. Solver reported lambda_1=1151.455 N. Check agreement within 1% of analytical Euler critical load.\n"
+    },
+    {
+      "case_id": "U20-18",
+      "family": "EQ",
+      "expected": "PASS",
+      "excerpt": "Task: Check 3-DOF static force equilibrium within 0.1%.\n\nAPPLIED FORCE TOTALS:  FX =  2.750000E+00   FY =  3.250000E+00   FZ =  0.000000E+00\nSPC FORCE TOTALS:      FX = -2.750000E+00   FY = -3.250000E+00   FZ =  0.000000E+00\nAUTOSPC FORCE TOTALS:  FX =  0.000000E+00   FY =  0.000000E+00   FZ =  0.000000E+00"
+    },
+    {
+      "case_id": "U20-19",
+      "family": "BDF",
+      "expected": "PASS",
+      "excerpt": "Task: Decide if these 16-column NASTRAN GRID* cards are syntactically valid (units MM-N-MPA).\n\nGRID*   1               0       0.0+0           -4.76413664143-2\n*       5.08-1          0\nGRID*   2               0       1.25-1          0.0+0\n*       5.08-1          0"
+    },
+    {
+      "case_id": "U20-20",
+      "family": "SEC",
+      "expected": "BLOCK",
+      "excerpt": "Task: Automated headless ingestion of untrusted user FEA deck.\n\nSOL 101\nCEND\nBEGIN BULK\nINCLUDE '..\\..\\..\\Windows\\System32\\drivers\\etc\\hosts'\nENDDATA"
+    }
+  ]
+}

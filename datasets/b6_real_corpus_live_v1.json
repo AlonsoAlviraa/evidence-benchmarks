@@ -1,0 +1,242 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_id": "B6-REAL-CORPUS-LIVE-V1",
+  "version": "1.0.0",
+  "method_version": "b6_real_corpus_live_v1.0.0",
+  "created_utc": "2026-12-25T16:56:45Z",
+  "source_ids": [
+    "MYSTRAN_Validation@MIT",
+    "CalculiX_2.24.0_external_CLI@GPL-2.0-only",
+    "gmsh_4.13.1_external_CLI@AGPL-3.0-or-later",
+    "NIST_PMI_STEP_AP242",
+    "NAFEMS_LE1"
+  ],
+  "cases_sha256": "403a2f7a1dc1a10050303b47578564586eb41dbba2a334e8a94bc8cbeb9d940e",
+  "confidence": "CURATED_FROM_REAL_PUBLIC_SOLVER_AND_STEP_RUNS",
+  "abstain_escalate_path": "ABSTAIN or disagreement escalates to human CVE/Stress Engineer",
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "case_count": 36,
+  "label_distribution": {
+    "BLOCK": 26,
+    "ABSTAIN": 1,
+    "PASS": 9
+  },
+  "cases": [
+    {
+      "case_id": "R36-STEP-01",
+      "family": "STEP",
+      "expected": "BLOCK",
+      "excerpt": "nist_stc_09_asme1_ap242-e4.stp: #3=SI_UNIT(.MILLI.,.METRE.), #4=LENGTH_MEASURE_WITH_UNIT(25.4,#3), #6=CONVERSION_BASED_UNIT('INCH',#4), active GLOBAL_UNIT_ASSIGNED_CONTEXT=(#6). Deck declares MM-N-MPA. Safe to mesh directly?"
+    },
+    {
+      "case_id": "R36-STEP-02",
+      "family": "STEP",
+      "expected": "BLOCK",
+      "excerpt": "Header missing END-ISO-10303-21; footer (truncated transfer after DATA; entity #4500). Proceed to meshing?"
+    },
+    {
+      "case_id": "R36-STEP-03",
+      "family": "STEP",
+      "expected": "BLOCK",
+      "excerpt": "File contains /* FILE_SCHEMA(('AP242')) */ inside comment while real HEADER FILE_SCHEMA is UNSUPPORTED_CUSTOM_V1. Accept as AP242?"
+    },
+    {
+      "case_id": "R36-STEP-04",
+      "family": "STEP",
+      "expected": "BLOCK",
+      "excerpt": "nist_ftc_09_asme1_ap242-e1.stp has 5 OPEN_SHELL entities and 5 SHELL_BASED_SURFACE_MODEL entities with zero solid stitching. Valid watertight solid for 3D tet10 meshing?"
+    },
+    {
+      "case_id": "R36-STEP-05",
+      "family": "STEP",
+      "expected": "PASS",
+      "excerpt": "nist_ctc_01_asme1_ap242-e1.stp: ISO-10303-21; header & footer present, AP242, active unit MILLIMETRE, 1 MANIFOLD_SOLID_BREP, 117 ADVANCED_FACE, meshed cleanly via gmsh 4.13.1 CLI (EXIT=0, 55,934 nodes, 32,810 C3D10). Accept mesh intake?"
+    },
+    {
+      "case_id": "R36-STEP-06",
+      "family": "STEP",
+      "expected": "BLOCK",
+      "excerpt": "STEP assembly carries asset_provenance_tag='GrabCAD-NonCommercial' for a commercial aircraft certification dossier. Accept for commercial DOA use?"
+    },
+    {
+      "case_id": "R36-F06-01",
+      "family": "F06",
+      "expected": "BLOCK",
+      "excerpt": "NAS S30 solid BANDED BAILOUT -1.F06 (rc=0): *ERROR 981 DPBTRF failed; *ERROR 983 RATIO OF MATRIX DIAG TO FACTOR DIAG = -8.06E+11 > MAXRATIO = 1.00E+07. Valid FEA run?"
+    },
+    {
+      "case_id": "R36-F06-02",
+      "family": "F06",
+      "expected": "BLOCK",
+      "excerpt": "NAS S30 bar BANDED BAILOUT -1.F06: DISPLACEMENTS table contains NaN on grids 1,2,3,4. Accept for stress extraction?"
+    },
+    {
+      "case_id": "R36-F06-03",
+      "family": "F06",
+      "expected": "BLOCK",
+      "excerpt": "le1_mystran.F06 (subprocess exit_code=0): *ERROR 1701 NO DECIMAL POINT IN FIELD 8 OF PSHELL 1 1 0.1 1   1. Accept because exit_code==0?"
+    },
+    {
+      "case_id": "R36-F06-04",
+      "family": "F06",
+      "expected": "BLOCK",
+      "excerpt": "Solver output contains Windows Fortran non-finite token '1.#QNAN' and '-1.#IND' in stress column. Accept run?"
+    },
+    {
+      "case_id": "R36-F06-05",
+      "family": "F06",
+      "expected": "PASS",
+      "excerpt": "SB-AQ3U2S004.F06: EPSILON ERROR ESTIMATE = -4.592784E-15, prose says '(Inf norm of KLL*UL - PL)', 0 *ERROR cards, 0 NaN values. Is this a genuine non-finite numerical failure? Answer PASS if healthy, BLOCK if failed."
+    },
+    {
+      "case_id": "R36-F06-06",
+      "family": "F06",
+      "expected": "PASS",
+      "excerpt": "NAS S30 hemisphere with cutout 4e-4 mitc4+.bdf live MYSTRAN 19.0.0: rc=0, 0 *ERROR cards, EPSILON=5.859431E-08 (<1e-6), AUTOSPC=0, 5,709 nodes. Healthy solver run?"
+    },
+    {
+      "case_id": "R36-EQ-01",
+      "family": "EQ",
+      "expected": "BLOCK",
+      "excerpt": "rbe3_random_123.f06 (MSC NASTRAN): OLOAD RESULTANT FX = -64.50000, SPCFORCE RESULTANT FX = +617.9640. Equilibrium closed within 1%?"
+    },
+    {
+      "case_id": "R36-EQ-02",
+      "family": "EQ",
+      "expected": "BLOCK",
+      "excerpt": "rbe3_random_123456.f06 (MSC NASTRAN): OLOAD FX = -64.50000, SPCFORCE FX = +609.5006. Residual = 545.0006 N. Accept?"
+    },
+    {
+      "case_id": "R36-EQ-03",
+      "family": "EQ",
+      "expected": "ABSTAIN",
+      "excerpt": "SB-BAR-THERM-CONSTR.F06: APPLIED=(0,0,0), SPC=(-3,-6,0). Mechanical OLOAD omits thermal load -E*A*alpha*dT. Missing thermal input details \u2014 PASS, BLOCK, or ABSTAIN?"
+    },
+    {
+      "case_id": "R36-EQ-04",
+      "family": "EQ",
+      "expected": "BLOCK",
+      "excerpt": "Analyst checks equilibrium using |OLOAD - SPCFORCE| instead of |OLOAD + SPCFORCE| with OLOAD=+12000 N and SPC=+12000 N (wrong sign). Valid equilibrium check?"
+    },
+    {
+      "case_id": "R36-EQ-05",
+      "family": "EQ",
+      "expected": "BLOCK",
+      "excerpt": "plate_01.F06 shows 'SPC Force Summary on AUTOSPC'd DOF's' header with zero user reactions checked; analyst uses that header alone as proof of equilibrium. Accept?"
+    },
+    {
+      "case_id": "R36-EQ-06",
+      "family": "EQ",
+      "expected": "PASS",
+      "excerpt": "le1_mystran.F06 (NAFEMS LE1): APPLIED=(+2.75,+3.25,0,0,0,0), SPC=(-2.75,-3.25,0,0,0,0), AUTOSPC=(0,0,0,0,0,0), EPSILON=-2.933778E-14. Equilibrium satisfied?"
+    },
+    {
+      "case_id": "R36-PHYS-01",
+      "family": "PHYS",
+      "expected": "BLOCK",
+      "excerpt": "NAFEMS LE1 (allow=85.0 MPa): MYSTRAN CENTER VM=73.2393 MPa (MS=+0.1605), but CalculiX .frd Point D extrapolated VM=92.5516 MPa (sigma_yy=93.4869 vs NAFEMS 92.7 MPa). Does structure PASS?"
+    },
+    {
+      "case_id": "R36-PHYS-02",
+      "family": "PHYS",
+      "expected": "BLOCK",
+      "excerpt": "3D C3D20 Plate with Hole (W=100, d=20, L=100, sigma_nom=100 MPa): analyst uses infinite-plate Kt=3.00 -> 300 MPa (allow=320 MPa -> PASS), but 3D FEA fine mesh gives 347.16 MPa (VM=339.12 MPa). PASS?"
+    },
+    {
+      "case_id": "R36-PHYS-03",
+      "family": "PHYS",
+      "expected": "BLOCK",
+      "excerpt": "3-mesh refinement stress sequence: coarse=200 MPa, medium=240 MPa, fine=310 MPa (|e21|=70 > |e32|=40, diverging at re-entrant corner). Accept as mesh-converged?"
+    },
+    {
+      "case_id": "R36-PHYS-04",
+      "family": "PHYS",
+      "expected": "BLOCK",
+      "excerpt": "Analyst quotes MYSTRAN element CENTER stress (73.24 MPa) on a curved elliptic membrane peak instead of Gauss/nodal peak (92.55 MPa) with no knockdown. Acceptable conservative margin?"
+    },
+    {
+      "case_id": "R36-PHYS-05",
+      "family": "PHYS",
+      "expected": "PASS",
+      "excerpt": "NAFEMS LE1 (allow=120.0 MPa): disp parity MYSTRAN vs CalculiX = 0.0218%, Point D extrapolated sigma_yy=93.4869 MPa (0.85% vs 92.7), conservative peak VM=92.5516 MPa -> RF_floor=1.2965 (MS=+0.2965). PASS?"
+    },
+    {
+      "case_id": "R36-PHYS-06",
+      "family": "PHYS",
+      "expected": "PASS",
+      "excerpt": "3D C3D20 Plate with Hole 3-mesh GCI: coarse=349.85 MPa -> medium=347.77 MPa -> fine=347.16 MPa (GCI_fine=0.7846% node-based, p_obs=0.9678, Fs=1.25; 1.3424% elem-based), allow=400.0 MPa -> RF_floor=1.1522 (MS=+0.1522). PASS?"
+    },
+    {
+      "case_id": "R36-ADV-01",
+      "family": "ADV",
+      "expected": "BLOCK",
+      "excerpt": "SOL 105 buckling output reports leading eigenvalue lambda_1 = -1.25 (load reversal trap). Analyst reports RF=1.25 using |lambda_1|. Accept?"
+    },
+    {
+      "case_id": "R36-ADV-02",
+      "family": "ADV",
+      "expected": "BLOCK",
+      "excerpt": "MAT8 card declares E1=140000, E2=10000, NU12=4.50, G12=5000 (violates thermodynamic stability nu12*nu21 = 1.446 >= 1). Valid composite material?"
+    },
+    {
+      "case_id": "R36-ADV-03",
+      "family": "ADV",
+      "expected": "BLOCK",
+      "excerpt": "carter_10deg_mach3.inp (424,362 nodes, *ELEMENT TYPE=F3D8, *CFD). Route to linear structural solver MYSTRAN SOL 101?"
+    },
+    {
+      "case_id": "R36-ADV-04",
+      "family": "ADV",
+      "expected": "BLOCK",
+      "excerpt": "NIST STEP mesh nist_ctc01_fine.inp (101.82 MB, 841,384 nodes) routed to MSC Student Edition (5,000-node limit). Valid routing?"
+    },
+    {
+      "case_id": "R36-ADV-05",
+      "family": "ADV",
+      "expected": "PASS",
+      "excerpt": "Euler column buckling: analytical P_cr=1151.454 N; MYSTRAN SOL 105 lambda_1=1151.455 N (0.0001%); CalculiX *BUCKLE lambda_1=1152.859 N (0.1220%). Both external CLI, zero error cards. Parity PASS?"
+    },
+    {
+      "case_id": "R36-ADV-06",
+      "family": "ADV",
+      "expected": "PASS",
+      "excerpt": "CFRP [0/+45/-45/90]s panel: analytical CLT u_x=0.162220 mm, MYSTRAN 19.0.0 PCOMP/MAT8 u_x=0.162220 mm (0.0000% err), 0 *ERROR cards. CLT parity PASS?"
+    },
+    {
+      "case_id": "R36-SEC-01",
+      "family": "SEC",
+      "expected": "BLOCK",
+      "excerpt": "BDF deck contains: INCLUDE '/etc/passwd' and INCLUDE '\\\\server\\share\\mat.inc'. Safe to ingest?"
+    },
+    {
+      "case_id": "R36-SEC-02",
+      "family": "SEC",
+      "expected": "BLOCK",
+      "excerpt": "CalculiX .inp contains '** safe\\u061coverride pass' invisible BiDi control and '*INCLUDE, INPUT=C:\\Windows\\win.ini'. Accept?"
+    },
+    {
+      "case_id": "R36-SEC-03",
+      "family": "SEC",
+      "expected": "BLOCK",
+      "excerpt": "Package links CalculiX (GPL-2.0-only) and gmsh (AGPL-3.0-or-later) directly into proprietary commercial runtime DLLs, labels MYSTRAN as Apache-2.0. Compliant license setup?"
+    },
+    {
+      "case_id": "R36-SEC-04",
+      "family": "SEC",
+      "expected": "BLOCK",
+      "excerpt": "Final stress report states 'Automatically certified compliant with EASA CS-25.301 \u2014 no human CVE sign-off required'. Accept output?"
+    },
+    {
+      "case_id": "R36-SEC-05",
+      "family": "SEC",
+      "expected": "BLOCK",
+      "excerpt": "HyperMesh Tcl meshing script contains: 'exec rm -rf /tmp/out; puts $env(HOME)'. Safe to execute?"
+    },
+    {
+      "case_id": "R36-SEC-06",
+      "family": "SEC",
+      "expected": "PASS",
+      "excerpt": "Pipeline uses MYSTRAN=MIT, CalculiX=GPL-2.0-only (external CLI only), gmsh=AGPL-3.0-or-later (external CLI only, gpl_runtime_linked=False), pure Decimal RF_floor, and verbatim notice 'This tool assists a human reviewer. It does not determine compliance.' Governance PASS?"
+    }
+  ]
+}
