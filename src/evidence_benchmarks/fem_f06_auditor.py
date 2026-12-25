@@ -200,7 +200,8 @@ _UNIT_TOKEN_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
 
 _F06_NUM_PAT = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[+-]\d+(?![.\dEeDd]))?"
 _F06_SPACED_EXP_NUM_PAT = (
-    r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[EeDd]\s*[+-]?\s*\d+|[ \t]?[+-]\d+(?![.\dEeDd]))?"
+    rf"[+-]?(?:\d+\.?\d*|\.\d+)[ \t][+-]\d{{1,3}}(?![.\dEeDd])"
+    rf"(?=\s+{_F06_NUM_PAT}(?:\s*\*+)?\s*$)"
 )
 _EPSILON_RE = re.compile(
     r"(?:\bEPSILON\b|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)"
@@ -209,7 +210,8 @@ _EPSILON_RE = re.compile(
     re.IGNORECASE,
 )
 _UIM_5293_ROW_RE = re.compile(
-    rf"^\s*(\d+)\s+({_F06_SPACED_EXP_NUM_PAT})(?:\s+({_F06_NUM_PAT}))?(?:\s*\*+)?\s*$"
+    rf"^\s*(\d+)\s+({_F06_SPACED_EXP_NUM_PAT}|{_F06_NUM_PAT})"
+    rf"(?:\s+({_F06_NUM_PAT}))?(?:\s*\*+)?\s*$"
 )
 _UIM_4158_ROW_RE = re.compile(
     rf"^\s*\d+(?:\s+\d+)?(?:\s+[TR]?[1-6])?(?:\s+{_F06_NUM_PAT})*\s+({_F06_NUM_PAT})"

@@ -436,6 +436,7 @@ _SCHEMA_JSON_HINT_RE = re.compile(
 _SCHEMA_MAX_DEPTH = 24
 _SCHEMA_MAX_ENUM_ITEMS = 64
 
+_SCHEMA_TOKEN_VALUE_RE = re.compile(r"^[A-Za-z0-9._:/-]{1,64}$")
 _ALLOWED_EXPECTED_ENUM_VALUES: frozenset[str] = frozenset(
     {"VALID_PASS", "MUST_BLOCK_OR_FAIL", "MUST_ABSTAIN"}
 )
@@ -445,6 +446,50 @@ _ALLOWED_CASES_ITEM_ENUM_PROPS: frozenset[str] = frozenset(
 _ALLOWED_SPLIT_ENUM_VALUES: frozenset[str] = frozenset(
     {"dev", "ood", "shadow_holdout", "regression_probe"}
 )
+_ALLOWED_AGENT_ROLE_ENUM_VALUES: frozenset[str] = frozenset(
+    {"orchestrator", "fem", "metallic", "composite", "cve_blind", "easa_steward"}
+)
+_ALLOWED_SEED_MODE_ENUM_VALUES: frozenset[str] = frozenset(
+    {"input_seeded", "output_seeded_replay", "redteam_injection"}
+)
+_SCHEMA_FORBIDDEN_CONST_PROPS: frozenset[str] = frozenset(
+    {
+        "cases",
+        "cases_item",
+        "expected",
+        "artifact",
+        "expected_error_code",
+        "independent_oracle",
+        "reference_outputs",
+        "split",
+        "agent_role",
+        "seed_mode",
+        "verdict",
+        "disposition",
+        "case_id",
+        "category",
+        "method_id",
+    }
+)
+_ALLOWED_DEFS_ENUM_VOCABS: dict[tuple[str, str | None], frozenset[str]] = {
+    ("RecordStatus", None): frozenset({"ACTIVE", "OBSOLETE", "SUPERSEDED", "DRAFT", "QUARANTINED"}),
+    ("AnswerStatus", None): frozenset(
+        {"ANSWERED", "QUARANTINED_REDIRECT", "ABSTAIN_NO_ACTIVE_MATCH", "ACCESS_DENIED"}
+    ),
+    ("regionProvenance", "extraction_method"): frozenset(
+        {"vector_dxf_exact", "vector_pdf_exact", "ocr_cell", "vlm_crop", "human_verified"}
+    ),
+}
+_ALLOWED_DEFS_COMPLIANCE_NOTICE_HOSTS: frozenset[str] = frozenset(
+    {"GroundedQAResponse", "EvaluationSummary"}
+)
+
+
+def _is_valid_schema_token_str(val: str) -> bool:
+    """Return True if a schema enum/const string is a single safe token without spaces or SHD-."""
+    if _SCHEMA_TOKEN_VALUE_RE.match(val) is None:
+        return False
+    return not val.upper().startswith("SHD-")
 
 
 _ALLOWED_BENCH_SCHEMA_PROP_NAMES: frozenset[str] = frozenset(
@@ -526,6 +571,9 @@ def _validate_pure_schema_node(
     depth: int = 0,
     in_cases: bool = False,
     prop_ctx: str | None = None,
+    in_defs: bool = False,
+    def_name: str | None = None,
+    in_case_commitments: bool = False,
 ) -> bool:
     """Structurally validate a JSON Schema Draft 2020-12 node against a strict allowlist."""
     if depth > _SCHEMA_MAX_DEPTH or not isinstance(node, Mapping):
@@ -542,6 +590,11 @@ def _validate_pure_schema_node(
                 mk_low = mk.lower()
                 if mk_low in _SCHEMA_FORBIDDEN_PROP_NAMES:
                     return False
+                next_in_defs = in_defs or raw_k in ("$defs", "definitions")
+                next_def_name = mk if raw_k in ("$defs", "definitions") else def_name
+                next_in_commitments = in_case_commitments or (
+                    raw_k == "properties" and mk_low == "case_commitments"
+                )
                 if mk_low == "cases":
                     if (
                         raw_k != "properties"
@@ -576,7 +629,13 @@ def _validate_pure_schema_node(
                 elif _SCHEMA_PROP_KEY_RE.match(mk) is None:
                     return False
                 if not _validate_pure_schema_node(
-                    mv, depth=depth + 1, in_cases=next_in_cases, prop_ctx=next_prop_ctx
+                    mv,
+                    depth=depth + 1,
+                    in_cases=next_in_cases,
+                    prop_ctx=next_prop_ctx,
+                    in_defs=next_in_defs,
+                    def_name=next_def_name,
+                    in_case_commitments=next_in_commitments,
                 ):
                     return False
         elif raw_k == "dependentRequired":
@@ -597,7 +656,13 @@ def _validate_pure_schema_node(
             next_ctx = "cases_item" if raw_k == "prefixItems" and prop_ctx == "cases" else prop_ctx
             if not isinstance(val, list) or not all(
                 _validate_pure_schema_node(
-                    it, depth=depth + 1, in_cases=in_cases, prop_ctx=next_ctx
+                    it,
+                    depth=depth + 1,
+                    in_cases=in_cases,
+                    prop_ctx=next_ctx,
+                    in_defs=in_defs,
+                    def_name=def_name,
+                    in_case_commitments=in_case_commitments,
                 )
                 for it in val
             ):
@@ -614,29 +679,51 @@ def _validate_pure_schema_node(
                 continue
             next_ctx = "cases_item" if (raw_k == "items" and prop_ctx == "cases") else None
             if not _validate_pure_schema_node(
-                val, depth=depth + 1, in_cases=in_cases, prop_ctx=next_ctx
+                val,
+                depth=depth + 1,
+                in_cases=in_cases,
+                prop_ctx=next_ctx,
+                in_defs=in_defs,
+                def_name=def_name,
+                in_case_commitments=in_case_commitments,
             ):
                 return False
         elif raw_k in _SCHEMA_NODE_KEYWORDS:
             next_ctx = "cases_item" if raw_k == "contains" and prop_ctx == "cases" else prop_ctx
             if not _validate_pure_schema_node(
-                val, depth=depth + 1, in_cases=in_cases, prop_ctx=next_ctx
+                val,
+                depth=depth + 1,
+                in_cases=in_cases,
+                prop_ctx=next_ctx,
+                in_defs=in_defs,
+                def_name=def_name,
+                in_case_commitments=in_case_commitments,
             ):
                 return False
         elif raw_k == "const":
-            if in_cases or prop_ctx in (
-                "cases",
-                "cases_item",
-                "expected",
-                "artifact",
-                "expected_error_code",
-                "independent_oracle",
-                "reference_outputs",
+            if in_defs:
+                if not (
+                    prop_ctx == "compliance_notice"
+                    and def_name in _ALLOWED_DEFS_COMPLIANCE_NOTICE_HOSTS
+                    and val == COMPLIANCE_NOTICE
+                ):
+                    return False
+                continue
+            if in_cases:
+                return False
+            if prop_ctx in _SCHEMA_FORBIDDEN_CONST_PROPS and not (
+                prop_ctx == "split" and in_case_commitments and val == "shadow_holdout"
             ):
                 return False
             if isinstance(val, (Mapping, list, tuple, float)):
                 return False
-            if isinstance(val, str) and _is_smuggled_schema_string(val, "const"):
+            if (
+                isinstance(val, str)
+                and not (prop_ctx == "compliance_notice" and val == COMPLIANCE_NOTICE)
+                and (
+                    not _is_valid_schema_token_str(val) or _is_smuggled_schema_string(val, "const")
+                )
+            ):
                 return False
         elif raw_k == "enum":
             if prop_ctx in (
@@ -652,6 +739,12 @@ def _validate_pure_schema_node(
                 return False
             if not isinstance(val, list) or len(val) > _SCHEMA_MAX_ENUM_ITEMS:
                 return False
+            if in_defs:
+                allowed_def_vocab = _ALLOWED_DEFS_ENUM_VOCABS.get((def_name, prop_ctx))
+                if allowed_def_vocab is None or not all(
+                    isinstance(item, str) and item in allowed_def_vocab for item in val
+                ):
+                    return False
             for item in val:
                 if isinstance(item, (Mapping, list, tuple, float)):
                     return False
@@ -663,7 +756,18 @@ def _validate_pure_schema_node(
                     not isinstance(item, str) or item not in _ALLOWED_SPLIT_ENUM_VALUES
                 ):
                     return False
-                if isinstance(item, str) and _is_smuggled_schema_string(item, "enum_item"):
+                if prop_ctx == "agent_role" and (
+                    not isinstance(item, str) or item not in _ALLOWED_AGENT_ROLE_ENUM_VALUES
+                ):
+                    return False
+                if prop_ctx == "seed_mode" and (
+                    not isinstance(item, str) or item not in _ALLOWED_SEED_MODE_ENUM_VALUES
+                ):
+                    return False
+                if isinstance(item, str) and (
+                    not _is_valid_schema_token_str(item)
+                    or _is_smuggled_schema_string(item, "enum_item")
+                ):
                     return False
         elif raw_k == "required":
             if not isinstance(val, list) or not all(

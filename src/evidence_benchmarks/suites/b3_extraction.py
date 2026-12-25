@@ -10,6 +10,7 @@ Eliminates same-session gold leakage and defeats classic extraction Goodhart loo
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -22,7 +23,31 @@ _COMPLETE_NUMBER_RE = re.compile(
     r"(?![0-9]|\.[0-9]|[eE][+-]?\d)"
 )
 _UNICODE_MINUS_RE = re.compile(r"[\u2010\u2011\u2012\u2212\u2013\u2014\ufe63\uff0d]")
-_UNICODE_SPACE_RE = re.compile(r"[\u00a0\u1680\u2000-\u200d\u202f\u205f\u2060\u3000\ufeff]")
+_UNICODE_SPACE_OR_INVISIBLE_CHARS: frozenset[str] = frozenset(
+    "\r\n\u00ad\u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff"
+    + "".join(chr(cp) for cp in range(0x2000, 0x2010))
+    + "".join(chr(cp) for cp in range(0x2060, 0x2065))
+)
+
+
+def _normalize_space_and_invisible(text: str) -> str:
+    """Replace Unicode spaces, Cf/Zl/Zp/Zs format controls, and CR/LF with ASCII space."""
+    out: list[str] = []
+    for ch in text:
+        if ch == " ":
+            out.append(ch)
+        elif ch in _UNICODE_SPACE_OR_INVISIBLE_CHARS or unicodedata.category(ch) in (
+            "Cf",
+            "Zl",
+            "Zp",
+            "Zs",
+        ):
+            out.append(" ")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
 _TRAILING_NUM_UNIT_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[ \t]*"
     r"([A-Za-z%\u00b0\u03bc]"
@@ -34,6 +59,10 @@ _EXTRA_UNIT_TOKENS: frozenset[str] = frozenset(
 )
 _IMPERIAL_PRECEDING_IN_UNITS: frozenset[str] = frozenset(
     {"lbf", "lb", "kip", "ozf", "ksi", "psi", "ft"}
+)
+_IMPERIAL_FORCE_AFTER_LENGTH_UNITS: frozenset[str] = frozenset({"lbf", "lb", "kip", "ozf"})
+_NUM_PRECEDED_IMPERIAL_LEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[ \t]*(?:in|ft)[ \t]+$"
 )
 _SPACED_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)[ \t]+([A-Za-z]+)$")
 _STAR_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)\*([A-Za-z]+)$")
@@ -109,7 +138,9 @@ def _is_valid_spaced_compound_pair(tok1: str, tok2: str) -> bool:
     """Return True if two whitespace-separated tokens form a compound engineering unit."""
     if tok1 in _SPACED_SI_UNIT_TOKENS and tok2 in _SPACED_SI_UNIT_TOKENS:
         return True
-    return tok1 in _IMPERIAL_PRECEDING_IN_UNITS and tok2 == "in"
+    if tok1 in _IMPERIAL_PRECEDING_IN_UNITS and tok2 == "in":
+        return True
+    return tok1 in ("in", "ft") and tok2 in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS
 
 
 def _canonicalize_spaced_unit(unit: str) -> str:
@@ -126,7 +157,7 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
     u = _canonicalize_spaced_unit(unit)
     if not u:
         return False
-    norm_text = _UNICODE_SPACE_RE.sub(" ", text)
+    norm_text = _normalize_space_and_invisible(text)
     m_star = _STAR_COMPOUND_UNIT_RE.match(u)
     if m_star is not None:
         first_tok, last_tok = m_star.group(1), m_star.group(2)
@@ -171,6 +202,11 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
                 first_tok == "in" and prev_tok in _IMPERIAL_PRECEDING_IN_UNITS
             ):
                 continue
+        if (
+            first_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS
+            and _NUM_PRECEDED_IMPERIAL_LEN_RE.search(before) is not None
+        ):
+            continue
         return True
     return False
 
@@ -234,8 +270,8 @@ def verify_extracted_field(
     if target_val is None:
         return ExtractionCheckResult(False, "invalid_extracted_value")
 
-    # Normalize Unicode spaces and minus/dash variants to ASCII before tokenization.
-    normalized_quote = _UNICODE_MINUS_RE.sub("-", _UNICODE_SPACE_RE.sub(" ", quoted_text))
+    # Normalize Unicode spaces, Cf/Zl/Zp/Zs controls, CR/LF, and minus/dash variants to ASCII.
+    normalized_quote = _UNICODE_MINUS_RE.sub("-", _normalize_space_and_invisible(quoted_text))
     span_vals: list[Decimal] = []
     for match in _COMPLETE_NUMBER_RE.finditer(normalized_quote):
         raw_tok = match.group(0)

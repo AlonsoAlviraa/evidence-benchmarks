@@ -577,19 +577,32 @@ def check_tier1_ast_policy(
             if isinstance(sub, ast.NamedExpr) and _has_mutable_container(sub.value):
                 violations.append(f"line {sub.lineno}: {label}_mutable_cache_forbidden")
 
+    def _check_expr_non_function(expr: ast.AST | None, label: str, fallback_ln: int) -> None:
+        if expr is None:
+            return
+        ln = getattr(expr, "lineno", fallback_ln)
+        if _has_mutable_container(expr):
+            violations.append(f"line {ln}: {label}_mutable_cache_forbidden")
+        _check_expr_mutable_namedexpr(expr, label)
+        _check_disallowed_calls(expr, label)
+
     def _check_non_function_scope(stmts: Sequence[ast.stmt], label: str) -> None:
         for stmt in stmts:
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 for dec in stmt.decorator_list:
-                    if _has_mutable_container(dec):
-                        violations.append(f"line {dec.lineno}: {label}_mutable_cache_forbidden")
-                    _check_disallowed_calls(dec, label)
+                    _check_expr_non_function(dec, label, stmt.lineno)
                 for tp in getattr(stmt, "type_params", ()):
-                    tp_ln = getattr(tp, "lineno", stmt.lineno)
-                    if _has_mutable_container(tp):
-                        violations.append(f"line {tp_ln}: {label}_mutable_cache_forbidden")
-                    _check_expr_mutable_namedexpr(tp, label)
-                    _check_disallowed_calls(tp, label)
+                    _check_expr_non_function(tp, label, stmt.lineno)
+                all_fn_args = (
+                    list(stmt.args.posonlyargs)
+                    + list(stmt.args.args)
+                    + list(stmt.args.kwonlyargs)
+                    + ([stmt.args.vararg] if stmt.args.vararg else [])
+                    + ([stmt.args.kwarg] if stmt.args.kwarg else [])
+                )
+                for a in all_fn_args:
+                    _check_expr_non_function(a.annotation, label, stmt.lineno)
+                _check_expr_non_function(stmt.returns, label, stmt.lineno)
                 continue
             if isinstance(stmt, ast.ClassDef):
                 for dec in stmt.decorator_list:
@@ -616,16 +629,20 @@ def check_tier1_ast_policy(
                     _check_disallowed_calls(kw.value, label)
                 _check_non_function_scope(stmt.body, "class_level")
                 continue
-            if isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-                if isinstance(stmt, ast.AnnAssign):
-                    if _has_mutable_container(stmt.annotation):
-                        violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
-                    _check_expr_mutable_namedexpr(stmt.annotation, label)
-                    _check_disallowed_calls(stmt.annotation, label)
-                if _has_mutable_container(stmt.value):
-                    violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
-                _check_expr_mutable_namedexpr(stmt.value, label)
-                _check_disallowed_calls(stmt.value, label)
+            if isinstance(stmt, ast.Assign):
+                for tgt in stmt.targets:
+                    _check_expr_non_function(tgt, label, stmt.lineno)
+                _check_expr_non_function(stmt.value, label, stmt.lineno)
+            elif isinstance(stmt, ast.AnnAssign):
+                _check_expr_non_function(stmt.target, label, stmt.lineno)
+                _check_expr_non_function(stmt.annotation, label, stmt.lineno)
+                _check_expr_non_function(stmt.value, label, stmt.lineno)
+            elif isinstance(stmt, ast.AugAssign):
+                _check_expr_non_function(stmt.target, label, stmt.lineno)
+                _check_expr_non_function(stmt.value, label, stmt.lineno)
+            elif isinstance(stmt, ast.Delete):
+                for tgt in stmt.targets:
+                    _check_expr_non_function(tgt, label, stmt.lineno)
             elif isinstance(stmt, ast.If):
                 if _has_mutable_container(stmt.test):
                     violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
@@ -634,10 +651,8 @@ def check_tier1_ast_policy(
                 _check_non_function_scope(stmt.body, label)
                 _check_non_function_scope(stmt.orelse, label)
             elif isinstance(stmt, (ast.For, ast.AsyncFor)):
-                if _has_mutable_container(stmt.iter):
-                    violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
-                _check_expr_mutable_namedexpr(stmt.iter, label)
-                _check_disallowed_calls(stmt.iter, label)
+                _check_expr_non_function(stmt.target, label, stmt.lineno)
+                _check_expr_non_function(stmt.iter, label, stmt.lineno)
                 _check_non_function_scope(stmt.body, label)
                 _check_non_function_scope(stmt.orelse, label)
             elif isinstance(stmt, ast.While):
@@ -649,10 +664,8 @@ def check_tier1_ast_policy(
                 _check_non_function_scope(stmt.orelse, label)
             elif isinstance(stmt, (ast.With, ast.AsyncWith)):
                 for item in stmt.items:
-                    if _has_mutable_container(item.context_expr):
-                        violations.append(f"line {stmt.lineno}: {label}_mutable_cache_forbidden")
-                    _check_expr_mutable_namedexpr(item.context_expr, label)
-                    _check_disallowed_calls(item.context_expr, label)
+                    _check_expr_non_function(item.context_expr, label, stmt.lineno)
+                    _check_expr_non_function(item.optional_vars, label, stmt.lineno)
                 _check_non_function_scope(stmt.body, label)
             elif isinstance(stmt, (ast.Try, ast.TryStar)):
                 _check_non_function_scope(stmt.body, label)
@@ -890,10 +903,16 @@ def check_tier1_ast_policy(
         if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name):
             if expr.func.id == "Decimal":
                 return not decimal_shadowed
-            if expr.func.id == "abs" and len(expr.args) == 1 and not expr.keywords:
+            if (
+                expr.func.id == "abs"
+                and expr.func.id not in rebound_names
+                and len(expr.args) == 1
+                and not expr.keywords
+            ):
                 return _is_known_decimal(expr.args[0], param0, decimal_vars)
             return (
                 expr.func.id in ("min", "max")
+                and expr.func.id not in rebound_names
                 and bool(expr.args)
                 and not expr.keywords
                 and all(_is_known_decimal(a, param0, decimal_vars) for a in expr.args)
@@ -1333,7 +1352,18 @@ def check_tier1_ast_policy(
                 tp_ln = getattr(tp, "lineno", node.lineno)
                 if _has_mutable_container(tp):
                     violations.append(f"line {tp_ln}: type_param_mutable_cache_forbidden")
+                _check_expr_mutable_namedexpr(tp, "type_param")
                 _check_disallowed_calls(tp, "type_param")
+            _fn_ann_args = (
+                list(node.args.posonlyargs)
+                + list(node.args.args)
+                + list(node.args.kwonlyargs)
+                + ([node.args.vararg] if node.args.vararg else [])
+                + ([node.args.kwarg] if node.args.kwarg else [])
+            )
+            for _a in _fn_ann_args:
+                _check_expr_non_function(_a.annotation, "annotation", node.lineno)
+            _check_expr_non_function(node.returns, "annotation", node.lineno)
             for default in list(node.args.defaults) + [
                 d for d in node.args.kw_defaults if d is not None
             ]:
@@ -1922,12 +1952,15 @@ def scan_source_integrity_split(
     attrgetter_aliases: set[str] = set()
     getattr_aliases: set[str] = {"getattr"}
     vars_aliases: set[str] = {"vars"}
+    sys_aliases: set[str] = {"sys"}
+    sys_modules_aliases: set[str] = set()
     shadowed_names: set[str] = set()
+    shadowed_generic_names: set[str] = set()
     parent_map: dict[int, ast.AST] = {}
     type_alias_cls = getattr(ast, "TypeAlias", None)
 
     _forbidden_dynamic_float_targets: frozenset[str] = frozenset(
-        {"float", "complex", "__float__", "__complex__"}
+        {"float", "complex", "__float__", "__complex__", "__self__", "__getattribute__"}
     )
     _forbidden_dynamic_import_targets: frozenset[str] = frozenset(
         {
@@ -1938,10 +1971,39 @@ def scan_source_integrity_split(
             "SourceFileLoader",
             "ExtensionFileLoader",
             "SourcelessFileLoader",
+            "__self__",
+            "__getattribute__",
         }
     )
     _forbidden_importlib_submods: frozenset[str] = frozenset(
         {"util", "machinery", "_bootstrap", "_bootstrap_external"}
+    )
+    _static_generic_type_bases: frozenset[str] = frozenset(
+        {
+            "dict",
+            "list",
+            "tuple",
+            "set",
+            "frozenset",
+            "type",
+            "Sequence",
+            "Mapping",
+            "MutableMapping",
+            "Iterable",
+            "Iterator",
+            "Callable",
+            "Optional",
+            "Union",
+            "Literal",
+            "Annotated",
+            "ClassVar",
+            "Final",
+            "Any",
+            "TypeVar",
+            "Generic",
+            "Protocol",
+            "NamedTuple",
+        }
     )
 
     for node in ast.walk(tree):
@@ -1949,26 +2011,35 @@ def scan_source_integrity_split(
             parent_map[id(ch)] = node
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             shadowed_names.add(node.name)
+            shadowed_generic_names.add(node.name)
         elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
             shadowed_names.add(node.id)
+            shadowed_generic_names.add(node.id)
         elif isinstance(node, ast.arg):
             shadowed_names.add(node.arg)
+            shadowed_generic_names.add(node.arg)
         elif (isinstance(node, ast.ExceptHandler) and node.name is not None) or (
             isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name is not None
         ):
             shadowed_names.add(node.name)
+            shadowed_generic_names.add(node.name)
         elif isinstance(node, ast.MatchMapping) and node.rest is not None:
             shadowed_names.add(node.rest)
+            shadowed_generic_names.add(node.rest)
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 bound = alias.asname or alias.name.split(".")[0]
                 shadowed_names.add(bound)
+                if alias.name not in ("typing", "collections", "collections.abc"):
+                    shadowed_generic_names.add(bound)
                 if alias.name == "builtins":
                     builtins_aliases.add(bound)
                 elif alias.name == "importlib":
                     importlib_aliases.add(bound)
                 elif alias.name == "operator":
                     operator_aliases.add(bound)
+                elif alias.name == "sys":
+                    sys_aliases.add(bound)
                 elif alias.name in ("importlib.util", "importlib.machinery") or (
                     alias.name.startswith(
                         ("importlib.util.", "importlib.machinery.", "importlib._")
@@ -1991,6 +2062,12 @@ def scan_source_integrity_split(
             for alias in node.names:
                 bound = alias.asname or alias.name
                 shadowed_names.add(bound)
+                if mod_name not in ("typing", "collections.abc") or (
+                    alias.asname is not None and alias.asname != alias.name
+                ):
+                    shadowed_generic_names.add(bound)
+                if mod_name == "sys" and alias.name == "modules":
+                    sys_modules_aliases.add(bound)
                 if is_imp_loader_mod:
                     importlib_loader_aliases.add(bound)
                 if mod_name == "builtins" and alias.name in ("float", "complex"):
@@ -2027,6 +2104,30 @@ def scan_source_integrity_split(
     annotation_node_ids: set[int] = set()
     typecheck_node_ids: set[int] = set()
 
+    def _is_static_generic_subscript_base(base: ast.AST) -> bool:
+        if isinstance(base, ast.Name):
+            return base.id in _static_generic_type_bases and base.id not in shadowed_generic_names
+        if isinstance(base, ast.Attribute) and isinstance(base.value, ast.Name):
+            return base.value.id == "typing" and "typing" not in shadowed_generic_names
+        return (
+            isinstance(base, ast.Attribute)
+            and isinstance(base.value, ast.Attribute)
+            and isinstance(base.value.value, ast.Name)
+            and base.value.value.id == "collections"
+            and base.value.attr == "abc"
+            and "collections" not in shadowed_generic_names
+        )
+
+    def _is_sys_modules_expr(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name) and expr.id in sys_modules_aliases:
+            return True
+        if isinstance(expr, ast.Attribute) and expr.attr == "modules":
+            if isinstance(expr.value, ast.Name) and expr.value.id in sys_aliases:
+                return True
+            if isinstance(expr.value, ast.Attribute) and expr.value.attr == "sys":
+                return True
+        return False
+
     def _mark_annotation_subtree(expr: ast.AST | None, *, allow_seq: bool = False) -> None:
         if expr is None:
             return
@@ -2037,7 +2138,7 @@ def scan_source_integrity_split(
                 annotation_node_ids.add(id(expr))
                 _mark_annotation_subtree(expr.value, allow_seq=False)
         elif isinstance(expr, ast.Subscript):
-            if isinstance(expr.value, (ast.Name, ast.Attribute)):
+            if _is_static_generic_subscript_base(expr.value):
                 annotation_node_ids.add(id(expr))
                 _mark_annotation_subtree(expr.value, allow_seq=False)
                 _mark_annotation_subtree(expr.slice, allow_seq=True)
@@ -2123,6 +2224,19 @@ def scan_source_integrity_split(
                 str_env[vname] = folded
                 str_changed = True
 
+    def _extract_sys_modules_lookup(expr: ast.AST) -> tuple[bool, str | None]:
+        if isinstance(expr, ast.Subscript) and _is_sys_modules_expr(expr.value):
+            return (True, _fold_str_expr(expr.slice, str_env))
+        if (
+            isinstance(expr, ast.Call)
+            and isinstance(expr.func, ast.Attribute)
+            and expr.func.attr in ("get", "pop")
+            and _is_sys_modules_expr(expr.func.value)
+        ):
+            key_val = _fold_str_expr(expr.args[0], str_env) if expr.args else None
+            return (True, key_val)
+        return (False, None)
+
     changed = True
     while changed:
         changed = False
@@ -2139,6 +2253,27 @@ def scan_source_integrity_split(
                 targets = [node.target]
             if val is None:
                 continue
+            if isinstance(val, ast.Name) and val.id in sys_aliases:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in sys_aliases:
+                        sys_aliases.add(tgt.id)
+                        changed = True
+            if _is_sys_modules_expr(val):
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in sys_modules_aliases:
+                        sys_modules_aliases.add(tgt.id)
+                        changed = True
+            is_sm_hit, sm_key = _extract_sys_modules_lookup(val)
+            if is_sm_hit and sm_key == "builtins":
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in builtins_aliases:
+                        builtins_aliases.add(tgt.id)
+                        changed = True
+            elif is_sm_hit and (sm_key == "importlib" or (sm_key or "").startswith("importlib.")):
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in importlib_aliases:
+                        importlib_aliases.add(tgt.id)
+                        changed = True
             is_fc_ref = (
                 isinstance(val, ast.Name)
                 and (val.id in ("float", "complex") or val.id in float_or_complex_aliases)
@@ -2264,6 +2399,15 @@ def scan_source_integrity_split(
                 sut_import_violations.append(
                     f"{filename}:{node.lineno}: dynamic import reference '{node.id}' forbidden"
                 )
+        elif isinstance(node, ast.Attribute) and node.attr in ("float", "complex"):
+            float_violations.append(f"{filename}:{node.lineno}: attribute '.{node.attr}' forbidden")
+        elif isinstance(node, ast.Attribute) and node.attr in ("__self__", "__getattribute__"):
+            float_violations.append(
+                f"{filename}:{node.lineno}: introspection attribute '.{node.attr}' forbidden"
+            )
+            sut_import_violations.append(
+                f"{filename}:{node.lineno}: introspection attribute '.{node.attr}' forbidden"
+            )
         elif isinstance(node, ast.Attribute) and node.attr in ("__import__", "import_module"):
             parent = parent_map.get(id(node))
             if not (isinstance(parent, ast.Call) and parent.func is node):
@@ -2286,6 +2430,23 @@ def scan_source_integrity_split(
             sut_import_violations.append(
                 f"{filename}:{node.lineno}: importlib submodule '.{node.attr}' forbidden"
             )
+        elif isinstance(node, ast.Subscript) and _is_sys_modules_expr(node.value):
+            sm_key = _fold_str_expr(node.slice, str_env)
+            if sm_key == "builtins" or sm_key is None:
+                float_violations.append(
+                    f"{filename}:{node.lineno}: sys.modules[{sm_key or '<dynamic>'}] forbidden"
+                )
+                sut_import_violations.append(
+                    f"{filename}:{node.lineno}: sys.modules[{sm_key or '<dynamic>'}] forbidden"
+                )
+            elif (
+                sm_key == "importlib"
+                or sm_key.startswith("importlib.")
+                or _is_forbidden_sut_module_name(sm_key)
+            ):
+                sut_import_violations.append(
+                    f"{filename}:{node.lineno}: sys.modules['{sm_key}'] forbidden"
+                )
         elif (
             isinstance(node, ast.Attribute)
             and node.attr == "__dict__"
@@ -2303,7 +2464,31 @@ def scan_source_integrity_split(
                     f"{filename}:{node.lineno}: importlib.__dict__ introspection forbidden"
                 )
         elif isinstance(node, ast.Call):
-            if isinstance(node.func, ast.Name) and (
+            if (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr in ("get", "pop")
+                and _is_sys_modules_expr(node.func.value)
+            ):
+                sm_key = _fold_str_expr(node.args[0], str_env) if node.args else None
+                if sm_key == "builtins" or sm_key is None:
+                    float_violations.append(
+                        f"{filename}:{node.lineno}: "
+                        f"sys.modules.{node.func.attr}({sm_key or '<dynamic>'}) forbidden"
+                    )
+                    sut_import_violations.append(
+                        f"{filename}:{node.lineno}: "
+                        f"sys.modules.{node.func.attr}({sm_key or '<dynamic>'}) forbidden"
+                    )
+                elif (
+                    sm_key == "importlib"
+                    or sm_key.startswith("importlib.")
+                    or _is_forbidden_sut_module_name(sm_key)
+                ):
+                    sut_import_violations.append(
+                        f"{filename}:{node.lineno}: sys.modules.{node.func.attr}('{sm_key}') "
+                        "forbidden"
+                    )
+            elif isinstance(node.func, ast.Name) and (
                 node.func.id in ("float", "complex") or node.func.id in float_or_complex_aliases
             ):
                 float_violations.append(
@@ -2330,6 +2515,13 @@ def scan_source_integrity_split(
                         for s in ast.walk(node.args[0])
                     )
                 )
+                target_is_sys_mod = bool(
+                    node.args
+                    and any(
+                        _is_sys_modules_expr(s) or _extract_sys_modules_lookup(s)[0]
+                        for s in ast.walk(node.args[0])
+                    )
+                )
                 attr_val = _fold_str_expr(node.args[1], str_env) if len(node.args) >= 2 else None
                 if attr_val in _forbidden_dynamic_float_targets:
                     float_violations.append(
@@ -2339,15 +2531,15 @@ def scan_source_integrity_split(
                     sut_import_violations.append(
                         f"{filename}:{node.lineno}: getattr targeting '{attr_val}' forbidden"
                     )
-                if target_is_builtins and (
+                if (target_is_builtins or target_is_sys_mod) and (
                     attr_val not in _forbidden_dynamic_float_targets
                     and attr_val not in _forbidden_dynamic_import_targets
                 ):
                     float_violations.append(
-                        f"{filename}:{node.lineno}: getattr on builtins forbidden"
+                        f"{filename}:{node.lineno}: getattr on builtins/sys.modules forbidden"
                     )
                     sut_import_violations.append(
-                        f"{filename}:{node.lineno}: getattr on builtins forbidden"
+                        f"{filename}:{node.lineno}: getattr on builtins/sys.modules forbidden"
                     )
                 if target_is_importlib and attr_val not in _forbidden_dynamic_import_targets:
                     sut_import_violations.append(
@@ -2360,14 +2552,18 @@ def scan_source_integrity_split(
                 and node.func.attr == "vars"
             ):
                 if node.args and any(
-                    isinstance(s, ast.Name) and s.id in (builtins_aliases | {"__builtins__"})
+                    (isinstance(s, ast.Name) and s.id in (builtins_aliases | {"__builtins__"}))
+                    or _is_sys_modules_expr(s)
+                    or _extract_sys_modules_lookup(s)[0]
                     for s in ast.walk(node.args[0])
                 ):
                     float_violations.append(
-                        f"{filename}:{node.lineno}: vars(builtins) introspection forbidden"
+                        f"{filename}:{node.lineno}: vars(builtins/sys.modules) introspection "
+                        "forbidden"
                     )
                     sut_import_violations.append(
-                        f"{filename}:{node.lineno}: vars(builtins) introspection forbidden"
+                        f"{filename}:{node.lineno}: vars(builtins/sys.modules) introspection "
+                        "forbidden"
                     )
                 elif node.args and any(
                     isinstance(s, ast.Name)
@@ -2388,7 +2584,9 @@ def scan_source_integrity_split(
                     parent.args if isinstance(parent, ast.Call) and parent.func is node else ()
                 )
                 parent_is_builtins = any(
-                    isinstance(s, ast.Name) and s.id in (builtins_aliases | {"__builtins__"})
+                    (isinstance(s, ast.Name) and s.id in (builtins_aliases | {"__builtins__"}))
+                    or _is_sys_modules_expr(s)
+                    or _extract_sys_modules_lookup(s)[0]
                     for arg in parent_args
                     for s in ast.walk(arg)
                 )
@@ -2398,6 +2596,20 @@ def scan_source_integrity_split(
                     for arg in parent_args
                     for s in ast.walk(arg)
                 )
+                has_non_const_ag = (
+                    not node.args
+                    or any(isinstance(a, ast.Starred) for a in node.args)
+                    or any(_fold_str_expr(a, str_env) is None for a in node.args)
+                )
+                if has_non_const_ag:
+                    float_violations.append(
+                        f"{filename}:{node.lineno}: non-constant operator.attrgetter() call "
+                        "forbidden"
+                    )
+                    sut_import_violations.append(
+                        f"{filename}:{node.lineno}: non-constant operator.attrgetter() call "
+                        "forbidden"
+                    )
                 flagged_float = False
                 flagged_imp = False
                 for ag_arg in node.args:
@@ -2420,36 +2632,16 @@ def scan_source_integrity_split(
                             flagged_imp = True
                 if parent_is_builtins and not flagged_float:
                     float_violations.append(
-                        f"{filename}:{node.lineno}: attrgetter on builtins forbidden"
+                        f"{filename}:{node.lineno}: attrgetter on builtins/sys.modules forbidden"
                     )
                 if parent_is_builtins and not flagged_imp:
                     sut_import_violations.append(
-                        f"{filename}:{node.lineno}: attrgetter on builtins forbidden"
+                        f"{filename}:{node.lineno}: attrgetter on builtins/sys.modules forbidden"
                     )
                 if parent_is_importlib and not flagged_imp:
                     sut_import_violations.append(
                         f"{filename}:{node.lineno}: attrgetter on importlib forbidden"
                     )
-                if any(_fold_str_expr(a, str_env) is None for a in node.args) and not (
-                    parent_is_builtins or parent_is_importlib
-                ):
-                    if any(
-                        isinstance(s, ast.Name) and s.id in (builtins_aliases | {"__builtins__"})
-                        for a in node.args
-                        for s in ast.walk(a)
-                    ):
-                        float_violations.append(
-                            f"{filename}:{node.lineno}: dynamic attrgetter on builtins forbidden"
-                        )
-                    if any(
-                        isinstance(s, ast.Name)
-                        and s.id in (importlib_aliases | importlib_loader_aliases)
-                        for a in node.args
-                        for s in ast.walk(a)
-                    ):
-                        sut_import_violations.append(
-                            f"{filename}:{node.lineno}: dynamic attrgetter on importlib forbidden"
-                        )
             elif isinstance(node.func, ast.Name) and (
                 node.func.id in (dunder_import_aliases | import_module_aliases)
             ):

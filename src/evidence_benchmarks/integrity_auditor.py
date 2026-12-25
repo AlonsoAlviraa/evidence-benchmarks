@@ -459,6 +459,16 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "venv",
         "py_compile",
         "compileall",
+        "_ctypes",
+        "_pickle",
+        "_imp",
+        "_frozen_importlib",
+        "_frozen_importlib_external",
+        "_tkinter",
+        "shelve",
+        "turtle",
+        "ensurepip",
+        "concurrent.futures",
     }
 )
 _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
@@ -494,8 +504,27 @@ _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
         "venv",
         "py_compile",
         "compileall",
+        "_ctypes",
+        "_pickle",
+        "_imp",
+        "_frozen_importlib",
+        "_frozen_importlib_external",
+        "_tkinter",
+        "shelve",
+        "turtle",
+        "ensurepip",
+        "concurrent.futures",
     }
 )
+
+
+def _matches_module_set(mod_name: str, mod_set: frozenset[str]) -> bool:
+    if not mod_name:
+        return False
+    parts = mod_name.split(".")
+    return any(".".join(parts[:i]) in mod_set for i in range(1, len(parts) + 1))
+
+
 _SENSITIVE_VALUE_MODULES: frozenset[str] = frozenset(
     {"builtins", "sys", "operator", "os", "importlib", "ctypes", "subprocess"}
 )
@@ -535,8 +564,12 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "get_referents",
         "trace",
         "getouterframes",
+        "getinnerframes",
+        "getattr_static",
         "currentframe",
         "stack",
+        "__self__",
+        "__getattribute__",
     }
 )
 _FORBIDDEN_REFLECTION_NAMES: frozenset[str] = frozenset(
@@ -1232,11 +1265,11 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     subprocess_aliases.add(bound)
                 if root in ("re", "regex"):
                     re_aliases.add(bound)
-                if root in _EXECUTION_IMPORTS:
+                if _matches_module_set(alias.name, _EXECUTION_IMPORTS):
                     has_exec_capability = True
                     exec_aliases.add(bound)
                     re_aliases.discard(bound)
-                    if root in _DIRECT_EXEC_MODULES:
+                    if _matches_module_set(alias.name, _DIRECT_EXEC_MODULES):
                         exec_lines.append(node.lineno)
                     if root == "ctypes":
                         ctypes_aliases.add(bound)
@@ -1260,9 +1293,21 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     has_exec_capability = True
                     exec_func_aliases.add(alias.asname or alias.name)
                     exec_lines.append(node.lineno)
-            if root in _EXECUTION_IMPORTS:
+            mod_in_exec = _matches_module_set(mod_name, _EXECUTION_IMPORTS) or any(
+                _matches_module_set(
+                    f"{mod_name}.{al.name}" if mod_name else al.name, _EXECUTION_IMPORTS
+                )
+                for al in node.names
+            )
+            mod_in_direct = _matches_module_set(mod_name, _DIRECT_EXEC_MODULES) or any(
+                _matches_module_set(
+                    f"{mod_name}.{al.name}" if mod_name else al.name, _DIRECT_EXEC_MODULES
+                )
+                for al in node.names
+            )
+            if mod_in_exec:
                 has_exec_capability = True
-                if root in _DIRECT_EXEC_MODULES:
+                if mod_in_direct:
                     exec_lines.append(node.lineno)
                 is_loader_mod = mod_name in (
                     "importlib.machinery",
@@ -1540,6 +1585,31 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         ):
             benign_sys_modules_nodes.add(id(_n.args[0]))
 
+    _forbidden_exec_receivers = (
+        builtins_aliases | _REFLECTION_ROOTS | exec_aliases | sensitive_module_bindings
+    )
+
+    def _is_allowlisted_eval_receiver(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Name):
+            return expr.id == "model" and expr.id not in _forbidden_exec_receivers
+        return (
+            isinstance(expr, ast.Call)
+            and isinstance(expr.func, ast.Attribute)
+            and isinstance(expr.func.value, ast.Name)
+            and expr.func.value.id == "solver"
+            and expr.func.value.id not in _forbidden_exec_receivers
+            and expr.func.attr == "model"
+            and not expr.args
+            and not expr.keywords
+        )
+
+    def _is_allowlisted_compile_receiver(expr: ast.AST) -> bool:
+        return (
+            isinstance(expr, ast.Name)
+            and (expr.id in re_aliases or expr.id == "llguidance")
+            and expr.id not in _forbidden_exec_receivers
+        )
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and (
             (node.id in sys_modules_aliases and id(node) not in benign_sys_modules_nodes)
@@ -1582,6 +1652,9 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             )
             if (
                 node.attr in _DANGEROUS_INTROSPECTION_ATTRS
+                or node.attr == "exec"
+                or (node.attr == "eval" and not _is_allowlisted_eval_receiver(node.value))
+                or (node.attr == "compile" and not _is_allowlisted_compile_receiver(node.value))
                 or is_os_exec_attr
                 or (
                     (_is_importlib_chain(node.value) and node.attr in _IMPORTLIB_DYNAMIC_FUNCS)

@@ -129,9 +129,17 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "_rationale",
     "model_verdict",
     "model_prediction",
+    "model_output",
+    "model_response",
     "llm_verdict",
     "llm_explanation",
+    "llm_output",
+    "llm_prediction",
+    "llm_response",
     "agent_verdict",
+    "agent_output",
+    "agent_prediction",
+    "agent_response",
     "predicted_verdict",
     "sut_explanation",
     "sut_output",
@@ -164,6 +172,7 @@ _H0_FORBIDDEN_KEY_SUFFIXES: tuple[str, ...] = (
 
 _H0_TAG_NAMES: tuple[str, ...] = (
     "thought",
+    "thoughts",
     "thinking",
     "think",
     "scratchpad",
@@ -184,9 +193,12 @@ _H0_VALUE_COT_TAG_RE = re.compile(
     re.IGNORECASE,
 )
 _H0_SPLIT_TAG_RE = re.compile(
-    r"<\s*/?\s*(?:[A-Za-z0-9_.-]{1,32}:)?(?:[A-Za-z0-9]{1,24}[-_.\s]){0,4}(?:"
+    r"<\s*/?\s*(?:[A-Za-z0-9_.-]{1,32}:)?"
+    r"(?:[A-Za-z0-9]{1,24}[-_.\s]){0,4}"
+    r"(?:(?-i:(?:[a-z][a-z0-9]{0,23}|[A-Z][a-z0-9]{0,23})){1,4}(?=(?-i:[A-Z])))?"
+    r"(?:"
     + "|".join(r"[-_.\s]*".join(re.escape(ch) for ch in name) for name in _H0_TAG_NAMES)
-    + r")(?:[0-9]{1,6})?(?=[-_.:\s/>])(?:[^<>]*>)",
+    + r")(?:[-_.]?v?[0-9]{1,6})?(?=[-_.:\s/>])(?:[^<>]*>)",
     re.IGNORECASE,
 )
 _H0_VALUE_COT_PHRASE_RE = re.compile(
@@ -214,10 +226,13 @@ _H0_SPLIT_PHRASES_COMPACT: tuple[str, ...] = (
     "llmreasoning",
     "agentreasoning",
     "reasoningtrace",
+    "reasoningsteps",
     "reasoningchain",
     "reasoningsummary",
     "reasoningcontent",
     "chainofreasoning",
+    "authorthought",
+    "internalthought",
     "thoughtprocess",
     "thinkingprocess",
     "thinkingtrace",
@@ -232,10 +247,24 @@ _H0_SPLIT_PHRASES_COMPACT: tuple[str, ...] = (
     "sutgateaction",
     "sutexplanation",
     "sutoutput",
+    "sutresponse",
+    "sutaction",
+    "sutconfidence",
     "modelverdict",
     "modelprediction",
+    "modeloutput",
+    "modelresponse",
+    "modelexplanation",
     "llmverdict",
+    "llmexplanation",
+    "llmoutput",
+    "llmprediction",
+    "llmresponse",
     "agentverdict",
+    "agentoutput",
+    "agentprediction",
+    "agentresponse",
+    "agentexplanation",
     "predictedverdict",
 )
 _H0_ORACLE_COMPACT_TOKENS: tuple[str, ...] = (
