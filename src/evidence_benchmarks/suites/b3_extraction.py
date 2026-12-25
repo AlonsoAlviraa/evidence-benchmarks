@@ -30,30 +30,46 @@ _UNICODE_SPACE_OR_INVISIBLE_CHARS: frozenset[str] = frozenset(
 )
 
 
+_OPERATOR_CHAR_MAP: dict[str, str] = {
+    "\uff0f": "/",
+    "\uff0a": "*",
+    "\uff0d": "-",
+    "\u2217": "*",
+    "\u2062": "*",
+    "\u2215": "/",
+    "\u00f7": "/",
+}
+_INVISIBLE_FILLER_CHARS: frozenset[str] = frozenset(
+    {"\u3164", "\u115f", "\u1160", "\uffa0", "\u17b4", "\u17b5", "\u180e"}
+)
+
+
 def _normalize_space_and_invisible(text: str) -> str:
-    """Strip zero-width/Cf/VS/tag invisibles, map U+2062->'*', and normalize spaces to ASCII ' '."""
+    """Map Unicode math ops, strip Cf/Mn/VS/tags/fillers, and normalize spaces/Cc to ASCII ' '."""
     out: list[str] = []
     for ch in text:
-        if ch == "\u2062":
-            out.append("*")
+        mapped = _OPERATOR_CHAR_MAP.get(ch)
+        if mapped is not None:
+            out.append(mapped)
             continue
         cp = ord(ch)
+        cat = unicodedata.category(ch)
         if (
             ch in ("\u00ad", "\ufeff")
+            or ch in _INVISIBLE_FILLER_CHARS
             or 0x200B <= cp <= 0x200F
             or 0x2060 <= cp <= 0x206F
             or 0xFE00 <= cp <= 0xFE0F
             or 0xE0100 <= cp <= 0xE01EF
             or 0xE0000 <= cp <= 0xE007F
-            or unicodedata.category(ch) == "Cf"
+            or cat in ("Cf", "Mn")
         ):
             continue
-        if ch == " ":
-            out.append(ch)
-        elif (
-            ch in ("\r", "\n", "\t", "\x0b", "\x0c", "\u2800")
+        if (
+            ch == " "
+            or ch == "\u2800"
+            or cat in ("Cc", "Zs", "Zl", "Zp")
             or ch in _UNICODE_SPACE_OR_INVISIBLE_CHARS
-            or unicodedata.category(ch) in ("Zl", "Zp", "Zs")
         ):
             out.append(" ")
         else:
@@ -77,7 +93,7 @@ _IMPERIAL_FORCE_AFTER_LENGTH_UNITS: frozenset[str] = frozenset(
     {"lbf", "lb", "lbs", "kip", "kips", "ozf", "oz", "ton", "tons"}
 )
 _NUM_PRECEDED_IMPERIAL_LEN_RE = re.compile(
-    r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[ \t]*(?:in|ft)[ \t]+$"
+    r"(?<![A-Za-z0-9_])(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?[ \t]*[\(\[]?[ \t]*(?:in|ft)[ \t]+$"
 )
 _SPACED_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)[ \t]+([A-Za-z]+)$")
 _STAR_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)\*([A-Za-z]+)$")
@@ -156,6 +172,8 @@ def _is_valid_spaced_compound_pair(tok1: str, tok2: str) -> bool:
         return True
     if tok1 in _IMPERIAL_PRECEDING_IN_UNITS and tok2 == "in":
         return True
+    if tok1 in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS and tok2 == "ft":
+        return True
     return tok1 in ("in", "ft") and tok2 in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS
 
 
@@ -210,16 +228,29 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
             if (
                 next_tok in _SPACED_SI_UNIT_TOKENS
                 or (next_tok == "in" and last_tok in _IMPERIAL_PRECEDING_IN_UNITS)
+                or (next_tok == "ft" and last_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS)
                 or (last_tok in ("in", "ft") and next_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS)
             ):
                 continue
         m_prev = re.search(r"(?<![A-Za-z])([A-Za-z]+)[ \t]+$", before)
         if m_prev is not None:
             prev_tok = m_prev.group(1)
-            if prev_tok in _SPACED_SI_UNIT_TOKENS or (
-                first_tok == "in" and prev_tok in _IMPERIAL_PRECEDING_IN_UNITS
+            if (
+                prev_tok in _SPACED_SI_UNIT_TOKENS
+                or (first_tok == "in" and prev_tok in _IMPERIAL_PRECEDING_IN_UNITS)
+                or (first_tok == "ft" and prev_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS)
             ):
                 continue
+        m_hyphen_next = re.match(r"^[ \t]*-[ \t]*([A-Za-z]+)(?![A-Za-z])", after)
+        if m_hyphen_next is not None and _is_valid_spaced_compound_pair(
+            last_tok, m_hyphen_next.group(1)
+        ):
+            continue
+        m_hyphen_prev = re.search(r"(?<![A-Za-z])([A-Za-z]+)[ \t]*-[ \t]*$", before)
+        if m_hyphen_prev is not None and _is_valid_spaced_compound_pair(
+            m_hyphen_prev.group(1), first_tok
+        ):
+            continue
         if (
             first_tok in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS
             and _NUM_PRECEDED_IMPERIAL_LEN_RE.search(before) is not None

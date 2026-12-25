@@ -211,9 +211,13 @@ def test_ver_eb6_002_blocks_new_introspection_modules_and_methods(name: str, sni
 
 def test_ver_eb6_002_allowlisted_benign_receivers_clean() -> None:
     benign = (
+        "import llguidance\n"
         "import re\n"
+        "import z3\n"
         "PAT = re.compile(r'^\\d+$')\n"
-        "def run(model, solver, llguidance, expr, spec):\n"
+        "def run(expr, spec):\n"
+        "    solver = z3.Solver()\n"
+        "    model = solver.model()\n"
         "    a = model.eval(expr)\n"
         "    b = solver.model().eval(expr, model_completion=True)\n"
         "    c = llguidance.compile(spec)\n"

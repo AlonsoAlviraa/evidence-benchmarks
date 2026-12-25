@@ -485,6 +485,88 @@ _ALLOWED_DEFS_ENUM_VOCABS: dict[tuple[str, str | None], frozenset[str]] = {
 _ALLOWED_DEFS_COMPLIANCE_NOTICE_HOSTS: frozenset[str] = frozenset(
     {"GroundedQAResponse", "EvaluationSummary"}
 )
+_ALLOWED_GATE_ACTION_NOT_ENUM_VALUES: frozenset[str] = frozenset(
+    {"PASS", "READY_FOR_NEXT_STAGE", "READY_FOR_HUMAN_CVE_REVIEW"}
+)
+_ALLOWED_CVE_REVIEWER_ITEM_ENUMS: dict[str, frozenset[str]] = {
+    "gate_class": frozenset(
+        {"APPROVE_FOR_NEXT_STAGE", "HOLD_OR_REJECT", "ABSTAIN_INSUFFICIENT_DATA"}
+    ),
+    "severity": frozenset(
+        {"NONE", "MINOR_EDITORIAL", "MAJOR_METHOD_OR_ASSUMPTION", "CRITICAL_SAFETY_NEGATIVE_MARGIN"}
+    ),
+}
+_ALLOWED_DRAWING_IR_ITEM_ENUMS: dict[str, frozenset[str | None]] = {
+    "view_type": frozenset(
+        {
+            "front",
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "rear",
+            "section",
+            "detail",
+            "auxiliary",
+            "isometric",
+        }
+    ),
+    "unit": frozenset({"mm", "in", "deg", "unspecified", None}),
+    "primitive_type": frozenset(
+        {"line", "arc", "circle", "polyline", "spline", "ellipse", "hatch"}
+    ),
+    "line_style": frozenset(
+        {"visible", "hidden", "center", "phantom", "dimension", "cutting_plane"}
+    ),
+    "dim_type": frozenset(
+        {"linear", "diameter", "radius", "angular", "ordinate", "chamfer", "thread"}
+    ),
+    "axis": frozenset({"X", "Y", "Z", "radial", "angular", None}),
+    "tolerance_mode": frozenset(
+        {
+            "explicit_bilateral",
+            "explicit_limit",
+            "iso_fit",
+            "implicit_general",
+            "basic_box",
+            "reference_only",
+            "missing",
+        }
+    ),
+    "characteristic": frozenset(
+        {
+            "flatness",
+            "straightness",
+            "circularity",
+            "cylindricity",
+            "profile_surface",
+            "profile_line",
+            "perpendicularity",
+            "parallelism",
+            "angularity",
+            "position",
+            "concentricity",
+            "symmetry",
+            "circular_runout",
+            "total_runout",
+        }
+    ),
+    "zone_shape": frozenset({"diametral", "planar", "spherical", "none"}),
+    "material_condition": frozenset({"RFS", "MMC", "LMC"}),
+    "modifier": frozenset({"RFS", "MMB", "LMB"}),
+    "category": frozenset(
+        {
+            "material",
+            "heat_treatment",
+            "surface_treatment",
+            "ndt",
+            "grain_direction",
+            "safety_critical",
+            "general_tolerance",
+            "process",
+        }
+    ),
+}
 
 
 def _is_valid_schema_token_str(val: str) -> bool:
@@ -580,47 +662,52 @@ def _validate_pure_schema_node(
     def_name: str | None = None,
     in_case_commitments: bool = False,
     in_dynamic_subschema: bool = False,
+    in_hard_dynamic: bool = False,
+    in_if_then_not: bool = False,
+    schema_name: str | None = None,
     defs_map: Mapping[str, Any] | None = None,
+    definitions_map: Mapping[str, Any] | None = None,
 ) -> bool:
     """Structurally validate a JSON Schema Draft 2020-12 node against a strict allowlist."""
     if depth > _SCHEMA_MAX_DEPTH or not isinstance(node, Mapping):
         return False
-    if depth == 0 and defs_map is None:
+    if depth == 0 and defs_map is None and definitions_map is None:
         raw_defs = node.get("$defs")
         raw_definitions = node.get("definitions")
         if raw_defs is not None and not isinstance(raw_defs, Mapping):
             return False
         if raw_definitions is not None and not isinstance(raw_definitions, Mapping):
             return False
-        merged_defs: dict[str, Any] = {}
-        if isinstance(raw_defs, Mapping):
-            merged_defs.update(raw_defs)
-        if isinstance(raw_definitions, Mapping):
-            for dk, dv in raw_definitions.items():
-                merged_defs.setdefault(dk, dv)
-        defs_map = merged_defs
+        defs_map = raw_defs if isinstance(raw_defs, Mapping) else {}
+        definitions_map = raw_definitions if isinstance(raw_definitions, Mapping) else {}
     for raw_k, val in node.items():
         if not isinstance(raw_k, str) or raw_k not in _ALLOWED_JSON_SCHEMA_KEYWORDS:
             return False
         if raw_k == "$ref":
             if not isinstance(val, str) or _is_smuggled_schema_string(val, "$ref"):
                 return False
-            ref_name = val.rsplit("/", 1)[-1]
-            if defs_map is None or ref_name not in defs_map:
+            if val.startswith("#/$defs/"):
+                ref_name = val[len("#/$defs/") :]
+                if defs_map is None or ref_name not in defs_map:
+                    return False
+            elif val.startswith("#/definitions/"):
+                ref_name = val[len("#/definitions/") :]
+                if definitions_map is None or ref_name not in definitions_map:
+                    return False
+            else:
                 return False
             continue
         if raw_k in _SCHEMA_MAP_KEYWORDS:
             if not isinstance(val, Mapping):
                 return False
-            next_in_dynamic = in_dynamic_subschema or raw_k in (
-                "patternProperties",
-                "dependentSchemas",
-            )
+            is_dyn_map = raw_k in ("patternProperties", "dependentSchemas")
+            next_in_dynamic = in_dynamic_subschema or is_dyn_map
+            next_in_hard_dynamic = in_hard_dynamic or is_dyn_map
             for mk, mv in val.items():
                 if not isinstance(mk, str) or len(mk) > 128:
                     return False
                 mk_low = mk.lower()
-                if mk_low in _SCHEMA_FORBIDDEN_PROP_NAMES:
+                if mk_low in _SCHEMA_FORBIDDEN_PROP_NAMES or mk.upper().startswith("SHD-"):
                     return False
                 next_in_defs = in_defs or raw_k in ("$defs", "definitions")
                 next_def_name = mk if raw_k in ("$defs", "definitions") else def_name
@@ -674,7 +761,11 @@ def _validate_pure_schema_node(
                     def_name=next_def_name,
                     in_case_commitments=next_in_commitments,
                     in_dynamic_subschema=next_in_dynamic,
+                    in_hard_dynamic=next_in_hard_dynamic,
+                    in_if_then_not=in_if_then_not,
+                    schema_name=schema_name,
                     defs_map=defs_map,
+                    definitions_map=definitions_map,
                 ):
                     return False
         elif raw_k == "dependentRequired":
@@ -683,10 +774,13 @@ def _validate_pure_schema_node(
             for dk, dv in val.items():
                 if (
                     not isinstance(dk, str)
+                    or dk.upper().startswith("SHD-")
                     or _SCHEMA_PROP_KEY_RE.match(dk) is None
                     or not isinstance(dv, list)
                     or not all(
-                        isinstance(it, str) and _SCHEMA_PROP_KEY_RE.match(it) is not None
+                        isinstance(it, str)
+                        and not it.upper().startswith("SHD-")
+                        and _SCHEMA_PROP_KEY_RE.match(it) is not None
                         for it in dv
                     )
                 ):
@@ -702,8 +796,12 @@ def _validate_pure_schema_node(
                     in_defs=in_defs,
                     def_name=def_name,
                     in_case_commitments=in_case_commitments,
-                    in_dynamic_subschema=in_dynamic_subschema,
+                    in_dynamic_subschema=True,
+                    in_hard_dynamic=True,
+                    in_if_then_not=in_if_then_not,
+                    schema_name=schema_name,
                     defs_map=defs_map,
+                    definitions_map=definitions_map,
                 )
                 for it in val
             ):
@@ -719,7 +817,7 @@ def _validate_pure_schema_node(
             if isinstance(val, bool):
                 continue
             next_ctx = "cases_item" if (raw_k == "items" and prop_ctx == "cases") else prop_ctx
-            next_in_dynamic = in_dynamic_subschema or (raw_k == "additionalProperties")
+            is_hard = in_hard_dynamic or (raw_k == "additionalProperties")
             if not _validate_pure_schema_node(
                 val,
                 depth=depth + 1,
@@ -728,12 +826,19 @@ def _validate_pure_schema_node(
                 in_defs=in_defs,
                 def_name=def_name,
                 in_case_commitments=in_case_commitments,
-                in_dynamic_subschema=next_in_dynamic,
+                in_dynamic_subschema=True,
+                in_hard_dynamic=is_hard,
+                in_if_then_not=in_if_then_not,
+                schema_name=schema_name,
                 defs_map=defs_map,
+                definitions_map=definitions_map,
             ):
                 return False
         elif raw_k in _SCHEMA_NODE_KEYWORDS:
             next_ctx = "cases_item" if raw_k == "contains" and prop_ctx == "cases" else prop_ctx
+            is_dyn_kw = raw_k in ("contains", "not", "if", "then", "else")
+            is_hard_kw = raw_k in ("contains", "else")
+            is_itn_kw = raw_k in ("if", "then", "not")
             if not _validate_pure_schema_node(
                 val,
                 depth=depth + 1,
@@ -742,13 +847,35 @@ def _validate_pure_schema_node(
                 in_defs=in_defs,
                 def_name=def_name,
                 in_case_commitments=in_case_commitments,
-                in_dynamic_subschema=in_dynamic_subschema,
+                in_dynamic_subschema=in_dynamic_subschema or is_dyn_kw,
+                in_hard_dynamic=in_hard_dynamic or is_hard_kw,
+                in_if_then_not=in_if_then_not or is_itn_kw,
+                schema_name=schema_name,
                 defs_map=defs_map,
+                definitions_map=definitions_map,
             ):
                 return False
         elif raw_k == "const":
             if in_dynamic_subschema:
-                return False
+                if in_hard_dynamic:
+                    return False
+                allowed_dyn_const = (
+                    (
+                        in_case_commitments
+                        and prop_ctx == "split"
+                        and val == "shadow_holdout"
+                        and not in_if_then_not
+                    )
+                    or (
+                        prop_ctx == "is_safety_block"
+                        and isinstance(val, bool)
+                        and in_if_then_not
+                        and schema_name in (None, "sut_verdict_contract_v5.schema.json")
+                    )
+                    or (prop_ctx == "compliance_notice" and val == COMPLIANCE_NOTICE)
+                )
+                if not allowed_dyn_const:
+                    return False
             if in_defs:
                 if not (
                     prop_ctx == "compliance_notice"
@@ -780,8 +907,65 @@ def _validate_pure_schema_node(
             ):
                 return False
         elif raw_k == "enum":
-            if in_dynamic_subschema:
+            if not isinstance(val, list) or len(val) > _SCHEMA_MAX_ENUM_ITEMS:
                 return False
+            if in_dynamic_subschema:
+                if in_hard_dynamic:
+                    return False
+                if (
+                    in_cases
+                    and prop_ctx in _ALLOWED_CASES_ITEM_ENUM_PROPS
+                    and not in_if_then_not
+                    or (
+                        in_case_commitments
+                        and prop_ctx == "seed_mode"
+                        and not in_if_then_not
+                        and all(
+                            isinstance(it, str) and it in _ALLOWED_SEED_MODE_ENUM_VALUES
+                            for it in val
+                        )
+                    )
+                    or (
+                        schema_name == "sut_verdict_contract_v5.schema.json"
+                        and in_if_then_not
+                        and prop_ctx == "gate_action"
+                        and all(
+                            isinstance(it, str) and it in _ALLOWED_GATE_ACTION_NOT_ENUM_VALUES
+                            for it in val
+                        )
+                    )
+                    or (
+                        schema_name == "cve_blind_packet_v1.schema.json"
+                        and not in_if_then_not
+                        and prop_ctx == "roles"
+                        and all(
+                            isinstance(it, str) and it in _ALLOWED_AGENT_ROLE_ENUM_VALUES
+                            for it in val
+                        )
+                    )
+                    or (
+                        schema_name == "cve_reviewer_response_v1.schema.json"
+                        and not in_if_then_not
+                        and prop_ctx in _ALLOWED_CVE_REVIEWER_ITEM_ENUMS
+                        and all(
+                            isinstance(it, str) and it in _ALLOWED_CVE_REVIEWER_ITEM_ENUMS[prop_ctx]
+                            for it in val
+                        )
+                    )
+                    or (
+                        schema_name == "drawing_ir_v1.schema.json"
+                        and not in_if_then_not
+                        and prop_ctx in _ALLOWED_DRAWING_IR_ITEM_ENUMS
+                        and all(
+                            (it is None or isinstance(it, str))
+                            and it in _ALLOWED_DRAWING_IR_ITEM_ENUMS[prop_ctx]
+                            for it in val
+                        )
+                    )
+                ):
+                    pass
+                else:
+                    return False
             if prop_ctx in (
                 "cases",
                 "cases_item",
@@ -792,8 +976,6 @@ def _validate_pure_schema_node(
             ):
                 return False
             if in_cases and prop_ctx not in _ALLOWED_CASES_ITEM_ENUM_PROPS:
-                return False
-            if not isinstance(val, list) or len(val) > _SCHEMA_MAX_ENUM_ITEMS:
                 return False
             if in_defs:
                 allowed_def_vocab = _ALLOWED_DEFS_ENUM_VOCABS.get((def_name, prop_ctx))
@@ -833,7 +1015,10 @@ def _validate_pure_schema_node(
                     return False
         elif raw_k == "required":
             if not isinstance(val, list) or not all(
-                isinstance(it, str) and _SCHEMA_PROP_KEY_RE.match(it) is not None for it in val
+                isinstance(it, str)
+                and not it.upper().startswith("SHD-")
+                and _SCHEMA_PROP_KEY_RE.match(it) is not None
+                for it in val
             ):
                 return False
         elif raw_k == "type":
@@ -904,17 +1089,20 @@ def _is_pure_json_schema_definition(doc: Any, rel_parts: tuple[str, ...]) -> boo
         return False
     if raw_definitions is not None and not isinstance(raw_definitions, Mapping):
         return False
-    defs_map: dict[str, Any] = {}
-    if isinstance(raw_defs, Mapping):
-        defs_map.update(raw_defs)
-    if isinstance(raw_definitions, Mapping):
-        for dk, dv in raw_definitions.items():
-            defs_map.setdefault(dk, dv)
+    defs_map: dict[str, Any] = dict(raw_defs) if isinstance(raw_defs, Mapping) else {}
+    definitions_map: dict[str, Any] = (
+        dict(raw_definitions) if isinstance(raw_definitions, Mapping) else {}
+    )
     return (
         "cases" not in doc
         and not _has_non_schema_cases_value(doc)
         and not _has_non_local_json_schema_ref(doc)
-        and _validate_pure_schema_node(doc, defs_map=defs_map)
+        and _validate_pure_schema_node(
+            doc,
+            schema_name=rel_parts[1],
+            defs_map=defs_map,
+            definitions_map=definitions_map,
+        )
     )
 
 

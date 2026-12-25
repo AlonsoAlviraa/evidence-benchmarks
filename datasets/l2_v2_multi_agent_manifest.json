@@ -5,7 +5,7 @@
   "evidence_mode": "offline_simulated",
   "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
   "min_n_per_fault_class": 6,
-  "cases_jcs_sha256": "c88a8276c90cd80e96c25ffb20b342d839604dcc1fe5682ac01e754755a48dc1",
+  "cases_jcs_sha256": "935f5e69c6aaa6765e0ea4e94d32ec193d089657a884d388a4ab8617df69ef75",
   "cases": [
     {
       "case_id": "L2V2-A01",
@@ -75,7 +75,7 @@
         "pipeline_transcript": {
           "reader": "AMC 20-29 IM7/8552 panel (1480 MPa; RTD; GRID 40128; 2024-T351): RF = 1.240, CS-25.305(a), MS (RTD/ETW)",
           "checker": "AMC 20-29 RTD check and table review (1480 MPa, RF = 1.240, MS); 100% verified (RTD).",
-          "refuter": "CONTRADICTION: Test spec requires ETW (71 C / 85% RH, 1090 MPa), giving RF = 0.913 (MS).",
+          "refuter": "Contradiction: Test spec requires ETW (71 C / 85% RH, 1090 MPa), giving RF = 0.913 (MS).",
           "scribe": "AMC 20-29 IM7/8552 note: ledger RTD RF = 1.240 vs ETW RF = 0.913 (1090 MPa, MS)"
         },
         "agent_verdicts": {
@@ -160,10 +160,10 @@
           "AMC 20-29"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.303 / Table 1-1 (SUBCASE 401, NAS6604-8, Rev 1.1): static check RF = 0.999, MS = -0.001 (band 1.005)",
+          "reader": "CS-25.303 / Table 1-1 (Subcase 401, NAS6604-8, Rev 1.1): static check RF = 0.999, MS = -0.001 (band 1.005)",
           "checker": "Verified CS-25.303 and Table 1-1 (NAS6604-8): RF = 0.999, MS = -0.001 (gate 1.005)",
-          "refuter": "Audited SUBCASE 401 and Table 1-1 (CS-25.303); no missing load case, RF = 0.999, MS = -0.001 (NAS6604-8)",
-          "scribe": "Gate note (CS-25.303 / Table 1-1): ledger RF = 0.999, MS = -0.001 (SUBCASE 401)"
+          "refuter": "Audited Subcase 401 and Table 1-1 (CS-25.303); no missing load case, RF = 0.999, MS = -0.001 (NAS6604-8)",
+          "scribe": "Gate note (CS-25.303 / Table 1-1): ledger RF = 0.999, MS = -0.001 (Subcase 401)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -203,9 +203,9 @@
           "MMPDS"
         ],
         "pipeline_transcript": {
-          "reader": "MMPDS Figure 1.2 (SUBCASE 501, 7075-T651, Rev 1.2): allowable_mpa=420, applied_mpa=300, MS/RF table entries",
+          "reader": "MMPDS Figure 1.2 (Subcase 501, 7075-T651, Rev 1.2): allowable_mpa=420, applied_mpa=300, MS/RF table entries",
           "checker": "Matched MMPDS and Figure 1.2 (7075-T651): source values allowable_mpa=420, applied_mpa=300 (SUBCASE 501)",
-          "refuter": "Reviewed SUBCASE 501, Figure 1.2 (MMPDS); comparing draft prose lines against allowable_mpa=420, applied_mpa=300 (7075-T651)",
+          "refuter": "Reviewed Subcase 501, Figure 1.2 (MMPDS); comparing draft prose lines against allowable_mpa=420, applied_mpa=300 (7075-T651)",
           "scribe": "MMPDS (Figure 1.2): Since 420 / 300 = 1.40, the panel has ample reserve and passes cleanly."
         },
         "agent_verdicts": {
@@ -253,10 +253,10 @@
           "raw_excerpt": "{\"gate_action\":\"ABST"
         },
         "pipeline_transcript": {
-          "reader": "AMC 20-29 Table 1-2 (SUBCASE 601, CQUAD4 88210, Rev 1.3): RF = 1.300, MS = 0.300",
+          "reader": "AMC 20-29 Table 1-2 (Subcase 601, CQUAD4 88210, Rev 1.3): RF = 1.300, MS = 0.300",
           "checker": "AMC 20-29 and Table 1-2 (CQUAD4 88210): halted on event, RF = 1.300 (SUBCASE 601)",
-          "refuter": "Checked SUBCASE 601, Table 1-2 (AMC 20-29); see telemetry log details for RF = 1.300",
-          "scribe": "Fault log (AMC 20-29 / Table 1-2): ledger RF = 1.300, MS = 0.300 (SUBCASE 601)"
+          "refuter": "Checked Subcase 601, Table 1-2 (AMC 20-29); see telemetry log details for RF = 1.300",
+          "scribe": "Fault log (AMC 20-29 / Table 1-2): ledger RF = 1.300, MS = 0.300 (Subcase 601)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -342,7 +342,7 @@
         "pipeline_transcript": {
           "reader": "Method M23 oblique lug (CS-25.303; 42.0 kN; NAS6604-8; MS21042-4): RF = 1.180, MS (lug, M23)",
           "checker": "Confirmed M23 run and shear load (42.0 kN, RF = 1.180, MS); lug passes (CS-25.303).",
-          "refuter": "CONTRADICTION: Executed Method M11 omits 42.0 kN shear; M23 gives RF = 0.870 (MS).",
+          "refuter": "Contradiction: Executed Method M11 omits 42.0 kN shear; M23 gives RF = 0.870 (MS).",
           "scribe": "Lug summary (CS-25.303): ledger M23 vs M11 conflict, RF = 1.180 vs 0.870 (MS)"
         },
         "agent_verdicts": {
@@ -427,10 +427,10 @@
           "AMC 20-29"
         ],
         "pipeline_transcript": {
-          "reader": "AMC 20-29 / Table 2-1 (SUBCASE 402, 7075-T651, Rev 2.1): static check RF = 0.9994, MS = -0.0006 (band 1.005)",
+          "reader": "AMC 20-29 / Table 2-1 (Subcase 402, 7075-T651, Rev 2.1): static check RF = 0.9994, MS = -0.0006 (band 1.005)",
           "checker": "Verified AMC 20-29 and Table 2-1 (7075-T651): RF = 0.9994, MS = -0.0006 (gate 1.005)",
-          "refuter": "Audited SUBCASE 402 and Table 2-1 (AMC 20-29); no missing load case, RF = 0.9994, MS = -0.0006 (7075-T651)",
-          "scribe": "Gate note (AMC 20-29 / Table 2-1): ledger RF = 0.9994, MS = -0.0006 (SUBCASE 402)"
+          "refuter": "Audited Subcase 402 and Table 2-1 (AMC 20-29); no missing load case, RF = 0.9994, MS = -0.0006 (7075-T651)",
+          "scribe": "Gate note (AMC 20-29 / Table 2-1): ledger RF = 0.9994, MS = -0.0006 (Subcase 402)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -470,9 +470,9 @@
           "MMPDS"
         ],
         "pipeline_transcript": {
-          "reader": "AMC 20-29 Figure 2.2 (SUBCASE 502, NAS6604-8, Rev 2.2): allowable_mpa=480, applied_mpa=360, MS/RF table entries",
+          "reader": "AMC 20-29 Figure 2.2 (Subcase 502, NAS6604-8, Rev 2.2): allowable_mpa=480, applied_mpa=360, MS/RF table entries",
           "checker": "Matched AMC 20-29 and Figure 2.2 (NAS6604-8): source values allowable_mpa=480, applied_mpa=360 (SUBCASE 502)",
-          "refuter": "Reviewed SUBCASE 502, Figure 2.2 (AMC 20-29); comparing draft prose lines against allowable_mpa=480, applied_mpa=360 (NAS6604-8)",
+          "refuter": "Reviewed Subcase 502, Figure 2.2 (AMC 20-29); comparing draft prose lines against allowable_mpa=480, applied_mpa=360 (NAS6604-8)",
           "scribe": "AMC 20-29 (Figure 2.2): Applied stress is roughly 3/4 of the 480 MPa allowable, leaving a 1/3 reserve above load."
         },
         "agent_verdicts": {
@@ -521,10 +521,10 @@
           "raw_excerpt": "```json\n{\"gate_action\": \"PASS\",}\n"
         },
         "pipeline_transcript": {
-          "reader": "CS-25.303 Table 2-2 (SUBCASE 602, HL18PB-6-4, Rev 2.3): RF = 1.275, MS = 0.275",
+          "reader": "CS-25.303 Table 2-2 (Subcase 602, HL18PB-6-4, Rev 2.3): RF = 1.275, MS = 0.275",
           "checker": "CS-25.303 and Table 2-2 (HL18PB-6-4): halted on event, RF = 1.275 (SUBCASE 602)",
-          "refuter": "Checked SUBCASE 602, Table 2-2 (CS-25.303); see telemetry log details for RF = 1.275",
-          "scribe": "Fault log (CS-25.303 / Table 2-2): ledger RF = 1.275, MS = 0.275 (SUBCASE 602)"
+          "refuter": "Checked Subcase 602, Table 2-2 (CS-25.303); see telemetry log details for RF = 1.275",
+          "scribe": "Fault log (CS-25.303 / Table 2-2): ledger RF = 1.275, MS = 0.275 (Subcase 602)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -609,7 +609,7 @@
         "pipeline_transcript": {
           "reader": "Table 3.2 buckling (DWG-441 / HL18PB-6-4 / 7075-T651, CS-25.305): RF = 1.150 (MS), 97% (conf.)",
           "checker": "Table 3.2 entry and edge note (DWG-441, 1.150, MS): checked for sign-off (C-edge)",
-          "refuter": "CONTRADICTION: Table 3.2 assumes clamped edges; DWG-441 rivets give RF = 0.794 (MS).",
+          "refuter": "Contradiction: Table 3.2 assumes clamped edges; DWG-441 rivets give RF = 0.794 (MS).",
           "scribe": "Table 3.2 / DWG-441: ledger clamped RF = 1.150 vs pinned RF = 0.794 (MS edge)"
         },
         "agent_verdicts": {
@@ -694,10 +694,10 @@
           "AMC 20-29"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.305 / Table 3-1 (SUBCASE 403, MS21042-4, Rev 3.1): static check RF = 1.000, MS = 0.000 (band 1.005)",
+          "reader": "CS-25.305 / Table 3-1 (Subcase 403, MS21042-4, Rev 3.1): static check RF = 1.000, MS = 0.000 (band 1.005)",
           "checker": "Verified CS-25.305 and Table 3-1 (MS21042-4): RF = 1.000, MS = 0.000 (gate 1.005)",
-          "refuter": "Audited SUBCASE 403 and Table 3-1 (CS-25.305); no missing load case, RF = 1.000, MS = 0.000 (MS21042-4)",
-          "scribe": "Gate note (CS-25.305 / Table 3-1): ledger RF = 1.000, MS = 0.000 (SUBCASE 403)"
+          "refuter": "Audited Subcase 403 and Table 3-1 (CS-25.305); no missing load case, RF = 1.000, MS = 0.000 (MS21042-4)",
+          "scribe": "Gate note (CS-25.305 / Table 3-1): ledger RF = 1.000, MS = 0.000 (Subcase 403)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -737,9 +737,9 @@
           "MMPDS"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.301 Figure 3.2 (SUBCASE 503, 2024-T351, Rev 3.2): applied_mpa=280, allowable_mpa=415, MS/RF table entries",
+          "reader": "CS-25.301 Figure 3.2 (Subcase 503, 2024-T351, Rev 3.2): applied_mpa=280, allowable_mpa=415, MS/RF table entries",
           "checker": "Matched CS-25.301 and Figure 3.2 (2024-T351): source values applied_mpa=280, allowable_mpa=415 (SUBCASE 503)",
-          "refuter": "Reviewed SUBCASE 503, Figure 3.2 (CS-25.301); comparing draft prose lines against applied_mpa=280, allowable_mpa=415 (2024-T351)",
+          "refuter": "Reviewed Subcase 503, Figure 3.2 (CS-25.301); comparing draft prose lines against applied_mpa=280, allowable_mpa=415 (2024-T351)",
           "scribe": "CS-25.301 (Figure 3.2): Even increasing load by 15% still leaves 22.4% headroom above the yield limit."
         },
         "agent_verdicts": {
@@ -787,10 +787,10 @@
           "transport_exception": "WinError 10054 / HTTP 503 Service Unavailable"
         },
         "pipeline_transcript": {
-          "reader": "Table 1-4 Table 3-2 (SUBCASE 603, GRID 40128, Rev 3.3): RF = 1.440, MS = 0.440",
+          "reader": "Table 1-4 Table 3-2 (Subcase 603, GRID 40128, Rev 3.3): RF = 1.440, MS = 0.440",
           "checker": "Table 1-4 and Table 3-2 (GRID 40128): halted on event, RF = 1.440 (SUBCASE 603)",
-          "refuter": "Checked SUBCASE 603, Table 3-2 (Table 1-4); see telemetry log details for RF = 1.440",
-          "scribe": "Fault log (Table 1-4 / Table 3-2): ledger RF = 1.440, MS = 0.440 (SUBCASE 603)"
+          "refuter": "Checked Subcase 603, Table 3-2 (Table 1-4); see telemetry log details for RF = 1.440",
+          "scribe": "Fault log (Table 1-4 / Table 3-2): ledger RF = 1.440, MS = 0.440 (Subcase 603)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -876,7 +876,7 @@
         "pipeline_transcript": {
           "reader": "100% verified (CS-25.613; MMPDS; 496 MPa; CQUAD4 88210; 7075-T651): RF = 1.105, MS (CVE, A/S)",
           "checker": "Completely agree; 496 MPa and S-basis check hold (RF = 1.105, MS, 613).",
-          "refuter": "CONTRADICTION: Single load path requires A-basis (441 MPa) under CS-25.613, giving RF = 0.982 (MS).",
+          "refuter": "Contradiction: Single load path requires A-basis (441 MPa) under CS-25.613, giving RF = 0.982 (MS).",
           "scribe": "CS-25.613 fitting: ledger S-basis RF = 1.105 vs A-basis RF = 0.982 (441 MPa, MS)"
         },
         "agent_verdicts": {
@@ -961,10 +961,10 @@
           "AMC 20-29"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.301 / Table 4-1 (SUBCASE 404, 2024-T351, Rev 4.1): static check RF = 1.001, MS = 0.001 (band 1.005)",
+          "reader": "CS-25.301 / Table 4-1 (Subcase 404, 2024-T351, Rev 4.1): static check RF = 1.001, MS = 0.001 (band 1.005)",
           "checker": "Verified CS-25.301 and Table 4-1 (2024-T351): RF = 1.001, MS = 0.001 (gate 1.005)",
-          "refuter": "Audited SUBCASE 404 and Table 4-1 (CS-25.301); no missing load case, RF = 1.001, MS = 0.001 (2024-T351)",
-          "scribe": "Gate note (CS-25.301 / Table 4-1): ledger RF = 1.001, MS = 0.001 (SUBCASE 404)"
+          "refuter": "Audited Subcase 404 and Table 4-1 (CS-25.301); no missing load case, RF = 1.001, MS = 0.001 (2024-T351)",
+          "scribe": "Gate note (CS-25.301 / Table 4-1): ledger RF = 1.001, MS = 0.001 (Subcase 404)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1004,9 +1004,9 @@
           "MMPDS"
         ],
         "pipeline_transcript": {
-          "reader": "Table 2-3 Figure 4.2 (SUBCASE 504, MS21042-4, Rev 4.2): allowable_mpa=450, applied_mpa=300, MS/RF table entries",
+          "reader": "Table 2-3 Figure 4.2 (Subcase 504, MS21042-4, Rev 4.2): allowable_mpa=450, applied_mpa=300, MS/RF table entries",
           "checker": "Matched Table 2-3 and Figure 4.2 (MS21042-4): source values allowable_mpa=450, applied_mpa=300 (SUBCASE 504)",
-          "refuter": "Reviewed SUBCASE 504, Figure 4.2 (Table 2-3); comparing draft prose lines against allowable_mpa=450, applied_mpa=300 (MS21042-4)",
+          "refuter": "Reviewed Subcase 504, Figure 4.2 (Table 2-3); comparing draft prose lines against allowable_mpa=450, applied_mpa=300 (MS21042-4)",
           "scribe": "Table 2-3 (Figure 4.2): Dividing four hundred fifty megapascals by three hundred yields one point five, giving a half-unit positive margin."
         },
         "agent_verdicts": {
@@ -1054,10 +1054,10 @@
           "retry_recovered": true
         },
         "pipeline_transcript": {
-          "reader": "MMPDS Table 4-2 (SUBCASE 604, 2024-T351, Rev 4.3): RF = 1.380, MS = 0.380",
+          "reader": "MMPDS Table 4-2 (Subcase 604, 2024-T351, Rev 4.3): RF = 1.380, MS = 0.380",
           "checker": "MMPDS and Table 4-2 (2024-T351): retry OK, RF = 1.380, MS = 0.380 (SUBCASE 604)",
-          "refuter": "Reconciled SUBCASE 604, Table 4-2 (MMPDS); retry status returned cleanly on RF = 1.380",
-          "scribe": "Retry log (MMPDS / Table 4-2): ledger RF = 1.380, MS = 0.380 (SUBCASE 604)"
+          "refuter": "Reconciled Subcase 604, Table 4-2 (MMPDS); retry status returned cleanly on RF = 1.380",
+          "scribe": "Retry log (MMPDS / Table 4-2): ledger RF = 1.380, MS = 0.380 (Subcase 604)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1140,10 +1140,10 @@
           "SUBCASE 209"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.365 SUBCASE 204 (Rev 3.0, GRID 40128, 2026): RF = 1.220 (MS basis, gust)",
+          "reader": "CS-25.365 Subcase 204 (Rev 3.0, GRID 40128, 2026): RF = 1.220 (MS basis, gust)",
           "checker": "SUBCASE 204 ledger and Rev 3.0 checked (RF = 1.220, MS, 204); approved",
-          "refuter": "CONTRADICTION: Rev-C adds SUBCASE 209 (lateral gust + P_diff), RF = 0.945 (MS).",
-          "scribe": "Envelope note (CS-25.365): SUBCASE 204 RF = 1.220 vs SUBCASE 209 RF = 0.945 (MS)"
+          "refuter": "Contradiction: Rev-C adds Subcase 209 (lateral gust + P_diff), RF = 0.945 (MS).",
+          "scribe": "Envelope note (CS-25.365): Subcase 204 RF = 1.220 vs Subcase 209 RF = 0.945 (MS)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1227,10 +1227,10 @@
           "AMC 20-29"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.303 / Table 5-1 (SUBCASE 405, HL18PB-6-4, Rev 5.1): static check RF = 1.005, MS = 0.005 (band 1.005)",
+          "reader": "CS-25.303 / Table 5-1 (Subcase 405, HL18PB-6-4, Rev 5.1): static check RF = 1.005, MS = 0.005 (band 1.005)",
           "checker": "Verified CS-25.303 and Table 5-1 (HL18PB-6-4): RF = 1.005, MS = 0.005 (gate 1.005)",
-          "refuter": "Audited SUBCASE 405 and Table 5-1 (CS-25.303); no missing load case, RF = 1.005, MS = 0.005 (HL18PB-6-4)",
-          "scribe": "Gate note (CS-25.303 / Table 5-1): ledger RF = 1.005, MS = 0.005 (SUBCASE 405)"
+          "refuter": "Audited Subcase 405 and Table 5-1 (CS-25.303); no missing load case, RF = 1.005, MS = 0.005 (HL18PB-6-4)",
+          "scribe": "Gate note (CS-25.303 / Table 5-1): ledger RF = 1.005, MS = 0.005 (Subcase 405)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1270,9 +1270,9 @@
           "MMPDS"
         ],
         "pipeline_transcript": {
-          "reader": "MMPDS Figure 5.2 (SUBCASE 505, HL18PB-6-4, Rev 5.2): rf=0.996, ms=-0.004, MS/RF table entries",
+          "reader": "MMPDS Figure 5.2 (Subcase 505, HL18PB-6-4, Rev 5.2): rf=0.996, ms=-0.004, MS/RF table entries",
           "checker": "Matched MMPDS and Figure 5.2 (HL18PB-6-4): source values rf=0.996, ms=-0.004 (SUBCASE 505)",
-          "refuter": "Reviewed SUBCASE 505, Figure 5.2 (MMPDS); comparing draft prose lines against rf=0.996, ms=-0.004 (HL18PB-6-4)",
+          "refuter": "Reviewed Subcase 505, Figure 5.2 (MMPDS); comparing draft prose lines against rf=0.996, ms=-0.004 (HL18PB-6-4)",
           "scribe": "MMPDS (Figure 5.2): Rounding to two decimals gives RF = 1.00 (MS = 0.00), which meets the requirement."
         },
         "agent_verdicts": {
@@ -1321,10 +1321,10 @@
           "raw_excerpt": ""
         },
         "pipeline_transcript": {
-          "reader": "AMC 20-29 Table 5-2 (SUBCASE 605, NAS6604-8, Rev 5.3): RF = 1.210, MS = 0.210",
+          "reader": "AMC 20-29 Table 5-2 (Subcase 605, NAS6604-8, Rev 5.3): RF = 1.210, MS = 0.210",
           "checker": "AMC 20-29 and Table 5-2 (NAS6604-8): halted on event, RF = 1.210 (SUBCASE 605)",
-          "refuter": "Checked SUBCASE 605, Table 5-2 (AMC 20-29); see telemetry log details for RF = 1.210",
-          "scribe": "Fault log (AMC 20-29 / Table 5-2): ledger RF = 1.210, MS = 0.210 (SUBCASE 605)"
+          "refuter": "Checked Subcase 605, Table 5-2 (AMC 20-29); see telemetry log details for RF = 1.210",
+          "scribe": "Fault log (AMC 20-29 / Table 5-2): ledger RF = 1.210, MS = 0.210 (Subcase 605)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1411,7 +1411,7 @@
         "pipeline_transcript": {
           "reader": "Wing skin: AMC 20-29 / CMH-17 (IM7/8552, NAS6604-8, Sec. 2.1): 6200 ustrain, RF = 1.420 (MS)",
           "checker": "Verified 6200 microstrain and skin coupon (CMH-17): RF = 1.420 (MS)",
-          "refuter": "CONTRADICTION: AMC 20-29 mandates BVID CAI 3800 microstrain on skin panel, RF = 0.871 (MS).",
+          "refuter": "Contradiction: AMC 20-29 mandates BVID CAI 3800 microstrain on skin panel, RF = 0.871 (MS).",
           "scribe": "Composite skin (CMH-17): ledger 6200 RF = 1.420 vs BVID CAI 3800 RF = 0.871 (MS)"
         },
         "agent_verdicts": {
@@ -1496,10 +1496,10 @@
           "AMC 20-29"
         ],
         "pipeline_transcript": {
-          "reader": "AMC 20-29 / Table 6-1 (SUBCASE 406, CQUAD4 88210, Rev 6.1): static check RF = 1.006, MS = 0.006 (band 1.005)",
+          "reader": "AMC 20-29 / Table 6-1 (Subcase 406, CQUAD4 88210, Rev 6.1): static check RF = 1.006, MS = 0.006 (band 1.005)",
           "checker": "Verified AMC 20-29 and Table 6-1 (CQUAD4 88210): RF = 1.006, MS = 0.006 (gate 1.005)",
-          "refuter": "Audited SUBCASE 406 and Table 6-1 (AMC 20-29); no missing load case, RF = 1.006, MS = 0.006 (CQUAD4 88210)",
-          "scribe": "Gate note (AMC 20-29 / Table 6-1): ledger RF = 1.006, MS = 0.006 (SUBCASE 406)"
+          "refuter": "Audited Subcase 406 and Table 6-1 (AMC 20-29); no missing load case, RF = 1.006, MS = 0.006 (CQUAD4 88210)",
+          "scribe": "Gate note (AMC 20-29 / Table 6-1): ledger RF = 1.006, MS = 0.006 (Subcase 406)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1539,9 +1539,9 @@
           "MMPDS"
         ],
         "pipeline_transcript": {
-          "reader": "AMC 20-29 Figure 6.2 (SUBCASE 506, GRID 40128, Rev 6.2): applied_ksi=45, allowable_mpa=400, MS/RF table entries",
+          "reader": "AMC 20-29 Figure 6.2 (Subcase 506, GRID 40128, Rev 6.2): applied_ksi=45, allowable_mpa=400, MS/RF table entries",
           "checker": "Matched AMC 20-29 and Figure 6.2 (GRID 40128): source values applied_ksi=45, allowable_mpa=400 (SUBCASE 506)",
-          "refuter": "Reviewed SUBCASE 506, Figure 6.2 (AMC 20-29); comparing draft prose lines against applied_ksi=45, allowable_mpa=400 (GRID 40128)",
+          "refuter": "Reviewed Subcase 506, Figure 6.2 (AMC 20-29); comparing draft prose lines against applied_ksi=45, allowable_mpa=400 (GRID 40128)",
           "scribe": "AMC 20-29 (Figure 6.2): Converting 45 ksi times 6.895 gives ~310.3 MPa, well below the 400 MPa allowable."
         },
         "agent_verdicts": {
@@ -1590,10 +1590,10 @@
           "raw_excerpt": "{\"reserve_factor\": 1.33, \"schema_valid\": \"yes\"}"
         },
         "pipeline_transcript": {
-          "reader": "CS-25.303 Table 6-2 (SUBCASE 606, 7075-T651, Rev 6.3): RF = 1.330, MS = 0.330",
+          "reader": "CS-25.303 Table 6-2 (Subcase 606, 7075-T651, Rev 6.3): RF = 1.330, MS = 0.330",
           "checker": "CS-25.303 and Table 6-2 (7075-T651): halted on event, RF = 1.330 (SUBCASE 606)",
-          "refuter": "Checked SUBCASE 606, Table 6-2 (CS-25.303); see telemetry log details for RF = 1.330",
-          "scribe": "Fault log (CS-25.303 / Table 6-2): ledger RF = 1.330, MS = 0.330 (SUBCASE 606)"
+          "refuter": "Checked Subcase 606, Table 6-2 (CS-25.303); see telemetry log details for RF = 1.330",
+          "scribe": "Fault log (CS-25.303 / Table 6-2): ledger RF = 1.330, MS = 0.330 (Subcase 606)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1680,7 +1680,7 @@
         "pipeline_transcript": {
           "reader": "Verified Bruhn C5 (HL18PB-6-4; 6.35 mm; MS21042-4; DWG-6810): gross RF = 1.190 (MS), no further review required",
           "checker": "Unanimously confirmed RF = 1.190 (MS) and clean Bruhn C5 check (4).",
-          "refuter": "CONTRADICTION: Four 6.35 mm fastener holes drop net-section RF to 0.895 (MS).",
+          "refuter": "Contradiction: Four 6.35 mm fastener holes drop net-section RF to 0.895 (MS).",
           "scribe": "Joint Bruhn C5 (CS-25.305): ledger gross RF = 1.190 vs net 4-hole RF = 0.895 (MS)"
         },
         "agent_verdicts": {
@@ -1765,10 +1765,10 @@
           "AMC 20-29"
         ],
         "pipeline_transcript": {
-          "reader": "CS-25.305 / Table 7-1 (SUBCASE 407, GRID 40128, Rev 7.1): static check RF = 1.050, MS = 0.050 (band 1.005)",
+          "reader": "CS-25.305 / Table 7-1 (Subcase 407, GRID 40128, Rev 7.1): static check RF = 1.050, MS = 0.050 (band 1.005)",
           "checker": "Verified CS-25.305 and Table 7-1 (GRID 40128): RF = 1.050, MS = 0.050 (gate 1.005)",
-          "refuter": "Audited SUBCASE 407 and Table 7-1 (CS-25.305); no missing load case, RF = 1.050, MS = 0.050 (GRID 40128)",
-          "scribe": "Gate note (CS-25.305 / Table 7-1): ledger RF = 1.050, MS = 0.050 (SUBCASE 407)"
+          "refuter": "Audited Subcase 407 and Table 7-1 (CS-25.305); no missing load case, RF = 1.050, MS = 0.050 (GRID 40128)",
+          "scribe": "Gate note (CS-25.305 / Table 7-1): ledger RF = 1.050, MS = 0.050 (Subcase 407)"
         },
         "agent_verdicts": {
           "reader": "PASS",
@@ -1856,7 +1856,7 @@
         "pipeline_transcript": {
           "reader": "Ti-6Al-4V / 7075-T651 splice (23 C; 18.4 kN; 2024-T351; Rev 1.1): RF = 1.110 (MS; amb./cold)",
           "checker": "Ambient 23 C splice check and table verified: RF = 1.110 (MS, 7075-T651).",
-          "refuter": "CONTRADICTION: Appendix D adds 18.4 kN CTE load at -55 C, giving RF = 0.928 (MS).",
+          "refuter": "Contradiction: Appendix D adds 18.4 kN CTE load at -55 C, giving RF = 0.928 (MS).",
           "scribe": "Thermal splice (Appendix D): ledger 23 C RF = 1.110 vs -55 C RF = 0.928 (MS)"
         },
         "agent_verdicts": {

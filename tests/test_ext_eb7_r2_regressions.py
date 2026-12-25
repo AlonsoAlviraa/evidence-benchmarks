@@ -148,8 +148,11 @@ def test_ver_eb2_001_blocks_all_new_escape_classes(name: str, snippet: str) -> N
 
 def test_ver_eb2_001_zero_fp_on_benign_consumers_and_z3_llguidance() -> None:
     benign = (
+        "import llguidance\n"
         "import sys\n"
-        "def ok(solver, expr, llguidance, spec):\n"
+        "import z3\n"
+        "def ok(expr, spec):\n"
+        "    solver = z3.Solver()\n"
         "    names = tuple(sys.modules.keys())\n"
         "    as_list = list(sys.modules.keys())\n"
         "    count = len(sys.modules.keys())\n"

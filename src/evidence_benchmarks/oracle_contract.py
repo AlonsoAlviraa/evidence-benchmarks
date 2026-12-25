@@ -246,6 +246,18 @@ _SCOPE_BOUNDARY_TYPES: tuple[type[ast.AST], ...] = (
     ast.DictComp,
     ast.GeneratorExp,
 )
+_NON_COMP_SCOPE_BOUNDARY_TYPES: tuple[type[ast.AST], ...] = (
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.Lambda,
+    ast.ClassDef,
+)
+_COMP_SCOPE_TYPES: tuple[type[ast.AST], ...] = (
+    ast.ListComp,
+    ast.SetComp,
+    ast.DictComp,
+    ast.GeneratorExp,
+)
 
 
 def check_tier1_ast_policy(
@@ -734,6 +746,27 @@ def check_tier1_ast_policy(
             stack.extend((ch, False) for ch in reversed(list(ast.iter_child_nodes(cur))))
         return out
 
+    def _collect_nested_comp_walrus_names(
+        roots: Sequence[ast.AST], *, skip_root_boundary: bool = False
+    ) -> set[str]:
+        names: set[str] = set()
+        stack: list[tuple[ast.AST, bool, bool]] = [(r, True, False) for r in reversed(roots)]
+        while stack:
+            cur, is_root, in_comp = stack.pop()
+            if isinstance(cur, _NON_COMP_SCOPE_BOUNDARY_TYPES) and not (
+                is_root and skip_root_boundary
+            ):
+                continue
+            next_in_comp = in_comp
+            if isinstance(cur, _COMP_SCOPE_TYPES) and not (is_root and skip_root_boundary):
+                next_in_comp = True
+            if next_in_comp and isinstance(cur, ast.NamedExpr):
+                names.update(_bound_target_names(cur.target))
+            stack.extend(
+                (ch, False, next_in_comp) for ch in reversed(list(ast.iter_child_nodes(cur)))
+            )
+        return names
+
     def _collect_all_bound_or_deleted_names(nodes: Sequence[ast.AST]) -> set[str]:
         names: set[str] = set()
         for root in nodes:
@@ -1140,9 +1173,12 @@ def check_tier1_ast_policy(
         param0: str | None,
         annotated_decimal_params: frozenset[str] = frozenset(),
         all_param_names: frozenset[str] = frozenset(),
+        extra_excluded_vars: frozenset[str] = frozenset(),
     ) -> None:
-        excluded_vars: set[str] = set(all_param_names) - set(annotated_decimal_params)
-        int_excluded_vars: set[str] = set(all_param_names)
+        excluded_vars: set[str] = (set(all_param_names) - set(annotated_decimal_params)) | set(
+            extra_excluded_vars
+        )
+        int_excluded_vars: set[str] = set(all_param_names) | set(extra_excluded_vars)
         if param0 is not None:
             excluded_vars.add(param0)
             int_excluded_vars.add(param0)
@@ -1295,7 +1331,27 @@ def check_tier1_ast_policy(
             ):
                 violations.append(f"line {sub.lineno}: non_decimal_pow_may_produce_float")
 
-    _check_runtime_float_ops(_iter_direct_scope_nodes(tree.body), None)
+    def _check_scope_runtime_float_ops(
+        roots: Sequence[ast.AST],
+        param0: str | None,
+        annotated_decimal_params: frozenset[str] = frozenset(),
+        all_param_names: frozenset[str] = frozenset(),
+        *,
+        skip_root_boundary: bool = False,
+    ) -> None:
+        scope_nodes = _iter_direct_scope_nodes(roots, skip_root_boundary=skip_root_boundary)
+        comp_walrus = frozenset(
+            _collect_nested_comp_walrus_names(roots, skip_root_boundary=skip_root_boundary)
+        )
+        _check_runtime_float_ops(
+            scope_nodes,
+            param0,
+            annotated_decimal_params,
+            all_param_names,
+            extra_excluded_vars=comp_walrus,
+        )
+
+    _check_scope_runtime_float_ops(tree.body, None)
 
     top_funcs = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
     loaded_names = {
@@ -1323,18 +1379,18 @@ def check_tier1_ast_policy(
                 d for d in node.args.kw_defaults if d is not None
             ]
             if default_exprs:
-                _check_runtime_float_ops(_iter_direct_scope_nodes(default_exprs), None)
+                _check_scope_runtime_float_ops(default_exprs, None)
             if not isinstance(node, ast.Lambda):
                 if node.decorator_list:
-                    _check_runtime_float_ops(_iter_direct_scope_nodes(node.decorator_list), None)
+                    _check_scope_runtime_float_ops(node.decorator_list, None)
                 tp_nodes = list(getattr(node, "type_params", ()))
                 if tp_nodes:
-                    _check_runtime_float_ops(_iter_direct_scope_nodes(tp_nodes), None)
+                    _check_scope_runtime_float_ops(tp_nodes, None)
                 ann_exprs = [a.annotation for a in all_args if a.annotation is not None] + (
                     [node.returns] if node.returns is not None else []
                 )
                 if ann_exprs:
-                    _check_runtime_float_ops(_iter_direct_scope_nodes(ann_exprs), None)
+                    _check_scope_runtime_float_ops(ann_exprs, None)
             all_param_names = frozenset(a.arg for a in all_args)
             body_roots: Sequence[ast.AST] = (
                 [node.body] if isinstance(node, ast.Lambda) else node.body
@@ -1370,9 +1426,7 @@ def check_tier1_ast_policy(
                 # Never trust unchecked : Decimal annotations or param0 on helper functions.
                 param0 = None
                 ann_dec = frozenset()
-            _check_runtime_float_ops(
-                _iter_direct_scope_nodes(body_roots), param0, ann_dec, all_param_names
-            )
+            _check_scope_runtime_float_ops(body_roots, param0, ann_dec, all_param_names)
         elif isinstance(node, ast.ClassDef):
             meta_exprs: list[ast.AST] = (
                 list(node.decorator_list)
@@ -1381,17 +1435,15 @@ def check_tier1_ast_policy(
                 + [kw.value for kw in node.keywords]
             )
             if meta_exprs:
-                _check_runtime_float_ops(_iter_direct_scope_nodes(meta_exprs), None)
-            _check_runtime_float_ops(_iter_direct_scope_nodes(node.body), None)
+                _check_scope_runtime_float_ops(meta_exprs, None)
+            _check_scope_runtime_float_ops(node.body, None)
         elif (_type_alias_node := getattr(ast, "TypeAlias", None)) is not None and isinstance(
             node, _type_alias_node
         ):
             ta_exprs = list(getattr(node, "type_params", ())) + [node.value]
-            _check_runtime_float_ops(_iter_direct_scope_nodes(ta_exprs), None)
+            _check_scope_runtime_float_ops(ta_exprs, None)
         elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-            _check_runtime_float_ops(
-                _iter_direct_scope_nodes([node], skip_root_boundary=True), None
-            )
+            _check_scope_runtime_float_ops([node], None, skip_root_boundary=True)
 
     for node in ast.walk(tree):
         for field_name, field_val in ast.iter_fields(node):
@@ -1592,6 +1644,8 @@ def check_tier1_ast_policy(
                 violations.append(f"line {node.lineno}: attribute_mutation_forbidden ({node.attr})")
             if node.attr in FORBIDDEN_AST_ATTRS or node.attr.startswith("__"):
                 violations.append(f"line {node.lineno}: forbidden_dunder_attr ({node.attr})")
+            elif node.attr.startswith("_"):
+                violations.append(f"line {node.lineno}: forbidden_private_attr ({node.attr})")
             elif node.attr in ("format", "format_map"):
                 violations.append(
                     f"line {node.lineno}: format_introspection_forbidden ({node.attr})"
@@ -2153,6 +2207,7 @@ def scan_source_integrity_split(
     import_module_aliases: set[str] = {"import_module"}
     dunder_import_aliases: set[str] = {"__import__"}
     operator_aliases: set[str] = {"operator"}
+    truediv_aliases: set[str] = set()
     attrgetter_aliases: set[str] = set()
     methodcaller_aliases: set[str] = set()
     getattr_aliases: set[str] = {"getattr"}
@@ -2172,6 +2227,7 @@ def scan_source_integrity_split(
     _forbidden_introspection_attrs: frozenset[str] = frozenset(
         {
             "__annotations__",
+            "__annotate__",
             "__value__",
             "__type_params__",
             "__bound__",
@@ -2190,6 +2246,21 @@ def scan_source_integrity_split(
             "__closure__",
             "__func__",
             "sys",
+            "ForwardRef",
+            "evaluate_forward_ref",
+            "get_type_hints",
+            "get_annotations",
+            "classify_class_attrs",
+            "c2py",
+            "meta_path",
+            "find_spec",
+            "load_module",
+            "exec_module",
+            "create_module",
+            "TestLoader",
+            "loadTestsFromName",
+            "loadTestsFromNames",
+            "loadTestsFromModule",
         }
     )
     _forbidden_dynamic_modules: frozenset[str] = frozenset(
@@ -2204,41 +2275,54 @@ def scan_source_integrity_split(
             "_frozen_importlib",
             "_frozen_importlib_external",
             "annotationlib",
+            "gettext",
+            "unittest",
         }
     )
     _forbidden_inspect_symbols: frozenset[str] = frozenset(
-        {"getattr_static", "getmodule", "getmembers", "get_annotations"}
+        {"getattr_static", "getmodule", "getmembers", "get_annotations", "classify_class_attrs"}
     )
-    _forbidden_methodcaller_targets: frozenset[str] = frozenset(
-        {
-            "float",
-            "complex",
-            "__float__",
-            "__complex__",
-            "__import__",
-            "import_module",
-            "spec_from_file_location",
-            "module_from_spec",
-            "get",
-            "pop",
-            "values",
-            "items",
-            "copy",
-            "setdefault",
-            "popitem",
-            "__getitem__",
-            "__getattribute__",
-            "__dict__",
-            "__globals__",
-            "__builtins__",
-            "__annotations__",
-            "__value__",
-            "__self__",
-            "__class__",
-            "__subclasses__",
-            "__mro__",
-            "mro",
-        }
+    _forbidden_numeric_dunder_attrs: frozenset[str] = frozenset(
+        {"__truediv__", "__rtruediv__", "__pow__", "__rpow__"}
+    )
+    _forbidden_methodcaller_targets: frozenset[str] = (
+        frozenset(
+            {
+                "float",
+                "complex",
+                "__float__",
+                "__complex__",
+                "truediv",
+                "__truediv__",
+                "__rtruediv__",
+                "__pow__",
+                "__rpow__",
+                "__import__",
+                "import_module",
+                "spec_from_file_location",
+                "module_from_spec",
+                "get",
+                "pop",
+                "values",
+                "items",
+                "copy",
+                "setdefault",
+                "popitem",
+                "__getitem__",
+                "__getattribute__",
+                "__dict__",
+                "__globals__",
+                "__builtins__",
+                "__annotations__",
+                "__value__",
+                "__self__",
+                "__class__",
+                "__subclasses__",
+                "__mro__",
+                "mro",
+            }
+        )
+        | _forbidden_introspection_attrs
     )
     _sys_modules_keys_consumers: frozenset[str] = frozenset(
         {"tuple", "list", "set", "frozenset", "sorted", "len"}
@@ -2250,6 +2334,11 @@ def scan_source_integrity_split(
                 "complex",
                 "__float__",
                 "__complex__",
+                "truediv",
+                "__truediv__",
+                "__rtruediv__",
+                "__pow__",
+                "__rpow__",
                 "get_type_hints",
                 "eval",
                 "exec",
@@ -2398,6 +2487,13 @@ def scan_source_integrity_split(
                     alias.asname is not None and alias.asname != alias.name
                 ):
                     shadowed_generic_names.add(bound)
+                if alias.name in _forbidden_introspection_attrs:
+                    msg = (
+                        f"{filename}:{node.lineno}: forbidden introspection import "
+                        f"'{mod_name}.{alias.name}'"
+                    )
+                    float_violations.append(msg)
+                    sut_import_violations.append(msg)
                 if mod_name == "inspect" and (
                     alias.name in _forbidden_inspect_symbols or alias.name == "*"
                 ):
@@ -2406,8 +2502,22 @@ def scan_source_integrity_split(
                     )
                     float_violations.append(msg)
                     sut_import_violations.append(msg)
-                if mod_name == "typing" and alias.name in ("get_type_hints", "*"):
+                if mod_name == "typing" and alias.name in (
+                    "ForwardRef",
+                    "evaluate_forward_ref",
+                    "get_type_hints",
+                    "*",
+                ):
                     msg = f"{filename}:{node.lineno}: forbidden typing import 'typing.{alias.name}'"
+                    float_violations.append(msg)
+                    sut_import_violations.append(msg)
+                if mod_name == "operator" and alias.name == "truediv":
+                    truediv_aliases.add(bound)
+                    float_violations.append(
+                        f"{filename}:{node.lineno}: operator.truediv import forbidden"
+                    )
+                elif mod_name == "operator" and alias.name == "*":
+                    msg = f"{filename}:{node.lineno}: wildcard operator import forbidden"
                     float_violations.append(msg)
                     sut_import_violations.append(msg)
                 if mod_name == "sys" and alias.name == "modules":
@@ -2728,6 +2838,17 @@ def scan_source_integrity_split(
                     if isinstance(tgt, ast.Name) and tgt.id not in vars_aliases:
                         vars_aliases.add(tgt.id)
                         changed = True
+            is_td_ref = (isinstance(val, ast.Name) and val.id in truediv_aliases) or (
+                isinstance(val, ast.Attribute)
+                and isinstance(val.value, ast.Name)
+                and val.value.id in operator_aliases
+                and val.attr == "truediv"
+            )
+            if is_td_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in truediv_aliases:
+                        truediv_aliases.add(tgt.id)
+                        changed = True
             is_ag_ref = (isinstance(val, ast.Name) and val.id in attrgetter_aliases) or (
                 isinstance(val, ast.Attribute)
                 and isinstance(val.value, ast.Name)
@@ -2798,16 +2919,79 @@ def scan_source_integrity_split(
         ) and _is_direct_unshadowed_sys_modules_ref(node.iter):
             benign_sys_modules_nodes.add(id(node.iter))
 
-    def _const_strict_int(expr: ast.AST) -> int | None:
+    def _is_verified_interval_rtruediv_delegation(attr_node: ast.Attribute) -> bool:
+        if Path(filename).name != "interval_and_evalue.py" or attr_node.attr != "__truediv__":
+            return False
+        recv = attr_node.value
+        if not (
+            isinstance(recv, ast.Call)
+            and isinstance(recv.func, ast.Attribute)
+            and isinstance(recv.func.value, ast.Name)
+            and recv.func.value.id == "self"
+            and recv.func.attr == "_coerce_other"
+            and len(recv.args) == 1
+            and not recv.keywords
+        ):
+            return False
+        par = parent_map.get(id(attr_node))
+        if not (
+            isinstance(par, ast.Call)
+            and par.func is attr_node
+            and len(par.args) == 1
+            and isinstance(par.args[0], ast.Name)
+            and par.args[0].id == "self"
+            and not par.keywords
+        ):
+            return False
+        enc_fn = parent_map.get(id(par))
+        while enc_fn is not None and not isinstance(enc_fn, ast.FunctionDef):
+            enc_fn = parent_map.get(id(enc_fn))
+        if enc_fn is None or enc_fn.name != "__rtruediv__":
+            return False
+        enc_cls = parent_map.get(id(enc_fn))
+        return isinstance(enc_cls, ast.ClassDef) and enc_cls.name == "DecimalInterval"
+
+    def _fold_const_int(expr: ast.AST) -> int | None:
         if isinstance(expr, ast.Constant) and isinstance(expr.value, int):
-            if isinstance(expr.value, bool):
-                return None
-            return expr.value
-        if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, (ast.UAdd, ast.USub)):
-            inner = _const_strict_int(expr.operand)
+            return int(expr.value)
+        if isinstance(expr, ast.UnaryOp):
+            inner = _fold_const_int(expr.operand)
             if inner is None:
                 return None
-            return inner if isinstance(expr.op, ast.UAdd) else -inner
+            if isinstance(expr.op, ast.UAdd):
+                return inner
+            if isinstance(expr.op, ast.USub):
+                return -inner
+            if isinstance(expr.op, ast.Invert):
+                return ~inner
+            return None
+        if isinstance(expr, ast.BinOp):
+            left = _fold_const_int(expr.left)
+            right = _fold_const_int(expr.right)
+            if left is None or right is None:
+                return None
+            if isinstance(expr.op, ast.Add):
+                return left + right
+            if isinstance(expr.op, ast.Sub):
+                return left - right
+            if isinstance(expr.op, ast.Mult):
+                return left * right
+            if isinstance(expr.op, ast.FloorDiv):
+                return (left // right) if right != 0 else None
+            if isinstance(expr.op, ast.Mod):
+                return (left % right) if right != 0 else None
+            if isinstance(expr.op, ast.BitOr):
+                return left | right
+            if isinstance(expr.op, ast.BitAnd):
+                return left & right
+            if isinstance(expr.op, ast.BitXor):
+                return left ^ right
+            if isinstance(expr.op, ast.LShift) and 0 <= right <= 1024:
+                return left << right
+            if isinstance(expr.op, ast.RShift) and 0 <= right <= 1024:
+                return left >> right
+            if isinstance(expr.op, ast.Pow) and 0 <= right <= 1024 and abs(left) <= 10**6:
+                return int(left**right)
         return None
 
     for node in ast.walk(tree):
@@ -2818,8 +3002,8 @@ def scan_source_integrity_split(
         elif (
             isinstance(node, ast.BinOp)
             and isinstance(node.op, ast.Div)
-            and _const_strict_int(node.left) is not None
-            and _const_strict_int(node.right) is not None
+            and _fold_const_int(node.left) is not None
+            and _fold_const_int(node.right) is not None
         ):
             float_violations.append(
                 f"{filename}:{node.lineno}: literal int true division produces float"
@@ -2827,12 +3011,20 @@ def scan_source_integrity_split(
         elif (
             isinstance(node, ast.BinOp)
             and isinstance(node.op, ast.Pow)
-            and _const_strict_int(node.left) is not None
-            and (exp_v := _const_strict_int(node.right)) is not None
+            and _fold_const_int(node.left) is not None
+            and (exp_v := _fold_const_int(node.right)) is not None
             and exp_v < 0
         ):
             float_violations.append(
                 f"{filename}:{node.lineno}: literal negative int exponent produces float"
+            )
+        elif (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node.id in truediv_aliases
+        ):
+            float_violations.append(
+                f"{filename}:{node.lineno}: operator.truediv reference '{node.id}' forbidden"
             )
         elif (
             isinstance(node, ast.Name)
@@ -2906,6 +3098,16 @@ def scan_source_integrity_split(
                 )
         elif isinstance(node, ast.Attribute) and node.attr in ("float", "complex"):
             float_violations.append(f"{filename}:{node.lineno}: attribute '.{node.attr}' forbidden")
+        elif isinstance(node, ast.Attribute) and node.attr == "truediv":
+            float_violations.append(f"{filename}:{node.lineno}: attribute '.truediv' forbidden")
+        elif (
+            isinstance(node, ast.Attribute)
+            and node.attr in _forbidden_numeric_dunder_attrs
+            and not _is_verified_interval_rtruediv_delegation(node)
+        ):
+            float_violations.append(
+                f"{filename}:{node.lineno}: numeric dunder attribute '.{node.attr}' forbidden"
+            )
         elif isinstance(node, ast.Attribute) and (
             node.attr in _forbidden_introspection_attrs
             or node.attr in _forbidden_inspect_symbols
@@ -3038,26 +3240,35 @@ def scan_source_integrity_split(
                         f"{filename}:{node.lineno}: sys.modules.{node.func.attr}('{sm_key}') "
                         "forbidden"
                     )
-            elif (
-                (
-                    (isinstance(node.func, ast.Name) and node.func.id == "pow")
-                    or (
-                        isinstance(node.func, ast.Attribute)
-                        and isinstance(node.func.value, ast.Name)
-                        and node.func.value.id in builtins_aliases
-                        and node.func.attr == "pow"
-                    )
-                )
-                and len(node.args) == 2
-                and not node.keywords
+            elif (isinstance(node.func, ast.Name) and node.func.id == "pow") or (
+                isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id in builtins_aliases
+                and node.func.attr == "pow"
             ):
+                base_arg: ast.AST | None = node.args[0] if len(node.args) >= 1 else None
+                exp_arg: ast.AST | None = node.args[1] if len(node.args) >= 2 else None
+                mod_arg: ast.AST | None = node.args[2] if len(node.args) >= 3 else None
+                for kw in node.keywords:
+                    if kw.arg == "base":
+                        base_arg = kw.value
+                    elif kw.arg == "exp":
+                        exp_arg = kw.value
+                    elif kw.arg == "mod":
+                        mod_arg = kw.value
+                mod_absent_or_none = mod_arg is None or (
+                    isinstance(mod_arg, ast.Constant) and mod_arg.value is None
+                )
                 if (
-                    _const_strict_int(node.args[0]) is not None
-                    and (exp_v := _const_strict_int(node.args[1])) is not None
+                    mod_absent_or_none
+                    and base_arg is not None
+                    and exp_arg is not None
+                    and (exp_v := _fold_const_int(exp_arg)) is not None
                     and exp_v < 0
                 ):
                     float_violations.append(
-                        f"{filename}:{node.lineno}: literal pow(int, -n) produces float"
+                        f"{filename}:{node.lineno}: literal pow(..., -n) without modulus "
+                        "produces float"
                     )
             elif (isinstance(node.func, ast.Name) and node.func.id in methodcaller_aliases) or (
                 isinstance(node.func, ast.Attribute)

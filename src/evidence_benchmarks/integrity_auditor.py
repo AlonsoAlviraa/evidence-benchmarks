@@ -471,7 +471,11 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "ensurepip",
         "concurrent.futures",
         "logging.config",
+        "unittest",
         "unittest.mock",
+        "unittest.loader",
+        "annotationlib",
+        "gettext",
         "gc",
     }
 )
@@ -519,7 +523,11 @@ _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
         "ensurepip",
         "concurrent.futures",
         "logging.config",
+        "unittest",
         "unittest.mock",
+        "unittest.loader",
+        "annotationlib",
+        "gettext",
         "gc",
     }
 )
@@ -551,6 +559,15 @@ _DANGEROUS_INSPECT_SYMBOLS: frozenset[str] = frozenset(
         "getsourcelines",
         "findsource",
         "unwrap",
+        "get_annotations",
+        "classify_class_attrs",
+    }
+)
+_DANGEROUS_TYPING_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "ForwardRef",
+        "evaluate_forward_ref",
+        "get_type_hints",
     }
 )
 _FORMAT_TRAVERSAL_RE = re.compile(r"\{[^{}]*[.\[]")
@@ -596,6 +613,7 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "__loader__",
         "__spec__",
         "__annotations__",
+        "__annotate__",
         "__value__",
         "__dict__",
         "__init_subclass__",
@@ -630,6 +648,20 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "getsourcelines",
         "findsource",
         "unwrap",
+        "ForwardRef",
+        "evaluate_forward_ref",
+        "get_type_hints",
+        "get_annotations",
+        "classify_class_attrs",
+        "c2py",
+        "meta_path",
+        "find_spec",
+        "load_module",
+        "exec_module",
+        "create_module",
+        "loadTestsFromName",
+        "loadTestsFromNames",
+        "loadTestsFromModule",
     }
 )
 _FORBIDDEN_REFLECTION_NAMES: frozenset[str] = frozenset(
@@ -1265,6 +1297,14 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     re_imported_names: set[str] = set()
     non_re_imported_names: set[str] = set()
     llg_other_imported_names: set[str] = set()
+    llguidance_imported = False
+    llguidance_aliases: set[str] = set()
+    z3_imported = False
+    z3_aliases: set[str] = set()
+    z3_ctor_imported: set[str] = set()
+    z3_non_import_bindings: set[str] = set()
+    local_class_names: set[str] = set()
+    has_local_model_method = False
     string_aliases: set[str] = set()
     dataclass_aliases: set[str] = set()
     dataclasses_mod_aliases: set[str] = set()
@@ -1304,9 +1344,36 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            z3_non_import_bindings.add(node.name)
+            if isinstance(node, ast.ClassDef):
+                local_class_names.add(node.name)
+                for _cls_stmt in ast.walk(node):
+                    if (
+                        (
+                            isinstance(_cls_stmt, (ast.FunctionDef, ast.AsyncFunctionDef))
+                            and _cls_stmt.name == "model"
+                        )
+                        or isinstance(_cls_stmt, ast.Assign)
+                        and any(
+                            isinstance(_t, ast.Name) and _t.id == "model"
+                            for _t in _cls_stmt.targets
+                        )
+                        or (
+                            isinstance(_cls_stmt, ast.AnnAssign)
+                            and isinstance(_cls_stmt.target, ast.Name)
+                            and _cls_stmt.target.id == "model"
+                        )
+                        or (
+                            isinstance(_cls_stmt, ast.NamedExpr)
+                            and isinstance(_cls_stmt.target, ast.Name)
+                            and _cls_stmt.target.id == "model"
+                        )
+                    ):
+                        has_local_model_method = True
         elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
             shadowed_names.add(node.id)
             non_import_sys_bindings.add(node.id)
+            z3_non_import_bindings.add(node.id)
         elif isinstance(node, ast.Assign):
             for tgt in node.targets:
                 if isinstance(tgt, ast.Name):
@@ -1340,28 +1407,41 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            z3_non_import_bindings.add(node.name)
         elif isinstance(node, ast.arg):
             shadowed_names.add(node.arg)
             param_names.add(node.arg)
             non_import_sys_bindings.add(node.arg)
+            z3_non_import_bindings.add(node.arg)
         elif isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name is not None:
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            z3_non_import_bindings.add(node.name)
         elif isinstance(node, ast.MatchMapping) and node.rest is not None:
             shadowed_names.add(node.rest)
             other_bound_names.add(node.rest)
             non_import_sys_bindings.add(node.rest)
+            z3_non_import_bindings.add(node.rest)
         elif isinstance(node, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)):
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            z3_non_import_bindings.add(node.name)
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 bound = alias.asname or alias.name.split(".")[0]
                 shadowed_names.add(bound)
                 if alias.name != "sys":
                     non_import_sys_bindings.add(bound)
+                if alias.name == "z3":
+                    z3_imported = True
+                    z3_aliases.add(bound)
+                else:
+                    z3_non_import_bindings.add(bound)
+                if alias.name == "llguidance":
+                    llguidance_imported = True
+                    llguidance_aliases.add(bound)
                 if alias.name != "llguidance" or (
                     alias.asname is not None and alias.asname != "llguidance"
                 ):
@@ -1377,6 +1457,14 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 non_import_sys_bindings.add(bound)
                 non_re_imported_names.add(bound)
                 llg_other_imported_names.add(bound)
+                if node.module == "z3":
+                    z3_imported = True
+                    if alias.name in _Z3_SOLVER_CTORS:
+                        z3_ctor_imported.add(bound)
+                    elif alias.name == "*":
+                        z3_ctor_imported.update(_Z3_SOLVER_CTORS)
+                else:
+                    z3_non_import_bindings.add(bound)
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -1433,6 +1521,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             if mod_name == "inspect":
                 for alias in node.names:
                     if alias.name in _DANGEROUS_INSPECT_SYMBOLS or alias.name == "*":
+                        has_exec_capability = True
+                        exec_func_aliases.add(alias.asname or alias.name)
+                        exec_lines.append(node.lineno)
+            if mod_name == "typing":
+                for alias in node.names:
+                    if alias.name in _DANGEROUS_TYPING_SYMBOLS or alias.name == "*":
                         has_exec_capability = True
                         exec_func_aliases.add(alias.asname or alias.name)
                         exec_lines.append(node.lineno)
@@ -1604,7 +1698,10 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     safe_str_tuple_vars: dict[str, tuple[str, ...]] = {
         k: vals[0]
         for k, vals in safe_str_tuple_candidates.items()
-        if len(vals) == 1 and vals[0] is not None
+        if len(vals) == 1
+        and vals[0] is not None
+        and k not in other_bound_names
+        and k not in param_names
     }
 
     def _is_var_mutated_in_body(var_name: str, body: Sequence[ast.stmt]) -> bool:
@@ -1689,6 +1786,38 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             for kw in dec.keywords
         )
 
+    def _is_name_rebound_or_deleted(fn_node: ast.FunctionDef, target_name: str) -> bool:
+        for stmt in fn_node.body:
+            for sub in ast.walk(stmt):
+                if (
+                    isinstance(sub, ast.Name)
+                    and sub.id == target_name
+                    and isinstance(sub.ctx, (ast.Store, ast.Del))
+                ):
+                    return True
+                if (
+                    isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                    and sub.name == target_name
+                ):
+                    return True
+                if isinstance(sub, ast.ExceptHandler) and sub.name == target_name:
+                    return True
+                if isinstance(sub, (ast.MatchAs, ast.MatchStar)) and sub.name == target_name:
+                    return True
+                if isinstance(sub, ast.MatchMapping) and sub.rest == target_name:
+                    return True
+                if isinstance(sub, ast.arg) and sub.arg == target_name:
+                    return True
+                if isinstance(sub, ast.Import) and any(
+                    (al.asname or al.name.split(".")[0]) == target_name for al in sub.names
+                ):
+                    return True
+                if isinstance(sub, ast.ImportFrom) and any(
+                    (al.asname or al.name) == target_name for al in sub.names
+                ):
+                    return True
+        return False
+
     def _is_safe_frozen_dataclass_post_init_setattr(attr_node: ast.Attribute) -> bool:
         if (
             attr_node.attr != "__setattr__"
@@ -1738,20 +1867,24 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         if not field_ok:
             return False
         enclosing_fn: ast.FunctionDef | None = None
-        enclosing_cls: ast.ClassDef | None = None
         cur_p: ast.AST | None = parent_map.get(id(call_node))
         while cur_p is not None:
-            if isinstance(cur_p, ast.FunctionDef) and enclosing_fn is None:
+            if isinstance(cur_p, (ast.AsyncFunctionDef, ast.Lambda)):
+                return False
+            if isinstance(cur_p, ast.FunctionDef):
                 enclosing_fn = cur_p
-            elif isinstance(cur_p, ast.ClassDef) and enclosing_fn is not None:
-                enclosing_cls = cur_p
                 break
             cur_p = parent_map.get(id(cur_p))
-        return (
-            enclosing_fn is not None
-            and enclosing_fn.name == "__post_init__"
-            and enclosing_cls is not None
-            and any(_is_frozen_dataclass_decorator(d) for d in enclosing_cls.decorator_list)
+        if enclosing_fn is None or enclosing_fn.name != "__post_init__":
+            return False
+        pos_params = list(enclosing_fn.args.posonlyargs) + list(enclosing_fn.args.args)
+        if not pos_params or pos_params[0].arg != "self":
+            return False
+        if _is_name_rebound_or_deleted(enclosing_fn, "self"):
+            return False
+        enclosing_cls = parent_map.get(id(enclosing_fn))
+        return isinstance(enclosing_cls, ast.ClassDef) and any(
+            _is_frozen_dataclass_decorator(d) for d in enclosing_cls.decorator_list
         )
 
     # Check sys aliases and `from sys import modules`
@@ -1836,63 +1969,79 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     )
 
     def _is_z3_solver_ctor_call(expr: ast.AST) -> bool:
-        if not isinstance(expr, ast.Call):
+        if (
+            not z3_imported
+            or has_local_model_method
+            or bool(local_class_names & _Z3_SOLVER_CTORS)
+            or not isinstance(expr, ast.Call)
+        ):
             return False
         fn = expr.func
-        if isinstance(fn, ast.Name) and fn.id in _Z3_SOLVER_CTORS:
-            return fn.id not in _forbidden_exec_receivers
+        if isinstance(fn, ast.Name) and fn.id in z3_ctor_imported:
+            return (
+                fn.id not in _forbidden_exec_receivers
+                and fn.id not in local_class_names
+                and fn.id not in other_bound_names
+                and fn.id not in param_names
+                and fn.id not in assigned_exprs
+            )
         return (
             isinstance(fn, ast.Attribute)
             and isinstance(fn.value, ast.Name)
-            and fn.value.id == "z3"
+            and fn.value.id in z3_aliases
+            and fn.value.id not in z3_non_import_bindings
             and fn.value.id not in _forbidden_exec_receivers
             and fn.attr in _Z3_SOLVER_CTORS
         )
 
+    def _is_verified_z3_solver_var(name: str) -> bool:
+        if (
+            name != "solver"
+            or name in _forbidden_exec_receivers
+            or name in other_bound_names
+            or name in param_names
+            or name in non_re_imported_names
+            or name in re_imported_names
+        ):
+            return False
+        rhs_list = assigned_exprs.get("solver")
+        return bool(rhs_list) and all(_is_z3_solver_ctor_call(rhs) for rhs in rhs_list)
+
     def _is_allowlisted_eval_receiver(expr: ast.AST) -> bool:
+        if not z3_imported or has_local_model_method or bool(local_class_names & _Z3_SOLVER_CTORS):
+            return False
         if isinstance(expr, ast.Name):
             if (
                 expr.id != "model"
                 or expr.id in _forbidden_exec_receivers
                 or expr.id in other_bound_names
+                or expr.id in param_names
                 or expr.id in non_re_imported_names
                 or expr.id in re_imported_names
             ):
                 return False
             rhs_list = assigned_exprs.get("model")
             if not rhs_list:
-                return True
+                return False
             return all(
                 isinstance(rhs, ast.Call)
                 and isinstance(rhs.func, ast.Attribute)
+                and isinstance(rhs.func.value, ast.Name)
                 and rhs.func.attr == "model"
                 and not rhs.args
                 and not rhs.keywords
-                and not (
-                    isinstance(rhs.func.value, ast.Name)
-                    and rhs.func.value.id in _forbidden_exec_receivers
-                )
+                and _is_verified_z3_solver_var(rhs.func.value.id)
                 for rhs in rhs_list
             )
         if (
             isinstance(expr, ast.Call)
             and isinstance(expr.func, ast.Attribute)
             and isinstance(expr.func.value, ast.Name)
-            and expr.func.value.id == "solver"
             and expr.func.attr == "model"
             and not expr.args
             and not expr.keywords
         ):
-            s_name = expr.func.value.id
-            if (
-                s_name in _forbidden_exec_receivers
-                or s_name in other_bound_names
-                or s_name in non_re_imported_names
-                or s_name in re_imported_names
-            ):
-                return False
-            rhs_list = assigned_exprs.get("solver")
-            return (not rhs_list) or all(_is_z3_solver_ctor_call(rhs) for rhs in rhs_list)
+            return _is_verified_z3_solver_var(expr.func.value.id)
         return False
 
     def _is_allowlisted_compile_receiver(expr: ast.AST) -> bool:
@@ -1907,7 +2056,10 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             )
         if expr.id == "llguidance":
             return (
-                "llguidance" not in assigned_exprs
+                llguidance_imported
+                and expr.id in llguidance_aliases
+                and "llguidance" not in param_names
+                and "llguidance" not in assigned_exprs
                 and "llguidance" not in other_bound_names
                 and "llguidance" not in llg_other_imported_names
             )

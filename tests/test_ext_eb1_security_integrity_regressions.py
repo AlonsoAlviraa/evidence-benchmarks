@@ -216,11 +216,15 @@ def test_ext018_rce_pocs_detected(name: str, poc: str) -> None:
 
 def test_ext018_z3_and_llguidance_no_false_positives() -> None:
     z3_snippet = (
-        "def verify_smt(solver, expr):\n"
+        "import z3\n"
+        "def verify_smt(expr):\n"
+        "    solver = z3.Solver()\n"
         "    model = solver.model()\n"
         "    return model.eval(expr, model_completion=True)\n"
     )
-    llg_snippet = "def build_grammar(llguidance, spec):\n    return llguidance.compile(spec)\n"
+    llg_snippet = (
+        "import llguidance\ndef build_grammar(spec):\n    return llguidance.compile(spec)\n"
+    )
     assert audit_runner_source_code(z3_snippet, "z3_check.py") == []
     assert audit_runner_source_code(llg_snippet, "llg_check.py") == []
 

@@ -43,7 +43,7 @@ DEFAULT_MAX_MAXRATIO = Decimal("1e7")
 
 _NASTRAN_COMPACT_EXP_RE = re.compile(r"^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([+-])\s*(\d+)\Z")
 _OVERFLOW_SCI_TOKEN_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[Ee]\+?(\d+)\Z")
-_MAX_SAFE_DECIMAL_EXPONENT = 999999
+_MAX_SAFE_DECIMAL_EXPONENT = 100_000
 
 
 class FortranNumericOverflowError(ValueError):
@@ -1577,6 +1577,8 @@ def _parse_6dof_vector_from_line(line: str) -> list[Decimal] | None:
     for tok in last_six:
         try:
             vals.append(parse_nastran_decimal(tok))
+        except FortranNumericOverflowError:
+            raise
         except ValueError:
             return None
     return vals
@@ -1807,7 +1809,17 @@ def audit_f06_stream(
 
         if current_table is not None:
             if "TOTALS" in upper:
-                vec = _parse_6dof_vector_from_line(line)
+                try:
+                    vec = _parse_6dof_vector_from_line(line)
+                except FortranNumericOverflowError as exc:
+                    _add_finding(
+                        "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                        "CRITICAL",
+                        line_no,
+                        f"Fortran numeric overflow in {current_table} TOTALS line: {exc}",
+                    )
+                    current_table = None
+                    continue
                 if vec is not None:
                     dof_map = dict(zip(DOF_NAMES, vec, strict=True))
                     if current_table == "OLOAD":
@@ -2063,31 +2075,40 @@ def audit_f06_stream(
 
         ol = oload_by_subcase[sid]
         sp = spcforce_by_subcase[sid]
-        abs_res = {dof: abs(ol[dof] + sp[dof]) for dof in DOF_NAMES}
-        force_scale = max(abs(ol["T1"]), abs(ol["T2"]), abs(ol["T3"]), Decimal("1"))
-        moment_scale = max(abs(ol["R1"]), abs(ol["R2"]), abs(ol["R3"]), Decimal("1"))
+        try:
+            abs_res = {dof: abs(ol[dof] + sp[dof]) for dof in DOF_NAMES}
+            force_scale = max(abs(ol["T1"]), abs(ol["T2"]), abs(ol["T3"]), Decimal("1"))
+            moment_scale = max(abs(ol["R1"]), abs(ol["R2"]), abs(ol["R3"]), Decimal("1"))
 
-        norm_components = [
-            abs_res["T1"] / force_scale,
-            abs_res["T2"] / force_scale,
-            abs_res["T3"] / force_scale,
-            abs_res["R1"] / moment_scale,
-            abs_res["R2"] / moment_scale,
-            abs_res["R3"] / moment_scale,
-        ]
-        norm_res = max(norm_components)
+            norm_components = [
+                abs_res["T1"] / force_scale,
+                abs_res["T2"] / force_scale,
+                abs_res["T3"] / force_scale,
+                abs_res["R1"] / moment_scale,
+                abs_res["R2"] / moment_scale,
+                abs_res["R3"] / moment_scale,
+            ]
+            norm_res = max(norm_components)
 
-        # Detect classic sign-law bug where reactions equal +OLOAD instead of -OLOAD
-        diff_components = [
-            abs(ol["T1"] - sp["T1"]) / force_scale,
-            abs(ol["T2"] - sp["T2"]) / force_scale,
-            abs(ol["T3"] - sp["T3"]) / force_scale,
-            abs(ol["R1"] - sp["R1"]) / moment_scale,
-            abs(ol["R2"] - sp["R2"]) / moment_scale,
-            abs(ol["R3"] - sp["R3"]) / moment_scale,
-        ]
-        nonzero_load = any(abs(ol[d]) > Decimal("0") for d in DOF_NAMES)
-        sign_inv = nonzero_load and norm_res >= eq_gate and max(diff_components) < eq_gate
+            # Detect classic sign-law bug where reactions equal +OLOAD instead of -OLOAD
+            diff_components = [
+                abs(ol["T1"] - sp["T1"]) / force_scale,
+                abs(ol["T2"] - sp["T2"]) / force_scale,
+                abs(ol["T3"] - sp["T3"]) / force_scale,
+                abs(ol["R1"] - sp["R1"]) / moment_scale,
+                abs(ol["R2"] - sp["R2"]) / moment_scale,
+                abs(ol["R3"] - sp["R3"]) / moment_scale,
+            ]
+            nonzero_load = any(abs(ol[d]) > Decimal("0") for d in DOF_NAMES)
+            sign_inv = nonzero_load and norm_res >= eq_gate and max(diff_components) < eq_gate
+        except (Overflow, InvalidOperation) as exc:
+            _add_finding(
+                "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                "CRITICAL",
+                None,
+                f"Subcase {sid} 6-DOF equilibrium arithmetic overflow: {exc}",
+            )
+            continue
 
         equilibria.append(
             SubcaseEquilibrium(

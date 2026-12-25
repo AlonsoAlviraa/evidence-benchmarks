@@ -54,7 +54,7 @@ from evidence_benchmarks.decimal_stats import (
 from evidence_benchmarks.integrity_auditor import ORACLE_LEAK_TOKENS
 from evidence_benchmarks.provenance import sha256_jcs
 
-_KEY_NORM_RE = re.compile(r"[\s\-/:.]+")
+_KEY_NORM_RE = re.compile(r"[^a-z0-9]+")
 
 # Strict H=0 blinding firewall tokens (author CoT, reasoning traces, SUT outputs)
 H0_FORBIDDEN_EXACT_KEYS: frozenset[str] = frozenset(
@@ -86,6 +86,7 @@ H0_FORBIDDEN_EXACT_KEYS: frozenset[str] = frozenset(
         "scratchpad",
         "sut_verdict",
         "sut_gate_action",
+        "sut_decision",
         "sut_action",
         "sut_confidence",
         "sut_output",
@@ -112,6 +113,7 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "scratchpad",
     "internal_thought",
     "hidden_thought",
+    "thought",
     "_thought",
     "thought_",
     "thinking",
@@ -123,6 +125,7 @@ H0_FORBIDDEN_SUBSTRINGS: tuple[str, ...] = (
     "cot_",
     "sut_verdict",
     "sut_gate_action",
+    "sut_decision",
     "author_cot",
     "thought_process",
     "internal_monologue",
@@ -243,24 +246,38 @@ _H0_SPLIT_PHRASES_COMPACT: tuple[str, ...] = (
     "scratchpad",
     "cottrace",
     "cotsummary",
+    "cotblock",
+    "cotlog",
+    "cottext",
+    "cotchain",
+    "llmcot",
+    "debugcot",
+    "modelcot",
+    "agentcot",
+    "sutcot",
     "sutverdict",
     "sutgateaction",
+    "sutdecision",
     "sutexplanation",
     "sutoutput",
     "sutresponse",
     "sutaction",
     "sutconfidence",
     "modelverdict",
+    "modeldecision",
     "modelprediction",
     "modeloutput",
     "modelresponse",
     "modelexplanation",
     "llmverdict",
+    "llmdecision",
     "llmexplanation",
     "llmoutput",
     "llmprediction",
     "llmresponse",
     "agentverdict",
+    "agentdecision",
+    "authordecision",
     "agentoutput",
     "agentprediction",
     "agentresponse",
@@ -406,12 +423,31 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0456": "i",
     "\u0457": "i",
     "\u0458": "j",
+    "\u045d": "i",
     "\u04ae": "Y",
     "\u04af": "y",
     "\u04ba": "H",
     "\u04bb": "h",
     "\u04c0": "I",
     "\u04cf": "l",
+    "\u0500": "d",
+    "\u0501": "d",
+    "\u051b": "q",
+    "\u051d": "w",
+    "\u0555": "O",
+    "\u0561": "a",
+    "\u0565": "e",
+    "\u056b": "i",
+    "\u0570": "h",
+    "\u0573": "t",
+    "\u0574": "m",
+    "\u0576": "n",
+    "\u0578": "n",
+    "\u057c": "n",
+    "\u057d": "s",
+    "\u0581": "g",
+    "\u0582": "u",
+    "\u0585": "o",
     "\u0391": "A",
     "\u0392": "B",
     "\u0395": "E",
@@ -436,6 +472,8 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u03c4": "t",
     "\u03c5": "u",
     "\u03c7": "x",
+    "\u03f2": "c",
+    "\u03f9": "C",
 }
 
 
@@ -501,13 +539,45 @@ _H0_TAG_COMPACT_STEMS: tuple[str, ...] = (
     "hiddenthought",
     "cottrace",
     "cotsummary",
+    "cotblock",
+    "llmcot",
+    "debugcot",
+    "cotlog",
+    "cottext",
+    "cotchain",
+    "modelcot",
+    "agentcot",
+    "sutcot",
 )
+_H0_MAX_UNESCAPE_PASSES = 16
 
 
-def _has_forbidden_h0_xml_tag(text: str) -> bool:
-    """Return True if any XML-like tag name normalizes to 'cot' or a forbidden CoT stem."""
+def _strip_h0_invisibles(raw: str) -> str:
+    nfd = unicodedata.normalize("NFD", raw)
+    stripped = "".join(
+        ch
+        for ch in nfd
+        if unicodedata.category(ch) not in ("Cf", "Mn")
+        and ch != "\u2800"
+        and not (0xE0000 <= ord(ch) <= 0xE007F)
+    )
+    return unicodedata.normalize("NFKC", stripped)
+
+
+def _has_forbidden_h0_xml_tag(text: str, raw_pre_homoglyph: str | None = None) -> bool:
+    """Return True if any XML-like tag contains non-ASCII letters, 'cot' token, or CoT stems."""
+    if raw_pre_homoglyph is not None:
+        for match in _H0_XML_TAG_RE.finditer(raw_pre_homoglyph):
+            if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
+                return True
     for match in _H0_XML_TAG_RE.finditer(text):
-        tag_raw = match.group(1).lower()
+        raw_tag = match.group(1)
+        split_camel = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", raw_tag)
+        split_camel = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", split_camel)
+        tokens = [t for t in re.split(r"[^a-z0-9]+", split_camel.lower()) if t]
+        if "cot" in tokens:
+            return True
+        tag_raw = raw_tag.lower()
         tag_compact = re.sub(r"[^a-z0-9]+", "", tag_raw)
         local_compact = re.sub(r"[^a-z0-9]+", "", tag_raw.rsplit(":", 1)[-1])
         if (
@@ -519,43 +589,39 @@ def _has_forbidden_h0_xml_tag(text: str) -> bool:
     return False
 
 
-def _fold_h0_text(raw: str) -> str:
-    """Unescape HTML entities (up to 3 passes), strip Cf/Mn/Tags, fold Pd dashes & homoglyphs."""
+def _fold_h0_text_detailed(raw: str) -> tuple[str, str, bool]:
+    """Iteratively unescape HTML (up to 16 passes), strip Cf/Mn/Tags, fold Pd & homoglyphs."""
     cur = raw
-    for _ in range(3):
-        nfd = unicodedata.normalize("NFD", cur)
-        stripped = "".join(
-            ch
-            for ch in nfd
-            if unicodedata.category(ch) not in ("Cf", "Mn")
-            and ch != "\u2800"
-            and not (0xE0000 <= ord(ch) <= 0xE007F)
-        )
-        nfkc = unicodedata.normalize("NFKC", stripped)
+    converged = False
+    for _ in range(_H0_MAX_UNESCAPE_PASSES):
+        nfkc = _strip_h0_invisibles(cur)
         unescaped = html.unescape(nfkc)
         if unescaped == cur:
+            converged = True
             break
         cur = unescaped
-    nfd_final = unicodedata.normalize("NFD", cur)
-    cleaned = "".join(
-        ch
-        for ch in nfd_final
-        if unicodedata.category(ch) not in ("Cf", "Mn")
-        and ch != "\u2800"
-        and not (0xE0000 <= ord(ch) <= 0xE007F)
-    )
-    nfkc_final = unicodedata.normalize("NFKC", cleaned)
+    over_encoded = False
+    if not converged:
+        check_next = html.unescape(_strip_h0_invisibles(cur))
+        over_encoded = check_next != cur
+    pre_homoglyph = _strip_h0_invisibles(cur)
     folded = "".join(
         "-"
         if (unicodedata.category(ch) == "Pd" or ch == "\u2212")
         else _H0_HOMOGLYPH_FOLD.get(ch, ch)
-        for ch in nfkc_final
+        for ch in pre_homoglyph
     )
-    return unicodedata.normalize("NFKC", folded)
+    return (unicodedata.normalize("NFKC", folded), pre_homoglyph, over_encoded)
+
+
+def _fold_h0_text(raw: str) -> str:
+    """Unescape HTML entities (up to 16 passes), strip Cf/Mn/Tags, fold Pd dashes & homoglyphs."""
+    folded, _, _ = _fold_h0_text_detailed(raw)
+    return folded
 
 
 def _normalize_key(raw: str) -> str:
-    # Split camelCase boundaries before lowercasing, then collapse punctuation separators.
+    # Split camelCase boundaries before lowercasing, then collapse non-alnum separators.
     folded = _fold_h0_text(raw).strip()
     split_camel = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", folded)
     split_camel = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", split_camel)
@@ -573,15 +639,22 @@ def _scan_h0_violations(
         violations.append(f"{path}: python float forbidden ({obj!r})")
         return
     if isinstance(obj, str):
-        folded = _fold_h0_text(obj)
+        folded, pre_homoglyph, over_encoded = _fold_h0_text_detailed(obj)
+        if over_encoded:
+            violations.append(
+                f"{path}: H=0 over-encoded HTML obfuscation (exceeded {_H0_MAX_UNESCAPE_PASSES} "
+                "unescape passes)"
+            )
+            return
         no_ws = "".join(folded.split())
+        pre_no_ws = "".join(pre_homoglyph.split())
         compact_alnum = re.sub(r"[^a-z0-9]+", "", folded.lower())
         if (
             _H0_VALUE_COT_TAG_RE.search(folded)
             or _H0_VALUE_COT_TAG_RE.search(no_ws)
             or _H0_SPLIT_TAG_RE.search(folded)
-            or _has_forbidden_h0_xml_tag(folded)
-            or _has_forbidden_h0_xml_tag(no_ws)
+            or _has_forbidden_h0_xml_tag(folded, raw_pre_homoglyph=pre_homoglyph)
+            or _has_forbidden_h0_xml_tag(no_ws, raw_pre_homoglyph=pre_no_ws)
         ):
             violations.append(f"{path}: H=0 forbidden CoT/thought XML tag exposed in value")
         elif _H0_VALUE_COT_PHRASE_RE.search(folded) or any(
@@ -597,6 +670,9 @@ def _scan_h0_violations(
     if isinstance(obj, Mapping):
         for raw_k, val in obj.items():
             k_str = str(raw_k)
+            _, _, key_over_encoded = _fold_h0_text_detailed(k_str)
+            if key_over_encoded:
+                violations.append(f"{path}.{k_str}: H=0 over-encoded HTML obfuscation in key")
             k_norm = _normalize_key(k_str)
             k_compact = re.sub(r"[^a-z0-9]+", "", k_norm)
             if k_norm == "cot_tokens_exposed":

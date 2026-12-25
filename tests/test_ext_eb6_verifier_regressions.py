@@ -152,8 +152,11 @@ def test_ver_eb_001_sandbox_escape_pocs_flagged(name: str, snippet: str) -> None
 
 def test_ver_eb_001_zero_false_positives_on_benign_patterns() -> None:
     benign = (
+        "import llguidance\n"
         "import sys\n"
-        "def inspect_env(solver, expr, llguidance, spec):\n"
+        "import z3\n"
+        "def inspect_env(expr, spec):\n"
+        "    solver = z3.Solver()\n"
         "    mods = [mod_name for mod_name in sys.modules]\n"
         "    for mod_name in sys.modules:\n"
         "        mods.append(mod_name)\n"
