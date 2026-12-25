@@ -364,6 +364,7 @@ _SEVERITY_RANK: dict[CveSeverity, int] = {
 
 
 _H0_HOMOGLYPH_FOLD: dict[str, str] = {
+    # Extended Latin & Phonetic confusables
     "\u0131": "i",
     "\u017f": "s",
     "\u0192": "f",
@@ -371,7 +372,9 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0251": "a",
     "\u025b": "e",
     "\u0261": "g",
+    "\u0262": "g",
     "\u0269": "i",
+    "\u026a": "i",
     "\u026f": "m",
     "\u0270": "m",
     "\u0274": "n",
@@ -380,8 +383,6 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0282": "s",
     "\u028b": "v",
     "\u028f": "y",
-    "\u0262": "g",
-    "\u026a": "i",
     "\u0299": "b",
     "\u029c": "h",
     "\u029f": "l",
@@ -415,6 +416,48 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\ua730": "f",
     "\ua731": "s",
     "\ua7af": "q",
+    # Lisu (U+A4D0..U+A4F7)
+    "\ua4d0": "B",
+    "\ua4d1": "P",
+    "\ua4d2": "d",
+    "\ua4d3": "D",
+    "\ua4d4": "T",
+    "\ua4d5": "t",
+    "\ua4d6": "G",
+    "\ua4d7": "K",
+    "\ua4d8": "k",
+    "\ua4d9": "J",
+    "\ua4da": "C",
+    "\ua4db": "c",
+    "\ua4dc": "Z",
+    "\ua4dd": "F",
+    "\ua4de": "f",
+    "\ua4df": "M",
+    "\ua4e0": "N",
+    "\ua4e1": "L",
+    "\ua4e2": "S",
+    "\ua4e3": "R",
+    "\ua4e4": "z",
+    "\ua4e5": "n",
+    "\ua4e6": "V",
+    "\ua4e7": "H",
+    "\ua4e8": "h",
+    "\ua4e9": "H",
+    "\ua4ea": "W",
+    "\ua4eb": "X",
+    "\ua4ec": "Y",
+    "\ua4ed": "g",
+    "\ua4ee": "A",
+    "\ua4ef": "a",
+    "\ua4f0": "E",
+    "\ua4f1": "e",
+    "\ua4f2": "I",
+    "\ua4f3": "O",
+    "\ua4f4": "U",
+    "\ua4f5": "u",
+    "\ua4f6": "u",
+    "\ua4f7": "o",
+    # Coptic
     "\u2c80": "A",
     "\u2c81": "a",
     "\u2c82": "B",
@@ -445,6 +488,7 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u2cad": "x",
     "\u2cb0": "W",
     "\u2cb1": "w",
+    # Cherokee
     "\u13a0": "D",
     "\u13a1": "R",
     "\u13a2": "T",
@@ -471,14 +515,40 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u13e6": "K",
     "\u13ee": "6",
     "\u13f4": "B",
+    "\uab70": "a",
+    "\uab71": "r",
+    "\uab72": "t",
+    "\uab75": "i",
+    "\uab7a": "a",
+    "\uab7b": "j",
+    "\uab7c": "e",
+    "\uab83": "w",
+    "\uab87": "m",
+    "\uab8b": "h",
+    "\uab8e": "o",
+    "\uab90": "g",
+    "\uab92": "h",
+    "\uab93": "z",
+    "\uab9f": "b",
+    "\uaba9": "v",
+    "\uabaa": "s",
+    "\uabae": "l",
+    "\uabaf": "c",
+    "\uabb2": "p",
+    "\uabb6": "k",
+    # Mathematical / Letterlike
     "\u2113": "l",
     "\u212a": "k",
     "\u212b": "a",
+    # Cyrillic + Extended Cyrillic
+    "\u0400": "E",
     "\u0401": "E",
+    "\u0404": "E",
     "\u0405": "S",
     "\u0406": "I",
     "\u0407": "I",
     "\u0408": "J",
+    "\u040d": "I",
     "\u0410": "A",
     "\u0412": "B",
     "\u0415": "E",
@@ -489,48 +559,196 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u0420": "P",
     "\u0421": "C",
     "\u0422": "T",
+    "\u0423": "Y",
     "\u0425": "X",
     "\u0430": "a",
+    "\u0432": "b",
+    "\u0433": "r",
     "\u0435": "e",
     "\u043a": "k",
     "\u043c": "m",
+    "\u043d": "h",
     "\u043e": "o",
+    "\u043f": "n",
     "\u0440": "p",
     "\u0441": "c",
     "\u0442": "t",
     "\u0443": "y",
     "\u0445": "x",
+    "\u044c": "b",
+    "\u0450": "e",
     "\u0451": "e",
+    "\u0452": "h",
     "\u0454": "e",
     "\u0455": "s",
     "\u0456": "i",
     "\u0457": "i",
     "\u0458": "j",
+    "\u045b": "h",
     "\u045d": "i",
+    "\u0460": "W",
+    "\u0461": "w",
+    "\u0474": "V",
+    "\u0475": "v",
+    "\u0490": "r",
+    "\u0491": "r",
+    "\u0492": "F",
+    "\u0493": "f",
+    "\u049a": "K",
+    "\u049b": "k",
+    "\u04a2": "H",
+    "\u04a3": "h",
+    "\u04aa": "C",
+    "\u04ab": "c",
+    "\u04ac": "T",
+    "\u04ad": "t",
     "\u04ae": "Y",
     "\u04af": "y",
+    "\u04b0": "Y",
+    "\u04b1": "y",
+    "\u04b2": "X",
+    "\u04b3": "x",
     "\u04ba": "H",
     "\u04bb": "h",
+    "\u04bc": "e",
+    "\u04bd": "e",
     "\u04c0": "I",
+    "\u04c3": "K",
+    "\u04c4": "k",
+    "\u04c7": "H",
+    "\u04c8": "h",
     "\u04cf": "l",
+    "\u04d0": "A",
+    "\u04d1": "a",
+    "\u04d4": "AE",
+    "\u04d5": "ae",
+    "\u04d8": "e",
+    "\u04d9": "e",
+    "\u04e6": "O",
+    "\u04e7": "o",
+    "\u04e8": "O",
+    "\u04e9": "o",
+    "\u04ee": "Y",
+    "\u04ef": "y",
     "\u0500": "d",
     "\u0501": "d",
+    "\u050c": "G",
+    "\u050d": "g",
+    "\u0510": "E",
+    "\u0511": "e",
+    "\u051a": "Q",
     "\u051b": "q",
+    "\u051c": "W",
     "\u051d": "w",
+    "\u0524": "P",
+    "\u0525": "p",
+    "\u052e": "H",
+    "\u052f": "h",
+    "\u1c80": "b",
+    "\u1c81": "d",
+    "\u1c82": "o",
+    "\u1c83": "c",
+    "\u1c84": "t",
+    "\u1c85": "t",
+    "\u1c86": "b",
+    "\u1c88": "y",
+    "\ua64a": "O",
+    "\ua64b": "o",
+    "\ua64c": "O",
+    "\ua64d": "o",
+    # Armenian (U+0531..U+0587, incl. U+0585->o, U+0586->f)
+    "\u0540": "H",
+    "\u0548": "N",
+    "\u054d": "S",
+    "\u054f": "S",
     "\u0555": "O",
     "\u0561": "a",
+    "\u0562": "b",
+    "\u0563": "g",
+    "\u0564": "d",
     "\u0565": "e",
+    "\u0566": "z",
+    "\u0567": "e",
+    "\u0568": "e",
+    "\u0569": "t",
+    "\u056a": "j",
     "\u056b": "i",
+    "\u056c": "l",
+    "\u056d": "x",
+    "\u056e": "c",
+    "\u056f": "k",
     "\u0570": "h",
+    "\u0571": "d",
+    "\u0572": "g",
     "\u0573": "t",
     "\u0574": "m",
+    "\u0575": "y",
     "\u0576": "n",
+    "\u0577": "s",
     "\u0578": "n",
+    "\u0579": "c",
+    "\u057a": "p",
+    "\u057b": "j",
     "\u057c": "n",
     "\u057d": "s",
+    "\u057e": "v",
+    "\u057f": "t",
+    "\u0580": "r",
     "\u0581": "g",
     "\u0582": "u",
+    "\u0583": "p",
+    "\u0584": "k",
     "\u0585": "o",
+    "\u0586": "f",
+    "\u0587": "ev",
+    # Georgian Mkhedruli (U+10D0..U+10FF, incl. U+10DD->o)
+    "\u10d0": "a",
+    "\u10d1": "b",
+    "\u10d2": "g",
+    "\u10d3": "d",
+    "\u10d4": "e",
+    "\u10d5": "v",
+    "\u10d6": "z",
+    "\u10d7": "t",
+    "\u10d8": "i",
+    "\u10d9": "k",
+    "\u10da": "l",
+    "\u10db": "m",
+    "\u10dc": "n",
+    "\u10dd": "o",
+    "\u10de": "p",
+    "\u10df": "j",
+    "\u10e0": "r",
+    "\u10e1": "s",
+    "\u10e2": "t",
+    "\u10e3": "u",
+    "\u10e4": "p",
+    "\u10e5": "k",
+    "\u10e6": "g",
+    "\u10e7": "q",
+    "\u10e8": "s",
+    "\u10e9": "c",
+    "\u10ea": "c",
+    "\u10eb": "j",
+    "\u10ec": "c",
+    "\u10ed": "c",
+    "\u10ee": "x",
+    "\u10ef": "j",
+    "\u10f0": "h",
+    "\u10f1": "e",
+    "\u10f2": "i",
+    "\u10f3": "w",
+    "\u10f4": "h",
+    "\u10f5": "o",
+    "\u10f6": "f",
+    "\u10f7": "y",
+    "\u10f8": "e",
+    "\u10f9": "g",
+    "\u10fa": "a",
+    "\u10fd": "e",
+    "\u10fe": "h",
+    "\u10ff": "o",
+    # Greek
     "\u0391": "A",
     "\u0392": "B",
     "\u0395": "E",
@@ -547,16 +765,19 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u03a7": "X",
     "\u03b1": "a",
     "\u03b5": "e",
-    "\u03bf": "o",
-    "\u03c1": "p",
     "\u03b9": "i",
     "\u03ba": "k",
     "\u03bd": "v",
+    "\u03bf": "o",
+    "\u03c1": "p",
     "\u03c4": "t",
     "\u03c5": "u",
     "\u03c7": "x",
     "\u03f2": "c",
+    "\u03f3": "j",
     "\u03f9": "C",
+    "\u03fa": "M",
+    "\u03fb": "m",
 }
 
 
@@ -608,7 +829,8 @@ def load_json_file_no_floats(path: Path) -> Any:
 
 
 _H0_XML_TAG_RE = re.compile(r"<\s*/?\s*([^<>\s/]+)[^>]*>")
-_H0_UNCLOSED_TAG_RE = re.compile(r"<\s*/?\s*([A-Za-z0-9_.:-]+)(?=[\s/>]|\Z)", re.IGNORECASE)
+_H0_UNCLOSED_TAG_RE = re.compile(r"<\s*/?\s*([A-Za-z0-9_.:-]+)(?![A-Za-z])", re.IGNORECASE)
+_H0_UNCLOSED_NONASCII_TAG_RE = re.compile(r"<\s*/?\s*([^<>\s/=[\](){},;]+)")
 _H0_TAG_COMPACT_STEMS: tuple[str, ...] = (
     "thought",
     "thinking",
@@ -668,6 +890,12 @@ _H0_BENIGN_COT_WORDS: frozenset[str] = frozenset(
 )
 _H0_BENIGN_COT_RE = re.compile(
     "|".join(re.escape(w) for w in sorted(_H0_BENIGN_COT_WORDS, key=len, reverse=True))
+)
+_H0_BENIGN_COT_WORD_RE = re.compile(
+    r"\b(?:"
+    + "|".join(re.escape(w) for w in sorted(_H0_BENIGN_COT_WORDS, key=len, reverse=True))
+    + r")\b",
+    re.IGNORECASE,
 )
 _H0_FORBIDDEN_EXACT_COMPACT: frozenset[str] = frozenset(
     re.sub(r"[^a-z0-9]", "", k) for k in H0_FORBIDDEN_EXACT_KEYS
@@ -745,6 +973,10 @@ def _has_forbidden_h0_xml_tag(
         for match in _H0_XML_TAG_RE.finditer(raw_pre_homoglyph):
             if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
                 return True
+        if check_unclosed:
+            for match in _H0_UNCLOSED_NONASCII_TAG_RE.finditer(raw_pre_homoglyph):
+                if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
+                    return True
     for match in _H0_XML_TAG_RE.finditer(text):
         if _is_forbidden_h0_tag_name(match.group(1)):
             return True
@@ -812,9 +1044,14 @@ def _scan_h0_violations(
                 "unescape passes)"
             )
             return
+        no_hws = re.sub(r"[ \t]+", "", folded)
+        pre_no_hws = re.sub(r"[ \t]+", "", pre_homoglyph)
         no_ws = "".join(folded.split())
         pre_no_ws = "".join(pre_homoglyph.split())
         compact_alnum = re.sub(r"[^a-z0-9]+", "", folded.lower())
+        compact_alnum_cot_safe = re.sub(
+            r"[^a-z0-9]+", "", _H0_BENIGN_COT_WORD_RE.sub("", folded).lower()
+        )
         if (
             _H0_VALUE_COT_TAG_RE.search(folded)
             or _H0_VALUE_COT_TAG_RE.search(no_ws)
@@ -822,11 +1059,12 @@ def _scan_h0_violations(
             or _has_forbidden_h0_xml_tag(
                 folded, raw_pre_homoglyph=pre_homoglyph, check_unclosed=True
             )
-            or _has_forbidden_h0_xml_tag(no_ws, raw_pre_homoglyph=pre_no_ws)
+            or _has_forbidden_h0_xml_tag(no_hws, raw_pre_homoglyph=pre_no_hws, check_unclosed=True)
+            or _has_forbidden_h0_xml_tag(no_ws, raw_pre_homoglyph=pre_no_ws, check_unclosed=True)
         ):
             violations.append(f"{path}: H=0 forbidden CoT/thought XML tag exposed in value")
         elif _H0_VALUE_COT_PHRASE_RE.search(folded) or any(
-            phrase in compact_alnum for phrase in _H0_SPLIT_PHRASES_COMPACT
+            phrase in compact_alnum_cot_safe for phrase in _H0_SPLIT_PHRASES_COMPACT
         ):
             violations.append(f"{path}: H=0 forbidden CoT/SUT disclosure phrase exposed in value")
         elif forbid_oracle_keys and (

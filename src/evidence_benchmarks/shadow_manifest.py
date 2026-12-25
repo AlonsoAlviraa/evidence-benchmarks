@@ -25,7 +25,11 @@ from pathlib import Path
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
-from evidence_benchmarks.cve_calibration import load_json_file_no_floats
+from evidence_benchmarks.cve_calibration import (
+    _H0_HOMOGLYPH_FOLD,
+    _H0_INVISIBLE_FILLERS,
+    load_json_file_no_floats,
+)
 from evidence_benchmarks.decimal_stats import parse_seed_mode
 from evidence_benchmarks.integrity_auditor import (
     audit_holdout_colocation,
@@ -797,13 +801,99 @@ _ALLOWED_DRAWING_IR_ITEM_ENUMS: dict[str, frozenset[str | None]] = {
 }
 
 
+_SCHEMA_REGEX_ESC_RE = re.compile(
+    r"\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|u\{([0-9a-fA-F]{1,6})\})"
+)
+_SCHEMA_SINGLE_CLASS_RE = re.compile(r"\[\\?([^\[\]\^])\]")
+_SCHEMA_ESC_PUNCT_RE = re.compile(r"\\([-_.:/])")
+_SCHEMA_EMPTY_GROUP_RE = re.compile(r"\(\?:\)|\(\)")
+_SCHEMA_SHD_SMUGGLE_RE = re.compile(r"shd[-_\s]?\d+", re.IGNORECASE)
+_SCHEMA_CASE_SMUGGLE_RE = re.compile(
+    r"case[-_\s]?\d+[-_:\s]*(?:pass|fail|abstain|block|verdict|expected|gold|oracle)",
+    re.IGNORECASE,
+)
+_SCHEMA_SECRET_SMUGGLE_RE = re.compile(
+    r"secret[-_\s]?(?:case|val|key|answer|label|verdict|oracle|holdout)",
+    re.IGNORECASE,
+)
+
+
+def _decode_schema_regex_escapes(text: str) -> str:
+    def _repl(match: re.Match[str]) -> str:
+        hex_part = match.group(1) or match.group(2) or match.group(3) or match.group(4)
+        cp = int(hex_part, 16)
+        return chr(cp) if 0 <= cp <= 0x10FFFF else match.group(0)
+
+    return _SCHEMA_REGEX_ESC_RE.sub(_repl, text)
+
+
+def _strip_and_fold_schema_text(text: str) -> str:
+    def _strip_inv(s: str) -> str:
+        return "".join(
+            ch
+            for ch in s
+            if unicodedata.category(ch) not in ("Cf", "Mn", "Cc")
+            and ch not in _H0_INVISIBLE_FILLERS
+            and not (0xE0000 <= ord(ch) <= 0xE007F)
+            and not (0xFE00 <= ord(ch) <= 0xFE0F)
+            and not (0xE0100 <= ord(ch) <= 0xE01EF)
+        )
+
+    nfd = unicodedata.normalize("NFD", text)
+    nfkc = unicodedata.normalize("NFKC", _strip_inv(nfd))
+    stripped = _strip_inv(nfkc)
+    folded = "".join(
+        "-"
+        if (unicodedata.category(ch) == "Pd" or ch in ("\u2212", "\u2043"))
+        else _H0_HOMOGLYPH_FOLD.get(ch, ch)
+        for ch in stripped
+    )
+    return unicodedata.normalize("NFKC", folded)
+
+
+def _normalize_schema_text(raw: str) -> tuple[str, bool]:
+    """Decode regex escapes, strip invisibles, fold homoglyphs/Pd dashes, detect non-ASCII alpha."""
+    has_non_ascii_alpha = any(ord(ch) > 127 and ch.isalpha() for ch in raw)
+    cur = _decode_schema_regex_escapes(raw)
+    if not has_non_ascii_alpha and any(ord(ch) > 127 and ch.isalpha() for ch in cur):
+        has_non_ascii_alpha = True
+    cur = _strip_and_fold_schema_text(cur)
+    for _ in range(4):
+        nxt = _SCHEMA_SINGLE_CLASS_RE.sub(r"\1", cur)
+        nxt = _SCHEMA_ESC_PUNCT_RE.sub(r"\1", nxt)
+        nxt = _SCHEMA_EMPTY_GROUP_RE.sub("", nxt)
+        nxt = _decode_schema_regex_escapes(nxt)
+        if not has_non_ascii_alpha and any(ord(ch) > 127 and ch.isalpha() for ch in nxt):
+            has_non_ascii_alpha = True
+        nxt = _strip_and_fold_schema_text(nxt)
+        if nxt == cur:
+            break
+        cur = nxt
+    return (cur, has_non_ascii_alpha)
+
+
+def _matches_any_hard_schema_smuggle(text: str) -> bool:
+    return (
+        "SHD-" in text.upper()
+        or _SCHEMA_HARD_SMUGGLE_RE.search(text) is not None
+        or _SCHEMA_SHD_SMUGGLE_RE.search(text) is not None
+        or _SCHEMA_CASE_SMUGGLE_RE.search(text) is not None
+        or _SCHEMA_SECRET_SMUGGLE_RE.search(text) is not None
+    )
+
+
 def _is_valid_schema_token_str(val: str) -> bool:
     """Return True if a schema enum/const string is a single safe token without spaces or SHD-."""
+    norm, has_non_ascii_alpha = _normalize_schema_text(val)
+    if has_non_ascii_alpha:
+        return False
     if _SCHEMA_TOKEN_VALUE_RE.match(val) is None:
         return False
     if _SCHEMA_SMUGGLE_VALUE_RE.search(val) is not None:
         return False
-    return "SHD-" not in val.upper()
+    if _SCHEMA_SMUGGLE_VALUE_RE.search(norm) is not None:
+        return False
+    return not _matches_any_hard_schema_smuggle(val) and not _matches_any_hard_schema_smuggle(norm)
 
 
 _ALLOWED_BENCH_SCHEMA_PROP_NAMES: frozenset[str] = frozenset(
@@ -869,14 +959,20 @@ def _is_smuggled_schema_scalar(
     schema_name: str | None,
     depth: int,
 ) -> bool:
-    if "SHD-" in val.upper() or _SCHEMA_HARD_SMUGGLE_RE.search(val) is not None:
+    norm, has_non_ascii_alpha = _normalize_schema_text(val)
+    if has_non_ascii_alpha:
         return True
-    if val in _ALLOWED_SCHEMA_STRUCTURAL_KEYS and (
-        (is_key and parent_key == "properties") or (not is_key and parent_key == "required")
+    if _matches_any_hard_schema_smuggle(val) or _matches_any_hard_schema_smuggle(norm):
+        return True
+    if (
+        val == norm
+        and val in _ALLOWED_SCHEMA_STRUCTURAL_KEYS
+        and ((is_key and parent_key == "properties") or (not is_key and parent_key == "required"))
     ):
         return False
     if (
-        not is_key
+        val == norm
+        and not is_key
         and parent_key == "const"
         and prop_ctx == "blinding_protocol"
         and schema_name in (None, "cve_blind_packet_v1.schema.json")
@@ -884,7 +980,8 @@ def _is_smuggled_schema_scalar(
     ):
         return False
     if (
-        not is_key
+        val == norm
+        and not is_key
         and parent_key == "title"
         and depth == 1
         and schema_name in (None, "private_shadow_manifest_v1.schema.json")
@@ -893,7 +990,9 @@ def _is_smuggled_schema_scalar(
         return False
     return (
         _SCHEMA_SMUGGLE_TOKEN_RE.search(val) is not None
+        or _SCHEMA_SMUGGLE_TOKEN_RE.search(norm) is not None
         or _SCHEMA_SMUGGLE_VALUE_RE.search(val) is not None
+        or _SCHEMA_SMUGGLE_VALUE_RE.search(norm) is not None
     )
 
 
@@ -963,7 +1062,10 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
     max_len = _SCHEMA_STRING_MAX_LEN.get(kind, 128)
     if len(val) > max_len or "\n" in val or "\r" in val:
         return True
-    if "SHD-" in val.upper() or _SCHEMA_HARD_SMUGGLE_RE.search(val) is not None:
+    norm, has_non_ascii_alpha = _normalize_schema_text(val)
+    if has_non_ascii_alpha:
+        return True
+    if _matches_any_hard_schema_smuggle(val) or _matches_any_hard_schema_smuggle(norm):
         return True
     if kind in ("const", "enum_item") and ":" in val:
         return True
@@ -972,7 +1074,7 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
     if kind == "$ref":
         if _SCHEMA_LOCAL_REF_RE.match(val) is None:
             return True
-        if "SHD-" in val.rsplit("/", 1)[-1].upper():
+        if _matches_any_hard_schema_smuggle(norm.rsplit("/", 1)[-1]):
             return True
     if kind == "$id":
         if (
@@ -986,16 +1088,32 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
             or any(ch.isspace() for ch in val)
         ):
             return True
-        if _SCHEMA_SMUGGLE_TOKEN_RE.search(val) or _SCHEMA_JSON_HINT_RE.search(val):
+        if (
+            _SCHEMA_SMUGGLE_TOKEN_RE.search(val)
+            or _SCHEMA_SMUGGLE_TOKEN_RE.search(norm)
+            or _SCHEMA_JSON_HINT_RE.search(val)
+        ):
             return True
         return any(_SCHEMA_LONG_ENCODED_RE.search(seg) for seg in val.split("/"))
     if kind == "enum_item":
         if any(ch in val for ch in ("|", "=", ";", ",")):
             return True
         low = val.lower()
-        if "expected" in low or ("holdout" in low and val != "shadow_holdout"):
+        norm_low = norm.lower()
+        if (
+            "expected" in low
+            or "expected" in norm_low
+            or ("holdout" in low and val != "shadow_holdout")
+            or ("holdout" in norm_low and norm != "shadow_holdout")
+        ):
             return True
-    if _SCHEMA_SMUGGLE_TOKEN_RE.search(val):
+    if _SCHEMA_SMUGGLE_TOKEN_RE.search(val) or _SCHEMA_SMUGGLE_TOKEN_RE.search(norm):
+        return True
+    if (_SCHEMA_SMUGGLE_VALUE_RE.search(val) or _SCHEMA_SMUGGLE_VALUE_RE.search(norm)) and not (
+        kind == "title"
+        and val == norm
+        and val == "Private Shadow Holdout Sealed RFC-8785 JCS Manifest v1 (Anti-ORACLE-002)"
+    ):
         return True
     stripped = val.strip()
     if _SCHEMA_JSON_HINT_RE.search(val) or _SCHEMA_LONG_ENCODED_RE.search(val):
@@ -1443,7 +1561,21 @@ def _validate_pure_schema_node(
             if not isinstance(val, str) or val not in _ALLOWED_JSON_SCHEMA_FORMATS:
                 return False
         elif raw_k in _SCHEMA_STRING_MAX_LEN:
-            if not isinstance(val, str) or _is_smuggled_schema_string(val, raw_k):
+            if not isinstance(val, str):
+                return False
+            if (
+                raw_k == "title"
+                and depth == 0
+                and schema_name == "private_shadow_manifest_v1.schema.json"
+                and val
+                == "Private Shadow Holdout Sealed RFC-8785 JCS Manifest v1 (Anti-ORACLE-002)"
+            ):
+                continue
+            if raw_k == "title" and val == (
+                "Private Shadow Holdout Sealed RFC-8785 JCS Manifest v1 (Anti-ORACLE-002)"
+            ):
+                return False
+            if _is_smuggled_schema_string(val, raw_k):
                 return False
         elif raw_k in (
             "minItems",

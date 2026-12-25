@@ -66,6 +66,13 @@ _PLAIN_MANTISSA_TOKEN_RE = re.compile(r"^[+-]?(?:\d++(?:\.\d*+)?|\.\d++)\Z")
 _SPACED_EXP_TAIL_RE = re.compile(r"^[+-]\d{1,3}\Z")
 _EXP_SIGN_TAIL_RE = re.compile(r"^[EeDd][+-]?\Z")
 _UNSIGNED_INT_TOKEN_RE = re.compile(r"^[+-]?\d++\Z")
+_DETACHED_EXP_HEAD_RE = re.compile(r"^(?:[EeDd](?:[+-]|\d|$)|[+-]\d)", re.ASCII)
+_DETACHED_EXP_TOKEN_RE = re.compile(r"^[EeDd][+-]\S*\Z", re.ASCII)
+_DETACHED_EXP_OVERFLOW_RE = re.compile(r"^[EeDd]?[+-]?(\d+)\Z", re.ASCII)
+_MALFORMED_NUM_LIKE_RE = re.compile(
+    r"^[+-]?(?:\d++(?:\.\d*+)?|\.\d++)(?:[EeDd]\S*|[+-][^\d\s]\S*|#\S*|\.\S*)\Z",
+    re.ASCII,
+)
 _FORTRAN_OVERFLOW_RE = re.compile(
     r"(?:EPSILON|MAXRATIO|STRAIN\s+ENERGY\s+ERROR\s+RATIO|RATIO\s+OF\s+MATRIX\s+DIAGONAL"
     r"|BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA|TOTALS"
@@ -759,7 +766,7 @@ def _systems_conflict(sys_a: str, sys_b: str) -> bool:
 
 def _iter_lines_and_hash(
     source: Path | str | Iterable[str],
-) -> tuple[Iterator[tuple[int, str]], hashlib._Hash]:
+) -> tuple[Iterator[tuple[int, str]], Any]:
     """Stream lines without reading full files into memory while updating a SHA-256 hasher."""
     hasher = hashlib.sha256()
 
@@ -1652,6 +1659,100 @@ def _match_ends_on_boundary(line: str, end_pos: int) -> bool:
     return end_pos >= len(line) or line[end_pos].isspace() or line[end_pos] in ",;)"
 
 
+def _detached_exp_overflows(tokens: Sequence[str]) -> bool:
+    """Return True if a detached exponent token sequence exceeds safe Decimal bounds."""
+    joined = "".join(tokens[:3]).strip("(),;")
+    m_ovf = _DETACHED_EXP_OVERFLOW_RE.match(joined)
+    if m_ovf is not None:
+        digits = m_ovf.group(1).lstrip("0")
+        return len(digits) > 6 or (bool(digits) and int(digits) > _MAX_SAFE_DECIMAL_EXPONENT)
+    m_head = _DETACHED_EXP_OVERFLOW_RE.match(tokens[0].strip("(),;"))
+    if m_head is not None:
+        digits = m_head.group(1).lstrip("0")
+        return len(digits) > 6 or (bool(digits) and int(digits) > _MAX_SAFE_DECIMAL_EXPONENT)
+    return False
+
+
+def _inspect_inline_metric_tail(
+    tail: str,
+    line_no: int,
+    add_finding: Any,
+    *,
+    context: str,
+) -> bool:
+    """Inspect text after an inline F06 metric match and fail closed on malformed/overflow tails."""
+    tail_s = tail.strip()
+    if not tail_s:
+        return True
+    if _FOUR_PLUS_STARS_RE.search(tail_s):
+        add_finding(
+            "FORTRAN_FIELD_OVERFLOW",
+            "CRITICAL",
+            line_no,
+            f"Fortran field overflow ('****') trailing F06 {context}: {tail_s[:64]!r}",
+        )
+        return False
+    if _NONFINITE_TOKEN_RE.search(tail_s):
+        add_finding(
+            "FEM_F06_NONFINITE_METRIC",
+            "CRITICAL",
+            line_no,
+            f"Non-finite token trailing F06 {context}: {tail_s[:64]!r}",
+        )
+        return False
+    raw_toks = tail_s.split()
+    if not raw_toks:
+        return True
+    tok0 = raw_toks[0].strip("(),;")
+    if tok0 and _DETACHED_EXP_HEAD_RE.match(tok0) is not None:
+        if _detached_exp_overflows(raw_toks):
+            add_finding(
+                "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                "CRITICAL",
+                line_no,
+                f"Detached overflowing exponent trailing F06 {context}: {tail_s[:64]!r}",
+            )
+        else:
+            add_finding(
+                "FEM_F06_MALFORMED_METRIC",
+                "CRITICAL",
+                line_no,
+                f"Detached exponent token trailing F06 {context}: {tail_s[:64]!r}",
+            )
+        return False
+    if len(raw_toks) > 64:
+        scan_toks = _merge_spaced_exp_tokens(raw_toks[:16] + raw_toks[-16:])
+    else:
+        scan_toks = _merge_spaced_exp_tokens(raw_toks)
+    for raw_tok in scan_toks:
+        tok = raw_tok.strip("(),;")
+        if not tok:
+            continue
+        if _DETACHED_EXP_TOKEN_RE.match(tok) is not None:
+            if _detached_exp_overflows([tok]):
+                add_finding(
+                    "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                    "CRITICAL",
+                    line_no,
+                    f"Detached overflowing exponent trailing F06 {context}: {tok[:64]!r}",
+                )
+            else:
+                add_finding(
+                    "FEM_F06_MALFORMED_METRIC",
+                    "CRITICAL",
+                    line_no,
+                    f"Detached exponent token trailing F06 {context}: {tok[:64]!r}",
+                )
+            return False
+        if _MALFORMED_NUM_LIKE_RE.match(tok) is not None:
+            parsed_tail = _parse_f06_numeric_token(
+                tok, line_no, add_finding, context=f"{context} trailing token"
+            )
+            if parsed_tail is None:
+                return False
+    return True
+
+
 def _parse_f06_numeric_token(
     raw: str,
     line_no: int,
@@ -2002,7 +2103,10 @@ def audit_f06_stream(
         if m_eps and _match_ends_on_boundary(line, m_eps.end()):
             matched_inline_eps = True
             eps_val = _parse_f06_metric_or_flag(m_eps.group(1), line_no, context="EPSILON")
-            if eps_val is not None:
+            tail_ok = _inspect_inline_metric_tail(
+                line[m_eps.end() :], line_no, _add_finding, context="EPSILON"
+            )
+            if tail_ok and eps_val is not None:
                 _record_epsilon(eps_val, line_no)
         else:
             m_ea = _EPSILON_ASSIGN_RE.search(line)
@@ -2010,6 +2114,9 @@ def audit_f06_stream(
                 matched_inline_eps = True
                 raw_tok = m_ea.group(1)
                 _parse_f06_metric_or_flag(raw_tok, line_no, context="EPSILON")
+                _inspect_inline_metric_tail(
+                    line[m_ea.end() :], line_no, _add_finding, context="EPSILON"
+                )
 
         # Multi-line NASTRAN UIM 5293 table parsing
         if in_uim_5293:
@@ -2150,7 +2257,10 @@ def audit_f06_stream(
         if m_mr and _match_ends_on_boundary(line, m_mr.end()):
             matched_inline_mr = True
             mr_val = _parse_f06_metric_or_flag(m_mr.group(1), line_no, context="MAXRATIO")
-            if mr_val is not None:
+            tail_ok = _inspect_inline_metric_tail(
+                line[m_mr.end() :], line_no, _add_finding, context="MAXRATIO"
+            )
+            if tail_ok and mr_val is not None:
                 _record_maxratio(mr_val, line_no)
         else:
             m_ma = _MAXRATIO_ASSIGN_RE.search(line)
@@ -2158,6 +2268,9 @@ def audit_f06_stream(
                 matched_inline_mr = True
                 raw_tok = m_ma.group(1)
                 _parse_f06_metric_or_flag(raw_tok, line_no, context="MAXRATIO")
+                _inspect_inline_metric_tail(
+                    line[m_ma.end() :], line_no, _add_finding, context="MAXRATIO"
+                )
 
         if in_uim_4158 and not matched_inline_mr:
             if (
@@ -2303,13 +2416,19 @@ def audit_f06_stream(
         if m_eig and _match_ends_on_boundary(line, m_eig.end()):
             matched_inline_eig = True
             ev = _parse_f06_metric_or_flag(m_eig.group(1), line_no, context="eigenvalue")
-            if ev is not None:
+            tail_ok = _inspect_inline_metric_tail(
+                line[m_eig.end() :], line_no, _add_finding, context="eigenvalue"
+            )
+            if tail_ok and ev is not None:
                 _record_eigenvalue(ev, line_no)
         else:
             m_ea_eig = _EIGENVALUE_ASSIGN_RE.search(line)
             if m_ea_eig:
                 matched_inline_eig = True
                 _parse_f06_metric_or_flag(m_ea_eig.group(1), line_no, context="eigenvalue")
+                _inspect_inline_metric_tail(
+                    line[m_ea_eig.end() :], line_no, _add_finding, context="eigenvalue"
+                )
 
         if in_eigenvalue_table and not matched_inline_eig:
             if (
@@ -2489,7 +2608,10 @@ def audit_f06_stream(
         if m_str:
             label = (m_str.group(1) or line.split("=")[0].split(":")[0].strip()).strip()
             sval = _parse_f06_metric_or_flag(m_str.group(2), line_no, context="stress summary")
-            if sval is not None and label:
+            tail_ok = _inspect_inline_metric_tail(
+                line[m_str.end() :], line_no, _add_finding, context="stress summary"
+            )
+            if tail_ok and sval is not None and label:
                 extracted_stresses[label] = sval
 
     # 6-DOF equilibrium check: |OLOAD + SPCFORCE| < eq_gate

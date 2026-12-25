@@ -68,33 +68,78 @@ _OPERATOR_CHAR_MAP: dict[str, str] = {
     "\ufe58": "-",
     "\ufe63": "-",
 }
-_PRESERVE_NON_NFKC_CHARS: frozenset[str] = frozenset(
-    {"\u00b0", "\u00b2", "\u00b3", "\u00b5", "\u00b9"}
+_PRESERVED_UNIT_GLYPHS: frozenset[str] = frozenset(
+    {"\u00b0", "\u00b2", "\u00b3", "\u00b5", "\u03bc", "\u03a9", "\u00b9"}
 )
+_COMPOUND_OP_CATEGORIES: frozenset[str] = frozenset({"Sm", "So", "Po", "Sk", "Pd"})
+_SENTENCE_PUNCT_CHARS: frozenset[str] = frozenset({",", ";", ":", "!", "?"})
 _INVISIBLE_FILLER_CHARS: frozenset[str] = frozenset(
     {"\u3164", "\u115f", "\u1160", "\uffa0", "\u17b4", "\u17b5", "\u180e"}
 )
 
 
+def _is_unit_tok_char(ch: str) -> bool:
+    cp = ord(ch)
+    return (
+        ch.isascii()
+        and (ch.isalnum() or ch == "_")
+        or (ch in _PRESERVED_UNIT_GLYPHS or 0x2070 <= cp <= 0x209F)
+    )
+
+
+def _is_b3_unit_token(tok: str) -> bool:
+    if not tok:
+        return False
+    base = tok.lstrip("\u00b0\u00b5\u03bc").rstrip("\u00b2\u00b3\u00b9")
+    while base and 0x2070 <= ord(base[-1]) <= 0x209F:
+        base = base[:-1]
+    if not base:
+        return False
+    if (
+        base in _SPACED_SI_UNIT_TOKENS
+        or base in _EXTRA_UNIT_TOKENS
+        or base.lower() in _IMPERIAL_PRECEDING_IN_UNITS
+        or base.lower() in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS
+        or base.lower() in ("in", "ft", "sec", "hr", "min", "um", "nm", "bar", "atm")
+    ):
+        return True
+    return (
+        check_isq_compatibility(tok, tok).compatible
+        or check_isq_compatibility(base, base).compatible
+    )
+
+
+def _extract_adjacent_tokens(s: str, idx: int) -> tuple[str, str, bool]:
+    n = len(s)
+    l_pos = idx - 1
+    while l_pos >= 0 and s[l_pos] in (" ", "\t"):
+        l_pos -= 1
+    left_no_space = l_pos == idx - 1
+    l_end = l_pos + 1
+    while l_pos >= 0 and _is_unit_tok_char(s[l_pos]):
+        l_pos -= 1
+    left_tok = s[l_pos + 1 : l_end]
+
+    r_pos = idx + 1
+    while r_pos < n and s[r_pos] in (" ", "\t"):
+        r_pos += 1
+    right_no_space = r_pos == idx + 1
+    r_start = r_pos
+    while r_pos < n and _is_unit_tok_char(s[r_pos]):
+        r_pos += 1
+    right_tok = s[r_start:r_pos]
+    return (left_tok, right_tok, left_no_space and right_no_space)
+
+
 def _normalize_space_and_invisible(text: str) -> str:
-    """Map Unicode math ops/Pd dashes/fullwidth punct, strip Cf/Mn/VS/tags/fillers."""
-    out: list[str] = []
-    n = len(text)
-    for idx, ch in enumerate(text):
-        if ch == "\uff0e":
-            prev_is_digit = idx > 0 and text[idx - 1].isascii() and text[idx - 1].isdigit()
-            next_is_digit = idx + 1 < n and text[idx + 1].isascii() and text[idx + 1].isdigit()
-            out.append("." if (prev_is_digit and next_is_digit) else "*")
-            continue
-        mapped = _OPERATOR_CHAR_MAP.get(ch)
-        if mapped is not None:
-            out.append(mapped)
+    """Normalize invisibles, Unicode brackets, ops, Pd dashes, and compound separators."""
+    pass1: list[str] = []
+    for ch in text:
+        if ch in _OPERATOR_CHAR_MAP:
+            pass1.append(ch)
             continue
         cp = ord(ch)
         cat = unicodedata.category(ch)
-        if cat == "Pd":
-            out.append("-")
-            continue
         if (
             ch in ("\u00ad", "\ufeff")
             or ch in _INVISIBLE_FILLER_CHARS
@@ -112,13 +157,60 @@ def _normalize_space_and_invisible(text: str) -> str:
             or cat in ("Cc", "Zs", "Zl", "Zp")
             or ch in _UNICODE_SPACE_OR_INVISIBLE_CHARS
         ):
-            out.append(" ")
-        elif (
-            cp > 127
-            and ch not in _PRESERVE_NON_NFKC_CHARS
-            and not (0x2070 <= cp <= 0x209F)
-            and (0xFE50 <= cp <= 0xFE6F or 0xFF01 <= cp <= 0xFF60 or cat.startswith("P"))
-        ):
+            pass1.append(" ")
+        elif ch == "<" or ch in ("\uff1c", "\ufe64") or cat == "Ps":
+            pass1.append("(")
+        elif ch == ">" or ch in ("\uff1e", "\ufe65") or cat == "Pe":
+            pass1.append(")")
+        else:
+            pass1.append(ch)
+
+    cleaned = "".join(pass1)
+    out: list[str] = []
+    n = len(cleaned)
+    for idx, ch in enumerate(cleaned):
+        if ch == "\uff0e":
+            prev_is_digit = idx > 0 and cleaned[idx - 1].isascii() and cleaned[idx - 1].isdigit()
+            next_is_digit = (
+                idx + 1 < n and cleaned[idx + 1].isascii() and cleaned[idx + 1].isdigit()
+            )
+            out.append("." if (prev_is_digit and next_is_digit) else "*")
+            continue
+        cp = ord(ch)
+        cat = unicodedata.category(ch)
+        if ch in _PRESERVED_UNIT_GLYPHS or 0x2070 <= cp <= 0x209F:
+            out.append(ch)
+            continue
+        mapped = _OPERATOR_CHAR_MAP.get(ch)
+        if mapped is not None:
+            if mapped == "-" and cp > 127 and cat in _COMPOUND_OP_CATEGORIES:
+                l_tok, r_tok, _ = _extract_adjacent_tokens(cleaned, idx)
+                if l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok):
+                    out.append("*")
+                    continue
+            out.append(mapped)
+            continue
+        if cp > 127 and cat in _COMPOUND_OP_CATEGORIES:
+            l_tok, r_tok, tightly_adj = _extract_adjacent_tokens(cleaned, idx)
+            nfkc_ch = unicodedata.normalize("NFKC", ch)
+            is_between_units = bool(
+                l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok)
+            )
+            if (
+                not is_between_units
+                and tightly_adj
+                and l_tok.isalpha()
+                and r_tok.isalpha()
+                and nfkc_ch not in _SENTENCE_PUNCT_CHARS
+            ):
+                is_between_units = True
+            if is_between_units:
+                out.append("*")
+                continue
+        if cat == "Pd":
+            out.append("-")
+            continue
+        if cp > 127 and (0xFE50 <= cp <= 0xFE6F or 0xFF01 <= cp <= 0xFF60 or cat.startswith("P")):
             out.append(unicodedata.normalize("NFKC", ch))
         else:
             out.append(ch)

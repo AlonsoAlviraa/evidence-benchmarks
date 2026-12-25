@@ -540,7 +540,8 @@ def test_ver_eb9_006_dynamic_and_hard_schema_keywords_rejected(keyword: str) -> 
         sub: dict[str, Any] = {"foo": {"type": "string", "const": COMPLIANCE_NOTICE}}
     else:
         sub = {"type": "string", "const": COMPLIANCE_NOTICE}
-    schema = _wrap_schema(**{keyword: sub})
+    schema = _wrap_schema()
+    schema[keyword] = sub
     assert _is_pure_json_schema_definition(schema, ("schemas", "bench_v3_schema.json")) is False, (
         f"missed keyword {keyword}"
     )

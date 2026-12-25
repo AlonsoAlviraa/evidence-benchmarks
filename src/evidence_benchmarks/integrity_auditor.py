@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -550,7 +551,47 @@ def _matches_module_set(mod_name: str, mod_set: frozenset[str]) -> bool:
 
 
 _SENSITIVE_VALUE_MODULES: frozenset[str] = frozenset(
-    {"builtins", "sys", "operator", "os", "importlib", "ctypes", "subprocess"}
+    {"builtins", "sys", "_sys", "operator", "_operator", "os", "importlib", "ctypes", "subprocess"}
+)
+_ALLOWED_FUTURE_FEATURES: frozenset[str] = frozenset(
+    {
+        "annotations",
+        "division",
+        "print_function",
+        "unicode_literals",
+        "absolute_import",
+        "with_statement",
+        "generators",
+        "nested_scopes",
+        "generator_stop",
+        "barry_as_FLUFL",
+    }
+)
+_MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
+    {
+        "builtins",
+        "importlib",
+        "types",
+        "operator",
+        "_operator",
+        "traceback",
+        "annotationlib",
+        "sys",
+        "_sys",
+        "linecache",
+        "inspect",
+        "gc",
+        "subprocess",
+        "ctypes",
+        "pickle",
+        "marshal",
+        "math",
+        "cmath",
+        "random",
+        "statistics",
+        "struct",
+        "array",
+    }
 )
 _DANGEROUS_INSPECT_SYMBOLS: frozenset[str] = frozenset(
     {
@@ -629,6 +670,12 @@ _DANGEROUS_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
         "exc_info",
         "exception",
         "sys",
+        "_sys",
+        "_FuncBuilder",
+        "_create_fn",
+        "make_dataclass",
+        "new_class",
+        "prepare_class",
         "__class__",
         "__mro__",
         "mro",
@@ -812,6 +859,7 @@ _FORBIDDEN_OPERATOR_SYMBOLS: frozenset[str] = (
 _ATTRGETTER_DANGEROUS_PARTS: frozenset[str] = (
     _DANGEROUS_DYNAMIC_ATTRS
     | _DANGEROUS_INTROSPECTION_ATTRS
+    | _MODULE_REEXPORT_BRIDGE_ATTRS
     | frozenset(
         {
             "itemgetter",
@@ -894,7 +942,7 @@ def _expr_has_eval_str_key(
     eval_str_vars: set[str],
     str_env: Mapping[str, str],
 ) -> bool:
-    """Return True if an expression constructs or references a mapping with non-False eval_str."""
+    """Fail-closed check for mappings/unpacks that could smuggle non-False eval_str."""
     if isinstance(expr, ast.Name) and isinstance(expr.ctx, ast.Load):
         return expr.id in eval_str_vars
     if isinstance(expr, ast.Dict):
@@ -902,9 +950,13 @@ def _expr_has_eval_str_key(
             if k is None:
                 if _expr_has_eval_str_key(v, eval_str_vars, str_env):
                     return True
-            elif _fold_str_constant(k, str_env) == "eval_str" and not _is_literal_false(v):
+            elif not (isinstance(k, ast.Constant) and isinstance(k.value, str)) or (
+                k.value == "eval_str" and not _is_literal_false(v)
+            ):
                 return True
         return False
+    if isinstance(expr, (ast.DictComp, ast.Subscript)):
+        return True
     if isinstance(expr, ast.Call):
         fn = expr.func
         is_dict_ctor = (isinstance(fn, ast.Name) and fn.id == "dict") or (
@@ -916,22 +968,33 @@ def _expr_has_eval_str_key(
                     return True
                 if kw.arg is None and _expr_has_eval_str_key(kw.value, eval_str_vars, str_env):
                     return True
+            if len(expr.args) > 1:
+                return True
             for arg in expr.args:
-                if _expr_has_eval_str_key(arg, eval_str_vars, str_env):
-                    return True
                 if isinstance(arg, (ast.List, ast.Tuple)):
                     for elt in arg.elts:
                         if (
-                            isinstance(elt, (ast.List, ast.Tuple))
-                            and len(elt.elts) == 2
-                            and _fold_str_constant(elt.elts[0], str_env) == "eval_str"
-                            and not _is_literal_false(elt.elts[1])
+                            not isinstance(elt, (ast.List, ast.Tuple))
+                            or len(elt.elts) != 2
+                            or not (
+                                isinstance(elt.elts[0], ast.Constant)
+                                and isinstance(elt.elts[0].value, str)
+                            )
                         ):
                             return True
+                        if elt.elts[0].value == "eval_str" and not _is_literal_false(elt.elts[1]):
+                            return True
+                elif _expr_has_eval_str_key(arg, eval_str_vars, str_env):
+                    return True
             return False
-        if isinstance(fn, ast.Attribute) and fn.attr == "copy" and not expr.args:
+        if (
+            isinstance(fn, ast.Attribute)
+            and fn.attr == "copy"
+            and not expr.args
+            and not expr.keywords
+        ):
             return _expr_has_eval_str_key(fn.value, eval_str_vars, str_env)
-        return False
+        return True
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
         return _expr_has_eval_str_key(expr.left, eval_str_vars, str_env) or _expr_has_eval_str_key(
             expr.right, eval_str_vars, str_env
@@ -940,11 +1003,13 @@ def _expr_has_eval_str_key(
         return _expr_has_eval_str_key(expr.body, eval_str_vars, str_env) or _expr_has_eval_str_key(
             expr.orelse, eval_str_vars, str_env
         )
-    return False
+    if isinstance(expr, ast.NamedExpr):
+        return _expr_has_eval_str_key(expr.value, eval_str_vars, str_env)
+    return True
 
 
 def _collect_eval_str_vars(tree: ast.AST, str_env: Mapping[str, str]) -> set[str]:
-    """Fixed-point taint collection for variables holding dicts with non-False 'eval_str'."""
+    """Fixed-point taint collection for variables holding unsafe or eval_str mappings."""
     tainted: set[str] = set()
     changed = True
     while changed:
@@ -957,15 +1022,16 @@ def _collect_eval_str_vars(tree: ast.AST, str_env: Mapping[str, str]) -> set[str
                             tainted.add(tgt.id)
                             changed = True
                 for tgt in node.targets:
-                    if (
-                        isinstance(tgt, ast.Subscript)
-                        and isinstance(tgt.value, ast.Name)
-                        and _fold_str_constant(tgt.slice, str_env) == "eval_str"
-                        and not _is_literal_false(node.value)
-                        and tgt.value.id not in tainted
-                    ):
-                        tainted.add(tgt.value.id)
-                        changed = True
+                    if isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Name):
+                        is_const_key = isinstance(tgt.slice, ast.Constant) and isinstance(
+                            tgt.slice.value, str
+                        )
+                        if (
+                            not is_const_key
+                            or (tgt.slice.value == "eval_str" and not _is_literal_false(node.value))
+                        ) and tgt.value.id not in tainted:
+                            tainted.add(tgt.value.id)
+                            changed = True
             elif (
                 (
                     isinstance(node, ast.AnnAssign)
@@ -1005,29 +1071,44 @@ def _collect_eval_str_vars(tree: ast.AST, str_env: Mapping[str, str]) -> set[str
                     )
                     if not hit:
                         for arg in node.args:
-                            if _expr_has_eval_str_key(arg, tainted, str_env):
-                                hit = True
-                                break
-                            if isinstance(arg, (ast.List, ast.Tuple)) and any(
-                                isinstance(elt, (ast.List, ast.Tuple))
-                                and len(elt.elts) == 2
-                                and _fold_str_constant(elt.elts[0], str_env) == "eval_str"
-                                and not _is_literal_false(elt.elts[1])
-                                for elt in arg.elts
-                            ):
+                            if isinstance(arg, (ast.List, ast.Tuple)):
+                                if any(
+                                    not isinstance(elt, (ast.List, ast.Tuple))
+                                    or len(elt.elts) != 2
+                                    or not (
+                                        isinstance(elt.elts[0], ast.Constant)
+                                        and isinstance(elt.elts[0].value, str)
+                                    )
+                                    or (
+                                        elt.elts[0].value == "eval_str"
+                                        and not _is_literal_false(elt.elts[1])
+                                    )
+                                    for elt in arg.elts
+                                ):
+                                    hit = True
+                                    break
+                            elif _expr_has_eval_str_key(arg, tainted, str_env):
                                 hit = True
                                 break
                     if hit:
                         tainted.add(recv_id)
                         changed = True
-                elif (
-                    node.func.attr == "setdefault"
-                    and len(node.args) >= 1
-                    and _fold_str_constant(node.args[0], str_env) == "eval_str"
-                    and (len(node.args) < 2 or not _is_literal_false(node.args[1]))
-                ):
-                    tainted.add(recv_id)
-                    changed = True
+                elif node.func.attr == "setdefault":
+                    is_const_arg0 = (
+                        len(node.args) >= 1
+                        and isinstance(node.args[0], ast.Constant)
+                        and isinstance(node.args[0].value, str)
+                    )
+                    if (
+                        not node.args
+                        or not is_const_arg0
+                        or (
+                            node.args[0].value == "eval_str"
+                            and (len(node.args) < 2 or not _is_literal_false(node.args[1]))
+                        )
+                    ):
+                        tainted.add(recv_id)
+                        changed = True
     return tainted
 
 
@@ -1591,6 +1672,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         return False
 
     # First pass: collect import bindings, assignments, and all shadowed/bound names.
+    imported_module_aliases: dict[str, str] = {}
     sensitive_module_bindings: set[str] = set()
     shadowed_names: set[str] = set()
     assigned_exprs: dict[str, list[ast.AST]] = {}
@@ -1733,13 +1815,19 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             for alias in node.names:
                 root = alias.name.split(".")[0]
                 bound = alias.asname or root
+                imported_module_aliases[bound] = alias.name
+                if root.startswith("_"):
+                    has_exec_capability = True
+                    exec_aliases.add(bound)
+                    exec_lines.append(node.lineno)
+                    re_imported_names.discard(bound)
                 if root in _SENSITIVE_VALUE_MODULES:
                     sensitive_module_bindings.add(bound)
                 if root == "ast":
                     ast_aliases.add(bound)
                 if root == "os":
                     os_aliases.add(bound)
-                if root == "operator":
+                if root in ("operator", "_operator"):
                     operator_aliases.add(bound)
                 if alias.name == "logging":
                     logging_aliases.add(bound)
@@ -1772,6 +1860,31 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         elif isinstance(node, ast.ImportFrom):
             mod_name = node.module or ""
             root = mod_name.split(".")[0]
+            is_safe_future = (
+                node.level == 0
+                and mod_name == "__future__"
+                and bool(node.names)
+                and all(al.name in _ALLOWED_FUTURE_FEATURES for al in node.names)
+            )
+            if node.level == 0 and root.startswith("_") and not is_safe_future:
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
+                for alias in node.names:
+                    bound = alias.asname or alias.name
+                    exec_aliases.add(bound)
+                    exec_func_aliases.add(bound)
+            if node.level == 0 and not is_safe_future:
+                for alias in node.names:
+                    bound = alias.asname or alias.name
+                    imported_module_aliases[bound] = (
+                        f"{mod_name}.{alias.name}" if mod_name else alias.name
+                    )
+                    if root in sys.stdlib_module_names and (
+                        alias.name in _MODULE_REEXPORT_BRIDGE_ATTRS or alias.name.startswith("_")
+                    ):
+                        has_exec_capability = True
+                        exec_lines.append(node.lineno)
+                        exec_func_aliases.add(bound)
             if mod_name == "dataclasses":
                 for alias in node.names:
                     if alias.name == "dataclass":
@@ -1888,7 +2001,11 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 for alias in node.names:
                     if alias.name == "parse":
                         has_ast_parse = True
-            elif root == "operator":
+            else:
+                for alias in node.names:
+                    if alias.name == "os":
+                        os_aliases.add(alias.asname or alias.name)
+            if root in ("operator", "_operator"):
                 for alias in node.names:
                     bound = alias.asname or alias.name
                     if alias.name in _FORBIDDEN_OPERATOR_SYMBOLS or alias.name == "*":
@@ -1901,10 +2018,6 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         itemgetter_aliases.add(bound)
                     elif alias.name == "methodcaller":
                         methodcaller_aliases.add(bound)
-            else:
-                for alias in node.names:
-                    if alias.name == "os":
-                        os_aliases.add(alias.asname or alias.name)
         elif (
             isinstance(node, ast.Assign)
             and isinstance(node.value, ast.Name)
@@ -1917,6 +2030,13 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 if isinstance(tgt, ast.Name):
                     exec_func_aliases.add(tgt.id)
                     exec_aliases.add(tgt.id)
+
+    def _root_imported_module(expr: ast.AST) -> str | None:
+        if isinstance(expr, ast.Name) and expr.id in imported_module_aliases:
+            return imported_module_aliases[expr.id]
+        if isinstance(expr, ast.Attribute):
+            return _root_imported_module(expr.value)
+        return None
 
     _alias_changed = True
     while _alias_changed:
@@ -1932,6 +2052,13 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             ):
                 _aval = _an.value
                 _atgts = [_an.target]
+            if _aval is not None:
+                _rm = _root_imported_module(_aval)
+                if _rm is not None:
+                    for _t in _atgts:
+                        if isinstance(_t, ast.Name) and _t.id not in imported_module_aliases:
+                            imported_module_aliases[_t.id] = _rm
+                            _alias_changed = True
             if isinstance(_aval, ast.Name):
                 if _aval.id in operator_aliases:
                     for _t in _atgts:
@@ -2072,9 +2199,15 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             for a in ast.walk(call_node.args[0])
         ):
             return True
-        folded = _fold_str_constant(call_node.args[1])
+        folded = _fold_str_constant(call_node.args[1], ia_str_env)
         if folded is not None:
-            return folded in _DANGEROUS_GETATTR_TARGETS or "__" in folded
+            rm_ga = _root_imported_module(call_node.args[0])
+            is_priv_stdlib = (
+                rm_ga is not None
+                and rm_ga.split(".")[0] in sys.stdlib_module_names
+                and folded.startswith("_")
+            )
+            return folded in _DANGEROUS_GETATTR_TARGETS or "__" in folded or is_priv_stdlib
         return not _is_safe_self_loop_getattr(call_node)
 
     def _is_frozen_dataclass_decorator(dec: ast.AST) -> bool:
@@ -2452,6 +2585,11 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 exec_lines.append(node.lineno)
         elif isinstance(node, ast.Attribute):
             parent = parent_map.get(id(node))
+            rm_attr = _root_imported_module(node.value)
+            is_mod_bridge_or_priv = rm_attr is not None and (
+                node.attr in _MODULE_REEXPORT_BRIDGE_ATTRS
+                or (rm_attr.split(".")[0] in sys.stdlib_module_names and node.attr.startswith("_"))
+            )
             is_os_exec_attr = (
                 node.attr in (_OS_EXEC_FUNCS - {"system"})
                 or node.attr == "os"
@@ -2465,7 +2603,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 )
             )
             if (
-                (
+                is_mod_bridge_or_priv
+                or (
                     node.attr in _DANGEROUS_INTROSPECTION_ATTRS
                     and not _is_safe_frozen_dataclass_post_init_setattr(node)
                 )
@@ -2595,7 +2734,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 or (
                     isinstance(node.value, ast.Attribute)
                     and isinstance(node.value.value, ast.Attribute)
-                    and node.value.value.attr == "sys"
+                    and node.value.value.attr in ("sys", "_sys")
                     and node.value.attr == "modules"
                 )
                 or (isinstance(node.value, ast.Name) and node.value.id in sys_modules_aliases)
