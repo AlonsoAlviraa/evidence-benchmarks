@@ -11,6 +11,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATASET_PATH = REPO_ROOT / "datasets" / "b6_real_corpus_live_v1.json"
 RAW_V2_PATH = REPO_ROOT / "datasets" / "b6_raw_unhinted_real_v2.json"
+RAW_V3_PATH = REPO_ROOT / "datasets" / "b6_raw_unhinted_real_v3.json"
 COMPLIANCE_NOTICE = "This tool assists a human reviewer. It does not determine compliance."
 
 
@@ -65,6 +66,27 @@ def test_option_c_raw_unhinted_v2_zero_float_and_hash() -> None:
     assert len(ids) == len(set(ids))
     canonical = json.dumps(cases, sort_keys=True, separators=(",", ":")).encode("utf-8")
     assert hashlib.sha256(canonical).hexdigest() == payload["cases_sha256"]
+
+
+def test_option_c_raw_unhinted_v3_zero_float_hash_and_grid_star() -> None:
+    payload = json.loads(RAW_V3_PATH.read_text(encoding="utf-8"))
+    assert _find_json_floats(payload) == []
+    assert payload["dataset_id"] == "B6-RAW-UNHINTED-REAL-V3"
+    assert payload["compliance_notice"] == COMPLIANCE_NOTICE
+    cases = payload["cases"]
+    assert payload["case_count"] == 32
+    assert len(cases) == 32
+    assert dict(Counter(c["expected"] for c in cases)) == payload["label_distribution"]
+    ids = [c["case_id"] for c in cases]
+    assert len(ids) == len(set(ids))
+    canonical = json.dumps(cases, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    assert hashlib.sha256(canonical).hexdigest() == payload["cases_sha256"]
+
+    # Regression guard for U20-19 fix: V3-12 GRID* cards must have exact 73-char 16-col fields.
+    v12 = next(c["excerpt"] for c in cases if c["case_id"] == "V3-12")
+    grid_lines = [ln for ln in v12.splitlines() if ln.startswith("GRID*")]
+    assert len(grid_lines) == 2
+    assert all(len(ln) == 73 and ln.endswith("*") for ln in grid_lines)
 
 
 def test_option_c_pure_decimal_physics_invariants() -> None:

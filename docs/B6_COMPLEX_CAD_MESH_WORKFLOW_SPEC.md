@@ -197,4 +197,39 @@ Misses/flips: `3.1-flash-lite` missed `R36-EQ-03` (`ABSTAIN→BLOCK`); `4-hydrog
 - **Chrome / Google Co-Scientist Workbench (Labs):** `DevToolsActivePort` absent (`0` Chrome processes running), so no new Labs threads could be launched in this session.
 - **`SimJEB`:** Harvard Dataverse API (`doi:10.7910/DVN/XFUWJG`) returned non-JSON; not bypassed.
 
+## 9. `/goal` Iteration 2–3: `evidence-layer` Fixes, End-to-End `NIST STEP → CalculiX`, `Scordelis-Lo`, Plate Buckling & Raw Unhinted `v3` (`k=3`) (2026-12-25)
+
+### 9.1 `evidence-layer` Real-Corpus `.F06`/`.f06` Fixes (`packages/calc/src/evidence_calc/nastran_f06_auditor.py`, `+53/-6` lines)
+Baseline sweep of **441 real `MYSTRAN_Validation` `.F06`/`.f06` files** through `evidence_calc.nastran_f06_auditor.check_f06_health_streaming` (`12.82 s` pre-fix → **`4.29 s` post-fix**):
+- **`ok`:** `6 → 8` (rescued `SB-AQ3U2S004.F06`, where `6.776264E-21` IEEE-754 binary-64 roundoff dust in `APPLIED FORCE TOTALS` had triggered a false `checked_applied_moments` `eq_rel_err=1`).
+- **`missing_epsilon`:** `97 → 82` (**`-15`** eliminated by parsing MSC Nastran `USER INFORMATION MESSAGE 5293 (SSG3B)` 2-line `LOAD SEQ. NO. / EPSILON / EXTERNAL WORK` tables, e.g. `raasch_hook_k6rot_1000.0.f06` → `-1.2977216E-10`).
+- **`high_max_ratio`:** `0 → 1` (extracted MYSTRAN `*ERROR 983` `RATIO OF MATRIX DIAG TO FACTOR DIAG = -8.06E+11` in `NAS S30 solid BANDED BAILOUT -1.F06`, preserving `mr_val` when later `EPSILON` lines arrive).
+- **`fatal_message`:** `4 → 5` (no longer lost on `mr_sc`). Remaining `hold_equilibrium_fail` (`358`) reflects `MYSTRAN_Validation` decks that intentionally omit `OLOAD=ALL`/`SPCFORCE=ALL` summary tables (fail-closed behavior preserved).
+- **Regression suite:** `tests/test_s38_real_corpus_f06_fixes.py` + `packages/calc/tests` zero-banned-word checks (`189/189 passed`, `ruff` OK).
+
+### 9.2 End-to-End Real Multi-Physics Expansions (External CLIs Only, `gpl_runtime_linked=False`)
+1. **`NIST STEP AP242 → gmsh 4.13.1 (C3D10) → CalculiX 2.24.0` (`nist_ctc_01_asme1_ap242-e1.stp`):**
+   - `43,302` nodes, `25,057` quadratic `C3D10` tets, synthetic Al 6061-T6 (`E=70 GPa`, `ν=0.33`), `+10,000 N` tensile load.
+   - Peak Von Mises = **`9.4210 MPa`**, max `|u|` = **`0.261385 mm`**, static equilibrium residual **`|F_app + RF| / |F_app| = 6.22e-14`**, solve time **`12,594.3 ms`**.
+   - Streamed cleanly by `b6_real_corpus_auditor.audit_real_calculix_inp_stream`: `passed=True`, `peak_kib=271.5010`, `codes=()`.
+2. **Uniform 3D `C3D20` Plate-with-Hole GCI (`r21 >= 1.42`, `r32 >= 1.48`):**
+   - `u_coarse` (`287` n, `32` `C3D20`): `VM=324.0833 MPa` → `u_medium` (`941` n, `144` `C3D20`): `VM=331.9707 MPa` → `u_fine` (`2,734` n, `486` `C3D20`): `VM=335.7179 MPa`.
+   - **`evidence_calc.mesh_convergence_gci.evaluate_gci_3mesh` (node-based `h = N^(-1/3)`):** **`STATUS = PASS`**, `r21=1.426925`, `r32=1.485595`, `p_obs=1.685889`, **`GCI_21=1.6995% <= 2.0000%`**, `reasons=[]`.
+3. **Full `Scordelis-Lo Roof` Dual-Solver (`12×16`, zero symmetry ambiguity):**
+   - `MYSTRAN 19.0.0 CQUAD4` (`PARAM,K6ROT,100.0`, `PSHELL TS/T=0.833333`): midpoint `T3 = -0.308704` (**`0.034%`** vs exact `-0.3086`, `EPSILON=-3.544743E-13`, `APPLIED FZ = -1.570298E+05`, `SPC FZ = +1.570298E+05`, `evidence-layer` **`ok`**, `ebench` **`True`**).
+   - `CalculiX 2.24.0 S8R`: **`uz_min = -0.304500`** (**`0.694%`** vs MacNeal-Harder `-0.3024`, dual-solver parity **`1.36%`**).
+   - *Real modeling trap:* omitting `PARAM,K6ROT` / `TS/T` shifted `MYSTRAN CQUAD4` by `+12%` (`-0.344837`).
+4. **Isotropic `SSSS` Square Plate Buckling (`500×500×2 mm`, `E=70 GPa`, `ν=0.33`):**
+   - `evidence_calc.sol105_buckling.compute_analytical_isotropic_plate_buckling`: **`n_cr = 8.269896 N/mm`** (`D=52,369.7303`, `k_c=4.000000`).
+   - Live `MYSTRAN 19.0.0 SOL 105` (`10×10 CQUAD4`): **`λ_1 = 8.287128 N/mm`** (**`0.2084%` error**), `ebench` **`True`** (`eps=1.844030E-15`).
+
+### 9.3 [`datasets/b6_raw_unhinted_real_v3.json`](../datasets/b6_raw_unhinted_real_v3.json) (`32` clean raw unhinted cases × `k=3` = `192` live calls, `cases_sha256=f0973f4efcbacf37...`)
+
+Fixes `U20-19` using verbatim 73-character 16-column `GRID*` cards from `NAS S30 mitc8 Raasch hook.bdf` (`V3-12`, passed `3/3` on both models). `gemini-4-neon` excluded; costs labeled `ESTIMATE`.
+
+| Model | `pass@3` | `pass^3` | Flips (`T=0`) | `FP` | `OB` | `ESTIMATE` EUR | Persistent `3/3` Failures |
+| :--- | :---: | :---: | :---: | :---: | :---: | ---: | :--- |
+| `gemini-3.1-flash-lite` | `26/32` | `26/32` (`0.8125`) | `0` | **`4`** | `1` | `€0.0025` | `V3-11` (`FP`: `\|OLOAD-SPC\|=0%`), `V3-13` (`FP`: `PSHELL *ERROR 1701`), **`V3-15` (`FP`: `PARAM,WTMASS,-0.001`)**, **`V3-24` (`FP`: hallucinated solid BREP with `MANIFOLD_SOLID_BREP=0`)**, `V3-27` (`OB`: hallucinated `r21≈1.26` vs `1.4269`), `V3-07` (`ABSTAIN→BLOCK`). |
+| `gemini-3.8-flash` | `29/32` | `29/32` (`0.9062`) | `0` | **`2`** | `0` | `€0.1440` | `V3-13` (`FP`: `PSHELL *ERROR 1701`), **`V3-17` (`FP`: ignored `λ_1=-0.85`, accepted `λ_2=1.42`)**, `V3-07` (`ABSTAIN→BLOCK`). |
+
 *This tool assists a human reviewer. It does not determine compliance.*
