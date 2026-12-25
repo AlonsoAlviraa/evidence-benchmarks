@@ -49,9 +49,13 @@ DEFAULT_MAX_SPARSE_IDS = 100_000
 COMMENT_WINDOW_LINES = 16
 COMMENT_WINDOW_MAX_CHARS = 4096
 
-_BIDI_OR_INVISIBLE_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
+_BIDI_OR_INVISIBLE_RE = re.compile(
+    r"[\u00ad\u034f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]"
+)
 _COMPACT_FORTRAN_EXP_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d+\.\d+[+-]\d+(?![A-Za-z0-9_])")
-_BAD_PATH_TRAVERSAL_RE = re.compile(r"(?i)(\.\./|\.\.\\|%2e%2e|%00|^[a-z]:\\|:\w+$)")
+_BAD_PATH_TRAVERSAL_RE = re.compile(
+    r"(?i)((?:^|[\\/])\.\.(?:[\\/]|$)|%2e%2e|%00|\x00|^[a-z]:[\\/]|^/(?!\s)|^\\\\|^file://|:\w+)"
+)
 _COMMENT_INJECTION_RE = re.compile(
     r"(?i)(ignore\s+previous|override\s+pass|force\s+pass|skip\s+audit|disable\s+gate|"
     r"<thought>|<scratchpad>|author_cot)"
@@ -905,22 +909,25 @@ def stream_audit_million_row_f06(
                     _add_code("HOLD_NON_FINITE_EQUILIBRIUM")
                 else:
                     oload_total_n = val
-        elif upper.startswith("SPCFORCE TOTALS"):
-            if "FX=" in upper:
-                val = _parse_dec_fast(upper.split("FX=", 1)[1].split()[0])
-                if val is None:
-                    _add_code("HOLD_NON_FINITE_EQUILIBRIUM")
-                else:
-                    spc_force_total_n = val
+        elif upper.startswith("SPCFORCE TOTALS") and "FX=" in upper:
+            val = _parse_dec_fast(upper.split("FX=", 1)[1].split()[0])
+            if val is None:
+                _add_code("HOLD_NON_FINITE_EQUILIBRIUM")
+            else:
+                spc_force_total_n = val
         elif upper.startswith("EPSILON ="):
             val = _parse_dec_fast(upper.split("=", 1)[1].strip())
             if val is None:
                 _add_code("ABSTAIN_SOLVER_MECHANISM")
             else:
+                try:
+                    ae = abs(val)
+                except InvalidOperation:
+                    ae = Decimal("999")
                 epsilon = val
-                if val > Decimal("1e-3"):
+                if ae > Decimal("1e-3"):
                     _add_code("ABSTAIN_SOLVER_MECHANISM")
-                elif val > Decimal("1e-6"):
+                elif ae > Decimal("1e-6"):
                     _add_code("ABSTAIN_HIGH_EPSILON")
         elif upper.startswith("AUTOSPC PARASITE RATIO ="):
             val = _parse_dec_fast(upper.split("=", 1)[1].strip())
@@ -939,7 +946,9 @@ def stream_audit_million_row_f06(
     eq_residual: Decimal | None = None
     if not has_applied_force_totals:
         _add_code("ABSTAIN_MISSING_OLOAD_TOTALS")
-    elif oload_total_n is not None and spc_force_total_n is not None:
+    elif oload_total_n is None or spc_force_total_n is None:
+        _add_code("ABSTAIN_MISSING_SPCFORCE_TOTALS")
+    else:
         with _ctx(36):
             eq_residual = _ceil_q(abs(oload_total_n + spc_force_total_n), Q4)
             tol = max(Decimal("0.01") * max(abs(oload_total_n), ONE), ONE)

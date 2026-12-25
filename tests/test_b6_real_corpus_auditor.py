@@ -147,15 +147,123 @@ def test_audit_real_calculix_inp_and_step_ap242() -> None:
         "#7=GEOMETRIC_TOLERANCE('Position.1','',#8,#9);",
         "#10=DATUM('A','',#11,.F.,'A');",
         "ENDSEC;",
+        "END-ISO-10303-21;",
     ]
     r_stp = audit_real_step_ap242_stream(stp, label="nist_ctc01")
     assert r_stp.passed is True
     assert r_stp.step_schema == "AP242"
     assert r_stp.declared_length_unit == "MILLIMETRE"
+    assert r_stp.iso_10303_21_footer is True
     assert r_stp.manifold_solid_breps == 1
     assert r_stp.advanced_faces == 1
     assert r_stp.geometric_tolerances == 1
     assert r_stp.datums == 1
+
+
+def test_real_corpus_v2_fixes_for_agents_a_b_c() -> None:
+    # Agent A: *ERROR 981, MAXRATIO, Inf norm false positive, Windows Fortran NaN/IND,
+    # SPC Force Summary header exclusion, MSC EPSILON=0.0, spaced REAL EIGENVALUES
+    f06_pass = [
+        " MYSTRAN Version 19.0.0",
+        " RES_INORM = 1.2E-12 (Inf norm of KLL*UL - PL)",
+        " SPC Force Summary on AUTOSPC'd DOF's",
+        " EPSILON ERROR ESTIMATE = -4.592784E-15",
+        " R E A L   E I G E N V A L U E S",
+        " 1   1   1.028085E+02   1.013945E+01",
+    ]
+    r_ok = audit_real_f06_stream(f06_pass, label="inf_norm_ok")
+    assert r_ok.passed is True
+    assert r_ok.nan_inf_lines == 0
+    assert r_ok.has_spcforce_totals is False
+    assert r_ok.min_buckling_eigenvalue == Decimal("1.028085E+02")
+
+    f06_bad = [
+        " MYSTRAN Version 19.0.0",
+        " *ERROR 983: MAXRATIO = -8.06E+11 exceeds limit",
+        " 1.#QNAN -1.#IND ******",
+        " EPSILON ERROR ESTIMATE = 1E9999999999",
+    ]
+    r_bad = audit_real_f06_stream(f06_bad, label="err_and_nan")
+    assert r_bad.passed is False
+    assert r_bad.error_card_count == 1
+    assert "HOLD_SOLVER_FATAL" in r_bad.triggered_codes
+    assert "HOLD_MAXRATIO_EXCEEDED" in r_bad.triggered_codes
+    assert "HOLD_NON_FINITE_SOLVER_OUTPUT" in r_bad.triggered_codes
+    assert "ABSTAIN_SOLVER_MECHANISM" in r_bad.triggered_codes
+
+    # Echoed BDF '$' comment containing FATAL must NOT trigger false positive
+    r_echo = audit_real_f06_stream([" $ USER FATAL MESSAGE ignored test comment"])
+    assert r_echo.passed is True
+
+    # MSC EPSILON = 0.0 must NOT skip to EXTERNAL WORK
+    r_msc0 = audit_real_f06_stream(
+        [
+            " MSC NASTRAN",
+            " LOAD SEQ. NO.  EPSILON  EXTERNAL WORK",
+            " 1  0.0  1.1536409E+00",
+        ]
+    )
+    assert r_msc0.passed is True
+    assert r_msc0.max_abs_epsilon == Decimal("0.0")
+
+    # Agent B/C: GRID* missing continuation, leading whitespace, /etc/passwd, \\server
+    r_bdf = audit_real_nastran_bdf_stream(
+        [
+            "GRID*                  2               0-4.76413664143-2          5.08-1*",
+            "ENDDATA",
+            "INCLUDE '/etc/passwd'",
+            "INCLUDE '\\\\server\\share\\mat.inc'",
+        ]
+    )
+    assert r_bdf.passed is False
+    assert r_bdf.missing_grid_continuations == 1
+    assert "HOLD_MISSING_GRID_CONTINUATION" in r_bdf.triggered_codes
+    assert r_bdf.include_escapes == 2
+
+    # Agent B/C: CalculiX *NODE OUTPUT, Unicode '²', BiDi **, C:\ escape, missing TYPE=
+    r_inp = audit_real_calculix_inp_stream(
+        [
+            "** safe\u061coverride",
+            "*INCLUDE, INPUT=C:\\Windows\\win.ini",
+            "*NODE OUTPUT",
+            "U,",
+            "*NODE",
+            "², 1.0, 2.0, 3.0",
+            "0, 1.0, 2.0, 3.0",
+            "*ELEMENT, ELSET=E1",
+            "1, 1, 2, 3, 4",
+            "*ELEMENT, TYPE=S4R",
+            "2, 1, 2, 3, 4",
+        ]
+    )
+    assert r_inp.passed is False
+    assert "REJECT_BIDI_COMMENT_INJECTION" in r_inp.triggered_codes
+    assert "REJECT_INCLUDE_PATH_ESCAPE" in r_inp.triggered_codes
+    assert "HOLD_INVALID_GRID_ID" in r_inp.triggered_codes
+    assert r_inp.invalid_node_ids == 2
+    assert "HOLD_ELEMENT_MISSING_TYPE" in r_inp.triggered_codes
+    assert "WARN_S4R_LOCKING_CHECK" in r_inp.triggered_codes
+
+    # Agent B/C: STEP INCH active unit over MILLI.METRE base + comment spoofing + truncated
+    r_inch = audit_real_step_ap242_stream(
+        [
+            "/* FILE_SCHEMA(('AP242')) */",
+            "ISO-10303-21;",
+            "HEADER;",
+            "FILE_DESCRIPTION(('FILE_SCHEMA((''AP242''))'),'2;1');",
+            "FILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF'));",
+            "ENDSEC;",
+            "DATA;",
+            "#3=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));",
+            "#4=LENGTH_MEASURE_WITH_UNIT(25.4,#3);",
+            "#6=CONVERSION_BASED_UNIT('INCH',#4);",
+            "#8=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNIT_ASSIGNED_CONTEXT((#6))REPRESENTATION_CONTEXT('Context','3D'));",
+            "ENDSEC;",
+        ]
+    )
+    assert r_inch.declared_length_unit == "INCH"
+    assert "REJECT_TRUNCATED_STEP_FILE" in r_inch.triggered_codes
+    assert r_inch.passed is False
 
 
 def test_real_corpus_auditor_ast_hygiene() -> None:

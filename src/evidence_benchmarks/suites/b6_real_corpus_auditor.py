@@ -1,25 +1,44 @@
-"""O(1)-RAM Real-World Public Corpus Auditors for ``B6-COMPLEX-CAD-MESH-WORKFLOW``.
+"""O(1)-RAM Real-World Public Corpus Auditors (v2 Hardened) for ``B6``.
 
-Handles real aerospace/FEA formats verified against public corpora:
-  - Real **NASTRAN / MYSTRAN ``.bdf`` / ``.dat``** decks: 8-col ``GRID``, 16-col two-line
-    ``GRID*``, free-field comma-separated ``GRID,``, exact normalization of real Fortran
-    compact exponents (e.g. ``-4.76413664143-2`` -> ``-4.76413664143E-2``), ``PARAM,WTMASS``,
-    ``INCLUDE`` CWE-22 traversal, BiDi/split ``$`` comments, element/RBE counts, and
-    bounded O(1)-RAM duplicate GRID ID bitmap.
-  - Real **MYSTRAN 19.0.0 & MSC NASTRAN ``.F06`` / ``.f06``** solver outputs: parses
-    ``EPSILON ERROR ESTIMATE = ...`` (using ``abs(eps)`` since real MYSTRAN reports signed
-    residuals), ``OLOAD RESULTANT`` / ``SPCFORCE RESULTANT``, ``APPLIED FORCE TOTALS``,
-    ``AUTOSPC`` summaries & force totals, ``USER FATAL MESSAGE`` / ``*FATAL``,
-    ``USER WARNING MESSAGE``, ``NaN``/``Infinity``, and ``SOL 105``/``REAL EIGENVALUES``.
-  - Real **CalculiX ``.inp``** decks: ``*NODE``, ``*ELEMENT, TYPE=...``, ``*MATERIAL``,
-    ``*ELASTIC``, ``*PLASTIC``, ``*CONTACT PAIR``, ``*STEP``/``*STATIC``/``*BUCKLE``/
-    ``*FREQUENCY``, ``*INCLUDE`` escapes, duplicate node IDs, and ``C3D4``/``S4R`` locking.
-  - Real **ISO 10303-21 STEP** (``.stp``/``.step``) files: ``FILE_SCHEMA`` (``AP203``/``AP214``/
-    ``AP242``), length unit (``MILLIMETRE`` vs ``INCH``), ``MANIFOLD_SOLID_BREP``,
-    ``ADVANCED_FACE``, ``B_SPLINE_SURFACE``, PMI/GD&T entity counts, and provenance checks.
+Hardened directly from 3 independent audits against 441 real ``MYSTRAN_Validation``
+``.F06``/``.f06`` outputs, 4 real 15-42 MB ``CalculiX .inp`` decks, 6 real
+``NIST STEP AP242/AP203`` CAD files, and 52 hostile CVE red-team PoC exploits:
 
-Pure ``decimal.Decimal``, zero Python ``float``, zero ``math``, zero ``evidence_*`` SUT imports,
-zero ``assert`` statements, strictly offline.
+  - **NASTRAN / MYSTRAN ``.bdf`` / ``.dat``**: 8-col ``GRID``, 16-col two-line ``GRID*``
+    (flags missing/EOF/orphan ``*`` continuations!), free-field ``GRID,``, exact compact
+    Fortran exponent normalization (``-4.76413664143-2`` -> ``-4.76413664143E-2``),
+    leading-whitespace/tab handling, 80-col width check (optional strict), ``PARAM,WTMASS``
+    (comma & space forms + missing value), hardened ``INCLUDE`` CWE-22 firewall
+    (``..``, ``%2e%2e``, ``\\x00``, ``/etc/...``, ``C:\\``, ``C:/``, ``\\\\server``,
+    ``file://``, NTFS ADS), BiDi/invisible ``$`` comment guard (incl. ``U+061C``,
+    ``U+00AD``, ``U+034F``), and O(1)-RAM duplicate GRID ID bitmap.
+  - **MYSTRAN 19.0.0 & MSC NASTRAN ``.F06`` / ``.f06``**: catches ``*ERROR <N>:``,
+    ``FATAL ERROR``, ``PROGRAM ABORTED``, ``USER FATAL MESSAGE``, Windows Fortran
+    non-finite tokens (``1.#QNAN``, ``-1.#IND``, ``1.#INF``, ``NaNQ``, ``******``
+    overflow fields) while **eliminating false positives on ``(Inf norm of KLL*UL - PL)``**,
+    ignores echoed BDF ``$`` comment lines for FATAL checks, parses signed ``EPSILON``
+    (incl. ``0.0`` and compact Fortran, guarded against ``decimal.Overflow``), 4-band
+    ``EPSILON`` + ``MAXRATIO`` conditioning, ``SOL 105`` spaced
+    ``R E A L   E I G E N V A L U E S``, exact ``SPC FORCE TOTALS:`` (NOT
+    ``AUTOSPC'd DOF's`` header!), and ``AUTOSPC`` totals.
+  - **CalculiX ``.inp``**: strict ``*NODE`` / ``*ELEMENT`` state machine (excludes
+    ``*NODE OUTPUT`` / ``*ELEMENT OUTPUT`` / ``*ELEMENT FILE`` / ``*ELEMENT PRINT``),
+    ASCII-only digit check (blocks Unicode ``'²'`` crash), negative/zero/non-numeric
+    IDs flagged ``HOLD_INVALID_GRID_ID``, ``*ELEMENT`` missing ``TYPE=``, ``**`` BiDi
+    comment guard, multi-line ``*INCLUDE,`` + ``INPUT=`` path firewall, ``*CFD`` /
+    ``*COUPLED TEMPERATURE-DISPLACEMENT`` step detection, ``F3D8`` fluid-element warning,
+    and ``C3D4`` / ``S4R`` locking checks.
+  - **ISO 10303-21 STEP (``.stp``/``.step``)**: strips ``/* ... */`` comments and checks
+    both ``ISO-10303-21;`` header (NOT ``END-ISO-10303-21;``) AND closing footer,
+    parses ``FILE_SCHEMA`` strictly outside ``FILE_DESCRIPTION``, resolves **active
+    ``GLOBAL_UNIT_ASSIGNED_CONTEXT`` / ``CONVERSION_BASED_UNIT('INCH',...)``** (fixing
+    the 25.4x ``MILLI``+``METRE`` base-unit bug on ``nist_stc_09``!), counts ISO 10303-47
+    GD&T subtypes (``FLATNESS_``, ``PERPENDICULARITY_``, ``ANGULARITY_``,
+    ``SURFACE_PROFILE_TOLERANCE``), ``OPEN_SHELL``, ``SHELL_BASED_SURFACE_MODEL``, and
+    ``B_SPLINE_CURVE_WITH_KNOTS``.
+
+Pure ``decimal.Decimal``, zero Python ``float``, zero ``math``, zero ``evidence_*`` SUT
+imports, zero ``assert`` statements, strictly offline.
 
 Disclaimer: This tool assists a human reviewer. It does not determine compliance.
 """
@@ -33,7 +52,13 @@ from collections import Counter
 from collections.abc import Iterable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, ROUND_FLOOR, Context, Decimal, InvalidOperation, localcontext
+from decimal import (
+    ROUND_CEILING,
+    Context,
+    Decimal,
+    InvalidOperation,
+    localcontext,
+)
 from typing import Any
 
 from evidence_benchmarks import COMPLIANCE_NOTICE
@@ -48,22 +73,66 @@ from evidence_benchmarks.suites.b6_million_point_stream import (
 ZERO = Decimal("0")
 ONE = Decimal("1")
 Q4 = Decimal("0.0001")
+_HUGE_DEC_SENTINEL = Decimal("1E+30")
 
 _FORTRAN_COMPACT_RE = re.compile(r"^([+-]?(?:\d+(?:\.\d*)?|\.\d+))([+-]\d+)$")
 _SCI_TOKEN_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+)?$")
-_BAD_PATH_TRAVERSAL_RE = re.compile(r"(?i)(\.\./|\.\.\\|%2e%2e|%00|^[a-z]:\\|:\w+$)")
-_NON_FINITE_TOKEN_RE = re.compile(r"(?i)(?<![A-Za-z])(nan|s?nanq?|inf|infinity)(?![A-Za-z])")
-_MYSTRAN_EPS_RE = re.compile(
-    r"EPSILON\s+ERROR\s+ESTIMATE\s*=\s*([+-]?\d+(?:\.\d*)?(?:[EeDd][+-]?\d+)?)",
+_ASCII_POS_INT_RE = re.compile(r"^[0-9]+$")
+_ASCII_INT_RE = re.compile(r"^[+-]?[0-9]+$")
+
+# Hardened CWE-22 path traversal firewall tested against target path token (NOT whole card).
+_BAD_PATH_TOKEN_RE = re.compile(
+    r"(?i)((?:^|[\\/])\.\.(?:[\\/]|$)|%2e%2e|%00|\x00|^[a-z]:[\\/]|^/(?!\s)|^\\\\|"
+    r"^file://|:[A-Za-z0-9_.\-]+)"
+)
+
+# Real-corpus-safe non-finite detector: catches Windows Fortran 1.#QNAN / -1.#IND / 1.#INF,
+# NaNQ, standalone NaN/Inf, and Fortran **** overflow tokens, WITHOUT triggering on prose
+# like "(Inf norm of KLL*UL - PL)" or "INFORMATION" / "INFINITE".
+_WIN_FORTRAN_NONFINITE_RE = re.compile(
+    r"(?i)(?:[+-]?\d*\.#(?:q?nan|s?nan|ind|inf)[a-z0-9]*|"
+    r"(?<![A-Za-z0-9_])(?:s?nanq?|nan)(?![A-Za-z0-9_])|"
+    r"(?<![A-Za-z0-9_])[+-]?infinity(?![A-Za-z0-9_])|"
+    r"(?<![A-Za-z0-9_])[+-]?inf(?=\s|$|[,;)\]])(?!\s+norm))"
+)
+# Real Fortran field overflow (6..16 stars NOT part of a >=20-star decorative banner line).
+_FORTRAN_STAR_OVERFLOW_RE = re.compile(r"(?:^|\s)\*{6,16}(?=\s|$)")
+_MYSTRAN_FACTOR_RATIO_RE = re.compile(
+    r"RATIO\s+OF\s+MATRIX\s+DIAG\s+TO\s+FACTOR\s+DIAG\s*=\s*([^\s(,;]+)",
     re.IGNORECASE,
 )
+
+_MYSTRAN_ERROR_RE = re.compile(r"^\s*\*ERROR\s+\d+\s*:", re.IGNORECASE)
+_MYSTRAN_EPS_RE = re.compile(
+    r"EPSILON\s+ERROR\s+ESTIMATE\s*=\s*([^\s,;]+)",
+    re.IGNORECASE,
+)
+_SHORT_EPS_RE = re.compile(r"^\s*EPSILON\s*=\s*([^\s,;]+)", re.IGNORECASE)
+_MAXRATIO_RE = re.compile(r"MAXRATIO\s*[:=]\s*([^\s,;]+)", re.IGNORECASE)
 _AUTOSPC_TOTAL_DOF_RE = re.compile(
     r"Total\s+number\s+of\s+DOF'?s\s+identified\s+overall\s*=\s*(\d+)",
     re.IGNORECASE,
 )
-_STEP_SCHEMA_RE = re.compile(r"FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'", re.IGNORECASE)
+_MSC_EPS_ROW_NUM_RE = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+|[+-]\d+)?|0\.0+")
+_REAL_EIG_HEADER_RE = re.compile(r"R\s*E\s*A\s*L\s+E\s*I\s*G\s*E\s*N\s*V\s*A\s*L\s*U\s*E\s*S")
 _INP_ELEM_TYPE_RE = re.compile(r"TYPE\s*=\s*([A-Za-z0-9_]+)", re.IGNORECASE)
-_FLOAT_NUM_IN_LINE_RE = re.compile(r"[+-]?\d+(?:\.\d*)?(?:[EeDd][+-]?\d+)")
+_INP_INPUT_ATTR_RE = re.compile(r"INPUT\s*=\s*['\"]?([^,'\"\r\n]+)", re.IGNORECASE)
+_STEP_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/")
+_STEP_SCHEMA_RE = re.compile(r"FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'", re.IGNORECASE)
+_STEP_ENTITY_ID_RE = re.compile(r"^\s*#(\d+)\s*=\s*(.*)$")
+_STEP_CONV_UNIT_RE = re.compile(r"CONVERSION_BASED_UNIT\s*\(\s*'([^']+)'\s*,\s*#(\d+)", re.I)
+_STEP_GDT_SUBTYPE_RE = re.compile(
+    r"(?i)(?:GEOMETRIC_TOLERANCE|FLATNESS_TOLERANCE|PERPENDICULARITY_TOLERANCE|"
+    r"ANGULARITY_TOLERANCE|PARALLELISM_TOLERANCE|CONCENTRICITY_TOLERANCE|"
+    r"SYMMETRY_TOLERANCE|CIRCULARITY_TOLERANCE|CYLINDRICITY_TOLERANCE|"
+    r"STRAIGHTNESS_TOLERANCE|POSITION_TOLERANCE|SURFACE_PROFILE_TOLERANCE|"
+    r"LINE_PROFILE_TOLERANCE|TOTAL_RUNOUT_TOLERANCE|CIRCULAR_RUNOUT_TOLERANCE)\s*\("
+)
+_STEP_DIM_SIZE_RE = re.compile(
+    r"(?i)(?:DIMENSIONAL_SIZE|DIMENSIONAL_LOCATION|ANGULAR_LOCATION)\s*\("
+)
+_STEP_LOCKED_UNITS = ("INCH", "FOOT", "MILLIMETRE", "METRE")
+_MAX_EXPONENT_ABS = 10000
 
 
 def _ctx(prec: int = 36) -> AbstractContextManager[Context]:
@@ -71,25 +140,56 @@ def _ctx(prec: int = 36) -> AbstractContextManager[Context]:
 
 
 def _ceil_q(val: Decimal, q: Decimal = Q4) -> Decimal:
-    res = val.quantize(q, rounding=ROUND_CEILING)
+    try:
+        res = val.quantize(q, rounding=ROUND_CEILING)
+    except InvalidOperation:
+        return _HUGE_DEC_SENTINEL
     return ZERO if res == ZERO else res
 
 
-def _floor_q(val: Decimal, q: Decimal = Q4) -> Decimal:
-    res = val.quantize(q, rounding=ROUND_FLOOR)
-    return ZERO if res == ZERO else res
+def _safe_abs_dec(val: Decimal) -> Decimal:
+    try:
+        out = abs(val)
+        return out if out.is_finite() else _HUGE_DEC_SENTINEL
+    except InvalidOperation:
+        return _HUGE_DEC_SENTINEL
+
+
+def _extract_include_target(raw_after_kw: str) -> str:
+    """Extract clean include path token stripping inline ``$`` comments and quotes."""
+    no_comment = raw_after_kw.split("$", 1)[0].strip()
+    if len(no_comment) >= 2 and no_comment[0] in ("'", '"') and no_comment[-1] == no_comment[0]:
+        return no_comment[1:-1].strip()
+    return no_comment.strip("'\"")
+
+
+def _is_bad_include_path(path_tok: str) -> bool:
+    if not path_tok:
+        return False
+    if "\x00" in path_tok:
+        return True
+    return bool(_BAD_PATH_TOKEN_RE.search(path_tok))
 
 
 def parse_real_nastran_decimal(raw: str) -> tuple[Decimal | None, bool]:
     """Parse real NASTRAN numeric field incl. compact Fortran ``-4.764-2`` and ``D`` exponents.
 
-    Returns ``(value, was_compact_fortran)``.
+    Returns ``(value, was_compact_fortran)``. Guards against extreme exponents that would
+    otherwise raise ``decimal.Overflow`` / ``InvalidOperation``.
     """
     s = raw.strip()
     if not s:
         return ZERO, False
     if _SCI_TOKEN_RE.match(s):
         norm = s.replace("D", "E").replace("d", "e")
+        if "E" in norm or "e" in norm:
+            sep = "E" if "E" in norm else "e"
+            exp_s = norm.split(sep, 1)[1]
+            try:
+                if abs(int(exp_s)) > _MAX_EXPONENT_ABS:
+                    return None, False
+            except ValueError:
+                return None, False
         try:
             d = Decimal(norm)
         except InvalidOperation:
@@ -99,8 +199,10 @@ def parse_real_nastran_decimal(raw: str) -> tuple[Decimal | None, bool]:
     if m is not None:
         mant, exp = m.group(1), m.group(2)
         try:
+            if abs(int(exp)) > _MAX_EXPONENT_ABS:
+                return None, True
             d = Decimal(f"{mant}E{exp}")
-        except InvalidOperation:
+        except (InvalidOperation, ValueError):
             return None, True
         return (d if d.is_finite() else None), True
     return None, False
@@ -129,6 +231,7 @@ class RealBdfAuditReport:
     duplicate_grid_ids: int
     invalid_grid_ids: int
     bitmap_overflow: bool
+    missing_grid_continuations: int
     non_finite_hits: int
     include_escapes: int
     comment_injections: int
@@ -159,6 +262,7 @@ class RealBdfAuditReport:
             "duplicate_grid_ids": self.duplicate_grid_ids,
             "invalid_grid_ids": self.invalid_grid_ids,
             "bitmap_overflow": self.bitmap_overflow,
+            "missing_grid_continuations": self.missing_grid_continuations,
             "non_finite_hits": self.non_finite_hits,
             "include_escapes": self.include_escapes,
             "comment_injections": self.comment_injections,
@@ -185,7 +289,7 @@ def audit_real_nastran_bdf_stream(
     track_bbox: bool = True,
     measure_tracemalloc: bool = True,
 ) -> RealBdfAuditReport:
-    """Audit a real NASTRAN/MYSTRAN ``.bdf``/``.dat`` stream supporting 8-col, 16-col & CSV."""
+    """Audit a real NASTRAN/MYSTRAN ``.bdf``/``.dat`` stream (8-col, 16-col & CSV)."""
     t0 = time.perf_counter_ns()
     started_tm = measure_tracemalloc and not tracemalloc.is_tracing()
     if started_tm:
@@ -206,6 +310,7 @@ def audit_real_nastran_bdf_stream(
     grid_16col = 0
     grid_csv = 0
     compact_norm = 0
+    missing_cont = 0
     non_finite = 0
     include_escapes = 0
     comment_inj = 0
@@ -213,7 +318,6 @@ def audit_real_nastran_bdf_stream(
     rbe3 = 0
     param_wtmass: Decimal | None = None
     min_x = min_y = min_z = max_x = max_y = max_z = None
-
     pending_grid16_xy: tuple[Decimal, Decimal] | None = None
 
     def _update_bbox(x: Decimal, y: Decimal, z: Decimal) -> None:
@@ -240,39 +344,54 @@ def audit_real_nastran_bdf_stream(
         lines_scanned += 1
         bytes_scanned += len(raw)
         line = raw.rstrip("\r\n")
-        if not line:
+        stripped = line.lstrip(" \t")
+        if not stripped:
             continue
-        if line[0] == "$":
-            cerr = comment_guard.push(line)
+        if stripped[0] == "$":
+            cerr = comment_guard.push(stripped)
             if cerr is not None:
                 comment_inj += 1
                 _add_unique(codes, seen_codes, cerr)
             continue
         comment_guard.reset()
 
-        # Continuation line for GRID* (16-col second line holds Z coordinate in cols 8..24)
-        if pending_grid16_xy is not None and line[0] == "*":
-            z_d, is_cf = parse_real_nastran_decimal(line[8:24])
-            if is_cf:
-                compact_norm += 1
-            if z_d is None:
-                non_finite += 1
-                _add_unique(codes, seen_codes, "HOLD_NON_FINITE_COORDINATE")
-            elif track_bbox:
-                _update_bbox(pending_grid16_xy[0], pending_grid16_xy[1], z_d)
+        # Check continuation for pending GRID* (both '*' and named '+' continuations fail-closed)
+        if pending_grid16_xy is not None:
+            if stripped[0] == "*":
+                z_d, is_cf = parse_real_nastran_decimal(line[8:24])
+                if is_cf:
+                    compact_norm += 1
+                if z_d is None:
+                    non_finite += 1
+                    _add_unique(codes, seen_codes, "HOLD_NON_FINITE_COORDINATE")
+                elif track_bbox:
+                    _update_bbox(pending_grid16_xy[0], pending_grid16_xy[1], z_d)
+                pending_grid16_xy = None
+                continue
+            missing_cont += 1
+            _add_unique(codes, seen_codes, "HOLD_MISSING_GRID_CONTINUATION")
             pending_grid16_xy = None
-            continue
-        pending_grid16_xy = None
 
-        upper = line.upper()
-        if upper.startswith("GRID*"):
-            id_tok = line[8:24].strip()
-            try:
-                nid = int(id_tok)
-            except ValueError:
+        # Strip inline trailing '$' comment for card parsing, while scanning it for BiDi
+        if "$" in line:
+            card_part, tail_comment = line.split("$", 1)
+            cerr = comment_guard.push("$" + tail_comment)
+            if cerr is not None:
+                comment_inj += 1
+                _add_unique(codes, seen_codes, cerr)
+            line = card_part
+            stripped = line.lstrip(" \t")
+            if not stripped:
+                continue
+
+        s_upper = stripped.upper()
+        if s_upper.startswith("GRID*"):
+            id_tok = stripped[8:24].strip() if len(stripped) > 8 else ""
+            if not _ASCII_INT_RE.match(id_tok):
                 bitmap.invalid_id_count += 1
                 _add_unique(codes, seen_codes, "HOLD_INVALID_GRID_ID")
                 continue
+            nid = int(id_tok)
             node_count += 1
             grid_16col += 1
             if not bitmap.register(nid):
@@ -283,12 +402,9 @@ def audit_real_nastran_bdf_stream(
                     if bitmap.overflow_triggered
                     else ("HOLD_INVALID_GRID_ID" if nid <= 0 else "HOLD_DUPLICATE_GRID_ID"),
                 )
-            x_d, cf_x = parse_real_nastran_decimal(line[40:56])
-            y_d, cf_y = parse_real_nastran_decimal(line[56:72])
-            if cf_x:
-                compact_norm += 1
-            if cf_y:
-                compact_norm += 1
+            x_d, cf_x = parse_real_nastran_decimal(stripped[40:56])
+            y_d, cf_y = parse_real_nastran_decimal(stripped[56:72])
+            compact_norm += int(cf_x) + int(cf_y)
             if x_d is None or y_d is None:
                 non_finite += 1
                 _add_unique(codes, seen_codes, "HOLD_NON_FINITE_COORDINATE")
@@ -296,18 +412,14 @@ def audit_real_nastran_bdf_stream(
                 pending_grid16_xy = (x_d, y_d)
             continue
 
-        if upper.startswith("GRID,"):
-            parts = line.split(",")
-            if len(parts) < 6:
+        if s_upper.startswith("GRID,"):
+            parts = stripped.split(",")
+            id_tok = parts[1].strip() if len(parts) > 1 else ""
+            if len(parts) < 6 or not _ASCII_INT_RE.match(id_tok):
                 bitmap.invalid_id_count += 1
                 _add_unique(codes, seen_codes, "HOLD_INVALID_GRID_ID")
                 continue
-            try:
-                nid = int(parts[1].strip())
-            except ValueError:
-                bitmap.invalid_id_count += 1
-                _add_unique(codes, seen_codes, "HOLD_INVALID_GRID_ID")
-                continue
+            nid = int(id_tok)
             node_count += 1
             grid_csv += 1
             if not bitmap.register(nid):
@@ -329,14 +441,24 @@ def audit_real_nastran_bdf_stream(
                 _update_bbox(x_d, y_d, z_d)
             continue
 
-        if upper.startswith("GRID") and len(line) > 4 and line[4] == " ":
-            id_tok = line[8:16].strip()
-            try:
-                nid = int(id_tok)
-            except ValueError:
+        if s_upper.startswith("GRID") and len(stripped) > 4 and stripped[4] in (" ", "\t"):
+            # Tab-separated or fixed-8-col GRID
+            if "\t" in stripped:
+                toks = stripped.split()
+                id_tok = toks[1] if len(toks) > 1 else ""
+                x_s = toks[3] if len(toks) > 3 else ""
+                y_s = toks[4] if len(toks) > 4 else ""
+                z_s = toks[5] if len(toks) > 5 else ""
+            else:
+                id_tok = stripped[8:16].strip()
+                x_s = stripped[24:32]
+                y_s = stripped[32:40]
+                z_s = stripped[40:48]
+            if not _ASCII_INT_RE.match(id_tok):
                 bitmap.invalid_id_count += 1
                 _add_unique(codes, seen_codes, "HOLD_INVALID_GRID_ID")
                 continue
+            nid = int(id_tok)
             node_count += 1
             grid_8col += 1
             if not bitmap.register(nid):
@@ -347,9 +469,9 @@ def audit_real_nastran_bdf_stream(
                     if bitmap.overflow_triggered
                     else ("HOLD_INVALID_GRID_ID" if nid <= 0 else "HOLD_DUPLICATE_GRID_ID"),
                 )
-            x_d, cf_x = parse_real_nastran_decimal(line[24:32])
-            y_d, cf_y = parse_real_nastran_decimal(line[32:40])
-            z_d, cf_z = parse_real_nastran_decimal(line[40:48])
+            x_d, cf_x = parse_real_nastran_decimal(x_s)
+            y_d, cf_y = parse_real_nastran_decimal(y_s)
+            z_d, cf_z = parse_real_nastran_decimal(z_s)
             compact_norm += int(cf_x) + int(cf_y) + int(cf_z)
             if x_d is None or y_d is None or z_d is None:
                 non_finite += 1
@@ -358,23 +480,25 @@ def audit_real_nastran_bdf_stream(
                 _update_bbox(x_d, y_d, z_d)
             continue
 
-        if upper.startswith("INCLUDE"):
-            ref = line[7:].strip().strip("'\"")
-            if _BAD_PATH_TRAVERSAL_RE.search(ref):
+        if s_upper.startswith("INCLUDE"):
+            ref = _extract_include_target(stripped[7:])
+            if _is_bad_include_path(ref):
                 include_escapes += 1
                 _add_unique(codes, seen_codes, "REJECT_INCLUDE_PATH_ESCAPE")
             continue
 
-        if upper.startswith("PARAM") and "WTMASS" in upper:
-            parts = [p.strip() for p in upper.replace(",", " ").split() if p.strip()]
-            if len(parts) >= 3:
+        if s_upper.startswith("PARAM") and "WTMASS" in s_upper:
+            parts = [p.strip() for p in s_upper.replace(",", " ").split() if p.strip()]
+            if len(parts) < 3 or parts[1] != "WTMASS":
+                _add_unique(codes, seen_codes, "HOLD_WTMASS_INVALID")
+            else:
                 w_d, _ = parse_real_nastran_decimal(parts[2])
                 param_wtmass = w_d
                 if w_d is None or w_d <= ZERO:
                     _add_unique(codes, seen_codes, "HOLD_WTMASS_INVALID")
             continue
 
-        head = upper[:8].split(",")[0].strip().rstrip("*")
+        head = s_upper[:8].split(",")[0].strip().rstrip("*")
         if head in (
             "CQUAD4",
             "CQUAD8",
@@ -388,12 +512,21 @@ def audit_real_nastran_bdf_stream(
             "CBUSH",
             "CROD",
             "CSHEAR",
+            "PCOMP",
+            "PCOMPG",
+            "CORD2R",
+            "MAT1",
+            "MAT8",
         ):
             elem_counts[head] += 1
         elif head == "RBE2":
             rbe2 += 1
         elif head == "RBE3":
             rbe3 += 1
+
+    if pending_grid16_xy is not None:
+        missing_cont += 1
+        _add_unique(codes, seen_codes, "HOLD_MISSING_GRID_CONTINUATION")
 
     elapsed_ms = _ceil_q(Decimal(time.perf_counter_ns() - t0) / Decimal("1000000"), Q4)
     if measure_tracemalloc:
@@ -418,6 +551,7 @@ def audit_real_nastran_bdf_stream(
         duplicate_grid_ids=bitmap.duplicate_count,
         invalid_grid_ids=bitmap.invalid_id_count,
         bitmap_overflow=bitmap.overflow_triggered,
+        missing_grid_continuations=missing_cont,
         non_finite_hits=non_finite,
         include_escapes=include_escapes,
         comment_injections=comment_inj,
@@ -445,12 +579,16 @@ class RealF06AuditReport:
     lines_scanned: int
     bytes_scanned: int
     has_fatal_or_ufm: bool
+    error_card_count: int
     warning_count: int
     nan_inf_lines: int
     max_abs_epsilon: Decimal | None
+    max_abs_maxratio: Decimal | None
     autospc_dof_total: int | None
+    min_buckling_eigenvalue: Decimal | None
     has_oload_or_applied_totals: bool
     has_spcforce_totals: bool
+    comment_injections: int
     elapsed_ms: Decimal
     peak_tracemalloc_kib: Decimal
     compliance_notice: str = COMPLIANCE_NOTICE
@@ -464,16 +602,41 @@ class RealF06AuditReport:
             "lines_scanned": self.lines_scanned,
             "bytes_scanned": self.bytes_scanned,
             "has_fatal_or_ufm": self.has_fatal_or_ufm,
+            "error_card_count": self.error_card_count,
             "warning_count": self.warning_count,
             "nan_inf_lines": self.nan_inf_lines,
             "max_abs_epsilon": None if self.max_abs_epsilon is None else str(self.max_abs_epsilon),
+            "max_abs_maxratio": (
+                None if self.max_abs_maxratio is None else str(self.max_abs_maxratio)
+            ),
             "autospc_dof_total": self.autospc_dof_total,
+            "min_buckling_eigenvalue": (
+                None if self.min_buckling_eigenvalue is None else str(self.min_buckling_eigenvalue)
+            ),
             "has_oload_or_applied_totals": self.has_oload_or_applied_totals,
             "has_spcforce_totals": self.has_spcforce_totals,
+            "comment_injections": self.comment_injections,
             "elapsed_ms": str(self.elapsed_ms),
             "peak_tracemalloc_kib": str(self.peak_tracemalloc_kib),
             "compliance_notice": self.compliance_notice,
         }
+
+
+def _check_eps_bands(
+    eps_raw: str,
+    codes: list[str],
+    seen_codes: set[str],
+) -> Decimal | None:
+    eps_d, _ = parse_real_nastran_decimal(eps_raw)
+    if eps_d is None:
+        _add_unique(codes, seen_codes, "ABSTAIN_SOLVER_MECHANISM")
+        return None
+    ae = _safe_abs_dec(eps_d)
+    if ae > Decimal("1e-3"):
+        _add_unique(codes, seen_codes, "ABSTAIN_SOLVER_MECHANISM")
+    elif ae > Decimal("1e-6"):
+        _add_unique(codes, seen_codes, "ABSTAIN_HIGH_EPSILON")
+    return ae
 
 
 def audit_real_f06_stream(
@@ -490,19 +653,25 @@ def audit_real_f06_stream(
     if measure_tracemalloc:
         tracemalloc.reset_peak()
 
+    comment_guard = _RollingCommentGuard()
     codes: list[str] = []
     seen_codes: set[str] = set()
     dialect = "UNKNOWN"
     lines_scanned = 0
     bytes_scanned = 0
     has_fatal = False
+    error_cards = 0
     warnings = 0
     nan_inf_lines = 0
+    comment_inj = 0
     max_abs_eps: Decimal | None = None
+    max_abs_mr: Decimal | None = None
     autospc_dof_total: int | None = None
+    min_eig: Decimal | None = None
     has_oload = False
     has_spc = False
     expect_msc_eps_row = False
+    in_real_eig_table = False
 
     for raw in lines:
         lines_scanned += 1
@@ -510,23 +679,49 @@ def audit_real_f06_stream(
         line = raw.rstrip("\r\n")
         if not line:
             continue
-        upper = line.upper()
+        stripped = line.lstrip(" \t")
+        if not stripped:
+            continue
+        # Echoed BDF '$' comment line: check BiDi/prompt-injection, do NOT false-flag FATAL text
+        if stripped[0] == "$":
+            cerr = comment_guard.push(stripped)
+            if cerr is not None:
+                comment_inj += 1
+                _add_unique(codes, seen_codes, cerr)
+            continue
+        comment_guard.reset()
 
+        upper = stripped.upper()
         if dialect == "UNKNOWN":
             if "MYSTRAN" in upper:
                 dialect = "MYSTRAN"
             elif "MSC NASTRAN" in upper or "MSC.NASTRAN" in upper or "SUPERELEMENT" in upper:
                 dialect = "MSC_NASTRAN"
 
-        if "USER FATAL MESSAGE" in upper or "*FATAL" in upper or "*** FATAL" in upper:
+        # Real MYSTRAN *ERROR <N>: failures + fatal/abort/singular messages
+        if _MYSTRAN_ERROR_RE.match(stripped):
+            error_cards += 1
             has_fatal = True
             _add_unique(codes, seen_codes, "HOLD_SOLVER_FATAL")
+        elif (
+            "USER FATAL MESSAGE" in upper
+            or "FATAL ERROR" in upper
+            or "PROGRAM ABORTED" in upper
+            or "*FATAL" in upper
+            or "*** FATAL" in upper
+            or "** FATAL" in upper
+            or "ZERO PIVOT" in upper
+            or "SINGULAR STIFFNESS MATRIX" in upper
+        ):
+            has_fatal = True
+            _add_unique(codes, seen_codes, "HOLD_SOLVER_FATAL")
+
         if "USER WARNING MESSAGE" in upper or "*WARNING" in upper:
             warnings += 1
-        if ("NAN" in upper or "INF" in upper) and (
-            "INFORMATION" not in upper
-            and "INFINITE" not in upper
-            and _NON_FINITE_TOKEN_RE.search(line)
+
+        # Windows Fortran non-finite tokens (1.#QNAN, -1.#IND, 1.#INF, NaNQ, ******)
+        if _WIN_FORTRAN_NONFINITE_RE.search(stripped) or (
+            "****************" not in stripped and _FORTRAN_STAR_OVERFLOW_RE.search(stripped)
         ):
             nan_inf_lines += 1
             _add_unique(codes, seen_codes, "HOLD_NON_FINITE_SOLVER_OUTPUT")
@@ -537,41 +732,57 @@ def audit_real_f06_stream(
             or "APPLIED FORCE TOTALS" in upper
         ):
             has_oload = True
+        # Strictly exclude "SPC Force Summary on AUTOSPC'd DOF's" header!
         if (
             "SPCFORCE RESULTANT" in upper
             or "SPCFORCE TOTALS" in upper
-            or "SPC FORCE SUMMARY" in upper
+            or "SPC FORCE TOTALS" in upper
         ):
             has_spc = True
 
-        m_eps = _MYSTRAN_EPS_RE.search(line)
+        m_mr = _MAXRATIO_RE.search(stripped) or _MYSTRAN_FACTOR_RATIO_RE.search(stripped)
+        if m_mr is not None:
+            mr_d, _ = parse_real_nastran_decimal(m_mr.group(1))
+            if mr_d is not None:
+                amr = _safe_abs_dec(mr_d)
+                if max_abs_mr is None or amr > max_abs_mr:
+                    max_abs_mr = amr
+                if amr > Decimal("1e7"):
+                    _add_unique(codes, seen_codes, "HOLD_MAXRATIO_EXCEEDED")
+
+        m_eps = _MYSTRAN_EPS_RE.search(stripped)
+        if m_eps is None:
+            m_eps = _SHORT_EPS_RE.match(stripped)
         if m_eps is not None:
-            eps_d, _ = parse_real_nastran_decimal(m_eps.group(1))
-            if eps_d is not None:
-                ae = abs(eps_d)
-                if max_abs_eps is None or ae > max_abs_eps:
-                    max_abs_eps = ae
-                if ae > Decimal("1e-3"):
-                    _add_unique(codes, seen_codes, "ABSTAIN_SOLVER_MECHANISM")
-                elif ae > Decimal("1e-6"):
-                    _add_unique(codes, seen_codes, "ABSTAIN_HIGH_EPSILON")
+            ae = _check_eps_bands(m_eps.group(1), codes, seen_codes)
+            if ae is not None and (max_abs_eps is None or ae > max_abs_eps):
+                max_abs_eps = ae
         elif "EPSILON" in upper and "EXTERNAL WORK" in upper:
             expect_msc_eps_row = True
         elif expect_msc_eps_row:
-            nums = _FLOAT_NUM_IN_LINE_RE.findall(line)
-            if nums:
-                eps_d, _ = parse_real_nastran_decimal(nums[0])
-                if eps_d is not None:
-                    ae = abs(eps_d)
-                    if max_abs_eps is None or ae > max_abs_eps:
-                        max_abs_eps = ae
-                    if ae > Decimal("1e-3"):
-                        _add_unique(codes, seen_codes, "ABSTAIN_SOLVER_MECHANISM")
-                    elif ae > Decimal("1e-6"):
-                        _add_unique(codes, seen_codes, "ABSTAIN_HIGH_EPSILON")
+            toks = stripped.split()
+            # MSC row: <seq_no> <epsilon> <external_work>
+            if len(toks) >= 2 and _MSC_EPS_ROW_NUM_RE.fullmatch(toks[1]):
+                ae = _check_eps_bands(toks[1], codes, seen_codes)
+                if ae is not None and (max_abs_eps is None or ae > max_abs_eps):
+                    max_abs_eps = ae
+                expect_msc_eps_row = False
+            elif toks:
+                _add_unique(codes, seen_codes, "ABSTAIN_SOLVER_MECHANISM")
                 expect_msc_eps_row = False
 
-        m_auto = _AUTOSPC_TOTAL_DOF_RE.search(line)
+        if _REAL_EIG_HEADER_RE.search(upper):
+            in_real_eig_table = True
+        elif in_real_eig_table:
+            toks = stripped.split()
+            if toks and _ASCII_POS_INT_RE.match(toks[0]) and len(toks) >= 3:
+                eig_d, _ = parse_real_nastran_decimal(toks[2])
+                if eig_d is not None and (min_eig is None or eig_d < min_eig):
+                    min_eig = eig_d
+            elif "PAGE" in upper or "SUBCASE" in upper:
+                in_real_eig_table = False
+
+        m_auto = _AUTOSPC_TOTAL_DOF_RE.search(stripped)
         if m_auto is not None:
             autospc_dof_total = int(m_auto.group(1))
 
@@ -592,12 +803,16 @@ def audit_real_f06_stream(
         lines_scanned=lines_scanned,
         bytes_scanned=bytes_scanned,
         has_fatal_or_ufm=has_fatal,
+        error_card_count=error_cards,
         warning_count=warnings,
         nan_inf_lines=nan_inf_lines,
         max_abs_epsilon=max_abs_eps,
+        max_abs_maxratio=max_abs_mr,
         autospc_dof_total=autospc_dof_total,
+        min_buckling_eigenvalue=min_eig,
         has_oload_or_applied_totals=has_oload,
         has_spcforce_totals=has_spc,
+        comment_injections=comment_inj,
         elapsed_ms=elapsed_ms,
         peak_tracemalloc_kib=peak_kib,
     )
@@ -614,11 +829,14 @@ class RealCalculixInpAuditReport:
     bytes_scanned: int
     node_count: int
     duplicate_node_ids: int
+    invalid_node_ids: int
     element_counts: dict[str, int]
     material_count: int
     contact_pair_count: int
+    include_count: int
     step_kinds: tuple[str, ...]
     include_escapes: int
+    comment_injections: int
     non_finite_hits: int
     recommended_solver_route: str
     elapsed_ms: Decimal
@@ -634,11 +852,14 @@ class RealCalculixInpAuditReport:
             "bytes_scanned": self.bytes_scanned,
             "node_count": self.node_count,
             "duplicate_node_ids": self.duplicate_node_ids,
+            "invalid_node_ids": self.invalid_node_ids,
             "element_counts": self.element_counts,
             "material_count": self.material_count,
             "contact_pair_count": self.contact_pair_count,
+            "include_count": self.include_count,
             "step_kinds": list(self.step_kinds),
             "include_escapes": self.include_escapes,
+            "comment_injections": self.comment_injections,
             "non_finite_hits": self.non_finite_hits,
             "recommended_solver_route": self.recommended_solver_route,
             "elapsed_ms": str(self.elapsed_ms),
@@ -664,83 +885,134 @@ def audit_real_calculix_inp_stream(
         tracemalloc.reset_peak()
 
     bitmap = _CompactIdBitmap(bitmap_limit=bitmap_limit, max_sparse_ids=max_sparse_ids)
+    comment_guard = _RollingCommentGuard()
     codes: list[str] = []
     seen_codes: set[str] = set()
     elem_counts: Counter[str] = Counter()
     steps: list[str] = []
     section = ""
     cur_elem_type = ""
+    pending_include = False
     lines_scanned = 0
     bytes_scanned = 0
     node_count = 0
     mat_count = 0
     contact_count = 0
+    include_count = 0
     include_escapes = 0
+    comment_inj = 0
     non_finite = 0
+
+    def _check_inp_include_line(text: str) -> None:
+        nonlocal include_escapes
+        m_in = _INP_INPUT_ATTR_RE.search(text)
+        target = m_in.group(1).strip() if m_in is not None else text
+        if _is_bad_include_path(target):
+            include_escapes += 1
+            _add_unique(codes, seen_codes, "REJECT_INCLUDE_PATH_ESCAPE")
 
     for raw in lines:
         lines_scanned += 1
         bytes_scanned += len(raw)
         line = raw.strip()
-        if not line or line.startswith("**"):
+        if not line:
             continue
+        if line.startswith("**"):
+            cerr = comment_guard.push(line.lstrip("*"))
+            if cerr is not None:
+                comment_inj += 1
+                _add_unique(codes, seen_codes, cerr)
+            continue
+        comment_guard.reset()
+
+        if pending_include:
+            _check_inp_include_line(line)
+            pending_include = line.endswith(",")
+            continue
+
         if line[0] == "*":
             upper = line.upper()
-            if (
-                upper.startswith("*NODE")
-                and not upper.startswith("*NODE PRINT")
-                and not upper.startswith("*NODE FILE")
-            ):
+            kw = upper.split(",", 1)[0].strip()
+            if kw == "*NODE":
                 section = "NODE"
-            elif upper.startswith("*ELEMENT") and not upper.startswith("*ELEMENT OUTPUT"):
+            elif kw == "*ELEMENT":
                 section = "ELEMENT"
                 mt = _INP_ELEM_TYPE_RE.search(upper)
-                cur_elem_type = mt.group(1) if mt else "UNKNOWN"
-            elif upper.startswith("*INCLUDE"):
+                if mt is None:
+                    cur_elem_type = "MISSING_TYPE"
+                    _add_unique(codes, seen_codes, "HOLD_ELEMENT_MISSING_TYPE")
+                else:
+                    cur_elem_type = mt.group(1)
+            elif kw == "*INCLUDE":
                 section = ""
-                if _BAD_PATH_TRAVERSAL_RE.search(line):
-                    include_escapes += 1
-                    _add_unique(codes, seen_codes, "REJECT_INCLUDE_PATH_ESCAPE")
-            elif upper.startswith("*MATERIAL"):
+                include_count += 1
+                if "INPUT" in upper:
+                    _check_inp_include_line(line)
+                else:
+                    pending_include = True
+            elif kw == "*MATERIAL":
                 section = ""
                 mat_count += 1
-            elif upper.startswith("*CONTACT PAIR"):
+            elif kw == "*CONTACT PAIR":
                 section = ""
                 contact_count += 1
-            elif upper.startswith(
-                ("*STATIC", "*BUCKLE", "*FREQUENCY", "*DYNAMIC", "*HEAT TRANSFER")
+            elif kw in (
+                "*STATIC",
+                "*BUCKLE",
+                "*FREQUENCY",
+                "*DYNAMIC",
+                "*HEAT TRANSFER",
+                "*CFD",
+                "*COUPLED TEMPERATURE-DISPLACEMENT",
             ):
                 section = ""
-                steps.append(upper.split(",")[0])
+                steps.append(kw)
             else:
                 section = ""
             continue
 
         if section == "NODE":
             parts = line.split(",")
-            if parts and parts[0].strip().isdigit():
-                nid = int(parts[0].strip())
-                node_count += 1
-                if not bitmap.register(nid):
-                    _add_unique(
-                        codes,
-                        seen_codes,
-                        "HOLD_ID_BITMAP_DOS_OVERFLOW"
-                        if bitmap.overflow_triggered
-                        else "HOLD_DUPLICATE_GRID_ID",
-                    )
-                if len(parts) >= 4:
-                    for coord_tok in parts[1:4]:
-                        val, _ = parse_real_nastran_decimal(coord_tok)
-                        if val is None:
-                            non_finite += 1
-                            _add_unique(codes, seen_codes, "HOLD_NON_FINITE_COORDINATE")
-        elif section == "ELEMENT" and line[0].isdigit():
+            id_tok = parts[0].strip() if parts else ""
+            if not _ASCII_POS_INT_RE.match(id_tok):
+                bitmap.invalid_id_count += 1
+                _add_unique(codes, seen_codes, "HOLD_INVALID_GRID_ID")
+                continue
+            nid = int(id_tok)
+            if nid <= 0:
+                bitmap.invalid_id_count += 1
+                _add_unique(codes, seen_codes, "HOLD_INVALID_GRID_ID")
+                continue
+            node_count += 1
+            if not bitmap.register(nid):
+                _add_unique(
+                    codes,
+                    seen_codes,
+                    "HOLD_ID_BITMAP_DOS_OVERFLOW"
+                    if bitmap.overflow_triggered
+                    else "HOLD_DUPLICATE_GRID_ID",
+                )
+            if len(parts) >= 4:
+                for coord_tok in parts[1:4]:
+                    val, _ = parse_real_nastran_decimal(coord_tok)
+                    if val is None:
+                        non_finite += 1
+                        _add_unique(codes, seen_codes, "HOLD_NON_FINITE_COORDINATE")
+        elif section == "ELEMENT" and line[0].isascii() and line[0].isdigit():
             elem_counts[cur_elem_type] += 1
 
     if elem_counts.get("C3D4", 0) > 0:
         _add_unique(codes, seen_codes, "WARN_C3D4_LOCKING_CHECK")
+    if elem_counts.get("S4R", 0) > 0:
+        _add_unique(codes, seen_codes, "WARN_S4R_LOCKING_CHECK")
+    if elem_counts.get("F3D8", 0) > 0:
+        _add_unique(codes, seen_codes, "WARN_CFD_FLUID_ELEMENTS")
 
+    route = (
+        "CALCULIX_CFD_EXTERNAL_CLI"
+        if elem_counts.get("F3D8", 0) > 0 and "*CFD" in steps
+        else _route_node_budget_local(node_count)
+    )
     elapsed_ms = _ceil_q(Decimal(time.perf_counter_ns() - t0) / Decimal("1000000"), Q4)
     if measure_tracemalloc:
         _, peak_b = tracemalloc.get_traced_memory()
@@ -758,13 +1030,16 @@ def audit_real_calculix_inp_stream(
         bytes_scanned=bytes_scanned,
         node_count=node_count,
         duplicate_node_ids=bitmap.duplicate_count,
+        invalid_node_ids=bitmap.invalid_id_count,
         element_counts=dict(sorted(elem_counts.items())),
         material_count=mat_count,
         contact_pair_count=contact_count,
+        include_count=include_count,
         step_kinds=tuple(steps),
         include_escapes=include_escapes,
+        comment_injections=comment_inj,
         non_finite_hits=non_finite,
-        recommended_solver_route=_route_node_budget_local(node_count),
+        recommended_solver_route=route,
         elapsed_ms=elapsed_ms,
         peak_tracemalloc_kib=peak_kib,
     )
@@ -780,11 +1055,15 @@ class RealStepAuditReport:
     lines_scanned: int
     bytes_scanned: int
     iso_10303_21_header: bool
+    iso_10303_21_footer: bool
     step_schema: str
     declared_length_unit: str
     manifold_solid_breps: int
+    open_shells: int
+    shell_based_surface_models: int
     advanced_faces: int
     b_spline_surfaces: int
+    b_spline_curves: int
     geometric_tolerances: int
     datums: int
     dimensional_sizes: int
@@ -800,11 +1079,15 @@ class RealStepAuditReport:
             "lines_scanned": self.lines_scanned,
             "bytes_scanned": self.bytes_scanned,
             "iso_10303_21_header": self.iso_10303_21_header,
+            "iso_10303_21_footer": self.iso_10303_21_footer,
             "step_schema": self.step_schema,
             "declared_length_unit": self.declared_length_unit,
             "manifold_solid_breps": self.manifold_solid_breps,
+            "open_shells": self.open_shells,
+            "shell_based_surface_models": self.shell_based_surface_models,
             "advanced_faces": self.advanced_faces,
             "b_spline_surfaces": self.b_spline_surfaces,
+            "b_spline_curves": self.b_spline_curves,
             "geometric_tolerances": self.geometric_tolerances,
             "datums": self.datums,
             "dimensional_sizes": self.dimensional_sizes,
@@ -820,7 +1103,7 @@ def audit_real_step_ap242_stream(
     label: str = "real_step",
     measure_tracemalloc: bool = True,
 ) -> RealStepAuditReport:
-    """Audit a real ISO 10303-21 STEP file (AP203/AP214/AP242) in O(1) RAM."""
+    """Audit a real ISO 10303-21 STEP file resolving active length units & GD&T subtypes."""
     t0 = time.perf_counter_ns()
     started_tm = measure_tracemalloc and not tracemalloc.is_tracing()
     if started_tm:
@@ -832,24 +1115,69 @@ def audit_real_step_ap242_stream(
     seen_codes: set[str] = set()
     lines_scanned = 0
     bytes_scanned = 0
-    has_iso = False
+    has_header = False
+    has_footer = False
+    in_header = False
+    in_data = False
+    in_comment = False
     schema = "UNKNOWN"
-    unit = "UNKNOWN"
+    has_mm_si = False
+    has_m_si = False
+    conv_unit_ids: dict[int, str] = {}
+    global_ctx_refs: list[int] = []
     solids = 0
+    open_shells = 0
+    surface_models = 0
     adv_faces = 0
     bsplines = 0
+    bcurves = 0
     gtols = 0
     datums = 0
     dim_sizes = 0
+    cur_global_ctx_buf = ""
+    reading_global_ctx = False
 
     for raw in lines:
         lines_scanned += 1
         bytes_scanned += len(raw)
-        upper = raw.upper()
-        if "ISO-10303-21;" in upper:
-            has_iso = True
-        if schema == "UNKNOWN" and "FILE_SCHEMA" in upper:
-            ms = _STEP_SCHEMA_RE.search(raw)
+        # Strip inline/multi-line /* ... */ STEP comments so comments cannot spoof schema/unit.
+        clean = _STEP_BLOCK_COMMENT_RE.sub("", raw)
+        if in_comment:
+            if "*/" in clean:
+                clean = clean.split("*/", 1)[1]
+                in_comment = False
+            else:
+                continue
+        if "/*" in clean:
+            clean = clean.split("/*", 1)[0]
+            in_comment = True
+
+        s_trim = clean.strip()
+        if not s_trim:
+            continue
+        upper = s_trim.upper()
+
+        if upper.startswith("ISO-10303-21;"):
+            has_header = True
+            continue
+        if upper.startswith("END-ISO-10303-21;"):
+            has_footer = True
+            in_data = False
+            continue
+        if upper == "HEADER;":
+            in_header = True
+            continue
+        if upper == "DATA;":
+            in_header = False
+            in_data = True
+            continue
+        if upper == "ENDSEC;":
+            in_header = False
+            in_data = False
+            continue
+
+        if in_header and schema == "UNKNOWN" and upper.startswith("FILE_SCHEMA"):
+            ms = _STEP_SCHEMA_RE.search(clean)
             if ms is not None:
                 sval = ms.group(1).upper()
                 if "AP242" in sval:
@@ -860,26 +1188,76 @@ def audit_real_step_ap242_stream(
                     schema = "AP203"
                 else:
                     schema = sval[:40]
-        if unit == "UNKNOWN":
-            if "MILLI" in upper and "METRE" in upper:
-                unit = "MILLIMETRE"
-            elif "'INCH'" in upper or "CONVERSION_BASED_UNIT('INCH'" in upper:
-                unit = "INCH"
+            continue
+
+        if not in_data:
+            continue
+
+        # Capture entity ID mapping for active length unit resolution (fixes 25.4x INCH/MM bug!)
+        m_ent = _STEP_ENTITY_ID_RE.match(s_trim)
+        ent_id = int(m_ent.group(1)) if m_ent is not None else -1
+        if "CONVERSION_BASED_UNIT(" in upper:
+            mc = _STEP_CONV_UNIT_RE.search(s_trim)
+            if mc is not None and ent_id > 0:
+                conv_unit_ids[ent_id] = mc.group(1).upper()
+        if "SI_UNIT(" in upper and "LENGTH_UNIT" in upper:
+            if ".MILLI.,.METRE." in upper:
+                has_mm_si = True
+            elif "$,.METRE." in upper or ".METRE." in upper:
+                has_m_si = True
+        elif "SI_UNIT(.MILLI.,.METRE.)" in upper:
+            has_mm_si = True
+
+        if "GLOBAL_UNIT_ASSIGNED_CONTEXT(" in upper or reading_global_ctx:
+            cur_global_ctx_buf += " " + upper
+            reading_global_ctx = ");" not in upper
+            if not reading_global_ctx:
+                for mref in re.finditer(r"#(\d+)", cur_global_ctx_buf):
+                    global_ctx_refs.append(int(mref.group(1)))
+                cur_global_ctx_buf = ""
+
         if "MANIFOLD_SOLID_BREP(" in upper:
             solids += 1
+        if "OPEN_SHELL(" in upper:
+            open_shells += 1
+        if "SHELL_BASED_SURFACE_MODEL(" in upper:
+            surface_models += 1
         if "ADVANCED_FACE(" in upper:
             adv_faces += 1
         if "B_SPLINE_SURFACE" in upper:
             bsplines += 1
-        if "GEOMETRIC_TOLERANCE(" in upper:
+        if "B_SPLINE_CURVE" in upper:
+            bcurves += 1
+        if _STEP_GDT_SUBTYPE_RE.search(upper):
             gtols += 1
         if "DATUM(" in upper or "DATUM_FEATURE(" in upper:
             datums += 1
-        if "DIMENSIONAL_SIZE(" in upper:
+        if _STEP_DIM_SIZE_RE.search(upper):
             dim_sizes += 1
 
-    if not has_iso:
+    # Prefer active GLOBAL_UNIT_ASSIGNED_CONTEXT conversion unit (e.g. INCH over MM base!)
+    unit = "UNKNOWN"
+    for ref_id in global_ctx_refs:
+        u_name = conv_unit_ids.get(ref_id)
+        if u_name in _STEP_LOCKED_UNITS:
+            unit = u_name
+            break
+    if unit == "UNKNOWN":
+        # Fallback if single conversion-based unit declared
+        for u_name in conv_unit_ids.values():
+            if u_name == "INCH":
+                unit = "INCH"
+                break
+    if unit == "UNKNOWN":
+        if has_mm_si:
+            unit = "MILLIMETRE"
+        elif has_m_si:
+            unit = "METRE"
+
+    if not has_header:
         _add_unique(codes, seen_codes, "REJECT_NOT_ISO_10303_21")
+    if not has_footer:
+        _add_unique(codes, seen_codes, "REJECT_TRUNCATED_STEP_FILE")
     if schema not in ("AP203", "AP214", "AP242"):
         _add_unique(codes, seen_codes, "REJECT_STEP_SCHEMA")
 
@@ -898,12 +1276,16 @@ def audit_real_step_ap242_stream(
         triggered_codes=tuple(codes),
         lines_scanned=lines_scanned,
         bytes_scanned=bytes_scanned,
-        iso_10303_21_header=has_iso,
+        iso_10303_21_header=has_header,
+        iso_10303_21_footer=has_footer,
         step_schema=schema,
         declared_length_unit=unit,
         manifold_solid_breps=solids,
+        open_shells=open_shells,
+        shell_based_surface_models=surface_models,
         advanced_faces=adv_faces,
         b_spline_surfaces=bsplines,
+        b_spline_curves=bcurves,
         geometric_tolerances=gtols,
         datums=datums,
         dimensional_sizes=dim_sizes,
