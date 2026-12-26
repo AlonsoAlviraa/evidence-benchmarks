@@ -116,7 +116,7 @@ def test_r13_001_002_parity_and_2hop_stdlib_bridge_enumeration() -> None:
         text=True,
         check=True,
     )
-    discovered = set(json.loads(proc.stdout))
+    discovered = set(json.loads(proc.stdout, parse_float=str))
     missing_ia = sorted(discovered - ia._MODULE_REEXPORT_BRIDGE_ATTRS)
     missing_oc = sorted(discovered - oc._MODULE_REEXPORT_BRIDGE_ATTRS)
     assert missing_ia == [], f"integrity_auditor missing 2-hop stdlib bridges: {missing_ia}"

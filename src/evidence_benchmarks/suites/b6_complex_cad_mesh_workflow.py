@@ -347,7 +347,7 @@ def compute_richardson_gci(
     Returns ``gci_fine_pct`` (rounded UP with ``ROUND_CEILING``), ``observed_order_p``,
     ``monotone``, ``divergent``, and ``asymptotic_ok``.
     """
-    r = _to_dec(refinement_ratio, "refinement_ratio")
+    r = Decimal(_to_dec(refinement_ratio, "refinement_ratio"))
     if r <= ONE:
         raise ValueError(f"refinement_ratio must be > 1; got {r}")
     f1 = _to_dec(f_fine, "f_fine")

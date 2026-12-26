@@ -3895,7 +3895,7 @@ def _build_swarm29_campaign_catalog() -> tuple[
                 "Runs full 251 x k=3 on 3.5-fl, 3.8-f, AND 4-helium even under HARD thinkingBudget="
                 "1024 saturation on every helium call (pruning 3.1-fl at k=1 on empirical "
                 "URUP=0.1818) strictly inside the global <= EUR 10.00 ceiling "
-                "(gated EUR 9.928573 <= 10.00)."
+                "(gated EUR 9.932465 <= 10.00)."
             ),
             True,
             (

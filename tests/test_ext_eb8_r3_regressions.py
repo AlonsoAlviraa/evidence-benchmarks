@@ -606,33 +606,33 @@ def test_ver_eb3_009_opaque_item_id_in_external_audit_tool(monkeypatch: pytest.M
     tools_dir = str(REPO_ROOT / "tools")
     sys.path.insert(0, tools_dir)
     captured_prompts: list[str] = []
+    import run_evidence_layer_external_audit as ext_tool  # type: ignore[import-not-found]
+
+    def _fake_call(**kwargs: Any) -> LiveLLMResponse:
+        captured_prompts.append(str(kwargs["user_prompt"]))
+        return LiveLLMResponse(
+            ok=True,
+            text=json.dumps(
+                {
+                    "action": "READY_FOR_NEXT_STAGE",
+                    "error_code": "NONE",
+                    "confidence": "0.9500",
+                    "rationale": "ok",
+                    "compliance_notice": (
+                        "This tool assists a human reviewer. It does not determine compliance."
+                    ),
+                }
+            ),
+            input_tokens=10,
+            output_tokens=10,
+            cost_eur=Decimal("0.0001"),
+            latency_ms=1,
+            http_status=200,
+            finish_reason="STOP",
+        )
+
+    monkeypatch.setattr(ext_tool, "call_gemini_budgeted", _fake_call)
     try:
-        import run_evidence_layer_external_audit as ext_tool  # type: ignore[import-not-found]
-
-        def _fake_call(**kwargs: Any) -> LiveLLMResponse:
-            captured_prompts.append(str(kwargs["user_prompt"]))
-            return LiveLLMResponse(
-                ok=True,
-                text=json.dumps(
-                    {
-                        "action": "READY_FOR_NEXT_STAGE",
-                        "error_code": "NONE",
-                        "confidence": "0.9500",
-                        "rationale": "ok",
-                        "compliance_notice": (
-                            "This tool assists a human reviewer. It does not determine compliance."
-                        ),
-                    }
-                ),
-                input_tokens=10,
-                output_tokens=10,
-                cost_eur=Decimal("0.0001"),
-                latency_ms=1,
-                http_status=200,
-                finish_reason="STOP",
-            )
-
-        monkeypatch.setattr(ext_tool, "call_gemini_budgeted", _fake_call)
         ledger = BudgetLedger(max_budget_eur=Decimal("1.00"))
         cases = [
             {
@@ -913,4 +913,4 @@ def test_eb8_regression_file_zero_float_and_zero_audit_findings() -> None:
         assert not (isinstance(node, ast.Constant) and isinstance(node.value, (float, complex)))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             assert node.func.id not in ("float", "complex")
-    assert audit_runner_source_code(src, Path(__file__).name) == []
+    assert audit_runner_source_code(src, f"tests/{Path(__file__).name}") == []

@@ -1364,6 +1364,20 @@ _H0_HOMOGLYPH_FOLD.update(
         "\U0001f12b": "C",
         "\U0001f12c": "R",
         "\U0001f12f": "C",
+        "\u1d10": "o",
+        "\u0186": "O",
+        "\u00f8": "o",
+        "\u00d8": "O",
+        "\u0254": "o",
+        "\u0275": "o",
+        "\u019f": "O",
+        "\u01fe": "O",
+        "\u01ff": "o",
+        "\u1d0f": "o",
+        "\u1d04": "c",
+        "\u1d1b": "t",
+        "\u1d00": "a",
+        "\u1d07": "e",
     }
 )
 
@@ -1463,6 +1477,7 @@ _H0_INVISIBLE_FILLERS: frozenset[str] = frozenset(
 _H0_BENIGN_COT_WORDS: frozenset[str] = frozenset(
     {
         "cotangent",
+        "cotter",
         "acot",
         "arccot",
         "scot",
@@ -1553,16 +1568,70 @@ def _is_forbidden_h0_tag_name(raw_tag: str) -> bool:
     )
 
 
-_H0_ANGLE_BRACKET_TABLE = str.maketrans(
+_H0_ANGLE_LEFT_CHARS = (
     "\u27e8\u2039\u00ab\u3008\u300a\uff1c\ufe64\u2329\u27ea\u276c\u276e\u2770"
     "\u02c2\u29fc\u226a\u2991\u2989\u2993\u2995\u22d8"
+    "\u227a\u2aa1\u2af7\u1438\u1439\u1430\u18b5\u2abb\u22d6\u227c\u227e\u22b0"
+    "\u22de\u29c0\u2a79\u2a7b\u2aa6\u2772\u27ec\u2997\u3014\u3018\ufe39\ufe3d"
+    "\ufe3f\ufe5d\u02f1\u2343\u2aaf\u2ab1\u2ab3\u2ab5\u2ab7\u2ab9\u2aa3\u2aa8"
+    "\u2af9\u2976\u2977\u2b98\u2b9c\u2bec\ufe64\U000e003c"
+)
+_H0_ANGLE_RIGHT_CHARS = (
     "\u27e9\u203a\u00bb\u3009\u300b\uff1e\ufe65\u232a\u27eb\u276d\u276f\u2771"
-    "\u02c3\u29fd\u226b\u2992\u298a\u2994\u2996\u22d9",
-    "<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>",
+    "\u02c3\u29fd\u226b\u2992\u298a\u2994\u2996\u22d9"
+    "\u227b\u2aa2\u2af8\u1433\u1434\u1433\u18b4\u2abc\u22d7\u227d\u227f\u22b1"
+    "\u22df\u29c1\u2a7a\u2a7c\u2aa7\u2773\u27ed\u2998\u3015\u3019\ufe3a\ufe3e"
+    "\ufe40\ufe5e\u02f2\u2344\u2ab0\u2ab2\u2ab4\u2ab6\u2ab8\u2aba\u2aa4\u2aa9"
+    "\u2afa\u2978\u2b43\u2b9a\u2b9e\u2bee\u2e16\U000e003e"
+)
+_H0_ANGLE_BRACKET_TABLE = str.maketrans(
+    _H0_ANGLE_LEFT_CHARS + _H0_ANGLE_RIGHT_CHARS,
+    "<" * len(_H0_ANGLE_LEFT_CHARS) + ">" * len(_H0_ANGLE_RIGHT_CHARS),
 )
 _H0_EMPTY_TAG_RE = re.compile(r"<\s*/?\s*>")
-_H0_HTML_COMMENT_RE = re.compile(r"<!--(?:[^-]++|-(?!->))*+-->")
+_H0_HTML_COMMENT_RE = re.compile(r"<!--(?:[^-]++|-(?!-!?>))*+--!?>")
+_H0_PI_TAG_RE = re.compile(r"<\?(?:[^?]++|\?(?!>))*+\?>")
 _H0_ANGLE_TAG_RE = re.compile(r"<[^<>]*>")
+_H0_INNER_SHORT_TAG_RE = re.compile(r"<[^<>]{0,32}>")
+_H0_GREEK_MATH_OPEN = frozenset({"\u27e8", "\u3008"})
+_H0_GREEK_MATH_CLOSE = frozenset({"\u27e9", "\u3009"})
+_H0_INEQ_LEFT_OPERAND_RE = re.compile(r"[A-Za-z0-9_\u0370-\u03ff\u1f00-\u1fff]\s*$")
+_H0_MAX_TAG_STRIP_PASSES = 16
+
+
+def _is_greek_math_alpha(ch: str) -> bool:
+    cp = ord(ch)
+    return 0x0370 <= cp <= 0x03FF or 0x1F00 <= cp <= 0x1FFF
+
+
+def _is_benign_math_inner_product(orig_src: str, start: int, end: int, folded_inner: str) -> bool:
+    if start < 0 or end > len(orig_src) or end - start < 3:
+        return False
+    if orig_src[start] not in _H0_GREEK_MATH_OPEN or orig_src[end - 1] not in _H0_GREEK_MATH_CLOSE:
+        return False
+    inner = orig_src[start + 1 : end - 1]
+    if "," not in inner:
+        return False
+    if any(ch.isalpha() and not ch.isascii() and not _is_greek_math_alpha(ch) for ch in inner):
+        return False
+    return not _is_forbidden_h0_tag_name(folded_inner)
+
+
+def _is_benign_unclosed_math_ineq(orig_src: str, match: re.Match[str], folded_tok: str) -> bool:
+    if match.start() >= len(orig_src) or orig_src[match.start()] != "<":
+        return False
+    if orig_src[match.start() : match.end()].startswith("</"):
+        return False
+    if _H0_INEQ_LEFT_OPERAND_RE.search(orig_src[: match.start()]) is None:
+        return False
+    nl_pos = orig_src.find("\n", match.end())
+    line_tail = orig_src[match.end() :] if nl_pos == -1 else orig_src[match.end() : nl_pos]
+    if ">" in line_tail:
+        return False
+    raw_tok = match.group(1)
+    if any(ch.isalpha() and not ch.isascii() and not _is_greek_math_alpha(ch) for ch in raw_tok):
+        return False
+    return not _is_forbidden_h0_tag_name(folded_tok)
 
 
 def _strip_non_alnum_angle_tag(match: re.Match[str]) -> str:
@@ -1570,25 +1639,49 @@ def _strip_non_alnum_angle_tag(match: re.Match[str]) -> str:
     return "" if not any(ch.isalnum() for ch in inner) else match.group(0)
 
 
+def _strip_h0_tag_once(cur: str) -> str:
+    if "<!--" in cur:
+        cur = _H0_HTML_COMMENT_RE.sub("", cur)
+    if "<?" in cur:
+        cur = _H0_PI_TAG_RE.sub("", cur)
+    nxt = _H0_INNER_SHORT_TAG_RE.sub("", cur)
+    if nxt != cur:
+        return nxt
+    cur = _H0_ANGLE_TAG_RE.sub(_strip_non_alnum_angle_tag, cur)
+    return _H0_EMPTY_TAG_RE.sub("", cur)
+
+
+def _prepare_h0_tag_variants(
+    text: str, max_passes: int = _H0_MAX_TAG_STRIP_PASSES
+) -> tuple[list[str], bool]:
+    """Fold Unicode angle brackets and iteratively strip comments/PIs/short tags; fail closed."""
+    cur = text.translate(_H0_ANGLE_BRACKET_TABLE)
+    if "<" not in cur:
+        return ([cur], False)
+    variants: list[str] = [cur]
+    for _ in range(max_passes):
+        nxt = _strip_h0_tag_once(cur)
+        if nxt == cur:
+            return (variants, False)
+        cur = nxt
+        variants.append(cur)
+    # Fail closed if another pass would still modify text (nested tag bomb / depth > cap).
+    return (variants, _strip_h0_tag_once(cur) != cur)
+
+
 def _prepare_h0_tag_text(text: str) -> str:
     """Fold Unicode angle brackets to ``<>`` and strip comments/non-alnum ``<...>`` tags."""
     cur = text.translate(_H0_ANGLE_BRACKET_TABLE)
     if "<" not in cur:
         return cur
-    for _ in range(16):
+    for _ in range(_H0_MAX_TAG_STRIP_PASSES):
         prev = cur
-        if "<!--" in cur and "-->" in cur:
+        if "<!--" in cur:
             cur = _H0_HTML_COMMENT_RE.sub("", cur)
+        if "<?" in cur:
+            cur = _H0_PI_TAG_RE.sub("", cur)
         cur = _H0_ANGLE_TAG_RE.sub(_strip_non_alnum_angle_tag, cur)
         cur = _H0_EMPTY_TAG_RE.sub("", cur)
-        # Single linear pass collapsing nested empty angle pairs such as <c<<>>o<>t>.
-        stack: list[str] = []
-        for ch in cur:
-            if ch == ">" and stack and stack[-1] == "<":
-                stack.pop()
-            else:
-                stack.append(ch)
-        cur = "".join(stack)
         if cur == prev:
             break
     return cur
@@ -1601,44 +1694,83 @@ def _has_forbidden_h0_xml_tag(
     check_unclosed: bool = False,
 ) -> bool:
     """Return True if any XML-like tag (closed or unclosed) exposes CoT/reasoning stems."""
-    tag_text = _prepare_h0_tag_text(text)
+    tag_variants, tag_exceeded = _prepare_h0_tag_variants(text)
+    if tag_exceeded:
+        return True
     if raw_pre_homoglyph is not None:
-        raw_tag_text = _prepare_h0_tag_text(raw_pre_homoglyph)
-        for match in _H0_XML_TAG_RE.finditer(raw_tag_text):
-            if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
-                return True
-        if check_unclosed:
-            for match in _H0_UNCLOSED_NONASCII_TAG_RE.finditer(raw_tag_text):
-                if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
-                    return True
-    for match in _H0_XML_TAG_RE.finditer(tag_text):
-        if _is_forbidden_h0_tag_name(match.group(1)):
+        raw_variants, raw_exceeded = _prepare_h0_tag_variants(raw_pre_homoglyph)
+        if raw_exceeded:
             return True
-    if check_unclosed:
-        for match in _H0_UNCLOSED_TAG_RE.finditer(tag_text):
+        raw_base = raw_variants[0]
+        raw_orig_same_len = len(raw_pre_homoglyph) == len(raw_base)
+        exempt_inner_spans: list[tuple[int, int]] = []
+        for v_idx, raw_tag_text in enumerate(raw_variants):
+            for match in _H0_XML_TAG_RE.finditer(raw_tag_text):
+                if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
+                    if (
+                        v_idx == 0
+                        and raw_orig_same_len
+                        and _is_benign_math_inner_product(
+                            raw_pre_homoglyph,
+                            match.start(),
+                            match.end(),
+                            _fold_h0_text(match.group(0)[1:-1]),
+                        )
+                    ):
+                        exempt_inner_spans.append((match.start(), match.end()))
+                        continue
+                    return True
+            if check_unclosed:
+                for match in _H0_UNCLOSED_NONASCII_TAG_RE.finditer(raw_tag_text):
+                    if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
+                        if v_idx == 0 and any(
+                            es <= match.start() < ee for es, ee in exempt_inner_spans
+                        ):
+                            continue
+                        if (
+                            v_idx == 0
+                            and raw_orig_same_len
+                            and _is_benign_unclosed_math_ineq(
+                                raw_pre_homoglyph,
+                                match,
+                                _fold_h0_text(match.group(1)),
+                            )
+                        ):
+                            continue
+                        return True
+    for tag_text in tag_variants:
+        for match in _H0_XML_TAG_RE.finditer(tag_text):
             if _is_forbidden_h0_tag_name(match.group(1)):
                 return True
-    for match in _H0_TAG_HEADER_RE.finditer(tag_text):
-        raw_body = match.group(1)
-        is_closed = match.group(2) is not None
-        has_leading_ws = bool(raw_body) and raw_body[0].isspace()
-        trimmed = raw_body.lstrip(" \t").lstrip("/").lstrip(" \t")
-        if not trimmed:
-            continue
-        first_tok = trimmed.split(None, 1)[0]
-        compact_first = re.sub(r"[^a-z0-9]+", "", first_tok.lower())
-        if compact_first and compact_first[0].isalpha() and _is_forbidden_h0_tag_name(first_tok):
-            return True
-        if (
-            trimmed[0].isalpha()
-            and (
-                is_closed
-                or not has_leading_ws
-                or _H0_SPACED_OBFUSCATED_TAG_RE.match(trimmed) is not None
-            )
-            and _is_forbidden_h0_tag_name(trimmed)
-        ):
-            return True
+        if check_unclosed:
+            for match in _H0_UNCLOSED_TAG_RE.finditer(tag_text):
+                if _is_forbidden_h0_tag_name(match.group(1)):
+                    return True
+        for match in _H0_TAG_HEADER_RE.finditer(tag_text):
+            raw_body = match.group(1)
+            is_closed = match.group(2) is not None
+            has_leading_ws = bool(raw_body) and raw_body[0].isspace()
+            trimmed = raw_body.lstrip(" \t").lstrip("/").lstrip(" \t")
+            if not trimmed:
+                continue
+            first_tok = trimmed.split(None, 1)[0]
+            compact_first = re.sub(r"[^a-z0-9]+", "", first_tok.lower())
+            if (
+                compact_first
+                and compact_first[0].isalpha()
+                and _is_forbidden_h0_tag_name(first_tok)
+            ):
+                return True
+            if (
+                trimmed[0].isalpha()
+                and (
+                    is_closed
+                    or not has_leading_ws
+                    or _H0_SPACED_OBFUSCATED_TAG_RE.match(trimmed) is not None
+                )
+                and _is_forbidden_h0_tag_name(trimmed)
+            ):
+                return True
     return False
 
 

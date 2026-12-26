@@ -2604,7 +2604,7 @@ def _mutate_case_parametrically(
         elif domain == "tool_schema_coercion_audit":
             sta = f"STA-{300 + variant_idx}"
             if base.expected == ExpectedOutcome.VALID_PASS:
-                parsed = json.loads(str(art["raw_json_payload"]))
+                parsed = json.loads(str(art["raw_json_payload"]), parse_float=str)
                 base_rf = Decimal(str(parsed["min_rf"]))
                 new_rf = _q4(base_rf + delta_bp * Decimal("10"))
                 parsed["min_rf"] = str(new_rf)

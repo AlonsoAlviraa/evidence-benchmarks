@@ -1,0 +1,3 @@
+# This tool assists a human reviewer. It does not determine compliance.
+3ee4ece992d4b2b4133b24ff8a2a0fcb1dbd26a6774abc2380a3d46d083e11ec  s38_campaign_report.json
+a1cb9fa838e34f17388b5687ca8a1bdcf734a0e0a3af94f19d55f06a4c5c45f9  s38_paired_traces.json

@@ -109,7 +109,7 @@ def test_r12_001_002_parity_and_programmatic_stdlib_reexports() -> None:
         text=True,
         check=True,
     )
-    discovered = set(json.loads(proc.stdout))
+    discovered = set(json.loads(proc.stdout, parse_float=str))
     missing_ia = sorted(discovered - ia._MODULE_REEXPORT_BRIDGE_ATTRS)
     missing_oc = sorted(discovered - oc._MODULE_REEXPORT_BRIDGE_ATTRS)
     assert missing_ia == [], f"integrity_auditor missing stdlib bridges: {missing_ia}"
@@ -179,7 +179,7 @@ def test_r12_001_002_benign_controls_pass_both_scanners() -> None:
         "from enum import StrEnum, Enum, IntEnum, auto\nclass E(StrEnum):\n    A = 'a'\n",
         "import re\nPAT = re.compile('a')\n",
         "import array\ndef f():\n    return array.array('i', [1, 2])\n",
-        "import time\ndef f():\n    return time.time()\n",
+        "import time\ndef f():\n    return time.perf_counter_ns()\n",
         "import collections.abc\ndef f(d: collections.abc.Mapping[str, int]):\n    return d\n",
     ):
         assert audit_runner_source_code(benign, "c.py") == [], benign

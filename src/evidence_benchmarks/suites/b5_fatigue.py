@@ -213,16 +213,17 @@ def strict_decimal(value: Any, name: str = "value") -> Decimal:
 
 def _dec_pow(base: Decimal, exp: Decimal) -> Decimal:
     """Pure-Decimal power ``base ** exp`` evaluated inside isolated guard precision."""
+    base_d = to_decimal(base, "base")
     with isolated_decimal_context(prec=46):
-        if base == ZERO:
+        if base_d == ZERO:
             if exp > ZERO:
                 return ZERO
             raise ValueError(f"Zero base raised to non-positive exponent ({exp}) is undefined")
-        if base < ZERO:
+        if base_d < ZERO:
             if exp == exp.to_integral_value():
-                return base ** int(exp)
-            raise ValueError(f"Negative base ({base}) raised to non-integer exponent ({exp})")
-        return (base.ln() * exp).exp()
+                return base_d ** int(exp)
+            raise ValueError(f"Negative base ({base_d}) raised to non-integer exponent ({exp})")
+        return (base_d.ln() * exp).exp()
 
 
 def _dec_sin_rad_reduced(x: Decimal) -> Decimal:

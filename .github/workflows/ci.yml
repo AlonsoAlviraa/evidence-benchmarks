@@ -10,16 +10,23 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Secret scanning (gitleaks)
+        if: runner.os == 'Linux'
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.12"
       - name: Install dependencies
         run: uv sync --extra dev
       - name: Dependency vulnerability audit (pip-audit)

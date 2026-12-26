@@ -607,9 +607,9 @@ def test_ver_eb9_006_acyclic_ref_real_schemas_and_repo_audit_pass() -> None:
     assert _is_pure_json_schema_definition(acyclic, ("schemas", "bench_v3_schema.json")) is True
 
     schemas = sorted((REPO_ROOT / "schemas").glob("*.json"))
-    assert len(schemas) == 9
+    assert len(schemas) == 10
     for sp in schemas:
-        doc = json.loads(sp.read_text(encoding="utf-8"))
+        doc = json.loads(sp.read_text(encoding="utf-8"), parse_float=str)
         assert _is_pure_json_schema_definition(doc, ("schemas", sp.name)) is True, sp.name
 
     ok, findings = audit_public_repo_for_oracle002(REPO_ROOT)

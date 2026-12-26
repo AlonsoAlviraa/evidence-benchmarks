@@ -483,6 +483,18 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "xml.sax",
         "traceback",
         "sqlite3.dbapi2",
+        "idlelib",
+        "turtledemo",
+        "_pyrepl",
+        "test",
+        "xmlrpc",
+        "ftplib",
+        "smtplib",
+        "imaplib",
+        "poplib",
+        "socketserver",
+        "wsgiref",
+        "http.server",
     }
 )
 _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
@@ -541,6 +553,18 @@ _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
         "modulefinder",
         "xml.sax",
         "sqlite3.dbapi2",
+        "idlelib",
+        "turtledemo",
+        "_pyrepl",
+        "test",
+        "xmlrpc",
+        "ftplib",
+        "smtplib",
+        "imaplib",
+        "poplib",
+        "socketserver",
+        "wsgiref",
+        "http.server",
     }
 )
 
@@ -695,6 +719,7 @@ _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
         "exceptions",
         "exceptions_mod",
         "expat",
+        "fcntl",
         "filecmp",
         "fnmatch",
         "format_helpers",
@@ -705,9 +730,11 @@ _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
         "genericpath",
         "glob",
         "graph",
+        "grp",
         "header",
         "heapq",
         "hmac",
+        "http",
         "importlib",
         "inspect",
         "io",
@@ -731,6 +758,7 @@ _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
         "model",
         "monitoring",
         "msvcrt",
+        "ndbm",
         "nt",
         "ntpath",
         "numbers",
@@ -748,6 +776,7 @@ _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
         "proactor_events",
         "process",
         "protocols",
+        "pwd",
         "py_compile",
         "queues",
         "quoprimime",
@@ -783,6 +812,7 @@ _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
         "taskgroups",
         "tasks",
         "tempfile",
+        "termios",
         "textwrap",
         "threading",
         "threads",
@@ -798,6 +828,7 @@ _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
         "typing",
         "unicodedata",
         "unittest",
+        "unix_events",
         "utf_8",
         "utf_8_sig",
         "util",
@@ -842,7 +873,65 @@ _UNCONDITIONAL_DANGEROUS_ATTRS: frozenset[str] = frozenset(
         "marshal",
         "sys",
         "_sys",
+        "io",
+        "socket",
+        "struct",
+        "math",
+        "codecs",
+        "HTTPConnection",
+        "HTTPSConnection",
+        "urlopen",
     }
+)
+_ALLOWLISTED_STDLIB_IMPORTFROM_MODULES: frozenset[str] = frozenset(
+    {
+        "__future__",
+        "argparse",
+        "ast",
+        "base64",
+        "binascii",
+        "collections",
+        "collections.abc",
+        "contextlib",
+        "dataclasses",
+        "datetime",
+        "decimal",
+        "enum",
+        "fractions",
+        "functools",
+        "hashlib",
+        "hmac",
+        "html",
+        "itertools",
+        "json",
+        "logging",
+        "math",
+        "operator",
+        "os",
+        "pathlib",
+        "re",
+        "shlex",
+        "sqlite3",
+        "stat",
+        "string",
+        "struct",
+        "subprocess",
+        "sys",
+        "tempfile",
+        "threading",
+        "time",
+        "tomllib",
+        "tracemalloc",
+        "typing",
+        "unicodedata",
+        "urllib.parse",
+        "urllib.error",
+    }
+)
+_FORBIDDEN_STDLIB_IMPORTFROM_PREFIXES: tuple[str, ...] = (
+    "logging.handlers",
+    "urllib.request",
+    "http",
 )
 _STDLIB_SUBMODULES: dict[str, frozenset[str]] = {
     "asyncio": frozenset(
@@ -2383,15 +2472,23 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     other_bound_names: set[str] = set()
     param_names: set[str] = set()
     non_import_sys_bindings: set[str] = set()
+    non_import_urllib_bindings: set[str] = set()
+    loaded_names: set[str] = set()
+    loaded_attrs: set[str] = set()
 
     def _collect_target_names_local(target: ast.AST) -> set[str]:
         return {sub.id for sub in ast.walk(target) if isinstance(sub, ast.Name)}
 
     for node in all_nodes:
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            loaded_names.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            loaded_attrs.add(node.attr)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            non_import_urllib_bindings.add(node.name)
             non_import_pytest_bindings.add(node.name)
             non_import_dataclass_bindings.add(node.name)
             if node.name == "str":
@@ -2425,6 +2522,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
             shadowed_names.add(node.id)
             non_import_sys_bindings.add(node.id)
+            non_import_urllib_bindings.add(node.id)
             non_import_pytest_bindings.add(node.id)
             non_import_dataclass_bindings.add(node.id)
             if node.id == "str":
@@ -2463,6 +2561,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            non_import_urllib_bindings.add(node.name)
             non_import_pytest_bindings.add(node.name)
             non_import_dataclass_bindings.add(node.name)
             if node.name == "str":
@@ -2472,6 +2571,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             shadowed_names.add(node.arg)
             param_names.add(node.arg)
             non_import_sys_bindings.add(node.arg)
+            non_import_urllib_bindings.add(node.arg)
             non_import_pytest_bindings.add(node.arg)
             non_import_dataclass_bindings.add(node.arg)
             if node.arg == "str":
@@ -2481,6 +2581,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            non_import_urllib_bindings.add(node.name)
             non_import_pytest_bindings.add(node.name)
             non_import_dataclass_bindings.add(node.name)
             if node.name == "str":
@@ -2490,6 +2591,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             shadowed_names.add(node.rest)
             other_bound_names.add(node.rest)
             non_import_sys_bindings.add(node.rest)
+            non_import_urllib_bindings.add(node.rest)
             non_import_pytest_bindings.add(node.rest)
             non_import_dataclass_bindings.add(node.rest)
             if node.rest == "str":
@@ -2499,6 +2601,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            non_import_urllib_bindings.add(node.name)
             non_import_pytest_bindings.add(node.name)
             non_import_dataclass_bindings.add(node.name)
             if node.name == "str":
@@ -2510,6 +2613,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 shadowed_names.add(bound)
                 if alias.name != "sys":
                     non_import_sys_bindings.add(bound)
+                if not (alias.name == "urllib" or alias.name.startswith("urllib.")):
+                    non_import_urllib_bindings.add(bound)
                 if alias.name != "pytest":
                     non_import_pytest_bindings.add(bound)
                 if alias.name != "dataclasses":
@@ -2537,6 +2642,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 bound = alias.asname or alias.name
                 shadowed_names.add(bound)
                 non_import_sys_bindings.add(bound)
+                non_import_urllib_bindings.add(bound)
                 if not (node.module == "pytest" and alias.name == "MonkeyPatch"):
                     non_import_pytest_bindings.add(bound)
                 if not (node.module == "dataclasses" and alias.name == "dataclass"):
@@ -2613,6 +2719,16 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         elif isinstance(node, ast.ImportFrom):
             mod_name = node.module or ""
             root = mod_name.split(".")[0]
+            if node.level > 0:
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
+                for alias in node.names:
+                    bound = alias.asname or alias.name
+                    exec_aliases.add(bound)
+                    exec_func_aliases.add(bound)
+            if any(alias.name == "*" for alias in node.names):
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
             is_safe_future = (
                 node.level == 0
                 and mod_name == "__future__"
@@ -2627,15 +2743,34 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     exec_aliases.add(bound)
                     exec_func_aliases.add(bound)
             if node.level == 0 and not is_safe_future:
+                if root in sys.stdlib_module_names and any(
+                    mod_name == pfx or mod_name.startswith(f"{pfx}.")
+                    for pfx in _FORBIDDEN_STDLIB_IMPORTFROM_PREFIXES
+                ):
+                    has_exec_capability = True
+                    exec_lines.append(node.lineno)
+                    for alias in node.names:
+                        bound = alias.asname or alias.name
+                        exec_aliases.add(bound)
+                        exec_func_aliases.add(bound)
                 for alias in node.names:
                     bound = alias.asname or alias.name
                     imported_module_aliases[bound] = (
                         f"{mod_name}.{alias.name}" if mod_name else alias.name
                     )
-                    if root in sys.stdlib_module_names and _is_stdlib_importfrom_submodule(
-                        mod_name, alias.name
+                    is_stdlib_reexport = alias.name in sys.stdlib_module_names and not (
+                        mod_name == "datetime" and alias.name == "datetime"
+                    )
+                    if root in sys.stdlib_module_names and (
+                        _is_stdlib_importfrom_submodule(mod_name, alias.name)
+                        or is_stdlib_reexport
+                        or mod_name not in _ALLOWLISTED_STDLIB_IMPORTFROM_MODULES
                     ):
                         imported_stdlib_mod_vars.add(bound)
+                    if root in sys.stdlib_module_names and is_stdlib_reexport:
+                        has_exec_capability = True
+                        exec_lines.append(node.lineno)
+                        exec_func_aliases.add(bound)
                     if (
                         root in sys.stdlib_module_names
                         and (
@@ -3395,6 +3530,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             cur = parent_map.get(id(cur))
         if cur is None or not cur.name.startswith("test_"):
             return False
+        if cur.name in loaded_names or cur.name in loaded_attrs:
+            return False
         pos_args = list(cur.args.posonlyargs) + list(cur.args.args)
         required_pos_count = len(pos_args) - len(cur.args.defaults)
         mp_arg: ast.arg | None = None
@@ -3446,7 +3583,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             if isinstance(cur, ast.FunctionDef):
                 break
             cur = parent_map.get(id(cur))
-        if cur is None:
+        if cur is None or cur.decorator_list:
             return False
         pos_params = list(cur.args.posonlyargs) + list(cur.args.args)
         if not pos_params or pos_params[0].arg != "self":
@@ -3456,7 +3593,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         enclosing_cls = parent_map.get(id(cur))
         if not isinstance(enclosing_cls, ast.ClassDef):
             return False
-        if not any(_is_verified_dataclass_decorator(d) for d in enclosing_cls.decorator_list):
+        if (
+            len(enclosing_cls.decorator_list) != 1
+            or not _is_frozen_dataclass_decorator(enclosing_cls.decorator_list[0])
+            or enclosing_cls.bases
+            or enclosing_cls.keywords
+        ):
             return False
         return any(
             isinstance(stmt, ast.AnnAssign)
@@ -3466,6 +3608,24 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             and stmt.annotation.id == "str"
             for stmt in enclosing_cls.body
         )
+
+    def _is_verified_live_audit_urlopen_attr(attr_node: ast.Attribute) -> bool:
+        if (
+            attr_node.attr != "urlopen"
+            or Path(filename).name != "live_external_audit.py"
+            or "urllib.request" not in explicit_dotted_imports
+        ):
+            return False
+        if not (
+            isinstance(attr_node.value, ast.Attribute)
+            and attr_node.value.attr == "request"
+            and isinstance(attr_node.value.value, ast.Name)
+            and attr_node.value.value.id == "urllib"
+            and "urllib" not in non_import_urllib_bindings
+        ):
+            return False
+        parent = parent_map.get(id(attr_node))
+        return isinstance(parent, ast.Call) and parent.func is attr_node
 
     for node in all_nodes:
         if isinstance(node, ast.Name) and (
@@ -3564,6 +3724,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             is_uncond_dangerous_attr = (
                 node.attr in _UNCONDITIONAL_DANGEROUS_ATTRS
                 and not _is_verified_pytest_monkeypatch_setattr_attr(node)
+                and not _is_verified_live_audit_urlopen_attr(node)
             )
             is_os_exec_attr = (
                 node.attr in (_OS_EXEC_FUNCS - {"system"})

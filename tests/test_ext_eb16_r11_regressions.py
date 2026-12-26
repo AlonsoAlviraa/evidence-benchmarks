@@ -449,7 +449,7 @@ def test_r11_006_schema_smuggling_variants_rejected(label: str, payload: dict[st
 
 def test_r11_006_real_schemas_and_repo_audit_pass() -> None:
     schemas = sorted((REPO_ROOT / "schemas").glob("*.json"))
-    assert len(schemas) == 9
+    assert len(schemas) == 10
     for sp in schemas:
         doc = load_json_file_no_floats(sp)
         assert _is_pure_json_schema_definition(doc, ("schemas", sp.name)) is True, sp.name

@@ -429,7 +429,7 @@ def test_ver_eb10_005_standard_formats_and_real_schemas_pass() -> None:
         assert _is_pure_json_schema_definition(sch, ("schemas", "bench_v3_schema.json")) is True
 
     schemas = sorted((REPO_ROOT / "schemas").glob("*.json"))
-    assert len(schemas) == 9
+    assert len(schemas) == 10
     for sp in schemas:
         doc = load_json_file_no_floats(sp)
         assert _is_pure_json_schema_definition(doc, ("schemas", sp.name)) is True, sp.name

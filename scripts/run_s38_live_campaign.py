@@ -113,6 +113,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional explicit maxOutputTokens override (e.g. 8192 for non-truncating live runs).",
     )
+    parser.add_argument(
+        "--inter-call-delay-ms",
+        type=int,
+        default=0,
+        help="Optional non-negative pacing delay in milliseconds between HTTP calls (BUG-EB-03).",
+    )
     parser.add_argument("--campaign-id", default=None)
     parser.add_argument(
         "--diff-baseline",
@@ -153,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_output_tokens_override=args.max_output_tokens,
                 l1_per_stratum=args.l1_per_stratum,
                 l3_per_stratum=args.l3_per_stratum,
+                inter_call_delay_ms=args.inter_call_delay_ms,
                 campaign_id=campaign_id,
             )
             if args.out_dir is not None:
@@ -176,6 +183,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_output_tokens_override=args.max_output_tokens,
                 l1_per_stratum=args.l1_per_stratum,
                 l3_per_stratum=args.l3_per_stratum,
+                inter_call_delay_ms=args.inter_call_delay_ms,
                 campaign_id=campaign_id,
             )
         else:

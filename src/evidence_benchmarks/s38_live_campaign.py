@@ -1165,6 +1165,7 @@ def run_s38_live_campaign(
     campaign_id: str = "S38_LIVE_PASS3",
     transport: TransportFn | None = None,
     sleep_fn: Callable[[Decimal], None] | None = None,
+    inter_call_delay_ms: int = 0,
     pareto_gate_config: ParetoGateConfig | None = None,
     repo_root: Path | None = None,
 ) -> S38CampaignReport:
@@ -1173,6 +1174,8 @@ def run_s38_live_campaign(
         raise ValueError("models must be non-empty")
     if max_retries < 0 or max_retries > 1:
         raise ValueError("BUG-09 policy bounds max_retries to 0 or 1")
+    if isinstance(inter_call_delay_ms, bool) or inter_call_delay_ms < 0:
+        raise ValueError("inter_call_delay_ms must be a non-negative integer")
     em = parse_evidence_mode(evidence_mode)
     if transport is None and not allow_live_network:
         raise OfflineNetworkPolicyError(
@@ -1263,6 +1266,17 @@ def run_s38_live_campaign(
                     case_cost_eur = Decimal("0.000000")
 
                     for attempt in range(1, max_retries + 2):
+                        if inter_call_delay_ms > 0 and (
+                            attempts_used > 0 or ledger.calls_total > 0
+                        ):
+                            delay_s = Decimal(inter_call_delay_ms) / Decimal("1000")
+                            if sleep_fn is not None:
+                                sleep_fn(delay_s)
+                            else:
+                                whole_s = inter_call_delay_ms // 1000
+                                if inter_call_delay_ms % 1000:
+                                    whole_s += 1
+                                time.sleep(whole_s)
                         ledger.assert_preflight_budget(est_eur)
                         attempts_used = attempt
                         resp = fn(profile.model_id, req)

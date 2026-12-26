@@ -79,8 +79,8 @@ def test_r14_001_002_exact_parity_and_stdlib_submodules_coverage() -> None:
         assert attr in oc._UNCONDITIONAL_DANGEROUS_ATTRS
 
     probe_code = (
-        "import json, pathlib, sys\n"
-        "stdlib_dir = pathlib.Path(sys.base_prefix) / 'Lib'\n"
+        "import json, os, pathlib, sys\n"
+        "stdlib_dir = pathlib.Path(os.__file__).parent\n"
         "skip = {'test', 'idlelib', 'turtledemo', 'ensurepip', '__phello__',"
         " '_pyrepl', 'encodings'}\n"
         "pairs = []\n"
@@ -107,7 +107,7 @@ def test_r14_001_002_exact_parity_and_stdlib_submodules_coverage() -> None:
         text=True,
         check=True,
     )
-    discovered = json.loads(proc.stdout)
+    discovered = json.loads(proc.stdout, parse_float=str)
     assert len(discovered) > 100
     missing_ia = [
         (mod, ch) for mod, ch in discovered if not ia._is_stdlib_importfrom_submodule(mod, ch)
@@ -476,7 +476,8 @@ def test_r14_005_regex_cap_and_decoys_rejected(label: str, pattern: str) -> None
 
 
 def test_r14_005_all_9_allowlisted_schemas_and_repo_audit_pass() -> None:
-    assert len(PUBLIC_SCHEMA_ALLOWLIST) == 9
+    assert len(PUBLIC_SCHEMA_ALLOWLIST) == 10
+    assert "compact_verdict_v5.schema.json" in PUBLIC_SCHEMA_ALLOWLIST
     for name in sorted(PUBLIC_SCHEMA_ALLOWLIST):
         doc = load_json_file_no_floats(REPO_ROOT / "schemas" / name)
         assert _is_pure_json_schema_definition(doc, ("schemas", name)) is True, name

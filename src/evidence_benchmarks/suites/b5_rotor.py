@@ -246,17 +246,18 @@ def _dec_acos(x: Decimal) -> Decimal:
 
 def _dec_pow(base: Decimal, exp: Decimal) -> Decimal:
     """Pure-Decimal positive real power ``base ** exp`` (prec >= 34)."""
-    if base == ZERO:
+    base_d = to_decimal(base, "base")
+    if base_d == ZERO:
         if exp <= ZERO:
             raise ValueError("0 ** non-positive exponent is undefined.")
         return ZERO
-    if base < ZERO:
+    if base_d < ZERO:
         if exp == exp.to_integral_value():
-            return base ** int(exp)
+            return base_d ** int(exp)
         raise ValueError("Negative base with non-integer exponent forbidden.")
     if exp == exp.to_integral_value() and abs(exp) <= Decimal("20"):
-        return base ** int(exp)
-    return (exp * base.ln()).exp()
+        return base_d ** int(exp)
+    return (exp * base_d.ln()).exp()
 
 
 def _deg_to_rad(deg: Decimal) -> Decimal:
