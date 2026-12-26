@@ -2301,7 +2301,6 @@ def _is_safe_kw_module_bridge_exemption(mod_name: str, attr_name: str) -> bool:
         or (mod_name == "time" and attr_name == "time")
         or (mod_name == "copy" and attr_name == "copy")
         or (mod_name == "ast" and attr_name in ("keyword", "parse"))
-        or (mod_name == "collections.abc" and attr_name == "abc")
         or (mod_name == "datetime" and attr_name == "datetime")
         or (mod_name == "sys" and attr_name == "path")
     )
@@ -3117,8 +3116,240 @@ _UNCONDITIONAL_DANGEROUS_ATTRS: frozenset[str] = frozenset(
         "__import__",
         "dbapi2",
         "Binary",
+        "pickle",
+        "types",
+        "_os",
+        "os",
+        "subprocess",
+        "importlib",
+        "builtins",
+        "ctypes",
+        "marshal",
+        "sys",
+        "_sys",
     }
 )
+_STDLIB_SUBMODULES: dict[str, frozenset[str]] = {
+    "asyncio": frozenset(
+        {
+            "base_events",
+            "base_futures",
+            "base_subprocess",
+            "base_tasks",
+            "constants",
+            "coroutines",
+            "events",
+            "exceptions",
+            "format_helpers",
+            "futures",
+            "graph",
+            "locks",
+            "log",
+            "mixins",
+            "proactor_events",
+            "protocols",
+            "queues",
+            "runners",
+            "selector_events",
+            "sslproto",
+            "staggered",
+            "streams",
+            "subprocess",
+            "taskgroups",
+            "tasks",
+            "threads",
+            "timeouts",
+            "tools",
+            "transports",
+            "trsock",
+            "unix_events",
+            "windows_events",
+            "windows_utils",
+        }
+    ),
+    "collections": frozenset({"abc"}),
+    "compression": frozenset({"_common", "bz2", "gzip", "lzma", "zlib", "zstd"}),
+    "compression._common": frozenset({"_streams"}),
+    "compression.zstd": frozenset({"_zstdfile"}),
+    "concurrent": frozenset({"futures", "interpreters"}),
+    "concurrent.futures": frozenset({"_base", "interpreter", "process", "thread"}),
+    "concurrent.interpreters": frozenset({"_crossinterp", "_queues"}),
+    "ctypes": frozenset({"_aix", "_endian", "_layout", "macholib", "util", "wintypes"}),
+    "ctypes.macholib": frozenset({"dyld", "dylib", "framework"}),
+    "curses": frozenset({"ascii", "has_key", "panel", "textpad"}),
+    "dbm": frozenset({"dumb", "gnu", "ndbm", "sqlite3"}),
+    "email": frozenset(
+        {
+            "_encoded_words",
+            "_header_value_parser",
+            "_parseaddr",
+            "_policybase",
+            "base64mime",
+            "charset",
+            "contentmanager",
+            "encoders",
+            "errors",
+            "feedparser",
+            "generator",
+            "header",
+            "headerregistry",
+            "iterators",
+            "message",
+            "mime",
+            "parser",
+            "policy",
+            "quoprimime",
+            "utils",
+        }
+    ),
+    "email.mime": frozenset(
+        {
+            "application",
+            "audio",
+            "base",
+            "image",
+            "message",
+            "multipart",
+            "nonmultipart",
+            "text",
+        }
+    ),
+    "html": frozenset({"entities", "parser"}),
+    "http": frozenset({"client", "cookiejar", "cookies", "server"}),
+    "importlib": frozenset(
+        {
+            "_abc",
+            "_bootstrap",
+            "_bootstrap_external",
+            "abc",
+            "machinery",
+            "metadata",
+            "readers",
+            "resources",
+            "simple",
+            "util",
+        }
+    ),
+    "importlib.metadata": frozenset(
+        {
+            "_adapters",
+            "_collections",
+            "_functools",
+            "_itertools",
+            "_meta",
+            "_text",
+            "diagnose",
+        }
+    ),
+    "importlib.resources": frozenset(
+        {
+            "_adapters",
+            "_common",
+            "_functional",
+            "_itertools",
+            "abc",
+            "readers",
+            "simple",
+        }
+    ),
+    "json": frozenset({"decoder", "encoder", "scanner", "tool"}),
+    "logging": frozenset({"config", "handlers"}),
+    "multiprocessing": frozenset(
+        {
+            "connection",
+            "context",
+            "dummy",
+            "forkserver",
+            "heap",
+            "managers",
+            "pool",
+            "popen_fork",
+            "popen_forkserver",
+            "popen_spawn_posix",
+            "popen_spawn_win32",
+            "process",
+            "queues",
+            "reduction",
+            "resource_sharer",
+            "resource_tracker",
+            "shared_memory",
+            "sharedctypes",
+            "spawn",
+            "synchronize",
+            "util",
+        }
+    ),
+    "multiprocessing.dummy": frozenset({"connection"}),
+    "os": frozenset({"path"}),
+    "pathlib": frozenset({"_local", "_os", "types"}),
+    "pydoc_data": frozenset({"module_docs", "topics"}),
+    "re": frozenset({"_casefix", "_compiler", "_constants", "_parser"}),
+    "sqlite3": frozenset({"dbapi2", "dump"}),
+    "string": frozenset({"templatelib"}),
+    "tkinter": frozenset(
+        {
+            "colorchooser",
+            "commondialog",
+            "constants",
+            "dialog",
+            "dnd",
+            "filedialog",
+            "font",
+            "messagebox",
+            "scrolledtext",
+            "simpledialog",
+            "ttk",
+        }
+    ),
+    "tomllib": frozenset({"_parser", "_re", "_types"}),
+    "unittest": frozenset(
+        {
+            "_log",
+            "async_case",
+            "case",
+            "loader",
+            "main",
+            "mock",
+            "result",
+            "runner",
+            "signals",
+            "suite",
+            "util",
+        }
+    ),
+    "urllib": frozenset({"error", "parse", "request", "response", "robotparser"}),
+    "wsgiref": frozenset({"handlers", "headers", "simple_server", "types", "util", "validate"}),
+    "xml": frozenset({"dom", "etree", "parsers", "sax"}),
+    "xml.dom": frozenset(
+        {
+            "NodeFilter",
+            "domreg",
+            "expatbuilder",
+            "minicompat",
+            "minidom",
+            "pulldom",
+            "xmlbuilder",
+        }
+    ),
+    "xml.etree": frozenset({"ElementInclude", "ElementPath", "ElementTree", "cElementTree"}),
+    "xml.parsers": frozenset({"expat"}),
+    "xml.sax": frozenset({"_exceptions", "expatreader", "handler", "saxutils", "xmlreader"}),
+    "xmlrpc": frozenset({"client", "server"}),
+    "zipfile": frozenset({"_path"}),
+    "zipfile._path": frozenset({"glob"}),
+    "zoneinfo": frozenset({"_common", "_tzpath", "_zoneinfo"}),
+}
+
+
+def _is_stdlib_importfrom_submodule(mod_name: str, attr_name: str) -> bool:
+    """Return True if ``from <mod_name> import <attr_name>`` binds a stdlib submodule."""
+    if not mod_name or not attr_name or attr_name == "*":
+        return False
+    if mod_name == "encodings" and attr_name not in ("normalize_encoding", "search_function"):
+        return True
+    return attr_name in _STDLIB_SUBMODULES.get(mod_name, ())
+
+
 _ALLOWED_ENUM_MEMBERS: frozenset[str] = frozenset(
     {
         "Enum",
@@ -3215,7 +3446,12 @@ def scan_source_integrity_split(
     imported_module_aliases: dict[str, str] = {}
     imported_stdlib_mod_vars: set[str] = set()
     explicit_dotted_imports: set[str] = set()
-    has_system_str_class_field = False
+    dataclass_aliases: set[str] = set()
+    dataclasses_mod_aliases: set[str] = set()
+    non_import_dataclass_bindings: set[str] = set()
+    str_shadowed = False
+    decimal_shadowed = False
+    path_shadowed = False
     struct_aliases: set[str] = set()
     struct_unpack_aliases: set[str] = set()
     array_mod_aliases: set[str] = set()
@@ -3299,6 +3535,7 @@ def scan_source_integrity_split(
                 "mro",
                 "literal_eval",
                 "from_float",
+                "total_seconds",
                 "memoryview",
                 "Binary",
                 "dbapi2",
@@ -3336,6 +3573,7 @@ def scan_source_integrity_split(
                 "compile",
                 "literal_eval",
                 "from_float",
+                "total_seconds",
                 "memoryview",
                 "Binary",
                 "dbapi2",
@@ -3405,11 +3643,19 @@ def scan_source_integrity_split(
     )
 
     def _mark_non_import_binding(nm: str) -> None:
+        nonlocal str_shadowed, decimal_shadowed, path_shadowed
         shadowed_names.add(nm)
         shadowed_generic_names.add(nm)
         re_non_import_bindings.add(nm)
         sys_non_import_bindings.add(nm)
         sys_modules_non_import_bindings.add(nm)
+        non_import_dataclass_bindings.add(nm)
+        if nm == "str":
+            str_shadowed = True
+        elif nm == "Decimal":
+            decimal_shadowed = True
+        elif nm == "Path":
+            path_shadowed = True
 
     for node in all_nodes:
         for ch in ast.iter_child_nodes(node):
@@ -3417,16 +3663,6 @@ def scan_source_integrity_split(
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             _mark_non_import_binding(node.name)
             other_bound_names.add(node.name)
-            if isinstance(node, ast.ClassDef):
-                for _cls_stmt in node.body:
-                    if (
-                        isinstance(_cls_stmt, ast.AnnAssign)
-                        and isinstance(_cls_stmt.target, ast.Name)
-                        and _cls_stmt.target.id == "system"
-                        and isinstance(_cls_stmt.annotation, ast.Name)
-                        and _cls_stmt.annotation.id == "str"
-                    ):
-                        has_system_str_class_field = True
         elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
             _mark_non_import_binding(node.id)
         elif isinstance(node, ast.arg):
@@ -3508,6 +3744,16 @@ def scan_source_integrity_split(
                     re_imported_names.add(bound)
                 else:
                     re_non_import_bindings.add(bound)
+                if alias.name == "dataclasses":
+                    dataclasses_mod_aliases.add(bound)
+                else:
+                    non_import_dataclass_bindings.add(bound)
+                if bound == "str":
+                    str_shadowed = True
+                if bound == "Decimal":
+                    decimal_shadowed = True
+                if bound == "Path":
+                    path_shadowed = True
                 if alias.name == "builtins":
                     builtins_aliases.add(bound)
                 elif alias.name == "importlib":
@@ -3604,6 +3850,22 @@ def scan_source_integrity_split(
                     imported_module_aliases[bound] = (
                         f"{mod_name}.{alias.name}" if mod_name else alias.name
                     )
+                    if mod_root in sys.stdlib_module_names and _is_stdlib_importfrom_submodule(
+                        mod_name, alias.name
+                    ):
+                        imported_stdlib_mod_vars.add(bound)
+                    if mod_name == "dataclasses" and alias.name == "dataclass":
+                        dataclass_aliases.add(bound)
+                    else:
+                        non_import_dataclass_bindings.add(bound)
+                    if bound == "str":
+                        str_shadowed = True
+                    if bound == "Decimal" and not (
+                        mod_name == "decimal" and alias.name == "Decimal"
+                    ):
+                        decimal_shadowed = True
+                    if bound == "Path" and not (mod_name == "pathlib" and alias.name == "Path"):
+                        path_shadowed = True
                     if (
                         mod_root in sys.stdlib_module_names
                         and (
@@ -4553,11 +4815,310 @@ def scan_source_integrity_split(
         tree, parent_map, all_nodes=all_nodes
     )
 
+    _SCOPE_NODE_TYPES: tuple[type[ast.AST], ...] = (
+        ast.FunctionDef,
+        ast.AsyncFunctionDef,
+        ast.Lambda,
+        ast.ClassDef,
+    )
+
+    _mod_scope_id = id(tree)
+    # Precompute enclosing scope id for every AST node in O(N) once (avoids O(N*depth) walks).
+    _scope_id_cache: dict[int, int] = {_mod_scope_id: _mod_scope_id}
+    _scope_stack: list[tuple[ast.AST, int]] = [(tree, _mod_scope_id)]
+    while _scope_stack:
+        _cur_n, _cur_sid = _scope_stack.pop()
+        _next_sid = (
+            id(_cur_n)
+            if isinstance(_cur_n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.Module))
+            else _cur_sid
+        )
+        _scope_id_cache[id(_cur_n)] = _cur_sid
+        for _ch in ast.iter_child_nodes(_cur_n):
+            _scope_stack.append((_ch, _next_sid))
+
+    def _enclosing_scope_id(node: ast.AST) -> int:
+        return _scope_id_cache.get(id(node), _mod_scope_id)
+
+    # Precompute fn_returns (O(N) once, instead of ast.walk(fdef) on every fixed-point iteration).
+    _fn_returns: dict[str, list[ast.Return]] = {}
+    for _n in all_nodes:
+        if isinstance(_n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _fn_returns[_n.name] = [
+                _sub
+                for _sub in ast.walk(_n)
+                if isinstance(_sub, ast.Return) and _sub.value is not None
+            ]
+
+    def _is_name_rebound_or_deleted(fn_node: ast.FunctionDef, target_name: str) -> bool:
+        for stmt in fn_node.body:
+            for sub in ast.walk(stmt):
+                if (
+                    isinstance(sub, ast.Name)
+                    and sub.id == target_name
+                    and isinstance(sub.ctx, (ast.Store, ast.Del))
+                ):
+                    return True
+                if (
+                    isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                    and sub.name == target_name
+                ):
+                    return True
+                if isinstance(sub, ast.ExceptHandler) and sub.name == target_name:
+                    return True
+                if isinstance(sub, (ast.MatchAs, ast.MatchStar)) and sub.name == target_name:
+                    return True
+                if isinstance(sub, ast.MatchMapping) and sub.rest == target_name:
+                    return True
+                if isinstance(sub, ast.arg) and sub.arg == target_name:
+                    return True
+                if isinstance(sub, ast.Import) and any(
+                    (al.asname or al.name.split(".")[0]) == target_name for al in sub.names
+                ):
+                    return True
+                if isinstance(sub, ast.ImportFrom) and any(
+                    (al.asname or al.name) == target_name for al in sub.names
+                ):
+                    return True
+        return False
+
+    def _is_verified_dataclass_decorator(dec: ast.AST) -> bool:
+        target = dec.func if isinstance(dec, ast.Call) else dec
+        if (
+            isinstance(target, ast.Name)
+            and target.id in dataclass_aliases
+            and target.id not in non_import_dataclass_bindings
+        ):
+            return True
+        return (
+            isinstance(target, ast.Attribute)
+            and target.attr == "dataclass"
+            and isinstance(target.value, ast.Name)
+            and target.value.id in dataclasses_mod_aliases
+            and target.value.id not in non_import_dataclass_bindings
+        )
+
+    # Scope-aware Decimal / Path / int / Fraction static type propagation.
+    _mod_scope_id = id(tree)
+    _dec_type_aliases: set[str] = {"Decimal", "DecimalInterval"}
+    _dec_seq_type_aliases: set[str] = set()
+    _path_type_aliases: set[str] = {
+        "Path",
+        "PurePath",
+        "PosixPath",
+        "WindowsPath",
+        "PurePosixPath",
+        "PureWindowsPath",
+    }
+    _known_dec_import_funcs: frozenset[str] = frozenset(
+        {
+            "Decimal",
+            "to_decimal",
+            "strict_decimal",
+            "convert_quantity",
+            "DecimalInterval",
+            "q2",
+            "q3",
+            "q4",
+            "q6",
+            "round_floor",
+            "round_ceiling",
+        }
+    )
+    _known_dec_import_consts: frozenset[str] = frozenset(
+        {
+            "ZERO",
+            "ONE",
+            "TWO",
+            "THREE",
+            "FOUR",
+            "FIVE",
+            "SIX",
+            "EIGHT",
+            "TEN",
+            "TWELVE",
+            "HALF",
+            "HUNDRED",
+            "THOUSAND",
+            "PI_DEC",
+        }
+    )
+
+    def _ann_is_scalar_dec(ann: ast.AST | None) -> bool:
+        if ann is None or decimal_shadowed:
+            return False
+        if isinstance(ann, ast.Name):
+            return ann.id in _dec_type_aliases
+        if isinstance(ann, ast.Attribute):
+            return (
+                isinstance(ann.value, ast.Name)
+                and ann.value.id == "decimal"
+                and ann.attr == "Decimal"
+            ) or ann.attr == "DecimalInterval"
+        if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
+            l_none = isinstance(ann.left, ast.Constant) and ann.left.value is None
+            r_none = isinstance(ann.right, ast.Constant) and ann.right.value is None
+            if l_none:
+                return _ann_is_scalar_dec(ann.right)
+            if r_none:
+                return _ann_is_scalar_dec(ann.left)
+            return _ann_is_scalar_dec(ann.left) and _ann_is_scalar_dec(ann.right)
+        return False
+
+    def _ann_is_dec_container(ann: ast.AST | None) -> bool:
+        if ann is None or decimal_shadowed:
+            return False
+        if isinstance(ann, ast.Name):
+            return ann.id in _dec_seq_type_aliases
+        if (
+            isinstance(ann, ast.Subscript)
+            and isinstance(ann.value, ast.Name)
+            and ann.value.id
+            in ("list", "tuple", "set", "frozenset", "Sequence", "Iterable", "Iterator")
+        ):
+            sl = ann.slice
+            if isinstance(sl, ast.Tuple):
+                elts = [
+                    e for e in sl.elts if not (isinstance(e, ast.Constant) and e.value is Ellipsis)
+                ]
+                return bool(elts) and all(
+                    _ann_is_scalar_dec(e) or _ann_is_dec_container(e) for e in elts
+                )
+            return _ann_is_scalar_dec(sl) or _ann_is_dec_container(sl)
+        if (
+            isinstance(ann, ast.Subscript)
+            and isinstance(ann.value, ast.Name)
+            and ann.value.id in ("dict", "Mapping", "MutableMapping")
+            and isinstance(ann.slice, ast.Tuple)
+            and len(ann.slice.elts) == 2
+        ):
+            return _ann_is_scalar_dec(ann.slice.elts[1]) or _ann_is_dec_container(ann.slice.elts[1])
+        if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
+            l_none = isinstance(ann.left, ast.Constant) and ann.left.value is None
+            r_none = isinstance(ann.right, ast.Constant) and ann.right.value is None
+            if l_none:
+                return _ann_is_dec_container(ann.right)
+            if r_none:
+                return _ann_is_dec_container(ann.left)
+        return False
+
+    def _ann_is_scalar_path(ann: ast.AST | None) -> bool:
+        if ann is None or path_shadowed:
+            return False
+        if isinstance(ann, ast.Name):
+            return ann.id in _path_type_aliases
+        if isinstance(ann, ast.Attribute):
+            return (
+                isinstance(ann.value, ast.Name)
+                and ann.value.id == "pathlib"
+                and ann.attr in _path_type_aliases
+            )
+        if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
+            l_none = isinstance(ann.left, ast.Constant) and ann.left.value is None
+            r_none = isinstance(ann.right, ast.Constant) and ann.right.value is None
+            if l_none:
+                return _ann_is_scalar_path(ann.right)
+            if r_none:
+                return _ann_is_scalar_path(ann.left)
+            return _ann_is_scalar_path(ann.left) and _ann_is_scalar_path(ann.right)
+        return False
+
+    for _st in tree.body:
+        if (
+            isinstance(_st, ast.Assign)
+            and len(_st.targets) == 1
+            and isinstance(_st.targets[0], ast.Name)
+        ):
+            if _ann_is_dec_container(_st.value):
+                _dec_seq_type_aliases.add(_st.targets[0].id)
+            elif _ann_is_scalar_dec(_st.value):
+                _dec_type_aliases.add(_st.targets[0].id)
+        elif type_alias_cls is not None and isinstance(_st, type_alias_cls):
+            if _ann_is_dec_container(_st.value):
+                _dec_seq_type_aliases.add(_st.name.id)
+            elif _ann_is_scalar_dec(_st.value):
+                _dec_type_aliases.add(_st.name.id)
+
+    dec_funcs: set[str] = (
+        set()
+        if decimal_shadowed
+        else {"Decimal", "to_decimal", "strict_decimal", "DecimalInterval"}
+    )
+    dec_seq_funcs: set[str] = set()
+    dec_tuple_funcs: dict[str, set[int]] = {}
+    dec_tuple_seq_funcs: dict[str, set[int]] = {}
+    dec_dict_key_funcs: dict[str, set[str]] = {}
+    dec_seq_dict_key_funcs: dict[str, set[str]] = {}
+    path_funcs: set[str] = set() if path_shadowed else set(_path_type_aliases)
+    dec_attrs: set[str] = set()
+    dec_seq_attrs: set[str] = {"extracted_eigenvalues", "extracted_stresses"}
+    path_attrs: set[str] = set()
+    fn_defs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
+
+    # Per-scope variable sets: (scope_id) -> set[str]
+    decimal_vars_by_scope: dict[int, set[str]] = {_mod_scope_id: set()}
+    runtime_decimal_vars_by_scope: dict[int, set[str]] = {_mod_scope_id: set()}
+    dec_seq_vars_by_scope: dict[int, set[str]] = {_mod_scope_id: set()}
+    path_vars_by_scope: dict[int, set[str]] = {_mod_scope_id: set()}
+    var_dec_dict_keys_by_scope: dict[int, dict[str, set[str]]] = {_mod_scope_id: {}}
+    var_dec_seq_dict_keys_by_scope: dict[int, dict[str, set[str]]] = {_mod_scope_id: {}}
     decimal_vars: set[str] = set()
     int_init_vars: set[str] = set()
     int_seq_vars: set[str] = set()
     fraction_vars: set[str] = set()
     fraction_container_vars: set[str] = set()
+
+    def _scope_has_name(by_scope: Mapping[int, set[str]], name: str, scope_id: int) -> bool:
+        if name in by_scope.get(scope_id, ()):
+            return True
+        if scope_id != _mod_scope_id and name in by_scope.get(_mod_scope_id, ()):
+            # Only inherit module-level binding when not locally bound as a parameter/target.
+            return name not in local_bound_by_scope.get(scope_id, ())
+        return False
+
+    def _scope_get_dict_keys(name: str, scope_id: int) -> set[str] | None:
+        loc = var_dec_dict_keys_by_scope.get(scope_id, {}).get(name)
+        if loc is not None:
+            return loc
+        if scope_id != _mod_scope_id and name not in local_bound_by_scope.get(scope_id, ()):
+            return var_dec_dict_keys_by_scope.get(_mod_scope_id, {}).get(name)
+        return None
+
+    def _scope_get_seq_dict_keys(name: str, scope_id: int) -> set[str] | None:
+        loc = var_dec_seq_dict_keys_by_scope.get(scope_id, {}).get(name)
+        if loc is not None:
+            return loc
+        if scope_id != _mod_scope_id and name not in local_bound_by_scope.get(scope_id, ()):
+            return var_dec_seq_dict_keys_by_scope.get(_mod_scope_id, {}).get(name)
+        return None
+
+    def _scope_add(by_scope: dict[int, set[str]], scope_id: int, name: str) -> bool:
+        s = by_scope.setdefault(scope_id, set())
+        if name not in s:
+            s.add(name)
+            return True
+        return False
+
+    local_bound_by_scope: dict[int, set[str]] = {}
+    for _n in all_nodes:
+        if isinstance(_n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            sid = id(_n)
+            lb = local_bound_by_scope.setdefault(sid, set())
+            for a in (
+                list(_n.args.posonlyargs)
+                + list(_n.args.args)
+                + list(_n.args.kwonlyargs)
+                + ([_n.args.vararg] if _n.args.vararg else [])
+                + ([_n.args.kwarg] if _n.args.kwarg else [])
+            ):
+                lb.add(a.arg)
+            for sub in ast.walk(_n):
+                if (
+                    isinstance(sub, ast.Name)
+                    and isinstance(sub.ctx, (ast.Store, ast.Del))
+                    and _enclosing_scope_id(sub) == sid
+                ):
+                    lb.add(sub.id)
 
     def _unwrap_sub_base(expr: ast.AST) -> ast.AST:
         cur = expr
@@ -4565,34 +5126,281 @@ def scan_source_integrity_split(
             cur = cur.value
         return cur
 
-    def _is_known_decimal_expr(expr: ast.AST) -> bool:
+    def _is_known_decimal_expr(
+        expr: ast.AST,
+        scope_id: int | None = None,
+        extra_dec_vars: frozenset[str] = frozenset(),
+        *,
+        runtime_only: bool = False,
+    ) -> bool:
+        if decimal_shadowed:
+            return False
+        sid = _enclosing_scope_id(expr) if scope_id is None else scope_id
+        vmap = runtime_decimal_vars_by_scope if runtime_only else decimal_vars_by_scope
         if isinstance(expr, ast.Name):
-            return expr.id in decimal_vars or expr.id in ("ZERO", "ONE")
-        if isinstance(expr, ast.Call):
-            if isinstance(expr.func, ast.Name) and expr.func.id in ("Decimal", "to_decimal"):
+            if expr.id in extra_dec_vars:
+                return True
+            if _scope_has_name(vmap, expr.id, sid):
+                return True
+            return (
+                expr.id in _known_dec_import_consts
+                and expr.id not in local_bound_by_scope.get(sid, ())
+                and (expr.id in ("ZERO", "ONE") or _scope_has_name(vmap, expr.id, _mod_scope_id))
+            )
+        if not runtime_only and isinstance(expr, ast.Attribute):
+            return expr.attr in dec_attrs
+        if not runtime_only and isinstance(expr, ast.Subscript):
+            cur = _unwrap_sub_base(expr)
+            if isinstance(cur, ast.Name) and _scope_has_name(dec_seq_vars_by_scope, cur.id, sid):
+                return True
+            if isinstance(cur, ast.Attribute) and cur.attr in dec_seq_attrs:
                 return True
             if (
-                isinstance(expr.func, ast.Attribute)
-                and isinstance(expr.func.value, ast.Name)
-                and expr.func.value.id == "decimal"
-                and expr.func.attr == "Decimal"
+                isinstance(cur, ast.Call)
+                and isinstance(cur.func, ast.Name)
+                and cur.func.id in dec_seq_funcs
             ):
                 return True
-            if isinstance(expr.func, ast.Attribute) and expr.func.attr in (
-                "quantize",
-                "sqrt",
-                "exp",
-                "ln",
-                "log10",
-                "copy_abs",
-                "copy_negate",
-                "normalize",
+            if (
+                isinstance(expr.value, ast.Name)
+                and isinstance(expr.slice, ast.Constant)
+                and isinstance(expr.slice.value, str)
             ):
-                return _is_known_decimal_expr(expr.func.value)
+                dk = _scope_get_dict_keys(expr.value.id, sid)
+                if dk is not None and expr.slice.value in dk:
+                    return True
+            return _is_dec_seq_expr(expr.value, sid, extra_dec_vars)
+        if isinstance(expr, ast.Call):
+            fn = expr.func
+            if isinstance(fn, ast.Name):
+                if runtime_only:
+                    if fn.id in ("Decimal", "to_decimal", "strict_decimal"):
+                        return True
+                elif fn.id in dec_funcs:
+                    return True
+                if fn.id == "abs" and len(expr.args) == 1:
+                    return _is_known_decimal_expr(
+                        expr.args[0], sid, extra_dec_vars, runtime_only=runtime_only
+                    )
+                if fn.id == "round":
+                    has_ndigits = len(expr.args) >= 2 or any(
+                        kw.arg == "ndigits"
+                        and not (isinstance(kw.value, ast.Constant) and kw.value.value is None)
+                        for kw in expr.keywords
+                    )
+                    return (
+                        has_ndigits
+                        and bool(expr.args)
+                        and _is_known_decimal_expr(
+                            expr.args[0], sid, extra_dec_vars, runtime_only=runtime_only
+                        )
+                    )
+                if fn.id in ("min", "max"):
+                    if len(expr.args) == 1:
+                        return not runtime_only and _is_dec_seq_expr(
+                            expr.args[0], sid, extra_dec_vars
+                        )
+                    return bool(expr.args) and all(
+                        _is_known_decimal_expr(a, sid, extra_dec_vars, runtime_only=runtime_only)
+                        for a in expr.args
+                    )
+                if fn.id == "sum" and expr.args:
+                    if len(expr.args) >= 2 and _is_known_decimal_expr(
+                        expr.args[1], sid, extra_dec_vars, runtime_only=runtime_only
+                    ):
+                        return True
+                    if any(
+                        kw.arg == "start"
+                        and _is_known_decimal_expr(
+                            kw.value, sid, extra_dec_vars, runtime_only=runtime_only
+                        )
+                        for kw in expr.keywords
+                    ):
+                        return True
+                    return not runtime_only and _is_dec_seq_expr(expr.args[0], sid, extra_dec_vars)
+            if isinstance(fn, ast.Attribute):
+                if (
+                    isinstance(fn.value, ast.Name)
+                    and fn.value.id == "decimal"
+                    and fn.attr == "Decimal"
+                ):
+                    return True
+                if not runtime_only and fn.attr in dec_funcs:
+                    return True
+                if fn.attr in (
+                    "quantize",
+                    "sqrt",
+                    "exp",
+                    "ln",
+                    "log10",
+                    "copy_abs",
+                    "copy_negate",
+                    "normalize",
+                ):
+                    return _is_known_decimal_expr(
+                        fn.value, sid, extra_dec_vars, runtime_only=runtime_only
+                    )
+                if (
+                    not runtime_only
+                    and fn.attr == "get"
+                    and isinstance(fn.value, ast.Name)
+                    and _scope_has_name(dec_seq_vars_by_scope, fn.value.id, sid)
+                ):
+                    return True
         if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, (ast.UAdd, ast.USub)):
-            return _is_known_decimal_expr(expr.operand)
+            return _is_known_decimal_expr(
+                expr.operand, sid, extra_dec_vars, runtime_only=runtime_only
+            )
         if isinstance(expr, ast.BinOp):
-            return _is_known_decimal_expr(expr.left) or _is_known_decimal_expr(expr.right)
+            if runtime_only:
+                if isinstance(expr.op, ast.Pow):
+                    return _is_known_decimal_expr(expr.left, sid, extra_dec_vars, runtime_only=True)
+                return _is_known_decimal_expr(
+                    expr.left, sid, extra_dec_vars, runtime_only=True
+                ) and (
+                    _is_known_decimal_expr(expr.right, sid, extra_dec_vars, runtime_only=True)
+                    or _is_int_like_expr(expr.right)
+                )
+            return _is_known_decimal_expr(
+                expr.left, sid, extra_dec_vars, runtime_only=False
+            ) or _is_known_decimal_expr(expr.right, sid, extra_dec_vars, runtime_only=False)
+        if isinstance(expr, ast.IfExp):
+            if not runtime_only:
+                _b_none = isinstance(expr.body, ast.Constant) and expr.body.value is None
+                _o_none = isinstance(expr.orelse, ast.Constant) and expr.orelse.value is None
+                if _b_none and not _o_none:
+                    return _is_known_decimal_expr(
+                        expr.orelse, sid, extra_dec_vars, runtime_only=False
+                    )
+                if _o_none and not _b_none:
+                    return _is_known_decimal_expr(
+                        expr.body, sid, extra_dec_vars, runtime_only=False
+                    )
+            return _is_known_decimal_expr(
+                expr.body, sid, extra_dec_vars, runtime_only=runtime_only
+            ) and _is_known_decimal_expr(
+                expr.orelse, sid, extra_dec_vars, runtime_only=runtime_only
+            )
+        return False
+
+    def _is_dec_tuple_seq_expr(expr: ast.AST, scope_id: int) -> bool:
+        """Return True for list/tuple of ``(int, Decimal)`` pairs (e.g. mode sweep tables)."""
+        if isinstance(expr, ast.Name):
+            return _scope_has_name(dec_pair_seq_vars_by_scope, expr.id, scope_id)
+        if (
+            isinstance(expr, ast.Call)
+            and isinstance(expr.func, ast.Name)
+            and expr.func.id in ("sorted", "list", "tuple", "reversed")
+            and expr.args
+        ):
+            return _is_dec_tuple_seq_expr(expr.args[0], scope_id)
+        if isinstance(expr, (ast.List, ast.Tuple)):
+            return bool(expr.elts) and all(
+                isinstance(e, (ast.List, ast.Tuple))
+                and len(e.elts) == 2
+                and _is_known_decimal_expr(e.elts[1], scope_id)
+                for e in expr.elts
+            )
+        return bool(
+            isinstance(expr, ast.Call)
+            and isinstance(expr.func, ast.Name)
+            and expr.func.id in dec_pair_seq_funcs
+        )
+
+    dec_pair_seq_funcs: set[str] = set()
+    dec_pair_seq_vars_by_scope: dict[int, set[str]] = {_mod_scope_id: set()}
+    var_dec_tuple_pos_by_scope: dict[int, dict[str, set[int]]] = {_mod_scope_id: {}}
+
+    def _is_dec_seq_expr(
+        expr: ast.AST,
+        scope_id: int | None = None,
+        extra_dec_vars: frozenset[str] = frozenset(),
+    ) -> bool:
+        if decimal_shadowed:
+            return False
+        sid = _enclosing_scope_id(expr) if scope_id is None else scope_id
+        if isinstance(expr, ast.Name):
+            return _scope_has_name(dec_seq_vars_by_scope, expr.id, sid)
+        if isinstance(expr, ast.Attribute):
+            return expr.attr in dec_seq_attrs
+        if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
+            return bool(expr.elts) and all(
+                _is_known_decimal_expr(e, sid, extra_dec_vars)
+                or _is_dec_seq_expr(e, sid, extra_dec_vars)
+                for e in expr.elts
+            )
+        if isinstance(expr, ast.Dict):
+            return bool(expr.values) and all(
+                _is_known_decimal_expr(v, sid, extra_dec_vars)
+                or _is_dec_seq_expr(v, sid, extra_dec_vars)
+                for v in expr.values
+            )
+        if isinstance(expr, (ast.ListComp, ast.SetComp, ast.GeneratorExp)):
+            local_decs = _collect_comp_dec_vars(expr.generators, sid, extra_dec_vars)
+            return _is_known_decimal_expr(expr.elt, sid, local_decs) or _is_dec_seq_expr(
+                expr.elt, sid, local_decs
+            )
+        if isinstance(expr, ast.DictComp):
+            local_decs = _collect_comp_dec_vars(expr.generators, sid, extra_dec_vars)
+            return _is_known_decimal_expr(expr.value, sid, local_decs) or _is_dec_seq_expr(
+                expr.value, sid, local_decs
+            )
+        if isinstance(expr, ast.Call):
+            fn = expr.func
+            if isinstance(fn, ast.Name) and fn.id in dec_seq_funcs:
+                return True
+            if (
+                isinstance(fn, ast.Name)
+                and fn.id in ("list", "tuple", "set", "frozenset", "sorted", "reversed")
+                and expr.args
+            ):
+                return _is_dec_seq_expr(expr.args[0], sid, extra_dec_vars)
+            if isinstance(fn, ast.Attribute) and fn.attr == "values":
+                return _is_dec_seq_expr(fn.value, sid, extra_dec_vars)
+        if isinstance(expr, ast.Subscript):
+            if (
+                isinstance(expr.value, ast.Name)
+                and isinstance(expr.slice, ast.Constant)
+                and isinstance(expr.slice.value, str)
+            ):
+                sdk = _scope_get_seq_dict_keys(expr.value.id, sid)
+                if sdk is not None and expr.slice.value in sdk:
+                    return True
+            return _is_dec_seq_expr(expr.value, sid, extra_dec_vars)
+        return False
+
+    def _is_known_path_expr(expr: ast.AST, scope_id: int | None = None) -> bool:
+        if path_shadowed:
+            return False
+        sid = _enclosing_scope_id(expr) if scope_id is None else scope_id
+        if isinstance(expr, ast.Name):
+            return _scope_has_name(path_vars_by_scope, expr.id, sid)
+        if isinstance(expr, ast.Attribute):
+            return expr.attr in path_attrs or expr.attr in ("parent", "parents")
+        if isinstance(expr, ast.Call):
+            fn = expr.func
+            if isinstance(fn, ast.Name) and fn.id in path_funcs:
+                return True
+            if isinstance(fn, ast.Attribute) and fn.attr in (
+                "resolve",
+                "absolute",
+                "cwd",
+                "home",
+                "with_suffix",
+                "with_name",
+                "with_stem",
+            ):
+                return _is_known_path_expr(fn.value, sid) or (
+                    isinstance(fn.value, ast.Name) and fn.value.id in path_funcs
+                )
+        if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Div):
+            return _is_known_path_expr(expr.left, sid) or _is_known_path_expr(expr.right, sid)
+        if isinstance(expr, ast.BoolOp) and isinstance(expr.op, ast.Or):
+            return all(_is_known_path_expr(v, sid) for v in expr.values)
+        if isinstance(expr, ast.IfExp):
+            return _is_known_path_expr(expr.body, sid) and _is_known_path_expr(expr.orelse, sid)
+        if isinstance(expr, ast.Subscript):
+            return _is_known_path_expr(expr.value, sid)
         return False
 
     def _is_range_call(expr: ast.AST) -> bool:
@@ -4612,6 +5420,35 @@ def scan_source_integrity_split(
         if isinstance(expr, ast.Call):
             if isinstance(expr.func, ast.Name) and expr.func.id in ("int", "len", "ord"):
                 return True
+            if isinstance(expr.func, ast.Name) and expr.func.id == "abs" and len(expr.args) == 1:
+                return _is_int_like_expr(expr.args[0], extra_int_vars)
+            if isinstance(expr.func, ast.Name) and expr.func.id == "round":
+                has_ndigits = len(expr.args) >= 2 or any(
+                    kw.arg == "ndigits"
+                    and not (isinstance(kw.value, ast.Constant) and kw.value.value is None)
+                    for kw in expr.keywords
+                )
+                if not has_ndigits and expr.args:
+                    return True
+                return bool(expr.args) and _is_int_like_expr(expr.args[0], extra_int_vars)
+            if isinstance(expr.func, ast.Name) and expr.func.id in ("min", "max"):
+                if len(expr.args) == 1:
+                    return _is_int_seq_expr(expr.args[0], extra_int_vars)
+                return bool(expr.args) and all(
+                    _is_int_like_expr(a, extra_int_vars) for a in expr.args
+                )
+            if (
+                isinstance(expr.func, ast.Name)
+                and expr.func.id == "sum"
+                and expr.args
+                and _is_int_seq_expr(expr.args[0], extra_int_vars)
+            ):
+                if len(expr.args) >= 2 and not _is_int_like_expr(expr.args[1], extra_int_vars):
+                    return False
+                return not any(
+                    kw.arg == "start" and not _is_int_like_expr(kw.value, extra_int_vars)
+                    for kw in expr.keywords
+                )
             return bool(
                 isinstance(expr.func, ast.Attribute)
                 and isinstance(expr.func.value, ast.Name)
@@ -4646,6 +5483,44 @@ def scan_source_integrity_split(
             )
         return False
 
+    def _collect_comp_dec_vars(
+        generators: Sequence[ast.comprehension],
+        scope_id: int,
+        base_decs: frozenset[str],
+    ) -> frozenset[str]:
+        local_decs: set[str] = set(base_decs)
+        for gen in generators:
+            cur_decs = frozenset(local_decs)
+            if isinstance(gen.target, ast.Name) and _is_dec_seq_expr(gen.iter, scope_id, cur_decs):
+                local_decs.add(gen.target.id)
+            elif isinstance(gen.target, ast.Tuple):
+                if (
+                    len(gen.target.elts) == 2
+                    and isinstance(gen.iter, ast.Call)
+                    and isinstance(gen.iter.func, ast.Name)
+                    and gen.iter.func.id == "enumerate"
+                    and bool(gen.iter.args)
+                    and _is_dec_seq_expr(gen.iter.args[0], scope_id, cur_decs)
+                ):
+                    for sub in ast.walk(gen.target.elts[1]):
+                        if isinstance(sub, ast.Name):
+                            local_decs.add(sub.id)
+                elif (
+                    isinstance(gen.iter, ast.Call)
+                    and isinstance(gen.iter.func, ast.Name)
+                    and gen.iter.func.id == "zip"
+                ):
+                    for te, arg in zip(gen.target.elts, gen.iter.args, strict=False):
+                        if _is_dec_seq_expr(arg, scope_id, cur_decs):
+                            for sub in ast.walk(te):
+                                if isinstance(sub, ast.Name):
+                                    local_decs.add(sub.id)
+                elif _is_dec_seq_expr(gen.iter, scope_id, cur_decs):
+                    for sub in ast.walk(gen.target):
+                        if isinstance(sub, ast.Name):
+                            local_decs.add(sub.id)
+        return frozenset(local_decs)
+
     def _collect_comp_int_vars(
         generators: Sequence[ast.comprehension], base_ints: frozenset[str]
     ) -> frozenset[str]:
@@ -4654,19 +5529,34 @@ def scan_source_integrity_split(
             cur_ints = frozenset(local_ints)
             if isinstance(gen.target, ast.Name) and _is_int_seq_expr(gen.iter, cur_ints):
                 local_ints.add(gen.target.id)
-            elif (
-                isinstance(gen.target, ast.Tuple)
-                and len(gen.target.elts) == 2
-                and isinstance(gen.target.elts[0], ast.Name)
-                and isinstance(gen.target.elts[1], ast.Name)
-                and isinstance(gen.iter, ast.Call)
-                and isinstance(gen.iter.func, ast.Name)
-                and gen.iter.func.id == "enumerate"
-                and bool(gen.iter.args)
-            ):
-                local_ints.add(gen.target.elts[0].id)
-                if _is_int_seq_expr(gen.iter.args[0], cur_ints):
-                    local_ints.add(gen.target.elts[1].id)
+            elif isinstance(gen.target, ast.Tuple):
+                if (
+                    len(gen.target.elts) == 2
+                    and isinstance(gen.iter, ast.Call)
+                    and isinstance(gen.iter.func, ast.Name)
+                    and gen.iter.func.id == "enumerate"
+                    and bool(gen.iter.args)
+                ):
+                    if isinstance(gen.target.elts[0], ast.Name):
+                        local_ints.add(gen.target.elts[0].id)
+                    if _is_int_seq_expr(gen.iter.args[0], cur_ints):
+                        for sub in ast.walk(gen.target.elts[1]):
+                            if isinstance(sub, ast.Name):
+                                local_ints.add(sub.id)
+                elif (
+                    isinstance(gen.iter, ast.Call)
+                    and isinstance(gen.iter.func, ast.Name)
+                    and gen.iter.func.id == "zip"
+                ):
+                    for te, arg in zip(gen.target.elts, gen.iter.args, strict=False):
+                        if _is_int_seq_expr(arg, cur_ints):
+                            for sub in ast.walk(te):
+                                if isinstance(sub, ast.Name):
+                                    local_ints.add(sub.id)
+                elif _is_int_seq_expr(gen.iter, cur_ints):
+                    for sub in ast.walk(gen.target):
+                        if isinstance(sub, ast.Name):
+                            local_ints.add(sub.id)
         return frozenset(local_ints)
 
     def _is_int_seq_expr(expr: ast.AST, extra_int_vars: frozenset[str] = frozenset()) -> bool:
@@ -4677,12 +5567,12 @@ def scan_source_integrity_split(
         if (
             isinstance(expr, ast.Call)
             and isinstance(expr.func, ast.Name)
-            and expr.func.id in ("list", "tuple", "sorted", "reversed")
+            and expr.func.id in ("list", "tuple", "set", "frozenset", "sorted", "reversed")
             and len(expr.args) == 1
             and not expr.keywords
         ):
             return _is_int_seq_expr(expr.args[0], extra_int_vars)
-        if isinstance(expr, (ast.List, ast.Tuple)):
+        if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
             return bool(expr.elts) and all(
                 _is_int_like_expr(e, extra_int_vars) or _is_int_seq_expr(e, extra_int_vars)
                 for e in expr.elts
@@ -4764,14 +5654,7 @@ def scan_source_integrity_split(
         return False
 
     def _is_decimal_ann(ann: ast.AST | None) -> bool:
-        if isinstance(ann, ast.Name) and ann.id == "Decimal":
-            return True
-        return (
-            isinstance(ann, ast.Attribute)
-            and isinstance(ann.value, ast.Name)
-            and ann.value.id == "decimal"
-            and ann.attr == "Decimal"
-        )
+        return _ann_is_scalar_dec(ann)
 
     def _is_fraction_ann(ann: ast.AST | None) -> bool:
         if isinstance(ann, ast.Name) and ann.id in fraction_ctor_aliases:
@@ -4787,7 +5670,7 @@ def scan_source_integrity_split(
         return (
             isinstance(ann, ast.Subscript)
             and isinstance(ann.value, ast.Name)
-            and ann.value.id in ("list", "tuple", "Sequence")
+            and ann.value.id in ("list", "tuple", "set", "frozenset", "Sequence")
             and (
                 (isinstance(ann.slice, ast.Name) and ann.slice.id == "int")
                 or (
@@ -4800,7 +5683,71 @@ def scan_source_integrity_split(
         )
 
     for _n in all_nodes:
-        if isinstance(_n, ast.ClassDef):
+        if (
+            isinstance(_n, ast.ImportFrom)
+            and _n.module
+            and _n.module.startswith("evidence_benchmarks")
+        ):
+            for _al in _n.names:
+                _b = _al.asname or _al.name
+                if _al.name in _known_dec_import_funcs and not decimal_shadowed:
+                    dec_funcs.add(_b)
+                if _al.name in _known_dec_import_consts and not decimal_shadowed:
+                    _scope_add(decimal_vars_by_scope, _mod_scope_id, _b)
+                    decimal_vars.add(_b)
+        elif isinstance(_n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            fn_defs[_n.name] = _n
+            if _ann_is_scalar_dec(_n.returns):
+                dec_funcs.add(_n.name)
+            elif _ann_is_dec_container(_n.returns):
+                dec_seq_funcs.add(_n.name)
+            elif (
+                isinstance(_n.returns, ast.Subscript)
+                and isinstance(_n.returns.value, ast.Name)
+                and _n.returns.value.id in ("list", "tuple", "Sequence")
+                and isinstance(_n.returns.slice, ast.Subscript)
+                and isinstance(_n.returns.slice.value, ast.Name)
+                and _n.returns.slice.value.id == "tuple"
+                and isinstance(_n.returns.slice.slice, ast.Tuple)
+                and len(_n.returns.slice.slice.elts) == 2
+                and _ann_is_scalar_dec(_n.returns.slice.slice.elts[1])
+            ):
+                dec_pair_seq_funcs.add(_n.name)
+            elif _ann_is_scalar_path(_n.returns):
+                path_funcs.add(_n.name)
+            if (
+                isinstance(_n.returns, ast.Subscript)
+                and isinstance(_n.returns.value, ast.Name)
+                and _n.returns.value.id == "tuple"
+                and isinstance(_n.returns.slice, ast.Tuple)
+            ):
+                d_idxs: set[int] = set()
+                s_idxs: set[int] = set()
+                for _idx, _elt in enumerate(_n.returns.slice.elts):
+                    if _ann_is_scalar_dec(_elt):
+                        d_idxs.add(_idx)
+                    elif _ann_is_dec_container(_elt):
+                        s_idxs.add(_idx)
+                if d_idxs:
+                    dec_tuple_funcs[_n.name] = d_idxs
+                if s_idxs:
+                    dec_tuple_seq_funcs[_n.name] = s_idxs
+            _fsid = id(_n)
+            for _a in list(_n.args.posonlyargs) + list(_n.args.args) + list(_n.args.kwonlyargs):
+                if _is_decimal_ann(_a.annotation):
+                    _scope_add(decimal_vars_by_scope, _fsid, _a.arg)
+                    decimal_vars.add(_a.arg)
+                elif _ann_is_dec_container(_a.annotation):
+                    _scope_add(dec_seq_vars_by_scope, _fsid, _a.arg)
+                elif _ann_is_scalar_path(_a.annotation):
+                    _scope_add(path_vars_by_scope, _fsid, _a.arg)
+                elif isinstance(_a.annotation, ast.Name) and _a.annotation.id == "int":
+                    int_init_vars.add(_a.arg)
+                elif _is_int_seq_ann(_a.annotation):
+                    int_seq_vars.add(_a.arg)
+                elif _is_fraction_ann(_a.annotation):
+                    fraction_vars.add(_a.arg)
+        elif isinstance(_n, ast.ClassDef):
             for _base in _n.bases:
                 for _sub in ast.walk(_base):
                     if (
@@ -4809,18 +5756,48 @@ def scan_source_integrity_split(
                     ) or (isinstance(_sub, ast.Attribute) and _sub.attr == "SystemRandom"):
                         secrets_or_sr_present = True
                         break
-        elif isinstance(_n, ast.arg):
-            if _is_decimal_ann(_n.annotation):
-                decimal_vars.add(_n.arg)
-            elif isinstance(_n.annotation, ast.Name) and _n.annotation.id == "int":
-                int_init_vars.add(_n.arg)
-            elif _is_int_seq_ann(_n.annotation):
-                int_seq_vars.add(_n.arg)
-            elif _is_fraction_ann(_n.annotation):
-                fraction_vars.add(_n.arg)
+            for _st in _n.body:
+                if isinstance(_st, ast.AnnAssign) and isinstance(_st.target, ast.Name):
+                    if _ann_is_scalar_dec(_st.annotation):
+                        dec_attrs.add(_st.target.id)
+                    elif _ann_is_dec_container(_st.annotation):
+                        dec_seq_attrs.add(_st.target.id)
+                    elif _ann_is_scalar_path(_st.annotation):
+                        path_attrs.add(_st.target.id)
+        elif (
+            isinstance(_n, ast.Call)
+            and isinstance(_n.func, ast.Attribute)
+            and _n.func.attr == "add_argument"
+        ):
+            if not path_shadowed and any(
+                kw.arg == "type"
+                and isinstance(kw.value, ast.Name)
+                and kw.value.id in _path_type_aliases
+                for kw in _n.keywords
+            ):
+                for kw in _n.keywords:
+                    if (
+                        kw.arg == "dest"
+                        and isinstance(kw.value, ast.Constant)
+                        and isinstance(kw.value.value, str)
+                    ):
+                        path_attrs.add(kw.value.value)
+                for _a in _n.args:
+                    if (
+                        isinstance(_a, ast.Constant)
+                        and isinstance(_a.value, str)
+                        and _a.value.startswith("--")
+                    ):
+                        path_attrs.add(_a.value.lstrip("-").replace("-", "_"))
         elif isinstance(_n, ast.AnnAssign) and isinstance(_n.target, ast.Name):
+            _asid = _enclosing_scope_id(_n)
             if _is_decimal_ann(_n.annotation):
+                _scope_add(decimal_vars_by_scope, _asid, _n.target.id)
                 decimal_vars.add(_n.target.id)
+            elif _ann_is_dec_container(_n.annotation):
+                _scope_add(dec_seq_vars_by_scope, _asid, _n.target.id)
+            elif _ann_is_scalar_path(_n.annotation):
+                _scope_add(path_vars_by_scope, _asid, _n.target.id)
             elif isinstance(_n.annotation, ast.Name) and _n.annotation.id == "int":
                 int_init_vars.add(_n.target.id)
             elif _is_int_seq_ann(_n.annotation):
@@ -4830,9 +5807,7 @@ def scan_source_integrity_split(
         elif (
             isinstance(_n, (ast.For, ast.AsyncFor, ast.comprehension))
             and isinstance(_n.target, ast.Name)
-            and isinstance(_n.iter, ast.Call)
-            and isinstance(_n.iter.func, ast.Name)
-            and _n.iter.func.id == "range"
+            and _is_range_call(_n.iter)
         ):
             int_init_vars.add(_n.target.id)
 
@@ -4844,23 +5819,204 @@ def scan_source_integrity_split(
             (ast.Assign, ast.AnnAssign, ast.NamedExpr, ast.For, ast.AsyncFor, ast.comprehension),
         )
     ]
-    _num_changed = True
-    while _num_changed:
+    for _ in range(32):
         _num_changed = False
+        for _fname, _fdef in fn_defs.items():
+            _fsid = id(_fdef)
+            _rets = _fn_returns.get(_fname, ())
+            if _rets:
+                _all_dec_keys: set[str] | None = None
+                _all_seq_keys: set[str] | None = None
+                _dec_ok = True
+                _seq_ok = True
+                for _r in _rets:
+                    if isinstance(_r.value, ast.Dict):
+                        if _dec_ok:
+                            _rk: set[str] = set()
+                            for _k, _v in zip(_r.value.keys, _r.value.values, strict=True):
+                                if (
+                                    isinstance(_k, ast.Constant)
+                                    and isinstance(_k.value, str)
+                                    and _is_known_decimal_expr(_v, _fsid)
+                                ):
+                                    _rk.add(_k.value)
+                            _all_dec_keys = _rk if _all_dec_keys is None else (_all_dec_keys & _rk)
+                        if _seq_ok:
+                            _sk: set[str] = set()
+                            for _k, _v in zip(_r.value.keys, _r.value.values, strict=True):
+                                if (
+                                    isinstance(_k, ast.Constant)
+                                    and isinstance(_k.value, str)
+                                    and _is_dec_seq_expr(_v, _fsid)
+                                ):
+                                    _sk.add(_k.value)
+                            _all_seq_keys = _sk if _all_seq_keys is None else (_all_seq_keys & _sk)
+                    elif isinstance(_r.value, ast.Name):
+                        if _dec_ok:
+                            _vd = _scope_get_dict_keys(_r.value.id, _fsid)
+                            if _vd is not None:
+                                _all_dec_keys = (
+                                    set(_vd) if _all_dec_keys is None else (_all_dec_keys & _vd)
+                                )
+                            else:
+                                _all_dec_keys = None
+                                _dec_ok = False
+                        if _seq_ok:
+                            _vs = _scope_get_seq_dict_keys(_r.value.id, _fsid)
+                            if _vs is not None:
+                                _all_seq_keys = (
+                                    set(_vs) if _all_seq_keys is None else (_all_seq_keys & _vs)
+                                )
+                            else:
+                                _all_seq_keys = None
+                                _seq_ok = False
+                    else:
+                        _all_dec_keys = None
+                        _all_seq_keys = None
+                        break
+                if _all_dec_keys:
+                    _prev_fn_keys = dec_dict_key_funcs.setdefault(_fname, set())
+                    if not _all_dec_keys.issubset(_prev_fn_keys):
+                        _prev_fn_keys.update(_all_dec_keys)
+                        _num_changed = True
+                if _all_seq_keys:
+                    _prev_fn_skeys = dec_seq_dict_key_funcs.setdefault(_fname, set())
+                    if not _all_seq_keys.issubset(_prev_fn_skeys):
+                        _prev_fn_skeys.update(_all_seq_keys)
+                        _num_changed = True
         for _n in _num_prop_nodes:
-            if isinstance(_n, (ast.For, ast.AsyncFor, ast.comprehension)) and isinstance(
-                _n.target, ast.Name
-            ):
-                if _is_int_seq_expr(_n.iter) and _n.target.id not in int_init_vars:
-                    int_init_vars.add(_n.target.id)
-                    _num_changed = True
-                if _expr_contains_fraction(_n.iter) and _n.target.id not in fraction_vars:
-                    fraction_vars.add(_n.target.id)
-                    _num_changed = True
+            _nsid = _enclosing_scope_id(_n)
+            if isinstance(_n, (ast.For, ast.AsyncFor, ast.comprehension)):
+                _iter_is_int_seq = _is_int_seq_expr(_n.iter)
+                _iter_is_dec_seq = _is_dec_seq_expr(_n.iter, _nsid)
+                _iter_is_pair_seq = _is_dec_tuple_seq_expr(_n.iter, _nsid)
+                _iter_has_frac = _expr_contains_fraction(_n.iter)
+                if isinstance(_n.iter, ast.Name) and isinstance(_n.target, ast.Tuple):
+                    _tseq_pos = var_dec_tuple_pos_by_scope.get(_nsid, {}).get(_n.iter.id)
+                    if _tseq_pos:
+                        for _ti, _te in enumerate(_n.target.elts):
+                            if (
+                                _ti in _tseq_pos
+                                and isinstance(_te, ast.Name)
+                                and _scope_add(decimal_vars_by_scope, _nsid, _te.id)
+                            ):
+                                decimal_vars.add(_te.id)
+                                _num_changed = True
+                if isinstance(_n.target, ast.Name):
+                    if _iter_is_int_seq and _n.target.id not in int_init_vars:
+                        int_init_vars.add(_n.target.id)
+                        _num_changed = True
+                    if _iter_is_dec_seq and _scope_add(decimal_vars_by_scope, _nsid, _n.target.id):
+                        decimal_vars.add(_n.target.id)
+                        _num_changed = True
+                    if _iter_has_frac and _n.target.id not in fraction_vars:
+                        fraction_vars.add(_n.target.id)
+                        _num_changed = True
+                elif isinstance(_n.target, (ast.Tuple, ast.List)):
+                    if (
+                        _iter_is_pair_seq
+                        and len(_n.target.elts) == 2
+                        and isinstance(_n.target.elts[1], ast.Name)
+                        and _scope_add(decimal_vars_by_scope, _nsid, _n.target.elts[1].id)
+                    ):
+                        decimal_vars.add(_n.target.elts[1].id)
+                        _num_changed = True
+                    if (
+                        len(_n.target.elts) == 2
+                        and isinstance(_n.iter, ast.Call)
+                        and isinstance(_n.iter.func, ast.Name)
+                        and _n.iter.func.id == "enumerate"
+                        and bool(_n.iter.args)
+                    ):
+                        if (
+                            isinstance(_n.target.elts[0], ast.Name)
+                            and _n.target.elts[0].id not in int_init_vars
+                        ):
+                            int_init_vars.add(_n.target.elts[0].id)
+                            _num_changed = True
+                        if _is_int_seq_expr(_n.iter.args[0]):
+                            for _sub in ast.walk(_n.target.elts[1]):
+                                if isinstance(_sub, ast.Name) and _sub.id not in int_init_vars:
+                                    int_init_vars.add(_sub.id)
+                                    _num_changed = True
+                        if _is_dec_seq_expr(_n.iter.args[0], _nsid):
+                            for _sub in ast.walk(_n.target.elts[1]):
+                                if isinstance(_sub, ast.Name) and _scope_add(
+                                    decimal_vars_by_scope, _nsid, _sub.id
+                                ):
+                                    decimal_vars.add(_sub.id)
+                                    _num_changed = True
+                    elif (
+                        isinstance(_n.iter, ast.Call)
+                        and isinstance(_n.iter.func, ast.Name)
+                        and _n.iter.func.id == "zip"
+                    ):
+                        for _te, _arg in zip(_n.target.elts, _n.iter.args, strict=False):
+                            if _is_int_seq_expr(_arg):
+                                for _sub in ast.walk(_te):
+                                    if isinstance(_sub, ast.Name) and _sub.id not in int_init_vars:
+                                        int_init_vars.add(_sub.id)
+                                        _num_changed = True
+                            if _is_dec_seq_expr(_arg, _nsid):
+                                for _sub in ast.walk(_te):
+                                    if isinstance(_sub, ast.Name) and _scope_add(
+                                        decimal_vars_by_scope, _nsid, _sub.id
+                                    ):
+                                        decimal_vars.add(_sub.id)
+                                        _num_changed = True
+                            if _expr_contains_fraction(_arg):
+                                for _sub in ast.walk(_te):
+                                    if isinstance(_sub, ast.Name) and _sub.id not in fraction_vars:
+                                        fraction_vars.add(_sub.id)
+                                        _num_changed = True
+                    else:
+                        if _iter_is_int_seq:
+                            for _te in _n.target.elts:
+                                if isinstance(_te, ast.Starred) and isinstance(_te.value, ast.Name):
+                                    if _te.value.id not in int_seq_vars:
+                                        int_seq_vars.add(_te.value.id)
+                                        _num_changed = True
+                                elif isinstance(_te, ast.Name) and _te.id not in int_init_vars:
+                                    int_init_vars.add(_te.id)
+                                    _num_changed = True
+                        if _iter_is_dec_seq:
+                            for _te in _n.target.elts:
+                                if isinstance(_te, ast.Starred) and isinstance(_te.value, ast.Name):
+                                    if _scope_add(dec_seq_vars_by_scope, _nsid, _te.value.id):
+                                        _num_changed = True
+                                elif isinstance(_te, ast.Name) and _scope_add(
+                                    decimal_vars_by_scope, _nsid, _te.id
+                                ):
+                                    decimal_vars.add(_te.id)
+                                    _num_changed = True
+                        if _iter_has_frac:
+                            for _sub in ast.walk(_n.target):
+                                if isinstance(_sub, ast.Name) and _sub.id not in fraction_vars:
+                                    fraction_vars.add(_sub.id)
+                                    _num_changed = True
                 continue
             _nval: ast.AST | None = None
             _ntgts: list[ast.AST] = []
             if isinstance(_n, ast.Assign):
+                for _sub_t in _n.targets:
+                    if (
+                        isinstance(_sub_t, ast.Subscript)
+                        and isinstance(_sub_t.value, ast.Name)
+                        and isinstance(_sub_t.slice, ast.Constant)
+                        and isinstance(_sub_t.slice.value, str)
+                    ):
+                        if _is_known_decimal_expr(_n.value, _nsid):
+                            _st_map = var_dec_dict_keys_by_scope.setdefault(_nsid, {})
+                            _st_keys = _st_map.setdefault(_sub_t.value.id, set())
+                            if _sub_t.slice.value not in _st_keys:
+                                _st_keys.add(_sub_t.slice.value)
+                                _num_changed = True
+                        if _is_dec_seq_expr(_n.value, _nsid):
+                            _sst_map = var_dec_seq_dict_keys_by_scope.setdefault(_nsid, {})
+                            _sst_keys = _sst_map.setdefault(_sub_t.value.id, set())
+                            if _sub_t.slice.value not in _sst_keys:
+                                _sst_keys.add(_sub_t.slice.value)
+                                _num_changed = True
                 _nval = _n.value
                 _ntgts = list(_n.targets)
             elif (isinstance(_n, ast.AnnAssign) and _n.value is not None) or isinstance(
@@ -4870,11 +6026,108 @@ def scan_source_integrity_split(
                 _ntgts = [_n.target]
             if _nval is None:
                 continue
-            if _is_known_decimal_expr(_nval):
+            if _is_known_decimal_expr(_nval, _nsid):
                 for _t in _ntgts:
-                    if isinstance(_t, ast.Name) and _t.id not in decimal_vars:
+                    if isinstance(_t, ast.Name) and _scope_add(decimal_vars_by_scope, _nsid, _t.id):
                         decimal_vars.add(_t.id)
                         _num_changed = True
+            if _is_known_decimal_expr(_nval, _nsid, runtime_only=True):
+                for _t in _ntgts:
+                    if isinstance(_t, ast.Name) and _scope_add(
+                        runtime_decimal_vars_by_scope, _nsid, _t.id
+                    ):
+                        _num_changed = True
+            if _is_dec_seq_expr(_nval, _nsid):
+                for _t in _ntgts:
+                    if isinstance(_t, ast.Name) and _scope_add(dec_seq_vars_by_scope, _nsid, _t.id):
+                        _num_changed = True
+            if _is_dec_tuple_seq_expr(_nval, _nsid):
+                for _t in _ntgts:
+                    if isinstance(_t, ast.Name) and _scope_add(
+                        dec_pair_seq_vars_by_scope, _nsid, _t.id
+                    ):
+                        _num_changed = True
+            if _is_known_path_expr(_nval, _nsid):
+                for _t in _ntgts:
+                    if isinstance(_t, ast.Name) and _scope_add(path_vars_by_scope, _nsid, _t.id):
+                        _num_changed = True
+            if isinstance(_nval, ast.Dict):
+                _lit_dkeys = {
+                    _k.value
+                    for _k, _v in zip(_nval.keys, _nval.values, strict=True)
+                    if isinstance(_k, ast.Constant)
+                    and isinstance(_k.value, str)
+                    and _is_known_decimal_expr(_v, _nsid)
+                }
+                _lit_skeys = {
+                    _k.value
+                    for _k, _v in zip(_nval.keys, _nval.values, strict=True)
+                    if isinstance(_k, ast.Constant)
+                    and isinstance(_k.value, str)
+                    and _is_dec_seq_expr(_v, _nsid)
+                }
+                if _lit_dkeys:
+                    for _t in _ntgts:
+                        if isinstance(_t, ast.Name):
+                            _smap = var_dec_dict_keys_by_scope.setdefault(_nsid, {})
+                            _prev_vkeys = _smap.setdefault(_t.id, set())
+                            if not _lit_dkeys.issubset(_prev_vkeys):
+                                _prev_vkeys.update(_lit_dkeys)
+                                _num_changed = True
+                if _lit_skeys:
+                    for _t in _ntgts:
+                        if isinstance(_t, ast.Name):
+                            _ssmap = var_dec_seq_dict_keys_by_scope.setdefault(_nsid, {})
+                            _prev_svkeys = _ssmap.setdefault(_t.id, set())
+                            if not _lit_skeys.issubset(_prev_svkeys):
+                                _prev_svkeys.update(_lit_skeys)
+                                _num_changed = True
+            if (
+                isinstance(_nval, ast.Call)
+                and isinstance(_nval.func, ast.Name)
+                and _nval.func.id in dec_dict_key_funcs
+            ):
+                _dks = dec_dict_key_funcs[_nval.func.id]
+                for _t in _ntgts:
+                    if isinstance(_t, ast.Name):
+                        _smap = var_dec_dict_keys_by_scope.setdefault(_nsid, {})
+                        _prev_vkeys = _smap.setdefault(_t.id, set())
+                        if not _dks.issubset(_prev_vkeys):
+                            _prev_vkeys.update(_dks)
+                            _num_changed = True
+            if (
+                isinstance(_nval, ast.Call)
+                and isinstance(_nval.func, ast.Name)
+                and _nval.func.id in dec_seq_dict_key_funcs
+            ):
+                _sdks = dec_seq_dict_key_funcs[_nval.func.id]
+                for _t in _ntgts:
+                    if isinstance(_t, ast.Name):
+                        _ssmap = var_dec_seq_dict_keys_by_scope.setdefault(_nsid, {})
+                        _prev_svkeys = _ssmap.setdefault(_t.id, set())
+                        if not _sdks.issubset(_prev_svkeys):
+                            _prev_svkeys.update(_sdks)
+                            _num_changed = True
+            if (
+                isinstance(_nval, ast.Call)
+                and isinstance(_nval.func, ast.Name)
+                and (_nval.func.id in dec_tuple_funcs or _nval.func.id in dec_tuple_seq_funcs)
+            ):
+                _d_idxs = dec_tuple_funcs.get(_nval.func.id, set())
+                _s_idxs = dec_tuple_seq_funcs.get(_nval.func.id, set())
+                for _t in _ntgts:
+                    if isinstance(_t, (ast.Tuple, ast.List)):
+                        for _idx, _te in enumerate(_t.elts):
+                            if isinstance(_te, ast.Name):
+                                if _idx in _d_idxs and _scope_add(
+                                    decimal_vars_by_scope, _nsid, _te.id
+                                ):
+                                    decimal_vars.add(_te.id)
+                                    _num_changed = True
+                                if _idx in _s_idxs and _scope_add(
+                                    dec_seq_vars_by_scope, _nsid, _te.id
+                                ):
+                                    _num_changed = True
             if _is_int_like_expr(_nval):
                 for _t in _ntgts:
                     if isinstance(_t, ast.Name) and _t.id not in int_init_vars:
@@ -4900,17 +6153,109 @@ def scan_source_integrity_split(
                             if isinstance(_sub, ast.Name) and _sub.id not in fraction_vars:
                                 fraction_vars.add(_sub.id)
                                 _num_changed = True
+            if isinstance(_nval, ast.IfExp):
+                if _is_known_decimal_expr(_nval.body, _nsid) and _is_known_decimal_expr(
+                    _nval.orelse, _nsid
+                ):
+                    for _t in _ntgts:
+                        if isinstance(_t, ast.Name) and _scope_add(
+                            decimal_vars_by_scope, _nsid, _t.id
+                        ):
+                            decimal_vars.add(_t.id)
+                            _num_changed = True
+                if _is_known_decimal_expr(
+                    _nval.body, _nsid, runtime_only=True
+                ) and _is_known_decimal_expr(_nval.orelse, _nsid, runtime_only=True):
+                    for _t in _ntgts:
+                        if isinstance(_t, ast.Name) and _scope_add(
+                            runtime_decimal_vars_by_scope, _nsid, _t.id
+                        ):
+                            _num_changed = True
+            if (
+                isinstance(_nval, (ast.Tuple, ast.List))
+                and _nval.elts
+                and all(isinstance(_e, (ast.Tuple, ast.List)) for _e in _nval.elts)
+            ):
+                _common_pos: set[int] | None = None
+                for _e in _nval.elts:
+                    if not isinstance(_e, (ast.Tuple, ast.List)):
+                        continue
+                    _epos = {
+                        _pi for _pi, _pe in enumerate(_e.elts) if _is_known_decimal_expr(_pe, _nsid)
+                    }
+                    _common_pos = _epos if _common_pos is None else (_common_pos & _epos)
+                if _common_pos:
+                    for _t in _ntgts:
+                        if isinstance(_t, ast.Name):
+                            _pmap = var_dec_tuple_pos_by_scope.setdefault(_nsid, {})
+                            _pprev = _pmap.setdefault(_t.id, set())
+                            if not _common_pos.issubset(_pprev):
+                                _pprev.update(_common_pos)
+                                _num_changed = True
             if isinstance(_nval, (ast.Tuple, ast.List)):
                 for _t in _ntgts:
                     if isinstance(_t, (ast.Tuple, ast.List)) and len(_t.elts) == len(_nval.elts):
                         for _te, _ve in zip(_t.elts, _nval.elts, strict=True):
-                            if (
-                                isinstance(_te, ast.Name)
-                                and _is_int_like_expr(_ve)
-                                and _te.id not in int_init_vars
+                            if isinstance(_te, ast.Name):
+                                if _is_int_like_expr(_ve) and _te.id not in int_init_vars:
+                                    int_init_vars.add(_te.id)
+                                    _num_changed = True
+                                if _is_known_decimal_expr(_ve, _nsid) and _scope_add(
+                                    decimal_vars_by_scope, _nsid, _te.id
+                                ):
+                                    decimal_vars.add(_te.id)
+                                    _num_changed = True
+                                if _is_known_decimal_expr(
+                                    _ve, _nsid, runtime_only=True
+                                ) and _scope_add(runtime_decimal_vars_by_scope, _nsid, _te.id):
+                                    _num_changed = True
+                                if _is_dec_seq_expr(_ve, _nsid) and _scope_add(
+                                    dec_seq_vars_by_scope, _nsid, _te.id
+                                ):
+                                    _num_changed = True
+                                if _is_known_path_expr(_ve, _nsid) and _scope_add(
+                                    path_vars_by_scope, _nsid, _te.id
+                                ):
+                                    _num_changed = True
+            elif (isinstance(_nval, ast.Subscript) and _is_dec_seq_expr(_nval.value, _nsid)) or (
+                not isinstance(_nval, (ast.Tuple, ast.List)) and _is_dec_seq_expr(_nval, _nsid)
+            ):
+                for _t in _ntgts:
+                    if isinstance(_t, (ast.Tuple, ast.List)):
+                        for _te in _t.elts:
+                            if isinstance(_te, ast.Starred) and isinstance(_te.value, ast.Name):
+                                if _scope_add(dec_seq_vars_by_scope, _nsid, _te.value.id):
+                                    _num_changed = True
+                            elif isinstance(_te, ast.Name) and _scope_add(
+                                decimal_vars_by_scope, _nsid, _te.id
                             ):
+                                decimal_vars.add(_te.id)
+                                _num_changed = True
+            elif isinstance(_nval, ast.Subscript) and _is_dec_tuple_seq_expr(_nval.value, _nsid):
+                for _t in _ntgts:
+                    if (
+                        isinstance(_t, (ast.Tuple, ast.List))
+                        and len(_t.elts) == 2
+                        and isinstance(_t.elts[1], ast.Name)
+                        and _scope_add(decimal_vars_by_scope, _nsid, _t.elts[1].id)
+                    ):
+                        decimal_vars.add(_t.elts[1].id)
+                        _num_changed = True
+            elif (isinstance(_nval, ast.Subscript) and _is_int_seq_expr(_nval.value)) or (
+                not isinstance(_nval, (ast.Tuple, ast.List)) and _is_int_seq_expr(_nval)
+            ):
+                for _t in _ntgts:
+                    if isinstance(_t, (ast.Tuple, ast.List)):
+                        for _te in _t.elts:
+                            if isinstance(_te, ast.Starred) and isinstance(_te.value, ast.Name):
+                                if _te.value.id not in int_seq_vars:
+                                    int_seq_vars.add(_te.value.id)
+                                    _num_changed = True
+                            elif isinstance(_te, ast.Name) and _te.id not in int_init_vars:
                                 int_init_vars.add(_te.id)
                                 _num_changed = True
+        if not _num_changed:
+            break
 
     def _resolve_struct_fmt(expr: ast.AST) -> str | None:
         s_fmt = _fold_str_expr(expr, str_env)
@@ -4940,53 +6285,60 @@ def scan_source_integrity_split(
         return False
 
     def _is_verified_non_fraction_decimal_pow(base: ast.AST, exp: ast.AST) -> bool:
+        # Never trust `: Decimal` parameter annotations to exempt `**` when fractions is imported.
+        sid = _enclosing_scope_id(base)
         return (
-            _is_known_decimal_expr(base)
+            _is_known_decimal_expr(base, sid, runtime_only=True)
             and not _is_fraction_expr(base)
-            and (_is_int_like_expr(exp) or _is_known_decimal_expr(exp))
+            and (_is_int_like_expr(exp) or _is_known_decimal_expr(exp, sid, runtime_only=True))
             and not _is_fraction_expr(exp)
         )
 
     def _is_safe_dataclass_system_attr(attr_node: ast.Attribute) -> bool:
+        if str_shadowed or attr_node.attr != "system":
+            return False
         if not (
             isinstance(attr_node.value, ast.Name)
-            and attr_node.value.id not in (os_aliases | set(imported_module_aliases))
+            and attr_node.value.id == "self"
+            and "self" not in (os_aliases | set(imported_module_aliases))
         ):
             return False
         parent = parent_map.get(id(attr_node))
-        if isinstance(parent, ast.Call) and parent.func is attr_node:
-            return False
-        if isinstance(
-            parent,
-            (
-                ast.Assign,
-                ast.AnnAssign,
-                ast.NamedExpr,
-                ast.Return,
-                ast.Yield,
-                ast.YieldFrom,
-                ast.List,
-                ast.Set,
-                ast.Lambda,
-                ast.IfExp,
-                ast.Call,
-            ),
+        if not (
+            isinstance(parent, ast.FormattedValue)
+            and parent.value is attr_node
+            and parent.format_spec is None
+            and parent.conversion == -1
         ):
             return False
-        if isinstance(parent, (ast.Compare, ast.FormattedValue)):
-            return True
-        if has_system_str_class_field:
-            if attr_node.value.id == "self" and isinstance(parent, ast.Dict):
-                return True
-            if isinstance(parent, ast.Tuple):
-                gp = parent_map.get(id(parent))
-                if (
-                    isinstance(gp, ast.Call)
-                    and isinstance(gp.func, ast.Attribute)
-                    and gp.func.attr == "setdefault"
-                ):
-                    return True
-        return False
+        # Require immediate enclosing scope to be a method on a verified @dataclass(system: str).
+        cur: ast.AST | None = parent_map.get(id(parent))
+        while cur is not None:
+            if isinstance(cur, (ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                return False
+            if isinstance(cur, ast.FunctionDef):
+                break
+            cur = parent_map.get(id(cur))
+        if cur is None:
+            return False
+        pos_params = list(cur.args.posonlyargs) + list(cur.args.args)
+        if not pos_params or pos_params[0].arg != "self":
+            return False
+        if _is_name_rebound_or_deleted(cur, "self"):
+            return False
+        enclosing_cls = parent_map.get(id(cur))
+        if not isinstance(enclosing_cls, ast.ClassDef):
+            return False
+        if not any(_is_verified_dataclass_decorator(d) for d in enclosing_cls.decorator_list):
+            return False
+        return any(
+            isinstance(stmt, ast.AnnAssign)
+            and isinstance(stmt.target, ast.Name)
+            and stmt.target.id == "system"
+            and isinstance(stmt.annotation, ast.Name)
+            and stmt.annotation.id == "str"
+            for stmt in enclosing_cls.body
+        )
 
     for node in all_nodes:
         if isinstance(node, ast.Attribute):
@@ -5024,6 +6376,8 @@ def scan_source_integrity_split(
                         _rm_a.split(".")[0] == "collections"
                         and node.attr == "abc"
                         and "collections.abc" in explicit_dotted_imports
+                        and isinstance(_parent_a, ast.Attribute)
+                        and _parent_a.value is node
                     )
                 )
             )
@@ -5100,13 +6454,22 @@ def scan_source_integrity_split(
             float_violations.append(
                 f"{filename}:{node.lineno}: float/complex literal {node.value!r}"
             )
-        elif (
-            isinstance(node, ast.BinOp)
-            and isinstance(node.op, ast.Div)
-            and _is_int_like_expr(node.left)
-            and _is_int_like_expr(node.right)
-        ):
-            float_violations.append(f"{filename}:{node.lineno}: int true division produces float")
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            _div_sid = _enclosing_scope_id(node)
+            if _is_int_like_expr(node.left) and _is_int_like_expr(node.right):
+                float_violations.append(
+                    f"{filename}:{node.lineno}: int true division produces float"
+                )
+            elif not (
+                _is_known_decimal_expr(node.left, _div_sid)
+                or _is_known_decimal_expr(node.right, _div_sid)
+                or _is_known_path_expr(node.left, _div_sid)
+                or _is_known_path_expr(node.right, _div_sid)
+            ):
+                float_violations.append(
+                    f"{filename}:{node.lineno}: unproven true division '/' may produce float "
+                    "(require statically proven Decimal or Path operand)"
+                )
         elif (
             isinstance(node, ast.BinOp)
             and isinstance(node.op, ast.Pow)
@@ -5134,13 +6497,13 @@ def scan_source_integrity_split(
                 "produces float"
             )
         elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Div):
-            tgt_is_dec = _is_known_decimal_expr(node.target)
-            val_is_dec = _is_known_decimal_expr(node.value)
-            tgt_is_int = _is_int_like_expr(node.target)
-            val_is_int = _is_int_like_expr(node.value)
-            if (tgt_is_int and not val_is_dec) or (val_is_int and not tgt_is_dec):
+            _adiv_sid = _enclosing_scope_id(node)
+            tgt_is_dec = _is_known_decimal_expr(node.target, _adiv_sid)
+            val_is_dec = _is_known_decimal_expr(node.value, _adiv_sid)
+            if not (tgt_is_dec or val_is_dec):
                 float_violations.append(
-                    f"{filename}:{node.lineno}: AugAssign true division '/=' may produce float"
+                    f"{filename}:{node.lineno}: AugAssign true division '/=' may produce float "
+                    "(require statically proven Decimal operand)"
                 )
         elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Pow):
             exp_v = _fold_const_int(node.value, allow_bool=False)
@@ -5324,6 +6687,7 @@ def scan_source_integrity_split(
             "truediv",
             "itruediv",
             "ipow",
+            "total_seconds",
         ):
             float_violations.append(f"{filename}:{node.lineno}: attribute '.{node.attr}' forbidden")
         elif (

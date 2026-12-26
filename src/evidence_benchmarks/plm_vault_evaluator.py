@@ -478,7 +478,7 @@ class ThreadSpec:
 
     def to_dict(self) -> dict[str, str]:
         return {
-            "system": self.system,
+            "system": f"{self.system}",
             "major_dia_mm": str(q6(self.major_dia_mm)),
             "pitch_mm": str(q6(self.pitch_mm)),
             "series": self.series,

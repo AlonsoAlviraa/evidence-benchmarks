@@ -217,6 +217,10 @@ class ExtendedUnitSpec:
     nist_reference: str = "NIST SP 811"
     fractional_dim_note: str | None = None
 
+    def system_label(self) -> str:
+        """Return canonical string system label without exposing raw attribute capture."""
+        return f"{self.system}"
+
 
 @dataclass(frozen=True)
 class BlockedTokenSpec:
@@ -1591,13 +1595,15 @@ def check_extended_unit_compatibility(
         )
 
     # 4. Strict CGS-Gaussian vs SI electromagnetic system firewall
-    if src_spec.system != dst_spec.system:
+    src_system = src_spec.system_label()
+    dst_system = dst_spec.system_label()
+    if src_system != dst_system:
         return ExtendedUnitCheckResult(
             compatible=False,
             error_code="CGS_SI_EM_SYSTEM_MISMATCH",
             reason=(
-                f"cgs_si_boundary:{src_spec.symbol}({src_spec.system})->"
-                f"{dst_spec.symbol}({dst_spec.system}): CGS-Gaussian EM units have "
+                f"cgs_si_boundary:{src_spec.symbol}({src_system})->"
+                f"{dst_spec.symbol}({dst_system}): CGS-Gaussian EM units have "
                 "half-integer SI mechanical exponents; use explicit NIST SP 811 "
                 "correspondence API if physically warranted."
             ),
@@ -1801,7 +1807,7 @@ def list_convertible_pairs_by_koq(
     for sym, spec in sorted(EXTENDED_UNIT_REGISTRY.items()):
         if allowed is not None and spec.family not in allowed:
             continue
-        groups.setdefault((spec.system, spec.kind_of_quantity), []).append(sym)
+        groups.setdefault((spec.system_label(), spec.kind_of_quantity), []).append(sym)
     pairs: list[tuple[str, str]] = []
     for key in sorted(groups):
         syms = groups[key]

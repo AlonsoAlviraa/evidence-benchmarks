@@ -947,7 +947,8 @@ def verify_f02_ed25519_artifact(artifact: Mapping[str, Any]) -> tuple[bool, str 
         return False, "REJECT_WAIVER_TOKEN_EXPIRED", f"Expired at {payload.get('expires_at_utc')}."
     if now_dt < issued_dt:
         return False, "REJECT_WAIVER_NOT_YET_VALID", "Token issued_at_utc is in the future."
-    ttl_seconds = int((expires_dt - issued_dt).total_seconds())
+    ttl_delta = expires_dt - issued_dt
+    ttl_seconds = ttl_delta.days * 86400 + ttl_delta.seconds
     if ttl_seconds <= 0 or ttl_seconds > MAX_WAIVER_TTL_SECONDS:
         return False, "REJECT_WAIVER_TTL_EXCEEDED", f"TTL {ttl_seconds}s exceeds policy ceiling."
 

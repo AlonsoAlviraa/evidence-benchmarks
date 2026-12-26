@@ -76,9 +76,13 @@ _SLASH_MAPPED_OPS: frozenset[str] = frozenset(
     {"/", "\u2215", "\uff0f", "\u00f7", "\u2044", "\u29f8", "\u27cb", "\u2571"}
 )
 _QUOTED_IMPERIAL_PAIR_RE = re.compile(
-    r'(["\'`|(])[ \t]*((?:in|ft)[ \t]+(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)'
+    r'(["\'`|(~'
+    "\u2032\u2033\u00a6\u2016"
+    r"])[ \t]*((?:in|ft)[ \t]+(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)"
     r"|(?:lbf|lb|lbs|kip|kips|ozf|oz|ksi|psi|ft)[ \t]+in"
-    r'|(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)[ \t]+ft)[ \t]*["\'`|)]',
+    r'|(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)[ \t]+ft)[ \t]*["\'`|)~'
+    "\u2032\u2033\u00a6\u2016"
+    r"]",
     re.IGNORECASE,
 )
 _SENTENCE_PUNCT_CHARS: frozenset[str] = frozenset({",", ";", ":", "!", "?"})
@@ -214,7 +218,42 @@ def _normalize_space_and_invisible(text: str) -> str:
             continue
         if ch in ("|", "+"):
             end = idx + 1
-            while end < n and cleaned[end] in ("|", "+"):
+            scan = end
+            while scan < n:
+                if cleaned[scan] in ("|", "+"):
+                    scan += 1
+                    end = scan
+                elif cleaned[scan] in (" ", "\t"):
+                    scan += 1
+                else:
+                    break
+            l_tok, r_tok, _ = _extract_adjacent_tokens_span(cleaned, idx, end)
+            if l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok):
+                out.append("*")
+                idx = end
+                continue
+        if ch == ".":
+            end = idx + 1
+            dot_count = 1
+            scan = end
+            while scan < n:
+                if cleaned[scan] == ".":
+                    dot_count += 1
+                    scan += 1
+                    end = scan
+                elif cleaned[scan] in (" ", "\t"):
+                    scan += 1
+                else:
+                    break
+            if dot_count >= 2:
+                l_tok, r_tok, _ = _extract_adjacent_tokens_span(cleaned, idx, end)
+                if l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok):
+                    out.append("*")
+                    idx = end
+                    continue
+        if ch in ("&", ":", "=", ";"):
+            end = idx + 1
+            while end < n and cleaned[end] in ("&", ":", "=", ";"):
                 end += 1
             l_tok, r_tok, tightly_adj = _extract_adjacent_tokens_span(cleaned, idx, end)
             if (

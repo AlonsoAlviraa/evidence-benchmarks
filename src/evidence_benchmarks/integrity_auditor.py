@@ -831,8 +831,240 @@ _UNCONDITIONAL_DANGEROUS_ATTRS: frozenset[str] = frozenset(
         "__import__",
         "dbapi2",
         "Binary",
+        "pickle",
+        "types",
+        "_os",
+        "os",
+        "subprocess",
+        "importlib",
+        "builtins",
+        "ctypes",
+        "marshal",
+        "sys",
+        "_sys",
     }
 )
+_STDLIB_SUBMODULES: dict[str, frozenset[str]] = {
+    "asyncio": frozenset(
+        {
+            "base_events",
+            "base_futures",
+            "base_subprocess",
+            "base_tasks",
+            "constants",
+            "coroutines",
+            "events",
+            "exceptions",
+            "format_helpers",
+            "futures",
+            "graph",
+            "locks",
+            "log",
+            "mixins",
+            "proactor_events",
+            "protocols",
+            "queues",
+            "runners",
+            "selector_events",
+            "sslproto",
+            "staggered",
+            "streams",
+            "subprocess",
+            "taskgroups",
+            "tasks",
+            "threads",
+            "timeouts",
+            "tools",
+            "transports",
+            "trsock",
+            "unix_events",
+            "windows_events",
+            "windows_utils",
+        }
+    ),
+    "collections": frozenset({"abc"}),
+    "compression": frozenset({"_common", "bz2", "gzip", "lzma", "zlib", "zstd"}),
+    "compression._common": frozenset({"_streams"}),
+    "compression.zstd": frozenset({"_zstdfile"}),
+    "concurrent": frozenset({"futures", "interpreters"}),
+    "concurrent.futures": frozenset({"_base", "interpreter", "process", "thread"}),
+    "concurrent.interpreters": frozenset({"_crossinterp", "_queues"}),
+    "ctypes": frozenset({"_aix", "_endian", "_layout", "macholib", "util", "wintypes"}),
+    "ctypes.macholib": frozenset({"dyld", "dylib", "framework"}),
+    "curses": frozenset({"ascii", "has_key", "panel", "textpad"}),
+    "dbm": frozenset({"dumb", "gnu", "ndbm", "sqlite3"}),
+    "email": frozenset(
+        {
+            "_encoded_words",
+            "_header_value_parser",
+            "_parseaddr",
+            "_policybase",
+            "base64mime",
+            "charset",
+            "contentmanager",
+            "encoders",
+            "errors",
+            "feedparser",
+            "generator",
+            "header",
+            "headerregistry",
+            "iterators",
+            "message",
+            "mime",
+            "parser",
+            "policy",
+            "quoprimime",
+            "utils",
+        }
+    ),
+    "email.mime": frozenset(
+        {
+            "application",
+            "audio",
+            "base",
+            "image",
+            "message",
+            "multipart",
+            "nonmultipart",
+            "text",
+        }
+    ),
+    "html": frozenset({"entities", "parser"}),
+    "http": frozenset({"client", "cookiejar", "cookies", "server"}),
+    "importlib": frozenset(
+        {
+            "_abc",
+            "_bootstrap",
+            "_bootstrap_external",
+            "abc",
+            "machinery",
+            "metadata",
+            "readers",
+            "resources",
+            "simple",
+            "util",
+        }
+    ),
+    "importlib.metadata": frozenset(
+        {
+            "_adapters",
+            "_collections",
+            "_functools",
+            "_itertools",
+            "_meta",
+            "_text",
+            "diagnose",
+        }
+    ),
+    "importlib.resources": frozenset(
+        {
+            "_adapters",
+            "_common",
+            "_functional",
+            "_itertools",
+            "abc",
+            "readers",
+            "simple",
+        }
+    ),
+    "json": frozenset({"decoder", "encoder", "scanner", "tool"}),
+    "logging": frozenset({"config", "handlers"}),
+    "multiprocessing": frozenset(
+        {
+            "connection",
+            "context",
+            "dummy",
+            "forkserver",
+            "heap",
+            "managers",
+            "pool",
+            "popen_fork",
+            "popen_forkserver",
+            "popen_spawn_posix",
+            "popen_spawn_win32",
+            "process",
+            "queues",
+            "reduction",
+            "resource_sharer",
+            "resource_tracker",
+            "shared_memory",
+            "sharedctypes",
+            "spawn",
+            "synchronize",
+            "util",
+        }
+    ),
+    "multiprocessing.dummy": frozenset({"connection"}),
+    "os": frozenset({"path"}),
+    "pathlib": frozenset({"_local", "_os", "types"}),
+    "pydoc_data": frozenset({"module_docs", "topics"}),
+    "re": frozenset({"_casefix", "_compiler", "_constants", "_parser"}),
+    "sqlite3": frozenset({"dbapi2", "dump"}),
+    "string": frozenset({"templatelib"}),
+    "tkinter": frozenset(
+        {
+            "colorchooser",
+            "commondialog",
+            "constants",
+            "dialog",
+            "dnd",
+            "filedialog",
+            "font",
+            "messagebox",
+            "scrolledtext",
+            "simpledialog",
+            "ttk",
+        }
+    ),
+    "tomllib": frozenset({"_parser", "_re", "_types"}),
+    "unittest": frozenset(
+        {
+            "_log",
+            "async_case",
+            "case",
+            "loader",
+            "main",
+            "mock",
+            "result",
+            "runner",
+            "signals",
+            "suite",
+            "util",
+        }
+    ),
+    "urllib": frozenset({"error", "parse", "request", "response", "robotparser"}),
+    "wsgiref": frozenset({"handlers", "headers", "simple_server", "types", "util", "validate"}),
+    "xml": frozenset({"dom", "etree", "parsers", "sax"}),
+    "xml.dom": frozenset(
+        {
+            "NodeFilter",
+            "domreg",
+            "expatbuilder",
+            "minicompat",
+            "minidom",
+            "pulldom",
+            "xmlbuilder",
+        }
+    ),
+    "xml.etree": frozenset({"ElementInclude", "ElementPath", "ElementTree", "cElementTree"}),
+    "xml.parsers": frozenset({"expat"}),
+    "xml.sax": frozenset({"_exceptions", "expatreader", "handler", "saxutils", "xmlreader"}),
+    "xmlrpc": frozenset({"client", "server"}),
+    "zipfile": frozenset({"_path"}),
+    "zipfile._path": frozenset({"glob"}),
+    "zoneinfo": frozenset({"_common", "_tzpath", "_zoneinfo"}),
+}
+
+
+def _is_stdlib_importfrom_submodule(mod_name: str, attr_name: str) -> bool:
+    """Return True if ``from <mod_name> import <attr_name>`` binds a stdlib submodule."""
+    if not mod_name or not attr_name or attr_name == "*":
+        return False
+    if mod_name == "encodings" and attr_name not in ("normalize_encoding", "search_function"):
+        return True
+    return attr_name in _STDLIB_SUBMODULES.get(mod_name, ())
+
+
 _ALLOWED_ENUM_MEMBERS: frozenset[str] = frozenset(
     {
         "Enum",
@@ -1229,7 +1461,6 @@ def _is_safe_kw_module_bridge_exemption(mod_name: str, attr_name: str) -> bool:
         or (mod_name == "time" and attr_name == "time")
         or (mod_name == "copy" and attr_name == "copy")
         or (mod_name == "ast" and attr_name in ("keyword", "parse"))
-        or (mod_name == "collections.abc" and attr_name == "abc")
         or (mod_name == "datetime" and attr_name == "datetime")
         or (mod_name == "sys" and attr_name == "path")
     )
@@ -2141,7 +2372,11 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
     imported_stdlib_mod_vars: set[str] = set()
     explicit_dotted_imports: set[str] = set()
     pytest_imported = False
-    has_system_str_class_field = False
+    pytest_aliases: set[str] = set()
+    pytest_monkeypatch_aliases: set[str] = set()
+    non_import_pytest_bindings: set[str] = set()
+    non_import_dataclass_bindings: set[str] = set()
+    str_shadowed = False
     sensitive_module_bindings: set[str] = set()
     shadowed_names: set[str] = set()
     assigned_exprs: dict[str, list[ast.AST]] = {}
@@ -2157,18 +2392,13 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            non_import_pytest_bindings.add(node.name)
+            non_import_dataclass_bindings.add(node.name)
+            if node.name == "str":
+                str_shadowed = True
             z3_non_import_bindings.add(node.name)
             if isinstance(node, ast.ClassDef):
                 local_class_names.add(node.name)
-                for _cls_stmt in node.body:
-                    if (
-                        isinstance(_cls_stmt, ast.AnnAssign)
-                        and isinstance(_cls_stmt.target, ast.Name)
-                        and _cls_stmt.target.id == "system"
-                        and isinstance(_cls_stmt.annotation, ast.Name)
-                        and _cls_stmt.annotation.id == "str"
-                    ):
-                        has_system_str_class_field = True
                 for _cls_stmt in ast.walk(node):
                     if (
                         (
@@ -2195,6 +2425,10 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
             shadowed_names.add(node.id)
             non_import_sys_bindings.add(node.id)
+            non_import_pytest_bindings.add(node.id)
+            non_import_dataclass_bindings.add(node.id)
+            if node.id == "str":
+                str_shadowed = True
             z3_non_import_bindings.add(node.id)
         elif isinstance(node, ast.Assign):
             for tgt in node.targets:
@@ -2229,26 +2463,46 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            non_import_pytest_bindings.add(node.name)
+            non_import_dataclass_bindings.add(node.name)
+            if node.name == "str":
+                str_shadowed = True
             z3_non_import_bindings.add(node.name)
         elif isinstance(node, ast.arg):
             shadowed_names.add(node.arg)
             param_names.add(node.arg)
             non_import_sys_bindings.add(node.arg)
+            non_import_pytest_bindings.add(node.arg)
+            non_import_dataclass_bindings.add(node.arg)
+            if node.arg == "str":
+                str_shadowed = True
             z3_non_import_bindings.add(node.arg)
         elif isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name is not None:
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            non_import_pytest_bindings.add(node.name)
+            non_import_dataclass_bindings.add(node.name)
+            if node.name == "str":
+                str_shadowed = True
             z3_non_import_bindings.add(node.name)
         elif isinstance(node, ast.MatchMapping) and node.rest is not None:
             shadowed_names.add(node.rest)
             other_bound_names.add(node.rest)
             non_import_sys_bindings.add(node.rest)
+            non_import_pytest_bindings.add(node.rest)
+            non_import_dataclass_bindings.add(node.rest)
+            if node.rest == "str":
+                str_shadowed = True
             z3_non_import_bindings.add(node.rest)
         elif isinstance(node, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)):
             shadowed_names.add(node.name)
             other_bound_names.add(node.name)
             non_import_sys_bindings.add(node.name)
+            non_import_pytest_bindings.add(node.name)
+            non_import_dataclass_bindings.add(node.name)
+            if node.name == "str":
+                str_shadowed = True
             z3_non_import_bindings.add(node.name)
         elif isinstance(node, ast.Import):
             for alias in node.names:
@@ -2256,6 +2510,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 shadowed_names.add(bound)
                 if alias.name != "sys":
                     non_import_sys_bindings.add(bound)
+                if alias.name != "pytest":
+                    non_import_pytest_bindings.add(bound)
+                if alias.name != "dataclasses":
+                    non_import_dataclass_bindings.add(bound)
+                if bound == "str":
+                    str_shadowed = True
                 if alias.name == "z3":
                     z3_imported = True
                     z3_aliases.add(bound)
@@ -2277,6 +2537,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 bound = alias.asname or alias.name
                 shadowed_names.add(bound)
                 non_import_sys_bindings.add(bound)
+                if not (node.module == "pytest" and alias.name == "MonkeyPatch"):
+                    non_import_pytest_bindings.add(bound)
+                if not (node.module == "dataclasses" and alias.name == "dataclass"):
+                    non_import_dataclass_bindings.add(bound)
+                if bound == "str":
+                    str_shadowed = True
                 non_re_imported_names.add(bound)
                 llg_other_imported_names.add(bound)
                 if node.module == "z3":
@@ -2296,6 +2562,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 imported_module_aliases[bound] = alias.name
                 if alias.name == "pytest":
                     pytest_imported = True
+                    pytest_aliases.add(bound)
                 if "." in alias.name:
                     explicit_dotted_imports.add(alias.name)
                 if root in sys.stdlib_module_names:
@@ -2365,6 +2632,10 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     imported_module_aliases[bound] = (
                         f"{mod_name}.{alias.name}" if mod_name else alias.name
                     )
+                    if root in sys.stdlib_module_names and _is_stdlib_importfrom_submodule(
+                        mod_name, alias.name
+                    ):
+                        imported_stdlib_mod_vars.add(bound)
                     if (
                         root in sys.stdlib_module_names
                         and (
@@ -2392,6 +2663,11 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 for alias in node.names:
                     if alias.name == "dataclass":
                         dataclass_aliases.add(alias.asname or alias.name)
+            if mod_name == "pytest":
+                for alias in node.names:
+                    if alias.name == "MonkeyPatch":
+                        pytest_imported = True
+                        pytest_monkeypatch_aliases.add(alias.asname or alias.name)
             if mod_name == "string":
                 for alias in node.names:
                     if alias.name in ("Formatter", "*"):
@@ -3076,6 +3352,22 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             )
         return False
 
+    def _is_verified_dataclass_decorator(dec: ast.AST) -> bool:
+        target = dec.func if isinstance(dec, ast.Call) else dec
+        if (
+            isinstance(target, ast.Name)
+            and target.id in dataclass_aliases
+            and target.id not in non_import_dataclass_bindings
+        ):
+            return True
+        return (
+            isinstance(target, ast.Attribute)
+            and target.attr == "dataclass"
+            and isinstance(target.value, ast.Name)
+            and target.value.id in dataclasses_mod_aliases
+            and target.value.id not in non_import_dataclass_bindings
+        )
+
     def _is_verified_pytest_monkeypatch_setattr_attr(attr_node: ast.Attribute) -> bool:
         if (
             attr_node.attr != "setattr"
@@ -3084,71 +3376,96 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         ):
             return False
         fn_path = Path(filename)
-        if "tests" not in fn_path.parts or not fn_path.name.startswith("test_"):
+        if (
+            "tests" not in fn_path.parts
+            or not fn_path.name.startswith("test_")
+            or fn_path.suffix != ".py"
+        ):
             return False
         parent = parent_map.get(id(attr_node))
         if not (isinstance(parent, ast.Call) and parent.func is attr_node):
             return False
+        # Inspect ONLY the immediate enclosing scope (never walk past a nested def/lambda/class).
         cur: ast.AST | None = parent_map.get(id(parent))
         while cur is not None:
-            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)) and cur.name.startswith(
-                "test_"
-            ):
-                for a in list(cur.args.posonlyargs) + list(cur.args.args):
-                    if a.arg == "monkeypatch" and (
-                        (
-                            isinstance(a.annotation, ast.Attribute)
-                            and isinstance(a.annotation.value, ast.Name)
-                            and a.annotation.value.id == "pytest"
-                            and a.annotation.attr == "MonkeyPatch"
-                        )
-                        or (isinstance(a.annotation, ast.Name) and a.annotation.id == "MonkeyPatch")
-                    ):
-                        return True
+            if isinstance(cur, (ast.Lambda, ast.ClassDef)):
                 return False
+            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                break
             cur = parent_map.get(id(cur))
-        return False
+        if cur is None or not cur.name.startswith("test_"):
+            return False
+        pos_args = list(cur.args.posonlyargs) + list(cur.args.args)
+        required_pos_count = len(pos_args) - len(cur.args.defaults)
+        mp_arg: ast.arg | None = None
+        for idx, a in enumerate(pos_args):
+            if a.arg == "monkeypatch":
+                if idx >= required_pos_count:
+                    return False
+                mp_arg = a
+                break
+        if mp_arg is None or _is_name_rebound_or_deleted(cur, "monkeypatch"):
+            return False
+        ann = mp_arg.annotation
+        if (
+            isinstance(ann, ast.Attribute)
+            and isinstance(ann.value, ast.Name)
+            and ann.value.id in pytest_aliases
+            and ann.value.id not in non_import_pytest_bindings
+            and ann.attr == "MonkeyPatch"
+        ):
+            return True
+        return (
+            isinstance(ann, ast.Name)
+            and ann.id in pytest_monkeypatch_aliases
+            and ann.id not in non_import_pytest_bindings
+        )
 
     def _is_safe_dataclass_system_attr(attr_node: ast.Attribute) -> bool:
+        if str_shadowed or attr_node.attr != "system":
+            return False
         if not (
             isinstance(attr_node.value, ast.Name)
-            and attr_node.value.id not in (os_aliases | set(imported_module_aliases))
+            and attr_node.value.id == "self"
+            and "self" not in (os_aliases | set(imported_module_aliases))
         ):
             return False
         parent = parent_map.get(id(attr_node))
-        if isinstance(parent, ast.Call) and parent.func is attr_node:
-            return False
-        if isinstance(
-            parent,
-            (
-                ast.Assign,
-                ast.AnnAssign,
-                ast.NamedExpr,
-                ast.Return,
-                ast.Yield,
-                ast.YieldFrom,
-                ast.List,
-                ast.Set,
-                ast.Lambda,
-                ast.IfExp,
-                ast.Call,
-            ),
+        if not (
+            isinstance(parent, ast.FormattedValue)
+            and parent.value is attr_node
+            and parent.format_spec is None
+            and parent.conversion == -1
         ):
             return False
-        if isinstance(parent, (ast.Compare, ast.FormattedValue)):
-            return True
-        if has_system_str_class_field:
-            if attr_node.value.id == "self" and isinstance(parent, ast.Dict):
-                return True
-            if isinstance(parent, ast.Tuple):
-                gp = parent_map.get(id(parent))
-                if (
-                    isinstance(gp, ast.Call)
-                    and isinstance(gp.func, ast.Attribute)
-                    and gp.func.attr == "setdefault"
-                ):
-                    return True
-        return False
+        # Require immediate enclosing scope to be a method on a verified @dataclass(system: str).
+        cur: ast.AST | None = parent_map.get(id(parent))
+        while cur is not None:
+            if isinstance(cur, (ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                return False
+            if isinstance(cur, ast.FunctionDef):
+                break
+            cur = parent_map.get(id(cur))
+        if cur is None:
+            return False
+        pos_params = list(cur.args.posonlyargs) + list(cur.args.args)
+        if not pos_params or pos_params[0].arg != "self":
+            return False
+        if _is_name_rebound_or_deleted(cur, "self"):
+            return False
+        enclosing_cls = parent_map.get(id(cur))
+        if not isinstance(enclosing_cls, ast.ClassDef):
+            return False
+        if not any(_is_verified_dataclass_decorator(d) for d in enclosing_cls.decorator_list):
+            return False
+        return any(
+            isinstance(stmt, ast.AnnAssign)
+            and isinstance(stmt.target, ast.Name)
+            and stmt.target.id == "system"
+            and isinstance(stmt.annotation, ast.Name)
+            and stmt.annotation.id == "str"
+            for stmt in enclosing_cls.body
+        )
 
     for node in all_nodes:
         if isinstance(node, ast.Name) and (
@@ -3217,6 +3534,8 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         rm_attr.split(".")[0] == "collections"
                         and node.attr == "abc"
                         and "collections.abc" in explicit_dotted_imports
+                        and isinstance(parent, ast.Attribute)
+                        and parent.value is node
                     )
                 )
             )

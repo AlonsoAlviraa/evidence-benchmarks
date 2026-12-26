@@ -832,6 +832,13 @@ _SCHEMA_LOOKAROUND_RE = re.compile(r"\(\?(?:=|!|<=|<!)")
 _SCHEMA_EMPTY_ALT_RE = re.compile(r"\((?:\?:)?\s*\||\|\s*\)|\|\|")
 _SCHEMA_NON_NEGATED_CLASS_RE = re.compile(r"\[([^\[\]\^]+)\]")
 _SCHEMA_INNER_ALT_GROUP_RE = re.compile(r"\((?:\?:)?([^()]*\|[^()]*)\)")
+_SCHEMA_ZERO_QUANT_RE = re.compile(r"(?<!\\)\{\s*(?:0\b|,)")
+_SCHEMA_BACKREF_RE = re.compile(r"(?<!\\)(?:\\\\)*\\(?:[1-9](?!\d)|[1-9]\d(?!\d)|g<)")
+_SCHEMA_OPT_GROUP_RE = re.compile(r"\((?:\?:)?[^()]*\)[?*]\??")
+_SCHEMA_OPT_CLASS_RE = re.compile(r"\[[^\[\]]*\][?*]\??")
+_SCHEMA_OPT_ESC_RE = re.compile(r"\\.[?*]\??")
+_SCHEMA_OPT_ATOM_RE = re.compile(r"[^\\()\[\]|*+?][?*]\??")
+_SCHEMA_SINGLE_ALPHA_OPT_RE = re.compile(r"(?<!\\)([A-Za-z])\?")
 _SCHEMA_ALNUM_ONLY_RE = re.compile(r"[^a-z0-9]+")
 _SCHEMA_MAX_ALT_BRANCHES = 32
 
@@ -876,50 +883,191 @@ def _strip_char_class_fillers(text: str) -> str:
     return _SCHEMA_NON_NEGATED_CLASS_RE.sub(_repl, text)
 
 
+def _has_unescaped_pipe_outside_class(text: str) -> bool:
+    """Return True if any unescaped ``|`` appears outside ``[...]`` character classes."""
+    in_class = False
+    escaped = False
+    for ch in text:
+        if escaped:
+            escaped = False
+            continue
+        if ch == "\\":
+            escaped = True
+            continue
+        if in_class:
+            if ch == "]":
+                in_class = False
+            continue
+        if ch == "[":
+            in_class = True
+        elif ch == "|":
+            return True
+    return False
+
+
+def _split_top_level_unescaped_pipes(text: str) -> list[str]:
+    """Split on unescaped ``|`` outside ``[...]`` character classes."""
+    parts: list[str] = []
+    start = 0
+    in_class = False
+    escaped = False
+    for idx, ch in enumerate(text):
+        if escaped:
+            escaped = False
+            continue
+        if ch == "\\":
+            escaped = True
+            continue
+        if in_class:
+            if ch == "]":
+                in_class = False
+            continue
+        if ch == "[":
+            in_class = True
+        elif ch == "|":
+            parts.append(text[start:idx])
+            start = idx + 1
+    parts.append(text[start:])
+    return parts
+
+
+def _expand_char_class_chars(body: str) -> list[str] | None:
+    """Expand a non-negated letter-bearing character class body into unique characters."""
+    if not any(ch.isascii() and ch.isalpha() for ch in body):
+        return None
+    out: list[str] = []
+    seen: set[str] = set()
+    idx = 0
+    n = len(body)
+    while idx < n:
+        if body[idx] == "\\" and idx + 1 < n:
+            ch = body[idx + 1]
+            if ch not in seen:
+                seen.add(ch)
+                out.append(ch)
+            idx += 2
+            continue
+        if idx + 2 < n and body[idx + 1] == "-" and body[idx + 2] != "\\":
+            lo = ord(body[idx])
+            hi = ord(body[idx + 2])
+            if lo <= hi:
+                if hi - lo + 1 > _SCHEMA_MAX_ALT_BRANCHES:
+                    return list(chr(c) for c in range(lo, lo + _SCHEMA_MAX_ALT_BRANCHES + 1))
+                for cp in range(lo, hi + 1):
+                    c = chr(cp)
+                    if c not in seen:
+                        seen.add(c)
+                        out.append(c)
+                idx += 3
+                continue
+        ch = body[idx]
+        if ch not in seen:
+            seen.add(ch)
+            out.append(ch)
+        idx += 1
+    return out if len(out) >= 2 else None
+
+
 def _expand_schema_regex_branches(
     text: str, max_branches: int = _SCHEMA_MAX_ALT_BRANCHES
-) -> list[str]:
-    """Expand bounded alternation branches in a schema regex pattern."""
+) -> tuple[list[str], bool]:
+    """Expand bounded alternation, char-class, and single-alpha optional branches; fail closed."""
     base = _SCHEMA_COMMENT_GROUP_RE.sub("", text)
     base = _SCHEMA_NAMED_GROUP_RE.sub("", base)
     base = _SCHEMA_MOD_GROUP_RE.sub(
         lambda m: "(" if m.group(0) in ("(?:",) or m.group(0).endswith(":") else "", base
     )
-    if "|" not in base:
-        return [base]
     branches: list[str] = [base]
-    for _ in range(4):
-        next_branches: list[str] = []
+    if _has_unescaped_pipe_outside_class(base):
+        for _ in range(16):
+            next_branches: list[str] = []
+            expanded_any = False
+            for br in branches:
+                m = _SCHEMA_INNER_ALT_GROUP_RE.search(br)
+                if m is None:
+                    next_branches.append(br)
+                    continue
+                expanded_any = True
+                prefix = br[: m.start()]
+                suffix = br[m.end() :]
+                for opt in m.group(1).split("|"):
+                    next_branches.append(f"{prefix}{opt}{suffix}")
+                    if len(next_branches) > max_branches:
+                        return (next_branches[:max_branches], True)
+            branches = next_branches
+            if len(branches) > max_branches:
+                return (branches[:max_branches], True)
+            if not expanded_any:
+                break
+        final_branches: list[str] = []
+        for br in branches:
+            if _has_unescaped_pipe_outside_class(br):
+                for part in _split_top_level_unescaped_pipes(br):
+                    final_branches.append(part)
+                    if len(final_branches) > max_branches:
+                        return (final_branches[:max_branches], True)
+            else:
+                final_branches.append(br)
+                if len(final_branches) > max_branches:
+                    return (final_branches[:max_branches], True)
+        if any(_has_unescaped_pipe_outside_class(br) for br in final_branches):
+            return (final_branches[:max_branches], True)
+        branches = final_branches
+
+    # Expand letter-bearing non-negated char classes (e.g. [HX], [G-I], [AX], [eE]).
+    for _ in range(8):
+        next_branches = []
         expanded_any = False
         for br in branches:
-            m = _SCHEMA_INNER_ALT_GROUP_RE.search(br)
-            if m is None:
+            cleaned_br = _strip_char_class_fillers(br)
+            m_cls = None
+            for cand in _SCHEMA_NON_NEGATED_CLASS_RE.finditer(cleaned_br):
+                chars = _expand_char_class_chars(cand.group(1))
+                if chars is not None:
+                    m_cls = (cand.start(), cand.end(), chars)
+                    break
+            if m_cls is None:
+                next_branches.append(cleaned_br)
+                continue
+            expanded_any = True
+            c_start, c_end, chars = m_cls
+            if len(chars) > max_branches:
+                return (next_branches[:max_branches], True)
+            prefix = cleaned_br[:c_start]
+            suffix = cleaned_br[c_end:]
+            for ch in chars:
+                next_branches.append(f"{prefix}{ch}{suffix}")
+                if len(next_branches) > max_branches:
+                    return (next_branches[:max_branches], True)
+        branches = next_branches
+        if not expanded_any:
+            break
+    else:
+        return (branches[:max_branches], True)
+
+    # Expand single-letter optional atoms (e.g. SX?HD-01 -> SHD-01, SXHD-01).
+    for _ in range(8):
+        next_branches = []
+        expanded_any = False
+        for br in branches:
+            m_opt = _SCHEMA_SINGLE_ALPHA_OPT_RE.search(br)
+            if m_opt is None:
                 next_branches.append(br)
                 continue
             expanded_any = True
-            prefix = br[: m.start()]
-            suffix = br[m.end() :]
-            for opt in m.group(1).split("|"):
+            prefix = br[: m_opt.start()]
+            suffix = br[m_opt.end() :]
+            for opt in ("", m_opt.group(1)):
                 next_branches.append(f"{prefix}{opt}{suffix}")
-                if len(next_branches) >= max_branches:
-                    break
-            if len(next_branches) >= max_branches:
-                break
-        branches = next_branches[:max_branches]
+                if len(next_branches) > max_branches:
+                    return (next_branches[:max_branches], True)
+        branches = next_branches
         if not expanded_any:
             break
-    final_branches: list[str] = []
-    for br in branches:
-        if "|" in br:
-            for part in br.split("|"):
-                final_branches.append(part)
-                if len(final_branches) >= max_branches:
-                    return final_branches
-        else:
-            final_branches.append(br)
-            if len(final_branches) >= max_branches:
-                return final_branches
-    return final_branches
+    else:
+        return (branches[:max_branches], True)
+
+    return (branches, False)
 
 
 def _decode_schema_regex_escapes(text: str) -> str:
@@ -955,6 +1103,22 @@ def _compute_schema_regex_skeleton(text: str) -> str:
     cur = _SCHEMA_SKEL_STRIP_RE.sub("", cur)
     cur = _decode_schema_regex_escapes(cur)
     return _strip_and_fold_schema_text(cur)
+
+
+def _compute_schema_regex_skeleton_drop_optional(text: str) -> str:
+    """Strip optional groups/classes/atoms (e.g. ``X?``, ``(?:X)?``) then compute skeleton."""
+    cur = _SCHEMA_COMMENT_GROUP_RE.sub("", text)
+    cur = _SCHEMA_NAMED_GROUP_RE.sub("", cur)
+    cur = _SCHEMA_MOD_GROUP_RE.sub("", cur)
+    for _ in range(8):
+        nxt = _SCHEMA_OPT_GROUP_RE.sub("", cur)
+        nxt = _SCHEMA_OPT_CLASS_RE.sub("", nxt)
+        nxt = _SCHEMA_OPT_ESC_RE.sub("", nxt)
+        nxt = _SCHEMA_OPT_ATOM_RE.sub("", nxt)
+        if nxt == cur:
+            break
+        cur = nxt
+    return _compute_schema_regex_skeleton(cur)
 
 
 def _strip_and_fold_schema_text(text: str) -> str:
@@ -1003,9 +1167,18 @@ def _normalize_schema_text(raw: str) -> tuple[str, bool]:
 
 
 def _matches_any_hard_schema_smuggle(text: str) -> bool:
+    if (
+        _SCHEMA_ZERO_QUANT_RE.search(text) is not None
+        or _SCHEMA_BACKREF_RE.search(text) is not None
+    ):
+        return True
+    branches, exceeded = _expand_schema_regex_branches(text)
+    if exceeded:
+        return True
     candidates: list[str] = [text]
-    for br in _expand_schema_regex_branches(text):
+    for br in branches:
         candidates.append(_compute_schema_regex_skeleton(br))
+        candidates.append(_compute_schema_regex_skeleton_drop_optional(br))
     for cand in candidates:
         alnum_skel = _SCHEMA_ALNUM_ONLY_RE.sub("", cand.lower())
         for probe in (cand, alnum_skel):
@@ -1141,7 +1314,17 @@ def _is_smuggled_schema_scalar(
         and val == "Private Shadow Holdout Sealed RFC-8785 JCS Manifest v1 (Anti-ORACLE-002)"
     ):
         return False
-    skels = [_compute_schema_regex_skeleton(br) for br in _expand_schema_regex_branches(norm)]
+    branches, exceeded = _expand_schema_regex_branches(norm)
+    if exceeded:
+        return True
+    skels = [
+        skel
+        for br in branches
+        for skel in (
+            _compute_schema_regex_skeleton(br),
+            _compute_schema_regex_skeleton_drop_optional(br),
+        )
+    ]
     return any(
         _SCHEMA_SMUGGLE_TOKEN_RE.search(cand) is not None
         or _SCHEMA_SMUGGLE_VALUE_RE.search(cand) is not None
@@ -1235,6 +1418,8 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
                 _SCHEMA_VERBOSE_FLAG_RE.search(pat_probe) is not None
                 or _SCHEMA_LOOKAROUND_RE.search(pat_probe) is not None
                 or _SCHEMA_EMPTY_ALT_RE.search(pat_probe) is not None
+                or _SCHEMA_ZERO_QUANT_RE.search(pat_probe) is not None
+                or _SCHEMA_BACKREF_RE.search(pat_probe) is not None
             ):
                 return True
     if kind == "$id":
@@ -1280,7 +1465,17 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
             or ("holdout" in norm_low and norm != "shadow_holdout")
         ):
             return True
-    skels = [_compute_schema_regex_skeleton(br) for br in _expand_schema_regex_branches(norm)]
+    branches, exceeded = _expand_schema_regex_branches(norm)
+    if exceeded:
+        return True
+    skels = [
+        skel
+        for br in branches
+        for skel in (
+            _compute_schema_regex_skeleton(br),
+            _compute_schema_regex_skeleton_drop_optional(br),
+        )
+    ]
     if any(_SCHEMA_SMUGGLE_TOKEN_RE.search(cand) is not None for cand in (val, norm, *skels)):
         return True
     if any(

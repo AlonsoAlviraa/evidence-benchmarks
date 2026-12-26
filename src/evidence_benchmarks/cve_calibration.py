@@ -1555,31 +1555,42 @@ def _is_forbidden_h0_tag_name(raw_tag: str) -> bool:
 
 _H0_ANGLE_BRACKET_TABLE = str.maketrans(
     "\u27e8\u2039\u00ab\u3008\u300a\uff1c\ufe64\u2329\u27ea\u276c\u276e\u2770"
-    "\u27e9\u203a\u00bb\u3009\u300b\uff1e\ufe65\u232a\u27eb\u276d\u276f\u2771",
-    "<<<<<<<<<<<<>>>>>>>>>>>>",
+    "\u02c2\u29fc\u226a\u2991\u2989\u2993\u2995\u22d8"
+    "\u27e9\u203a\u00bb\u3009\u300b\uff1e\ufe65\u232a\u27eb\u276d\u276f\u2771"
+    "\u02c3\u29fd\u226b\u2992\u298a\u2994\u2996\u22d9",
+    "<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>",
 )
 _H0_EMPTY_TAG_RE = re.compile(r"<\s*/?\s*>")
+_H0_HTML_COMMENT_RE = re.compile(r"<!--(?:[^-]++|-(?!->))*+-->")
+_H0_ANGLE_TAG_RE = re.compile(r"<[^<>]*>")
+
+
+def _strip_non_alnum_angle_tag(match: re.Match[str]) -> str:
+    inner = match.group(0)[1:-1]
+    return "" if not any(ch.isalnum() for ch in inner) else match.group(0)
 
 
 def _prepare_h0_tag_text(text: str) -> str:
-    """Fold Unicode angle brackets to ``<>`` and iteratively strip empty ``<>`` tags in O(N)."""
+    """Fold Unicode angle brackets to ``<>`` and strip comments/non-alnum ``<...>`` tags."""
     cur = text.translate(_H0_ANGLE_BRACKET_TABLE)
     if "<" not in cur:
         return cur
-    cur = _H0_EMPTY_TAG_RE.sub("", cur)
-    # Single linear pass collapsing nested empty angle pairs such as <c<<>>o<>t>.
-    stack: list[str] = []
-    for ch in cur:
-        if ch == ">" and stack and stack[-1] == "<":
-            stack.pop()
-        else:
-            stack.append(ch)
-    cur = "".join(stack)
-    for _ in range(8):
-        nxt = _H0_EMPTY_TAG_RE.sub("", cur)
-        if nxt == cur:
+    for _ in range(16):
+        prev = cur
+        if "<!--" in cur and "-->" in cur:
+            cur = _H0_HTML_COMMENT_RE.sub("", cur)
+        cur = _H0_ANGLE_TAG_RE.sub(_strip_non_alnum_angle_tag, cur)
+        cur = _H0_EMPTY_TAG_RE.sub("", cur)
+        # Single linear pass collapsing nested empty angle pairs such as <c<<>>o<>t>.
+        stack: list[str] = []
+        for ch in cur:
+            if ch == ">" and stack and stack[-1] == "<":
+                stack.pop()
+            else:
+                stack.append(ch)
+        cur = "".join(stack)
+        if cur == prev:
             break
-        cur = nxt
     return cur
 
 
@@ -1592,11 +1603,12 @@ def _has_forbidden_h0_xml_tag(
     """Return True if any XML-like tag (closed or unclosed) exposes CoT/reasoning stems."""
     tag_text = _prepare_h0_tag_text(text)
     if raw_pre_homoglyph is not None:
-        for match in _H0_XML_TAG_RE.finditer(raw_pre_homoglyph):
+        raw_tag_text = _prepare_h0_tag_text(raw_pre_homoglyph)
+        for match in _H0_XML_TAG_RE.finditer(raw_tag_text):
             if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
                 return True
         if check_unclosed:
-            for match in _H0_UNCLOSED_NONASCII_TAG_RE.finditer(raw_pre_homoglyph):
+            for match in _H0_UNCLOSED_NONASCII_TAG_RE.finditer(raw_tag_text):
                 if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
                     return True
     for match in _H0_XML_TAG_RE.finditer(tag_text):

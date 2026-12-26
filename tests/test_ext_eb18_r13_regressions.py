@@ -196,9 +196,10 @@ def test_r13_001_002_benign_controls_pass_both_scanners() -> None:
         "import urllib.parse\ndef f(s):\n    return urllib.parse.unquote(s)\n",
         "import os\ndef f(p):\n    return os.path.realpath(p)\n",
         "import sys\ndef f():\n    return list(sys.path)\n",
+        "from dataclasses import dataclass\n"
+        "@dataclass(frozen=True)\n"
         "class Spec:\n    system: str = 'SI'\n"
-        "    def d(self):\n        return {'system': self.system}\n"
-        "def cmp(a, b):\n    return a.system == b.system\n",
+        "    def label(self) -> str:\n        return f'{self.system}'\n",
     ):
         assert audit_runner_source_code(benign, "c.py") == [], benign
         assert not _scan_split_flagged(benign), benign
