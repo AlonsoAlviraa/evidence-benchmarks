@@ -364,28 +364,100 @@ _SEVERITY_RANK: dict[CveSeverity, int] = {
 
 
 _H0_HOMOGLYPH_FOLD: dict[str, str] = {
-    # Extended Latin & Phonetic confusables
+    # Extended Latin & Phonetic confusables + IPA Extensions (U+0250..U+02AF)
     "\u0131": "i",
     "\u017f": "s",
     "\u0192": "f",
     "\u0237": "j",
+    "\u0250": "a",
     "\u0251": "a",
+    "\u0252": "a",
+    "\u0253": "b",
+    "\u0254": "o",
+    "\u0255": "c",
+    "\u0256": "d",
+    "\u0257": "d",
+    "\u0258": "e",
+    "\u0259": "e",
+    "\u025a": "e",
     "\u025b": "e",
+    "\u025c": "e",
+    "\u025d": "e",
+    "\u025e": "e",
+    "\u025f": "j",
+    "\u0260": "g",
     "\u0261": "g",
     "\u0262": "g",
+    "\u0263": "y",
+    "\u0264": "o",
+    "\u0265": "h",
+    "\u0266": "h",
+    "\u0267": "h",
+    "\u0268": "i",
     "\u0269": "i",
     "\u026a": "i",
+    "\u026b": "l",
+    "\u026c": "l",
+    "\u026d": "l",
+    "\u026e": "l",
     "\u026f": "m",
     "\u0270": "m",
+    "\u0271": "m",
+    "\u0272": "n",
+    "\u0273": "n",
     "\u0274": "n",
     "\u0275": "o",
+    "\u0276": "oe",
+    "\u0277": "o",
+    "\u0278": "o",
+    "\u0279": "r",
+    "\u027a": "r",
+    "\u027b": "r",
+    "\u027c": "r",
+    "\u027d": "r",
+    "\u027e": "r",
+    "\u027f": "r",
     "\u0280": "r",
+    "\u0281": "r",
     "\u0282": "s",
+    "\u0283": "s",
+    "\u0284": "j",
+    "\u0285": "s",
+    "\u0286": "s",
+    "\u0287": "t",
+    "\u0288": "t",
+    "\u0289": "u",
+    "\u028a": "u",
     "\u028b": "v",
+    "\u028c": "v",
+    "\u028d": "w",
+    "\u028e": "y",
     "\u028f": "y",
+    "\u0290": "z",
+    "\u0291": "z",
+    "\u0292": "z",
+    "\u0293": "z",
+    "\u0297": "c",
+    "\u0298": "o",
     "\u0299": "b",
+    "\u029a": "e",
+    "\u029b": "g",
     "\u029c": "h",
+    "\u029d": "j",
+    "\u029e": "k",
     "\u029f": "l",
+    "\u02a0": "q",
+    "\u02a3": "dz",
+    "\u02a4": "dz",
+    "\u02a5": "dz",
+    "\u02a6": "ts",
+    "\u02a7": "ts",
+    "\u02a8": "tc",
+    "\u02a9": "fn",
+    "\u02aa": "ls",
+    "\u02ab": "lz",
+    "\u02ae": "h",
+    "\u02af": "h",
     "\u1d00": "a",
     "\u1d01": "ae",
     "\u1d03": "b",
@@ -907,6 +979,46 @@ _H0_HOMOGLYPH_FOLD: dict[str, str] = {
     "\u2c53": "u",
     "\u2c5a": "o",
     "\u2c5b": "o",
+    # Old Italic (U+10300..U+1032F)
+    "\U00010300": "A",
+    "\U00010301": "B",
+    "\U00010302": "C",
+    "\U00010303": "D",
+    "\U00010304": "E",
+    "\U00010305": "V",
+    "\U00010306": "Z",
+    "\U00010307": "H",
+    "\U00010308": "T",
+    "\U00010309": "I",
+    "\U0001030a": "K",
+    "\U0001030b": "L",
+    "\U0001030c": "M",
+    "\U0001030d": "N",
+    "\U0001030e": "X",
+    "\U0001030f": "O",
+    "\U00010310": "P",
+    "\U00010311": "M",
+    "\U00010312": "Q",
+    "\U00010313": "R",
+    "\U00010314": "S",
+    "\U00010315": "T",
+    "\U00010316": "U",
+    "\U00010317": "X",
+    "\U00010318": "P",
+    "\U00010319": "C",
+    "\U0001031a": "F",
+    "\U0001031b": "R",
+    "\U0001031c": "C",
+    "\U0001031d": "I",
+    "\U0001031e": "U",
+    "\U0001031f": "S",
+    "\U00010320": "I",
+    "\U00010321": "V",
+    "\U00010322": "X",
+    "\U00010323": "L",
+    "\U0001032d": "Y",
+    "\U0001032e": "C",
+    "\U0001032f": "C",
     # Deseret (U+10400..U+1044F)
     "\U00010400": "I",
     "\U00010401": "E",
@@ -1441,6 +1553,36 @@ def _is_forbidden_h0_tag_name(raw_tag: str) -> bool:
     )
 
 
+_H0_ANGLE_BRACKET_TABLE = str.maketrans(
+    "\u27e8\u2039\u00ab\u3008\u300a\uff1c\ufe64\u2329\u27ea\u276c\u276e\u2770"
+    "\u27e9\u203a\u00bb\u3009\u300b\uff1e\ufe65\u232a\u27eb\u276d\u276f\u2771",
+    "<<<<<<<<<<<<>>>>>>>>>>>>",
+)
+_H0_EMPTY_TAG_RE = re.compile(r"<\s*/?\s*>")
+
+
+def _prepare_h0_tag_text(text: str) -> str:
+    """Fold Unicode angle brackets to ``<>`` and iteratively strip empty ``<>`` tags in O(N)."""
+    cur = text.translate(_H0_ANGLE_BRACKET_TABLE)
+    if "<" not in cur:
+        return cur
+    cur = _H0_EMPTY_TAG_RE.sub("", cur)
+    # Single linear pass collapsing nested empty angle pairs such as <c<<>>o<>t>.
+    stack: list[str] = []
+    for ch in cur:
+        if ch == ">" and stack and stack[-1] == "<":
+            stack.pop()
+        else:
+            stack.append(ch)
+    cur = "".join(stack)
+    for _ in range(8):
+        nxt = _H0_EMPTY_TAG_RE.sub("", cur)
+        if nxt == cur:
+            break
+        cur = nxt
+    return cur
+
+
 def _has_forbidden_h0_xml_tag(
     text: str,
     raw_pre_homoglyph: str | None = None,
@@ -1448,6 +1590,7 @@ def _has_forbidden_h0_xml_tag(
     check_unclosed: bool = False,
 ) -> bool:
     """Return True if any XML-like tag (closed or unclosed) exposes CoT/reasoning stems."""
+    tag_text = _prepare_h0_tag_text(text)
     if raw_pre_homoglyph is not None:
         for match in _H0_XML_TAG_RE.finditer(raw_pre_homoglyph):
             if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
@@ -1456,14 +1599,14 @@ def _has_forbidden_h0_xml_tag(
             for match in _H0_UNCLOSED_NONASCII_TAG_RE.finditer(raw_pre_homoglyph):
                 if any(ch.isalpha() and not ch.isascii() for ch in match.group(1)):
                     return True
-    for match in _H0_XML_TAG_RE.finditer(text):
+    for match in _H0_XML_TAG_RE.finditer(tag_text):
         if _is_forbidden_h0_tag_name(match.group(1)):
             return True
     if check_unclosed:
-        for match in _H0_UNCLOSED_TAG_RE.finditer(text):
+        for match in _H0_UNCLOSED_TAG_RE.finditer(tag_text):
             if _is_forbidden_h0_tag_name(match.group(1)):
                 return True
-    for match in _H0_TAG_HEADER_RE.finditer(text):
+    for match in _H0_TAG_HEADER_RE.finditer(tag_text):
         raw_body = match.group(1)
         is_closed = match.group(2) is not None
         has_leading_ws = bool(raw_body) and raw_body[0].isspace()
@@ -1567,9 +1710,9 @@ def _scan_h0_violations(
             )
             candidate_skeletons.append((alt_sigma_s, None))
         has_tag_leak = any(
-            _H0_VALUE_COT_TAG_RE.search(cand)
-            or _H0_VALUE_COT_TAG_RE.search("".join(cand.split()))
-            or _H0_SPLIT_TAG_RE.search(cand)
+            _H0_VALUE_COT_TAG_RE.search(_prepare_h0_tag_text(cand))
+            or _H0_VALUE_COT_TAG_RE.search(_prepare_h0_tag_text("".join(cand.split())))
+            or _H0_SPLIT_TAG_RE.search(_prepare_h0_tag_text(cand))
             or _has_forbidden_h0_xml_tag(cand, raw_pre_homoglyph=raw_pre, check_unclosed=True)
             or _has_forbidden_h0_xml_tag(
                 re.sub(r"[ \t]+", "", cand), raw_pre_homoglyph=None, check_unclosed=True

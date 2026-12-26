@@ -95,14 +95,15 @@ _NONFINITE_METRIC_RE = re.compile(
     re.IGNORECASE,
 )
 _TOTALS_KW_RE = re.compile(r"\bTOTALS\b", re.IGNORECASE)
+_ASSIGN_VAL_LOOKAHEAD = r"(?:[\[\{(\"\'])?(?:[+.\d#*-]|[EeDd](?:[+-]|\d|\s+[+-]?\d|$))"
 _EPSILON_ASSIGN_RE = re.compile(
     r"(?:\bEPSILON\b|STRAIN\s+ENERGY\s+ERROR\s+RATIO\s*\(?EPSILON\)?)"
-    r"(?:\s*(?:=|:|\bIS\b)\s*|\s+(?=[+.\d#*-]|[EeDd](?:[+-]|\d|$)))(\S+)",
+    rf"(?:\s*(?:=|:|\bIS\b)\s*|\s+(?={_ASSIGN_VAL_LOOKAHEAD}))(\S+)",
     re.IGNORECASE,
 )
 _MAXRATIO_ASSIGN_RE = re.compile(
     r"(?:MAXRATIO|MAX(?:IMUM)?\s+RATIO\s+OF\s+MATRIX\s+DIAGONAL\s+TO\s+FACTOR\s+DIAGONAL)"
-    r"(?:\s*(?:=|:|\bIS\b)\s*|\s+(?=[+.\d#*-]|[EeDd](?:[+-]|\d|$)))(\S+)",
+    rf"(?:\s*(?:=|:|\bIS\b)\s*|\s+(?={_ASSIGN_VAL_LOOKAHEAD}))(\S+)",
     re.IGNORECASE,
 )
 
@@ -286,11 +287,14 @@ _MAXRATIO_RE = re.compile(
 )
 _SUBCASE_HDR_RE = re.compile(r"\bSUBCASE\s+(\d+)\b", re.IGNORECASE)
 _EIGENVALUE_RE = re.compile(
-    rf"(?:BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA)\s*[=:]\s*({_F06_NUM_PAT})",
+    r"(?:\bBUCKLING\s+(?:LOAD\s+)?FACTOR\b|\bEIGENVALUE\b|\bLAMBDA\b)"
+    r"\s*(?:=|:|\bIS\b)?\s*"
+    rf"({_F06_NUM_PAT})",
     re.IGNORECASE,
 )
 _EIGENVALUE_ASSIGN_RE = re.compile(
-    r"(?:BUCKLING\s+(?:LOAD\s+)?FACTOR|\bEIGENVALUE\b|\bLAMBDA\b)\s*[=:]\s*(\S+)",
+    r"(?:\bBUCKLING\s+(?:LOAD\s+)?FACTOR\b|\bEIGENVALUE\b|\bLAMBDA\b)"
+    rf"(?:\s*(?:=|:|\bIS\b)\s*|\s+(?={_ASSIGN_VAL_LOOKAHEAD}))(\S+)",
     re.IGNORECASE,
 )
 _STRESS_SUMMARY_RE = re.compile(
@@ -1660,24 +1664,39 @@ def _match_ends_on_boundary(line: str, end_pos: int) -> bool:
     return end_pos >= len(line) or line[end_pos].isspace() or line[end_pos] in ",;)"
 
 
+_TAIL_STRIP_CHARS = "()[]{}\"',;:"
+_TAIL_TOKEN_SPLIT_RE = re.compile(r"[,;:]|[^\s,;:]+")
+_BARE_SIGN_DIGIT_HEAD_RE = re.compile(r"^\d", re.ASCII)
+_SIGNED_INT_TAIL_RE = re.compile(r"^[+-]\d+\Z", re.ASCII)
+_OVERFLOW_SIGNED_INT_RE = re.compile(r"^[+-]\d{6,}\Z", re.ASCII)
+_EXP_LETTER_ONLY_RE = re.compile(r"^[EeDd]\Z", re.ASCII)
+
+
+def _strip_tail_tok(raw_tok: str) -> str:
+    return raw_tok.strip(_TAIL_STRIP_CHARS)
+
+
+def _normalize_tail_exp_tok(tok: str) -> str:
+    if tok.startswith("."):
+        stripped = tok.lstrip(".")
+        if stripped and stripped[0] in "EeDd":
+            return stripped
+    return tok
+
+
 def _detached_exp_overflows(tokens: Sequence[str]) -> bool:
     """Return True if a detached exponent token sequence exceeds safe Decimal bounds."""
-    joined = "".join(tokens[:3]).strip("(),;")
+    joined = _normalize_tail_exp_tok("".join(tokens[:3]).strip(_TAIL_STRIP_CHARS))
     m_ovf = _DETACHED_EXP_OVERFLOW_RE.match(joined)
     if m_ovf is not None:
         digits = m_ovf.group(1).lstrip("0")
         return len(digits) > 6 or (bool(digits) and int(digits) > _MAX_SAFE_DECIMAL_EXPONENT)
-    m_head = _DETACHED_EXP_OVERFLOW_RE.match(tokens[0].strip("(),;"))
+    head = _normalize_tail_exp_tok(tokens[0].strip(_TAIL_STRIP_CHARS))
+    m_head = _DETACHED_EXP_OVERFLOW_RE.match(head)
     if m_head is not None:
         digits = m_head.group(1).lstrip("0")
         return len(digits) > 6 or (bool(digits) and int(digits) > _MAX_SAFE_DECIMAL_EXPONENT)
     return False
-
-
-_TAIL_TOKEN_SPLIT_RE = re.compile(r"[,;]|[^\s,;]+")
-_BARE_SIGN_DIGIT_HEAD_RE = re.compile(r"^\d", re.ASCII)
-_SIGNED_INT_TAIL_RE = re.compile(r"^[+-]\d+\Z", re.ASCII)
-_EXP_LETTER_ONLY_RE = re.compile(r"^[EeDd]\Z", re.ASCII)
 
 
 def _inspect_inline_metric_tail(
@@ -1714,19 +1733,28 @@ def _inspect_inline_metric_tail(
     prev_tok = ""
     n_toks = len(scan_toks)
     for idx, raw_tok in enumerate(scan_toks):
-        if raw_tok in (",", ";"):
+        if raw_tok in (",", ";", ":"):
             prev_tok = raw_tok
             continue
-        tok = raw_tok.strip("()")
+        tok = _strip_tail_tok(raw_tok)
         if not tok:
             prev_tok = raw_tok
             continue
-        if tok[0] not in "EeDd+-.0123456789":
+        tok_norm = _normalize_tail_exp_tok(tok)
+        if tok_norm[0] not in "EeDd+-.0123456789":
             prev_tok = raw_tok
             continue
+        if _OVERFLOW_SIGNED_INT_RE.match(tok_norm) is not None:
+            add_finding(
+                "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                "CRITICAL",
+                line_no,
+                f"Detached overflowing signed integer trailing F06 {context}: {tok[:64]!r}",
+            )
+            return False
         at_head_or_delim = (idx == 0) or (prev_tok in (",", ";"))
-        if _DETACHED_EXP_TOKEN_RE.match(tok) is not None or (
-            at_head_or_delim and _DETACHED_EXP_HEAD_RE.match(tok) is not None
+        if _DETACHED_EXP_TOKEN_RE.match(tok_norm) is not None or (
+            at_head_or_delim and _DETACHED_EXP_HEAD_RE.match(tok_norm) is not None
         ):
             if _detached_exp_overflows(scan_toks[idx : idx + 3]):
                 add_finding(
@@ -1743,8 +1771,8 @@ def _inspect_inline_metric_tail(
                     f"Detached exponent token trailing F06 {context}: {tok[:64]!r}",
                 )
             return False
-        if _EXP_LETTER_ONLY_RE.match(tok) is not None and idx + 1 < n_toks:
-            nxt = scan_toks[idx + 1].strip("()")
+        if _EXP_LETTER_ONLY_RE.match(tok_norm) is not None and idx + 1 < n_toks:
+            nxt = _strip_tail_tok(scan_toks[idx + 1])
             if nxt and (nxt[0] in "+-" or nxt[0].isdigit()):
                 if _detached_exp_overflows(scan_toks[idx : idx + 3]):
                     add_finding(
@@ -1763,10 +1791,10 @@ def _inspect_inline_metric_tail(
                         f"{(tok + ' ' + nxt)[:64]!r}",
                     )
                 return False
-        if tok in ("+", "-") and idx + 1 < n_toks:
-            nxt = scan_toks[idx + 1].strip("()")
+        if tok_norm in ("+", "-") and idx + 1 < n_toks:
+            nxt = _strip_tail_tok(scan_toks[idx + 1])
             if _BARE_SIGN_DIGIT_HEAD_RE.match(nxt) is not None:
-                if _detached_exp_overflows([tok, nxt]):
+                if _detached_exp_overflows([tok_norm, nxt]):
                     add_finding(
                         "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
                         "CRITICAL",
@@ -1783,8 +1811,8 @@ def _inspect_inline_metric_tail(
                         f"{(tok + ' ' + nxt)[:64]!r}",
                     )
                 return False
-        if at_head_or_delim and _SIGNED_INT_TAIL_RE.match(tok) is not None:
-            if _detached_exp_overflows([tok]):
+        if at_head_or_delim and _SIGNED_INT_TAIL_RE.match(tok_norm) is not None:
+            if _detached_exp_overflows([tok_norm]):
                 add_finding(
                     "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
                     "CRITICAL",
@@ -1857,7 +1885,11 @@ def _parse_f06_numeric_token(
             f"Non-finite token in F06 {context}: {tok[:64]!r}",
         )
         return None
-    if _DETACHED_EXP_TOKEN_RE.match(tok) is not None and _detached_exp_overflows([tok]):
+    tok_norm = _normalize_tail_exp_tok(_strip_tail_tok(tok))
+    if (
+        _DETACHED_EXP_TOKEN_RE.match(tok_norm) is not None
+        or _OVERFLOW_SIGNED_INT_RE.match(tok_norm) is not None
+    ) and _detached_exp_overflows([tok_norm]):
         add_finding(
             "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
             "CRITICAL",

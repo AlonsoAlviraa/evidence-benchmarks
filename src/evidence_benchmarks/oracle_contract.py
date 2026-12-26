@@ -142,6 +142,20 @@ FORBIDDEN_AST_ATTRS: frozenset[str] = frozenset(
         "_decimal",
         "_collections_abc",
         "_sys",
+        "bltns",
+        "nt",
+        "posix",
+        "monitoring",
+        "vars",
+        "globals",
+        "locals",
+        "getattr",
+        "setattr",
+        "delattr",
+        "breakpoint",
+        "memoryview",
+        "dbapi2",
+        "Binary",
     }
 )
 
@@ -1485,9 +1499,7 @@ def check_tier1_ast_policy(
             if meta_exprs:
                 _check_scope_runtime_float_ops(meta_exprs, None)
             _check_scope_runtime_float_ops(node.body, None)
-        elif (_type_alias_node := getattr(ast, "TypeAlias", None)) is not None and isinstance(
-            node, _type_alias_node
-        ):
+        elif isinstance(node, ast.TypeAlias):
             ta_exprs = list(getattr(node, "type_params", ())) + [node.value]
             _check_scope_runtime_float_ops(ta_exprs, None)
         elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
@@ -1545,7 +1557,6 @@ def check_tier1_ast_policy(
                     f"line {node.lineno}: bare_class_without_allowlisted_base_forbidden "
                     f"({node.name})"
                 )
-            _cls_ta_cls = getattr(ast, "TypeAlias", None)
             _cls_cf_stack: list[ast.stmt] = list(node.body)
             while _cls_cf_stack:
                 _cstmt = _cls_cf_stack.pop()
@@ -1593,8 +1604,7 @@ def check_tier1_ast_policy(
                             f"({node.name}.{_cstmt.name})"
                         )
                 elif (
-                    _cls_ta_cls is not None
-                    and isinstance(_cstmt, _cls_ta_cls)
+                    isinstance(_cstmt, ast.TypeAlias)
                     and isinstance(_cstmt.name, ast.Name)
                     and _cstmt.name.id.startswith("__")
                 ):
@@ -1682,9 +1692,7 @@ def check_tier1_ast_policy(
                         f"line {node.lineno}: mutable_default_cache_forbidden ({node.name})"
                     )
                 _check_disallowed_calls(default, "default_arg")
-        elif (_type_alias_cls := getattr(ast, "TypeAlias", None)) is not None and isinstance(
-            node, _type_alias_cls
-        ):
+        elif isinstance(node, ast.TypeAlias):
             for tp in getattr(node, "type_params", ()):
                 tp_ln = getattr(tp, "lineno", node.lineno)
                 if _has_mutable_container(tp):
@@ -2292,8 +2300,10 @@ def _is_safe_kw_module_bridge_exemption(mod_name: str, attr_name: str) -> bool:
         (mod_name == "array" and attr_name == "array")
         or (mod_name == "time" and attr_name == "time")
         or (mod_name == "copy" and attr_name == "copy")
-        or (mod_name == "ast" and attr_name == "keyword")
+        or (mod_name == "ast" and attr_name in ("keyword", "parse"))
         or (mod_name == "collections.abc" and attr_name == "abc")
+        or (mod_name == "datetime" and attr_name == "datetime")
+        or (mod_name == "sys" and attr_name == "path")
     )
 
 
@@ -2690,6 +2700,7 @@ _FORBIDDEN_DYNAMIC_MODULES: frozenset[str] = frozenset(
         "site",
         "modulefinder",
         "xml.sax",
+        "sqlite3.dbapi2",
     }
 )
 _FORBIDDEN_INSPECT_SYMBOLS: frozenset[str] = frozenset(
@@ -2846,83 +2857,266 @@ _ALLOWED_FUTURE_FEATURES: frozenset[str] = frozenset(
 )
 _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
     {
+        "_",
         "__builtins__",
+        "__future__",
+        "_abc",
+        "_asyncio",
+        "_base",
+        "_bootstrap",
+        "_bootstrap_external",
         "_casefix",
+        "_collections",
         "_collections_abc",
+        "_colorize",
+        "_common",
+        "_compat_pickle",
         "_compiler",
         "_constants",
+        "_contextvars",
+        "_encoded_words",
+        "_endian",
+        "_errno",
+        "_functools",
+        "_hashlib",
+        "_hashopenssl",
+        "_hmac",
+        "_imp",
+        "_interpreters",
         "_io",
+        "_itertools",
         "_jit",
+        "_lazy_annotationlib",
+        "_locale",
+        "_lsprof",
+        "_opcode",
         "_operator",
         "_os",
+        "_overlapped",
+        "_parseaddr",
         "_parser",
         "_path",
+        "_policybase",
+        "_pyprofile",
+        "_pyrepl",
+        "_random",
+        "_re",
+        "_shutil",
+        "_signal",
+        "_sitebuiltins",
+        "_socket",
         "_sre",
+        "_ssl",
+        "_stat",
+        "_streams",
+        "_string",
+        "_symtable",
         "_sys",
+        "_sysconfig",
+        "_thread",
+        "_tokenize",
+        "_types",
+        "_tzpath",
+        "_uuid",
+        "_warnings",
+        "_weakref",
+        "_win_cp_codecs",
         "_winapi",
+        "_winreg",
+        "_wmi",
+        "_zstd",
+        "_zstdfile",
         "abc",
+        "aliases",
         "annotationlib",
         "array",
         "ast",
+        "asyncio",
         "atexit",
         "base64",
+        "base64mime",
+        "base_events",
+        "base_futures",
+        "base_subprocess",
+        "base_tasks",
+        "bdb",
         "binascii",
         "bltns",
         "builtins",
         "bz2",
+        "calendar",
+        "case",
+        "charset",
         "cmath",
+        "cmd",
+        "code",
         "codecs",
+        "codeop",
         "collections",
+        "concurrent",
+        "constants",
+        "context",
         "contextlib",
+        "contextvars",
         "copy",
         "copyreg",
+        "coroutines",
+        "cp1252",
         "ctypes",
+        "dataclasses",
+        "datetime",
+        "dbapi2",
         "decoder",
+        "difflib",
         "dis",
+        "email",
         "encoder",
+        "encoders",
+        "encodings",
+        "entities",
         "enum",
         "errno",
+        "errors",
+        "events",
+        "exceptions",
+        "exceptions_mod",
+        "expat",
+        "filecmp",
         "fnmatch",
+        "format_helpers",
         "functools",
+        "futures",
         "gc",
+        "generator",
+        "genericpath",
+        "glob",
+        "graph",
+        "header",
+        "heapq",
+        "hmac",
         "importlib",
         "inspect",
         "io",
+        "ipaddress",
+        "iterators",
         "itertools",
+        "json",
         "keyword",
         "linecache",
+        "loader",
+        "locale",
+        "locks",
+        "log",
+        "logging",
         "lzma",
+        "machinery",
         "marshal",
         "math",
+        "message",
+        "mixins",
+        "model",
         "monitoring",
+        "msvcrt",
         "nt",
         "ntpath",
+        "numbers",
         "operator",
         "os",
+        "parse",
+        "parsers",
+        "path",
         "pathlib",
+        "pdb",
         "pickle",
         "posix",
         "posixpath",
+        "pprint",
+        "proactor_events",
+        "process",
+        "protocols",
+        "py_compile",
+        "queues",
+        "quoprimime",
         "random",
         "re",
+        "reducer",
+        "reduction",
+        "reprlib",
+        "result",
+        "runner",
+        "runners",
         "scanner",
+        "select",
+        "selector_events",
+        "selectors",
+        "shlex",
         "shutil",
+        "signal",
+        "signals",
+        "socket",
+        "ssl",
+        "sslproto",
+        "st",
+        "staggered",
         "stat",
         "statistics",
+        "streams",
         "struct",
         "subprocess",
+        "suite",
         "sys",
+        "sysconfig",
+        "taskgroups",
+        "tasks",
+        "tempfile",
+        "textwrap",
         "threading",
+        "threads",
         "time",
+        "timeouts",
         "token",
         "tokenize",
+        "trace",
         "traceback",
+        "transports",
+        "trsock",
         "types",
+        "typing",
+        "unicodedata",
+        "unittest",
+        "utf_8",
+        "utf_8_sig",
+        "util",
+        "utils",
         "warnings",
         "weakref",
+        "windows_events",
+        "windows_utils",
+        "winreg",
         "zipfile",
+        "zipimport",
         "zlib",
         "zstd",
+    }
+)
+_UNCONDITIONAL_DANGEROUS_ATTRS: frozenset[str] = frozenset(
+    {
+        "bltns",
+        "nt",
+        "posix",
+        "shutil",
+        "monitoring",
+        "vars",
+        "globals",
+        "locals",
+        "getattr",
+        "setattr",
+        "delattr",
+        "breakpoint",
+        "memoryview",
+        "__import__",
+        "dbapi2",
+        "Binary",
     }
 )
 _ALLOWED_ENUM_MEMBERS: frozenset[str] = frozenset(
@@ -3017,7 +3211,11 @@ def scan_source_integrity_split(
     operator_aliases: set[str] = {"operator"}
     logging_aliases: set[str] = set()
     math_aliases: set[str] = set()
+    os_aliases: set[str] = {"os"}
     imported_module_aliases: dict[str, str] = {}
+    imported_stdlib_mod_vars: set[str] = set()
+    explicit_dotted_imports: set[str] = set()
+    has_system_str_class_field = False
     struct_aliases: set[str] = set()
     struct_unpack_aliases: set[str] = set()
     array_mod_aliases: set[str] = set()
@@ -3030,6 +3228,8 @@ def scan_source_integrity_split(
     secrets_mod_aliases: set[str] = set()
     system_random_ctor_aliases: set[str] = set()
     system_random_inst_aliases: set[str] = set()
+    secrets_or_sr_present = False
+    fraction_imported = False
     other_bound_names: set[str] = set()
     param_names: set[str] = set()
     forbidden_operator_float_aliases: set[str] = set()
@@ -3048,7 +3248,7 @@ def scan_source_integrity_split(
     shadowed_names: set[str] = set()
     shadowed_generic_names: set[str] = set()
     parent_map: dict[int, ast.AST] = {}
-    type_alias_cls = getattr(ast, "TypeAlias", None)
+    type_alias_cls = ast.TypeAlias
 
     _forbidden_introspection_attrs = _FORBIDDEN_INTROSPECTION_ATTRS
     _forbidden_dynamic_modules = _FORBIDDEN_DYNAMIC_MODULES
@@ -3100,6 +3300,8 @@ def scan_source_integrity_split(
                 "literal_eval",
                 "from_float",
                 "memoryview",
+                "Binary",
+                "dbapi2",
                 "SystemRandom",
             }
         )
@@ -3135,6 +3337,8 @@ def scan_source_integrity_split(
                 "literal_eval",
                 "from_float",
                 "memoryview",
+                "Binary",
+                "dbapi2",
                 "SystemRandom",
             }
         )
@@ -3161,6 +3365,8 @@ def scan_source_integrity_split(
                 "exec",
                 "compile",
                 "memoryview",
+                "Binary",
+                "dbapi2",
             }
         )
         | _forbidden_introspection_attrs
@@ -3211,6 +3417,16 @@ def scan_source_integrity_split(
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             _mark_non_import_binding(node.name)
             other_bound_names.add(node.name)
+            if isinstance(node, ast.ClassDef):
+                for _cls_stmt in node.body:
+                    if (
+                        isinstance(_cls_stmt, ast.AnnAssign)
+                        and isinstance(_cls_stmt.target, ast.Name)
+                        and _cls_stmt.target.id == "system"
+                        and isinstance(_cls_stmt.annotation, ast.Name)
+                        and _cls_stmt.annotation.id == "str"
+                    ):
+                        has_system_str_class_field = True
         elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
             _mark_non_import_binding(node.id)
         elif isinstance(node, ast.arg):
@@ -3257,6 +3473,12 @@ def scan_source_integrity_split(
                 bound = alias.asname or root
                 shadowed_names.add(bound)
                 imported_module_aliases[bound] = alias.name
+                if "." in alias.name:
+                    explicit_dotted_imports.add(alias.name)
+                if root in sys.stdlib_module_names:
+                    imported_stdlib_mod_vars.add(bound)
+                if root == "os":
+                    os_aliases.add(bound)
                 if root.startswith("_"):
                     msg = (
                         f"{filename}:{node.lineno}: forbidden private/C-extension import "
@@ -3273,6 +3495,10 @@ def scan_source_integrity_split(
                     )
                     float_violations.append(msg)
                     sut_import_violations.append(msg)
+                if root == "fractions":
+                    fraction_imported = True
+                if root == "secrets":
+                    secrets_or_sr_present = True
                 if _matches_module_set(alias.name, _FORBIDDEN_FLOAT_MODULES):
                     float_violations.append(
                         f"{filename}:{node.lineno}: forbidden float/complex producer import "
@@ -3298,10 +3524,12 @@ def scan_source_integrity_split(
                     array_mod_aliases.add(bound)
                 elif alias.name == "fractions":
                     fractions_mod_aliases.add(bound)
+                    fraction_imported = True
                 elif alias.name == "enum":
                     enum_mod_aliases.add(bound)
                 elif alias.name == "secrets":
                     secrets_mod_aliases.add(bound)
+                    secrets_or_sr_present = True
                 elif alias.name == "sys":
                     sys_aliases.add(bound)
                 else:
@@ -3397,7 +3625,21 @@ def scan_source_integrity_split(
                         )
                         float_violations.append(msg)
                         sut_import_violations.append(msg)
-                    if mod_name == "secrets":
+                    if mod_name in ("sqlite3", "sqlite3.dbapi2") and alias.name in (
+                        "Binary",
+                        "dbapi2",
+                        "*",
+                    ):
+                        if alias.name == "Binary":
+                            memoryview_aliases.add(bound)
+                        msg = (
+                            f"{filename}:{node.lineno}: forbidden sqlite3 alias/bridge import "
+                            f"'{mod_name}.{alias.name}'"
+                        )
+                        float_violations.append(msg)
+                        sut_import_violations.append(msg)
+                    if mod_name == "secrets" or mod_name.startswith("secrets."):
+                        secrets_or_sr_present = True
                         if alias.name == "*":
                             float_violations.append(
                                 f"{filename}:{node.lineno}: wildcard secrets import forbidden"
@@ -3461,7 +3703,8 @@ def scan_source_integrity_split(
                     float_violations.append(
                         f"{filename}:{node.lineno}: ast.{alias.name} import forbidden"
                     )
-                if mod_name == "fractions":
+                if mod_name == "fractions" or mod_name.startswith("fractions."):
+                    fraction_imported = True
                     if alias.name == "Fraction":
                         fraction_ctor_aliases.add(bound)
                     elif alias.name == "*":
@@ -4352,11 +4595,20 @@ def scan_source_integrity_split(
             return _is_known_decimal_expr(expr.left) or _is_known_decimal_expr(expr.right)
         return False
 
-    def _is_int_like_expr(expr: ast.AST) -> bool:
+    def _is_range_call(expr: ast.AST) -> bool:
+        return (
+            isinstance(expr, ast.Call)
+            and isinstance(expr.func, ast.Name)
+            and expr.func.id == "range"
+        )
+
+    def _is_int_like_expr(expr: ast.AST, extra_int_vars: frozenset[str] = frozenset()) -> bool:
         if isinstance(expr, ast.Constant):
             return isinstance(expr.value, int)
         if isinstance(expr, ast.Name):
-            return expr.id in int_init_vars and expr.id not in decimal_vars
+            return expr.id in extra_int_vars or (
+                expr.id in int_init_vars and expr.id not in decimal_vars
+            )
         if isinstance(expr, ast.Call):
             if isinstance(expr.func, ast.Name) and expr.func.id in ("int", "len", "ord"):
                 return True
@@ -4367,7 +4619,7 @@ def scan_source_integrity_split(
                 and expr.func.attr in _ALLOWED_MATH_INT_FUNCS
             )
         if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, (ast.UAdd, ast.USub, ast.Invert)):
-            return _is_int_like_expr(expr.operand)
+            return _is_int_like_expr(expr.operand, extra_int_vars)
         if isinstance(expr, ast.BinOp) and isinstance(
             expr.op,
             (
@@ -4383,34 +4635,70 @@ def scan_source_integrity_split(
                 ast.BitXor,
             ),
         ):
-            return _is_int_like_expr(expr.left) and _is_int_like_expr(expr.right)
+            return _is_int_like_expr(expr.left, extra_int_vars) and _is_int_like_expr(
+                expr.right, extra_int_vars
+            )
         if isinstance(expr, ast.Subscript):
-            base = _unwrap_sub_base(expr)
-            if isinstance(base, ast.Name):
-                return base.id in int_seq_vars and base.id not in decimal_vars
-            if isinstance(base, (ast.List, ast.Tuple)):
-                return bool(base.elts) and all(
-                    _is_int_like_expr(e) or _is_int_seq_expr(e) for e in base.elts
-                )
-            if isinstance(base, ast.Dict):
-                return bool(base.values) and all(
-                    _is_int_like_expr(v) or _is_int_seq_expr(v) for v in base.values
-                )
-            return False
+            return _is_int_seq_expr(_unwrap_sub_base(expr), extra_int_vars)
         if isinstance(expr, ast.IfExp):
-            return _is_int_like_expr(expr.body) and _is_int_like_expr(expr.orelse)
+            return _is_int_like_expr(expr.body, extra_int_vars) and _is_int_like_expr(
+                expr.orelse, extra_int_vars
+            )
         return False
 
-    def _is_int_seq_expr(expr: ast.AST) -> bool:
+    def _collect_comp_int_vars(
+        generators: Sequence[ast.comprehension], base_ints: frozenset[str]
+    ) -> frozenset[str]:
+        local_ints: set[str] = set(base_ints)
+        for gen in generators:
+            cur_ints = frozenset(local_ints)
+            if isinstance(gen.target, ast.Name) and _is_int_seq_expr(gen.iter, cur_ints):
+                local_ints.add(gen.target.id)
+            elif (
+                isinstance(gen.target, ast.Tuple)
+                and len(gen.target.elts) == 2
+                and isinstance(gen.target.elts[0], ast.Name)
+                and isinstance(gen.target.elts[1], ast.Name)
+                and isinstance(gen.iter, ast.Call)
+                and isinstance(gen.iter.func, ast.Name)
+                and gen.iter.func.id == "enumerate"
+                and bool(gen.iter.args)
+            ):
+                local_ints.add(gen.target.elts[0].id)
+                if _is_int_seq_expr(gen.iter.args[0], cur_ints):
+                    local_ints.add(gen.target.elts[1].id)
+        return frozenset(local_ints)
+
+    def _is_int_seq_expr(expr: ast.AST, extra_int_vars: frozenset[str] = frozenset()) -> bool:
         if isinstance(expr, ast.Name):
             return expr.id in int_seq_vars and expr.id not in decimal_vars
+        if _is_range_call(expr):
+            return True
+        if (
+            isinstance(expr, ast.Call)
+            and isinstance(expr.func, ast.Name)
+            and expr.func.id in ("list", "tuple", "sorted", "reversed")
+            and len(expr.args) == 1
+            and not expr.keywords
+        ):
+            return _is_int_seq_expr(expr.args[0], extra_int_vars)
         if isinstance(expr, (ast.List, ast.Tuple)):
             return bool(expr.elts) and all(
-                _is_int_like_expr(e) or _is_int_seq_expr(e) for e in expr.elts
+                _is_int_like_expr(e, extra_int_vars) or _is_int_seq_expr(e, extra_int_vars)
+                for e in expr.elts
             )
         if isinstance(expr, ast.Dict):
             return bool(expr.values) and all(
-                _is_int_like_expr(v) or _is_int_seq_expr(v) for v in expr.values
+                _is_int_like_expr(v, extra_int_vars) or _is_int_seq_expr(v, extra_int_vars)
+                for v in expr.values
+            )
+        if isinstance(expr, (ast.ListComp, ast.GeneratorExp, ast.SetComp)):
+            local_ints = _collect_comp_int_vars(expr.generators, extra_int_vars)
+            return _is_int_like_expr(expr.elt, local_ints) or _is_int_seq_expr(expr.elt, local_ints)
+        if isinstance(expr, ast.DictComp):
+            local_ints = _collect_comp_int_vars(expr.generators, extra_int_vars)
+            return _is_int_like_expr(expr.value, local_ints) or _is_int_seq_expr(
+                expr.value, local_ints
             )
         return False
 
@@ -4512,7 +4800,16 @@ def scan_source_integrity_split(
         )
 
     for _n in all_nodes:
-        if isinstance(_n, ast.arg):
+        if isinstance(_n, ast.ClassDef):
+            for _base in _n.bases:
+                for _sub in ast.walk(_base):
+                    if (
+                        isinstance(_sub, ast.Name)
+                        and _sub.id in (system_random_ctor_aliases | {"SystemRandom"})
+                    ) or (isinstance(_sub, ast.Attribute) and _sub.attr == "SystemRandom"):
+                        secrets_or_sr_present = True
+                        break
+        elif isinstance(_n, ast.arg):
             if _is_decimal_ann(_n.annotation):
                 decimal_vars.add(_n.arg)
             elif isinstance(_n.annotation, ast.Name) and _n.annotation.id == "int":
@@ -4642,12 +4939,99 @@ def scan_source_integrity_split(
                 return True
         return False
 
+    def _is_verified_non_fraction_decimal_pow(base: ast.AST, exp: ast.AST) -> bool:
+        return (
+            _is_known_decimal_expr(base)
+            and not _is_fraction_expr(base)
+            and (_is_int_like_expr(exp) or _is_known_decimal_expr(exp))
+            and not _is_fraction_expr(exp)
+        )
+
+    def _is_safe_dataclass_system_attr(attr_node: ast.Attribute) -> bool:
+        if not (
+            isinstance(attr_node.value, ast.Name)
+            and attr_node.value.id not in (os_aliases | set(imported_module_aliases))
+        ):
+            return False
+        parent = parent_map.get(id(attr_node))
+        if isinstance(parent, ast.Call) and parent.func is attr_node:
+            return False
+        if isinstance(
+            parent,
+            (
+                ast.Assign,
+                ast.AnnAssign,
+                ast.NamedExpr,
+                ast.Return,
+                ast.Yield,
+                ast.YieldFrom,
+                ast.List,
+                ast.Set,
+                ast.Lambda,
+                ast.IfExp,
+                ast.Call,
+            ),
+        ):
+            return False
+        if isinstance(parent, (ast.Compare, ast.FormattedValue)):
+            return True
+        if has_system_str_class_field:
+            if attr_node.value.id == "self" and isinstance(parent, ast.Dict):
+                return True
+            if isinstance(parent, ast.Tuple):
+                gp = parent_map.get(id(parent))
+                if (
+                    isinstance(gp, ast.Call)
+                    and isinstance(gp.func, ast.Attribute)
+                    and gp.func.attr == "setdefault"
+                ):
+                    return True
+        return False
+
     for node in all_nodes:
         if isinstance(node, ast.Attribute):
+            _parent_a = parent_map.get(id(node))
             _rm_a = _root_imported_module(node.value)
+            if node.attr in _UNCONDITIONAL_DANGEROUS_ATTRS:
+                msg = (
+                    f"{filename}:{node.lineno}: forbidden unconditional dangerous attribute "
+                    f"'.{node.attr}'"
+                )
+                float_violations.append(msg)
+                sut_import_violations.append(msg)
+            elif node.attr == "system" and not _is_safe_dataclass_system_attr(node):
+                msg = f"{filename}:{node.lineno}: forbidden aliased '.system' attribute"
+                float_violations.append(msg)
+                sut_import_violations.append(msg)
+            _is_safe_dotted_submod = (
+                isinstance(node.value, ast.Name)
+                and _rm_a is not None
+                and (
+                    (
+                        _rm_a == "os"
+                        and node.attr == "path"
+                        and isinstance(_parent_a, ast.Attribute)
+                        and _parent_a.value is node
+                    )
+                    or (
+                        _rm_a.split(".")[0] == "urllib"
+                        and node.attr == "parse"
+                        and "urllib.parse" in explicit_dotted_imports
+                        and isinstance(_parent_a, ast.Attribute)
+                        and _parent_a.value is node
+                    )
+                    or (
+                        _rm_a.split(".")[0] == "collections"
+                        and node.attr == "abc"
+                        and "collections.abc" in explicit_dotted_imports
+                    )
+                )
+            )
             if _rm_a is not None:
-                if node.attr in _MODULE_REEXPORT_BRIDGE_ATTRS and not (
-                    _is_safe_kw_module_bridge_exemption(_rm_a, node.attr)
+                if (
+                    node.attr in _MODULE_REEXPORT_BRIDGE_ATTRS
+                    and not _is_safe_kw_module_bridge_exemption(_rm_a, node.attr)
+                    and not _is_safe_dotted_submod
                 ):
                     msg = (
                         f"{filename}:{node.lineno}: forbidden module re-export bridge "
@@ -4692,7 +5076,9 @@ def scan_source_integrity_split(
                 msg = f"{filename}:{node.lineno}: forbidden memoryview attribute access"
                 float_violations.append(msg)
                 sut_import_violations.append(msg)
-            if node.attr in _SYSTEM_RANDOM_FLOAT_METHODS and _is_system_random_receiver(node.value):
+            if node.attr in _SYSTEM_RANDOM_FLOAT_METHODS and (
+                secrets_or_sr_present or _is_system_random_receiver(node.value)
+            ):
                 float_violations.append(
                     f"{filename}:{node.lineno}: secrets.SystemRandom.{node.attr} produces float"
                 )
@@ -4700,6 +5086,16 @@ def scan_source_integrity_split(
                 float_violations.append(
                     f"{filename}:{node.lineno}: attribute '.{node.attr}' forbidden"
                 )
+        if (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node.id in imported_stdlib_mod_vars
+        ):
+            _parent_sm = parent_map.get(id(node))
+            if not (isinstance(_parent_sm, ast.Attribute) and _parent_sm.value is node):
+                msg = f"{filename}:{node.lineno}: bare load of stdlib module '{node.id}' forbidden"
+                float_violations.append(msg)
+                sut_import_violations.append(msg)
         if isinstance(node, ast.Constant) and isinstance(node.value, (float, complex)):
             float_violations.append(
                 f"{filename}:{node.lineno}: float/complex literal {node.value!r}"
@@ -4726,6 +5122,11 @@ def scan_source_integrity_split(
                     (_is_fraction_expr(node.left) or _is_fraction_expr(node.right))
                     and _fold_const_int(node.right, allow_bool=False) is None
                 )
+                or (
+                    fraction_imported
+                    and _fold_const_int(node.right, allow_bool=False) is None
+                    and not _is_verified_non_fraction_decimal_pow(node.left, node.right)
+                )
             )
         ):
             float_violations.append(
@@ -4749,6 +5150,14 @@ def scan_source_integrity_split(
                         f"{filename}:{node.lineno}: AugAssign Fraction power '**=' may produce "
                         "float"
                     )
+            elif (
+                fraction_imported
+                and exp_v is None
+                and not _is_verified_non_fraction_decimal_pow(node.target, node.value)
+            ):
+                float_violations.append(
+                    f"{filename}:{node.lineno}: AugAssign Fraction power '**=' may produce float"
+                )
             elif not _is_known_decimal_expr(node.target) and (exp_v is None or exp_v < 0):
                 float_violations.append(
                     f"{filename}:{node.lineno}: AugAssign power '**=' may produce float"

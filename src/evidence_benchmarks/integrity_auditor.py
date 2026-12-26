@@ -482,6 +482,7 @@ _EXECUTION_IMPORTS: frozenset[str] = frozenset(
         "modulefinder",
         "xml.sax",
         "traceback",
+        "sqlite3.dbapi2",
     }
 )
 _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
@@ -539,6 +540,7 @@ _DIRECT_EXEC_MODULES: frozenset[str] = frozenset(
         "site",
         "modulefinder",
         "xml.sax",
+        "sqlite3.dbapi2",
     }
 )
 
@@ -569,83 +571,266 @@ _ALLOWED_FUTURE_FEATURES: frozenset[str] = frozenset(
 )
 _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
     {
+        "_",
         "__builtins__",
+        "__future__",
+        "_abc",
+        "_asyncio",
+        "_base",
+        "_bootstrap",
+        "_bootstrap_external",
         "_casefix",
+        "_collections",
         "_collections_abc",
+        "_colorize",
+        "_common",
+        "_compat_pickle",
         "_compiler",
         "_constants",
+        "_contextvars",
+        "_encoded_words",
+        "_endian",
+        "_errno",
+        "_functools",
+        "_hashlib",
+        "_hashopenssl",
+        "_hmac",
+        "_imp",
+        "_interpreters",
         "_io",
+        "_itertools",
         "_jit",
+        "_lazy_annotationlib",
+        "_locale",
+        "_lsprof",
+        "_opcode",
         "_operator",
         "_os",
+        "_overlapped",
+        "_parseaddr",
         "_parser",
         "_path",
+        "_policybase",
+        "_pyprofile",
+        "_pyrepl",
+        "_random",
+        "_re",
+        "_shutil",
+        "_signal",
+        "_sitebuiltins",
+        "_socket",
         "_sre",
+        "_ssl",
+        "_stat",
+        "_streams",
+        "_string",
+        "_symtable",
         "_sys",
+        "_sysconfig",
+        "_thread",
+        "_tokenize",
+        "_types",
+        "_tzpath",
+        "_uuid",
+        "_warnings",
+        "_weakref",
+        "_win_cp_codecs",
         "_winapi",
+        "_winreg",
+        "_wmi",
+        "_zstd",
+        "_zstdfile",
         "abc",
+        "aliases",
         "annotationlib",
         "array",
         "ast",
+        "asyncio",
         "atexit",
         "base64",
+        "base64mime",
+        "base_events",
+        "base_futures",
+        "base_subprocess",
+        "base_tasks",
+        "bdb",
         "binascii",
         "bltns",
         "builtins",
         "bz2",
+        "calendar",
+        "case",
+        "charset",
         "cmath",
+        "cmd",
+        "code",
         "codecs",
+        "codeop",
         "collections",
+        "concurrent",
+        "constants",
+        "context",
         "contextlib",
+        "contextvars",
         "copy",
         "copyreg",
+        "coroutines",
+        "cp1252",
         "ctypes",
+        "dataclasses",
+        "datetime",
+        "dbapi2",
         "decoder",
+        "difflib",
         "dis",
+        "email",
         "encoder",
+        "encoders",
+        "encodings",
+        "entities",
         "enum",
         "errno",
+        "errors",
+        "events",
+        "exceptions",
+        "exceptions_mod",
+        "expat",
+        "filecmp",
         "fnmatch",
+        "format_helpers",
         "functools",
+        "futures",
         "gc",
+        "generator",
+        "genericpath",
+        "glob",
+        "graph",
+        "header",
+        "heapq",
+        "hmac",
         "importlib",
         "inspect",
         "io",
+        "ipaddress",
+        "iterators",
         "itertools",
+        "json",
         "keyword",
         "linecache",
+        "loader",
+        "locale",
+        "locks",
+        "log",
+        "logging",
         "lzma",
+        "machinery",
         "marshal",
         "math",
+        "message",
+        "mixins",
+        "model",
         "monitoring",
+        "msvcrt",
         "nt",
         "ntpath",
+        "numbers",
         "operator",
         "os",
+        "parse",
+        "parsers",
+        "path",
         "pathlib",
+        "pdb",
         "pickle",
         "posix",
         "posixpath",
+        "pprint",
+        "proactor_events",
+        "process",
+        "protocols",
+        "py_compile",
+        "queues",
+        "quoprimime",
         "random",
         "re",
+        "reducer",
+        "reduction",
+        "reprlib",
+        "result",
+        "runner",
+        "runners",
         "scanner",
+        "select",
+        "selector_events",
+        "selectors",
+        "shlex",
         "shutil",
+        "signal",
+        "signals",
+        "socket",
+        "ssl",
+        "sslproto",
+        "st",
+        "staggered",
         "stat",
         "statistics",
+        "streams",
         "struct",
         "subprocess",
+        "suite",
         "sys",
+        "sysconfig",
+        "taskgroups",
+        "tasks",
+        "tempfile",
+        "textwrap",
         "threading",
+        "threads",
         "time",
+        "timeouts",
         "token",
         "tokenize",
+        "trace",
         "traceback",
+        "transports",
+        "trsock",
         "types",
+        "typing",
+        "unicodedata",
+        "unittest",
+        "utf_8",
+        "utf_8_sig",
+        "util",
+        "utils",
         "warnings",
         "weakref",
+        "windows_events",
+        "windows_utils",
+        "winreg",
         "zipfile",
+        "zipimport",
         "zlib",
         "zstd",
+    }
+)
+_UNCONDITIONAL_DANGEROUS_ATTRS: frozenset[str] = frozenset(
+    {
+        "bltns",
+        "nt",
+        "posix",
+        "shutil",
+        "monitoring",
+        "vars",
+        "globals",
+        "locals",
+        "getattr",
+        "setattr",
+        "delattr",
+        "breakpoint",
+        "memoryview",
+        "__import__",
+        "dbapi2",
+        "Binary",
     }
 )
 _ALLOWED_ENUM_MEMBERS: frozenset[str] = frozenset(
@@ -970,6 +1155,8 @@ _ATTRGETTER_DANGEROUS_PARTS: frozenset[str] = (
             "cr_frame",
             "ag_frame",
             "memoryview",
+            "Binary",
+            "dbapi2",
         }
     )
 )
@@ -1041,8 +1228,10 @@ def _is_safe_kw_module_bridge_exemption(mod_name: str, attr_name: str) -> bool:
         (mod_name == "array" and attr_name == "array")
         or (mod_name == "time" and attr_name == "time")
         or (mod_name == "copy" and attr_name == "copy")
-        or (mod_name == "ast" and attr_name == "keyword")
+        or (mod_name == "ast" and attr_name in ("keyword", "parse"))
         or (mod_name == "collections.abc" and attr_name == "abc")
+        or (mod_name == "datetime" and attr_name == "datetime")
+        or (mod_name == "sys" and attr_name == "path")
     )
 
 
@@ -1949,6 +2138,10 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
 
     # First pass: collect import bindings, assignments, and all shadowed/bound names.
     imported_module_aliases: dict[str, str] = {}
+    imported_stdlib_mod_vars: set[str] = set()
+    explicit_dotted_imports: set[str] = set()
+    pytest_imported = False
+    has_system_str_class_field = False
     sensitive_module_bindings: set[str] = set()
     shadowed_names: set[str] = set()
     assigned_exprs: dict[str, list[ast.AST]] = {}
@@ -1967,6 +2160,15 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             z3_non_import_bindings.add(node.name)
             if isinstance(node, ast.ClassDef):
                 local_class_names.add(node.name)
+                for _cls_stmt in node.body:
+                    if (
+                        isinstance(_cls_stmt, ast.AnnAssign)
+                        and isinstance(_cls_stmt.target, ast.Name)
+                        and _cls_stmt.target.id == "system"
+                        and isinstance(_cls_stmt.annotation, ast.Name)
+                        and _cls_stmt.annotation.id == "str"
+                    ):
+                        has_system_str_class_field = True
                 for _cls_stmt in ast.walk(node):
                     if (
                         (
@@ -2092,6 +2294,12 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 root = alias.name.split(".")[0]
                 bound = alias.asname or root
                 imported_module_aliases[bound] = alias.name
+                if alias.name == "pytest":
+                    pytest_imported = True
+                if "." in alias.name:
+                    explicit_dotted_imports.add(alias.name)
+                if root in sys.stdlib_module_names:
+                    imported_stdlib_mod_vars.add(bound)
                 if root.startswith("_"):
                     has_exec_capability = True
                     exec_aliases.add(bound)
@@ -2169,6 +2377,14 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                         exec_lines.append(node.lineno)
                         exec_func_aliases.add(bound)
                     if mod_name == "enum" and alias.name not in _ALLOWED_ENUM_MEMBERS:
+                        has_exec_capability = True
+                        exec_lines.append(node.lineno)
+                        exec_func_aliases.add(bound)
+                    if mod_name in ("sqlite3", "sqlite3.dbapi2") and alias.name in (
+                        "Binary",
+                        "dbapi2",
+                        "*",
+                    ):
                         has_exec_capability = True
                         exec_lines.append(node.lineno)
                         exec_func_aliases.add(bound)
@@ -2860,6 +3076,80 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             )
         return False
 
+    def _is_verified_pytest_monkeypatch_setattr_attr(attr_node: ast.Attribute) -> bool:
+        if (
+            attr_node.attr != "setattr"
+            or not (isinstance(attr_node.value, ast.Name) and attr_node.value.id == "monkeypatch")
+            or not pytest_imported
+        ):
+            return False
+        fn_path = Path(filename)
+        if "tests" not in fn_path.parts or not fn_path.name.startswith("test_"):
+            return False
+        parent = parent_map.get(id(attr_node))
+        if not (isinstance(parent, ast.Call) and parent.func is attr_node):
+            return False
+        cur: ast.AST | None = parent_map.get(id(parent))
+        while cur is not None:
+            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)) and cur.name.startswith(
+                "test_"
+            ):
+                for a in list(cur.args.posonlyargs) + list(cur.args.args):
+                    if a.arg == "monkeypatch" and (
+                        (
+                            isinstance(a.annotation, ast.Attribute)
+                            and isinstance(a.annotation.value, ast.Name)
+                            and a.annotation.value.id == "pytest"
+                            and a.annotation.attr == "MonkeyPatch"
+                        )
+                        or (isinstance(a.annotation, ast.Name) and a.annotation.id == "MonkeyPatch")
+                    ):
+                        return True
+                return False
+            cur = parent_map.get(id(cur))
+        return False
+
+    def _is_safe_dataclass_system_attr(attr_node: ast.Attribute) -> bool:
+        if not (
+            isinstance(attr_node.value, ast.Name)
+            and attr_node.value.id not in (os_aliases | set(imported_module_aliases))
+        ):
+            return False
+        parent = parent_map.get(id(attr_node))
+        if isinstance(parent, ast.Call) and parent.func is attr_node:
+            return False
+        if isinstance(
+            parent,
+            (
+                ast.Assign,
+                ast.AnnAssign,
+                ast.NamedExpr,
+                ast.Return,
+                ast.Yield,
+                ast.YieldFrom,
+                ast.List,
+                ast.Set,
+                ast.Lambda,
+                ast.IfExp,
+                ast.Call,
+            ),
+        ):
+            return False
+        if isinstance(parent, (ast.Compare, ast.FormattedValue)):
+            return True
+        if has_system_str_class_field:
+            if attr_node.value.id == "self" and isinstance(parent, ast.Dict):
+                return True
+            if isinstance(parent, ast.Tuple):
+                gp = parent_map.get(id(parent))
+                if (
+                    isinstance(gp, ast.Call)
+                    and isinstance(gp.func, ast.Attribute)
+                    and gp.func.attr == "setdefault"
+                ):
+                    return True
+        return False
+
     for node in all_nodes:
         if isinstance(node, ast.Name) and (
             (node.id in sys_modules_aliases and id(node) not in benign_sys_modules_nodes)
@@ -2879,6 +3169,23 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
             if not (isinstance(parent, ast.Attribute) and parent.value is node):
                 has_exec_capability = True
                 exec_lines.append(node.lineno)
+        elif (
+            isinstance(node, ast.Name)
+            and node.id in imported_stdlib_mod_vars
+            and isinstance(node.ctx, ast.Load)
+        ):
+            parent = parent_map.get(id(node))
+            is_attr_base = isinstance(parent, ast.Attribute) and parent.value is node
+            is_verified_mp = (
+                isinstance(parent, ast.Call)
+                and bool(parent.args)
+                and parent.args[0] is node
+                and isinstance(parent.func, ast.Attribute)
+                and _is_verified_pytest_monkeypatch_setattr_attr(parent.func)
+            )
+            if not (is_attr_base or is_verified_mp):
+                has_exec_capability = True
+                exec_lines.append(node.lineno)
         elif isinstance(node, ast.Name) and node.id in (
             getattr_aliases | attrgetter_aliases | itemgetter_aliases | methodcaller_aliases
         ):
@@ -2889,6 +3196,30 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
         elif isinstance(node, ast.Attribute):
             parent = parent_map.get(id(node))
             rm_attr = _root_imported_module(node.value)
+            is_safe_dotted_submod = (
+                isinstance(node.value, ast.Name)
+                and rm_attr is not None
+                and (
+                    (
+                        rm_attr == "os"
+                        and node.attr == "path"
+                        and isinstance(parent, ast.Attribute)
+                        and parent.value is node
+                    )
+                    or (
+                        rm_attr.split(".")[0] == "urllib"
+                        and node.attr == "parse"
+                        and "urllib.parse" in explicit_dotted_imports
+                        and isinstance(parent, ast.Attribute)
+                        and parent.value is node
+                    )
+                    or (
+                        rm_attr.split(".")[0] == "collections"
+                        and node.attr == "abc"
+                        and "collections.abc" in explicit_dotted_imports
+                    )
+                )
+            )
             is_mod_bridge_or_priv = (
                 rm_attr is not None
                 and (
@@ -2899,6 +3230,7 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                     )
                 )
                 and not _is_safe_kw_module_bridge_exemption(rm_attr, node.attr)
+                and not is_safe_dotted_submod
             )
             is_enum_disallowed = (
                 isinstance(node.value, ast.Name)
@@ -2910,20 +3242,18 @@ def audit_runner_source_code(runner_source: str, filename: str = "runner.py") ->
                 and node.attr in _DANGEROUS_MODULE_CHAIN_ATTRS
                 and not (node.attr == "compile" and _is_allowlisted_compile_receiver(node.value))
             )
+            is_uncond_dangerous_attr = (
+                node.attr in _UNCONDITIONAL_DANGEROUS_ATTRS
+                and not _is_verified_pytest_monkeypatch_setattr_attr(node)
+            )
             is_os_exec_attr = (
                 node.attr in (_OS_EXEC_FUNCS - {"system"})
                 or node.attr == "os"
-                or (
-                    node.attr == "system"
-                    and (
-                        (isinstance(node.value, ast.Name) and node.value.id in os_aliases)
-                        or (isinstance(node.value, ast.Attribute) and node.value.attr == "os")
-                        or (isinstance(parent, ast.Call) and parent.func is node)
-                    )
-                )
+                or (node.attr == "system" and not _is_safe_dataclass_system_attr(node))
             )
             if (
-                is_mod_bridge_or_priv
+                is_uncond_dangerous_attr
+                or is_mod_bridge_or_priv
                 or is_enum_disallowed
                 or is_mod_dangerous_chain
                 or (

@@ -76,9 +76,9 @@ _SLASH_MAPPED_OPS: frozenset[str] = frozenset(
     {"/", "\u2215", "\uff0f", "\u00f7", "\u2044", "\u29f8", "\u27cb", "\u2571"}
 )
 _QUOTED_IMPERIAL_PAIR_RE = re.compile(
-    r'(["\'])[ \t]*((?:in|ft)[ \t]+(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)'
+    r'(["\'`|(])[ \t]*((?:in|ft)[ \t]+(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)'
     r"|(?:lbf|lb|lbs|kip|kips|ozf|oz|ksi|psi|ft)[ \t]+in"
-    r'|(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)[ \t]+ft)[ \t]*["\']',
+    r'|(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)[ \t]+ft)[ \t]*["\'`|)]',
     re.IGNORECASE,
 )
 _SENTENCE_PUNCT_CHARS: frozenset[str] = frozenset({",", ";", ":", "!", "?"})
@@ -212,6 +212,21 @@ def _normalize_space_and_invisible(text: str) -> str:
             out.append(ch)
             idx += 1
             continue
+        if ch in ("|", "+"):
+            end = idx + 1
+            while end < n and cleaned[end] in ("|", "+"):
+                end += 1
+            l_tok, r_tok, tightly_adj = _extract_adjacent_tokens_span(cleaned, idx, end)
+            if (
+                tightly_adj
+                and l_tok
+                and r_tok
+                and _is_b3_unit_token(l_tok)
+                and _is_b3_unit_token(r_tok)
+            ):
+                out.append("*")
+                idx = end
+                continue
         if _is_compound_run_char(ch):
             end = idx + 1
             while end < n and _is_compound_run_char(cleaned[end]):
@@ -282,7 +297,7 @@ _SPACED_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)[ \t]+([A-Za-z]+)$")
 _STAR_COMPOUND_UNIT_RE = re.compile(r"^([A-Za-z]+)\*([A-Za-z]+)$")
 _UNIT_BOUNDARY_EXTRA = (
     r"\u00b7\u22c5\u00d7\u2044\u2215\u00f7\u2219\u2022"
-    r"\u00b0\-\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b"
+    r"\u00b0\-\u00b2\u00b3\u00b9\u2070-\u2079\u207a\u207b\u2080-\u2089"
 )
 _COMPOUND_OP_CHARS: frozenset[str] = frozenset("*/\u00b7\u22c5\u00d7\u2044\u2215\u00f7\u2219\u2022")
 _SPACED_SI_UNIT_TOKENS: frozenset[str] = frozenset(
@@ -437,6 +452,26 @@ def _unit_grounded_in_span(unit: str, text: str) -> bool:
         m_hyphen_prev = re.search(r"(?<![A-Za-z])([A-Za-z]+)[ \t]*-[ \t]*$", before)
         if m_hyphen_prev is not None and _is_valid_spaced_compound_pair(
             m_hyphen_prev.group(1), first_tok
+        ):
+            continue
+        m_dot_next = re.match(r"^[ \t]+\.[ \t]*([A-Za-z]+)(?![A-Za-z])", after)
+        if m_dot_next is not None and _is_valid_spaced_compound_pair(last_tok, m_dot_next.group(1)):
+            continue
+        m_tight_dot_next = re.match(r"^\.[ \t]+([a-z]+)(?![A-Za-z])", after)
+        if m_tight_dot_next is not None and _is_valid_spaced_compound_pair(
+            last_tok, m_tight_dot_next.group(1)
+        ):
+            continue
+        m_dot_prev = re.search(r"(?<![A-Za-z])([A-Za-z]+)[ \t]+\.[ \t]*$", before)
+        if m_dot_prev is not None and _is_valid_spaced_compound_pair(
+            m_dot_prev.group(1), first_tok
+        ):
+            continue
+        m_tight_dot_prev = re.search(r"(?<![A-Za-z])([A-Za-z]+)\.[ \t]+$", before)
+        if (
+            m_tight_dot_prev is not None
+            and first_tok.islower()
+            and _is_valid_spaced_compound_pair(m_tight_dot_prev.group(1), first_tok)
         ):
             continue
         if first_tok.lower() in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS and (

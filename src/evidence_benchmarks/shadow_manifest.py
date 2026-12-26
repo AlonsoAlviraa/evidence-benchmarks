@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -826,6 +827,99 @@ _SCHEMA_SECRET_SMUGGLE_RE = re.compile(
     r"secret[-_.:/\s]?(?:case|val|key|answer|label|verdict|oracle|holdout)",
     re.IGNORECASE,
 )
+_SCHEMA_VERBOSE_FLAG_RE = re.compile(r"\(\?[A-Za-z-]*x")
+_SCHEMA_LOOKAROUND_RE = re.compile(r"\(\?(?:=|!|<=|<!)")
+_SCHEMA_EMPTY_ALT_RE = re.compile(r"\((?:\?:)?\s*\||\|\s*\)|\|\|")
+_SCHEMA_NON_NEGATED_CLASS_RE = re.compile(r"\[([^\[\]\^]+)\]")
+_SCHEMA_INNER_ALT_GROUP_RE = re.compile(r"\((?:\?:)?([^()]*\|[^()]*)\)")
+_SCHEMA_ALNUM_ONLY_RE = re.compile(r"[^a-z0-9]+")
+_SCHEMA_MAX_ALT_BRANCHES = 32
+
+
+def _iterative_url_unquote(raw: str, max_passes: int = 8) -> tuple[str, bool]:
+    """Iteratively percent-decode ``raw``; return ``(decoded, exceeded_or_unstable)``."""
+    cur = raw
+    for _ in range(max_passes):
+        nxt = urllib.parse.unquote(cur)
+        if nxt == cur:
+            return (cur, False)
+        cur = nxt
+    return (cur, urllib.parse.unquote(cur) != cur)
+
+
+def _strip_char_class_fillers(text: str) -> str:
+    """Strip non-alnum filler chars inside non-negated char classes (e.g. ``[H~]`` -> ``H``)."""
+
+    def _repl(match: re.Match[str]) -> str:
+        body = match.group(1)
+        cleaned_chars: list[str] = []
+        n = len(body)
+        for idx, ch in enumerate(body):
+            if ch.isalnum() or (
+                ch == "-"
+                and 0 < idx < n - 1
+                and body[idx - 1].isalnum()
+                and body[idx + 1].isalnum()
+            ):
+                cleaned_chars.append(ch)
+        cleaned = "".join(cleaned_chars)
+        if not cleaned:
+            return ""
+        if len(cleaned) == 1:
+            return cleaned
+        if len(set(cleaned)) == 1:
+            return cleaned[0]
+        if len(cleaned) == 3 and cleaned[1] == "-" and cleaned[0] == cleaned[2]:
+            return cleaned[0]
+        return f"[{cleaned}]"
+
+    return _SCHEMA_NON_NEGATED_CLASS_RE.sub(_repl, text)
+
+
+def _expand_schema_regex_branches(
+    text: str, max_branches: int = _SCHEMA_MAX_ALT_BRANCHES
+) -> list[str]:
+    """Expand bounded alternation branches in a schema regex pattern."""
+    base = _SCHEMA_COMMENT_GROUP_RE.sub("", text)
+    base = _SCHEMA_NAMED_GROUP_RE.sub("", base)
+    base = _SCHEMA_MOD_GROUP_RE.sub(
+        lambda m: "(" if m.group(0) in ("(?:",) or m.group(0).endswith(":") else "", base
+    )
+    if "|" not in base:
+        return [base]
+    branches: list[str] = [base]
+    for _ in range(4):
+        next_branches: list[str] = []
+        expanded_any = False
+        for br in branches:
+            m = _SCHEMA_INNER_ALT_GROUP_RE.search(br)
+            if m is None:
+                next_branches.append(br)
+                continue
+            expanded_any = True
+            prefix = br[: m.start()]
+            suffix = br[m.end() :]
+            for opt in m.group(1).split("|"):
+                next_branches.append(f"{prefix}{opt}{suffix}")
+                if len(next_branches) >= max_branches:
+                    break
+            if len(next_branches) >= max_branches:
+                break
+        branches = next_branches[:max_branches]
+        if not expanded_any:
+            break
+    final_branches: list[str] = []
+    for br in branches:
+        if "|" in br:
+            for part in br.split("|"):
+                final_branches.append(part)
+                if len(final_branches) >= max_branches:
+                    return final_branches
+        else:
+            final_branches.append(br)
+            if len(final_branches) >= max_branches:
+                return final_branches
+    return final_branches
 
 
 def _decode_schema_regex_escapes(text: str) -> str:
@@ -847,7 +941,8 @@ def _compute_schema_regex_skeleton(text: str) -> str:
     cur = _SCHEMA_NAMED_GROUP_RE.sub("", cur)
     cur = _SCHEMA_MOD_GROUP_RE.sub("", cur)
     for _ in range(4):
-        nxt = _SCHEMA_RANGE_SELF_CLASS_RE.sub(r"\1", cur)
+        nxt = _strip_char_class_fillers(cur)
+        nxt = _SCHEMA_RANGE_SELF_CLASS_RE.sub(r"\1", nxt)
         nxt = _SCHEMA_DUP_CLASS_RE.sub(r"\1", nxt)
         nxt = _SCHEMA_SINGLE_CLASS_RE.sub(r"\1", nxt)
         if nxt == cur:
@@ -908,16 +1003,20 @@ def _normalize_schema_text(raw: str) -> tuple[str, bool]:
 
 
 def _matches_any_hard_schema_smuggle(text: str) -> bool:
-    skel = _compute_schema_regex_skeleton(text)
-    for cand in (text, skel):
-        if (
-            "SHD-" in cand.upper()
-            or _SCHEMA_HARD_SMUGGLE_RE.search(cand) is not None
-            or _SCHEMA_SHD_SMUGGLE_RE.search(cand) is not None
-            or _SCHEMA_CASE_SMUGGLE_RE.search(cand) is not None
-            or _SCHEMA_SECRET_SMUGGLE_RE.search(cand) is not None
-        ):
-            return True
+    candidates: list[str] = [text]
+    for br in _expand_schema_regex_branches(text):
+        candidates.append(_compute_schema_regex_skeleton(br))
+    for cand in candidates:
+        alnum_skel = _SCHEMA_ALNUM_ONLY_RE.sub("", cand.lower())
+        for probe in (cand, alnum_skel):
+            if (
+                "SHD-" in probe.upper()
+                or _SCHEMA_HARD_SMUGGLE_RE.search(probe) is not None
+                or _SCHEMA_SHD_SMUGGLE_RE.search(probe) is not None
+                or _SCHEMA_CASE_SMUGGLE_RE.search(probe) is not None
+                or _SCHEMA_SECRET_SMUGGLE_RE.search(probe) is not None
+            ):
+                return True
     return False
 
 
@@ -998,6 +1097,21 @@ def _is_smuggled_schema_scalar(
     schema_name: str | None,
     depth: int,
 ) -> bool:
+    if not is_key and parent_key == "$id":
+        if not val.isascii():
+            return True
+        unq, over_unq = _iterative_url_unquote(val)
+        if over_unq or not unq.isascii():
+            return True
+        norm_unq, unq_non_ascii = _normalize_schema_text(unq)
+        if (
+            unq_non_ascii
+            or _matches_any_hard_schema_smuggle(unq)
+            or _matches_any_hard_schema_smuggle(norm_unq)
+            or _SCHEMA_SMUGGLE_TOKEN_RE.search(unq) is not None
+            or _SCHEMA_SMUGGLE_VALUE_RE.search(unq) is not None
+        ):
+            return True
     norm, has_non_ascii_alpha = _normalize_schema_text(val)
     if has_non_ascii_alpha:
         return True
@@ -1027,14 +1141,11 @@ def _is_smuggled_schema_scalar(
         and val == "Private Shadow Holdout Sealed RFC-8785 JCS Manifest v1 (Anti-ORACLE-002)"
     ):
         return False
-    skel = _compute_schema_regex_skeleton(norm)
-    return (
-        _SCHEMA_SMUGGLE_TOKEN_RE.search(val) is not None
-        or _SCHEMA_SMUGGLE_TOKEN_RE.search(norm) is not None
-        or _SCHEMA_SMUGGLE_TOKEN_RE.search(skel) is not None
-        or _SCHEMA_SMUGGLE_VALUE_RE.search(val) is not None
-        or _SCHEMA_SMUGGLE_VALUE_RE.search(norm) is not None
-        or _SCHEMA_SMUGGLE_VALUE_RE.search(skel) is not None
+    skels = [_compute_schema_regex_skeleton(br) for br in _expand_schema_regex_branches(norm)]
+    return any(
+        _SCHEMA_SMUGGLE_TOKEN_RE.search(cand) is not None
+        or _SCHEMA_SMUGGLE_VALUE_RE.search(cand) is not None
+        for cand in (val, norm, *skels)
     )
 
 
@@ -1118,25 +1229,45 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
             return True
         if _matches_any_hard_schema_smuggle(norm.rsplit("/", 1)[-1]):
             return True
+    if kind == "pattern":
+        for pat_probe in (val, norm):
+            if (
+                _SCHEMA_VERBOSE_FLAG_RE.search(pat_probe) is not None
+                or _SCHEMA_LOOKAROUND_RE.search(pat_probe) is not None
+                or _SCHEMA_EMPTY_ALT_RE.search(pat_probe) is not None
+            ):
+                return True
     if kind == "$id":
-        if (
-            not val.startswith(("https://", "http://"))
-            or "?" in val
-            or "#" in val
-            or "{" in val
-            or "[" in val
-            or "+" in val
-            or "=" in val
-            or any(ch.isspace() for ch in val)
-        ):
+        if not val.isascii():
             return True
-        if (
-            _SCHEMA_SMUGGLE_TOKEN_RE.search(val)
-            or _SCHEMA_SMUGGLE_TOKEN_RE.search(norm)
-            or _SCHEMA_JSON_HINT_RE.search(val)
-        ):
+        unq, over_unq = _iterative_url_unquote(val)
+        if over_unq or not unq.isascii():
             return True
-        return any(_SCHEMA_LONG_ENCODED_RE.search(seg) for seg in val.split("/"))
+        norm_unq, unq_non_ascii = _normalize_schema_text(unq)
+        if unq_non_ascii:
+            return True
+        for id_cand in (val, unq, norm_unq):
+            if (
+                not id_cand.startswith(("https://", "http://"))
+                or "?" in id_cand
+                or "#" in id_cand
+                or "{" in id_cand
+                or "[" in id_cand
+                or "+" in id_cand
+                or "=" in id_cand
+                or any(ch.isspace() for ch in id_cand)
+            ):
+                return True
+            if (
+                _matches_any_hard_schema_smuggle(id_cand)
+                or _SCHEMA_SMUGGLE_TOKEN_RE.search(id_cand)
+                or _SCHEMA_SMUGGLE_VALUE_RE.search(id_cand)
+                or _SCHEMA_JSON_HINT_RE.search(id_cand)
+            ):
+                return True
+            if any(_SCHEMA_LONG_ENCODED_RE.search(seg) for seg in id_cand.split("/")):
+                return True
+        return False
     if kind == "enum_item":
         if any(ch in val for ch in ("|", "=", ";", ",")):
             return True
@@ -1149,17 +1280,11 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
             or ("holdout" in norm_low and norm != "shadow_holdout")
         ):
             return True
-    skel = _compute_schema_regex_skeleton(norm)
-    if (
-        _SCHEMA_SMUGGLE_TOKEN_RE.search(val)
-        or _SCHEMA_SMUGGLE_TOKEN_RE.search(norm)
-        or _SCHEMA_SMUGGLE_TOKEN_RE.search(skel)
-    ):
+    skels = [_compute_schema_regex_skeleton(br) for br in _expand_schema_regex_branches(norm)]
+    if any(_SCHEMA_SMUGGLE_TOKEN_RE.search(cand) is not None for cand in (val, norm, *skels)):
         return True
-    if (
-        _SCHEMA_SMUGGLE_VALUE_RE.search(val)
-        or _SCHEMA_SMUGGLE_VALUE_RE.search(norm)
-        or _SCHEMA_SMUGGLE_VALUE_RE.search(skel)
+    if any(
+        _SCHEMA_SMUGGLE_VALUE_RE.search(cand) is not None for cand in (val, norm, *skels)
     ) and not (
         kind == "title"
         and val == norm
