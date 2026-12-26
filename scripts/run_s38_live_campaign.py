@@ -101,6 +101,18 @@ def main(argv: list[str] | None = None) -> int:
         default="ideal",
         help="Deterministic offline mock profile used when --allow-live-llm is not set.",
     )
+    parser.add_argument(
+        "--verdict-schema",
+        choices=("v4", "v5"),
+        default="v4",
+        help="Compact verdict JSON schema version ('v4' default; 'v5' 3-lane rubric + schema).",
+    )
+    parser.add_argument(
+        "--max-output-tokens",
+        type=int,
+        default=None,
+        help="Optional explicit maxOutputTokens override (e.g. 8192 for non-truncating live runs).",
+    )
     parser.add_argument("--campaign-id", default=None)
     parser.add_argument(
         "--diff-baseline",
@@ -137,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
                 max_retries=args.max_retries,
                 evidence_mode_target=target_em,
                 allow_output_replay_harness=args.allow_output_replay_harness,
+                verdict_schema_version=args.verdict_schema,
+                max_output_tokens_override=args.max_output_tokens,
                 l1_per_stratum=args.l1_per_stratum,
                 l3_per_stratum=args.l3_per_stratum,
                 campaign_id=campaign_id,
@@ -158,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
                 evidence_mode=EvidenceMode.LIVE_API_HTTP,
                 allow_live_network=True,
                 allow_output_replay_harness=args.allow_output_replay_harness,
+                verdict_schema_version=args.verdict_schema,
+                max_output_tokens_override=args.max_output_tokens,
                 l1_per_stratum=args.l1_per_stratum,
                 l3_per_stratum=args.l3_per_stratum,
                 campaign_id=campaign_id,
@@ -168,6 +184,7 @@ def main(argv: list[str] | None = None) -> int:
                 suites=suites,
                 l1_per_stratum=args.l1_per_stratum,
                 l3_per_stratum=args.l3_per_stratum,
+                verdict_schema_version=args.verdict_schema,
             )
             report = run_s38_live_campaign(
                 models=models,
@@ -180,6 +197,8 @@ def main(argv: list[str] | None = None) -> int:
                 evidence_mode=EvidenceMode.FIXTURE_GATEWAY,
                 allow_live_network=False,
                 allow_output_replay_harness=args.allow_output_replay_harness,
+                verdict_schema_version=args.verdict_schema,
+                max_output_tokens_override=args.max_output_tokens,
                 l1_per_stratum=args.l1_per_stratum,
                 l3_per_stratum=args.l3_per_stratum,
                 campaign_id=campaign_id,

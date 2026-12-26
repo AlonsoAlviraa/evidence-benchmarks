@@ -2204,24 +2204,1936 @@ def render_pareto_markdown(report: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------------------
+# 6. SWARM-29 Empirical Live Cost Calibration, 2-Stage URUP==0 Protocol &
+#    Exact Pure-Decimal Clopper-Pearson Power Estimator (<= EUR 5.00 / 10.00)
+# ---------------------------------------------------------------------------
+
+SWARM29_SCHEMA_VERSION: str = "1.0.0"
+SWARM29_TARGET_BUDGET_CAP_EUR: Decimal = Decimal("5.00")
+SWARM29_MEASUREMENT_DATE: str = "2026-12-24"
+SWARM29_L2_EMPIRICAL_INPUT_1RUN: int = 31711
+SWARM29_PER_CALL_CEILING_PAD_EUR: Decimal = Decimal("0.000001")
+_HALF: Decimal = Decimal("0.5")
+
+
+@dataclass(frozen=True)
+class ClopperPearsonPowerResult:
+    """Exact pure-Decimal Clopper-Pearson certification power and Stage-1 detection power."""
+
+    n_trials: int
+    p0_upper_bound: Decimal
+    p_true: Decimal
+    alpha: Decimal
+    k_max_accept: int
+    cp_hi_at_k_max: Decimal
+    cp_hi_at_zero: Decimal
+    certification_power_floor: Decimal
+    stage1_defect_detection_power_floor: Decimal
+    stage1_advance_prob_ceil: Decimal
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "n_trials": self.n_trials,
+            "p0_upper_bound": str(self.p0_upper_bound),
+            "p_true": str(self.p_true),
+            "alpha": str(self.alpha),
+            "k_max_accept": self.k_max_accept,
+            "cp_hi_at_k_max": str(self.cp_hi_at_k_max),
+            "cp_hi_at_zero": str(self.cp_hi_at_zero),
+            "certification_power_floor": str(self.certification_power_floor),
+            "stage1_defect_detection_power_floor": str(self.stage1_defect_detection_power_floor),
+            "stage1_advance_prob_ceil": str(self.stage1_advance_prob_ceil),
+        }
+
+
+@dataclass(frozen=True)
+class ClopperPearsonSampleSizeResult:
+    """Exact minimum sample size ``n`` achieving target Clopper-Pearson power (pure Decimal)."""
+
+    p0_upper_bound: Decimal
+    p_true: Decimal
+    target_power: Decimal
+    alpha: Decimal
+    min_n: int | None
+    k_max_accept: int
+    achieved_power_floor: Decimal
+    cp_hi_at_zero: Decimal
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "p0_upper_bound": str(self.p0_upper_bound),
+            "p_true": str(self.p_true),
+            "target_power": str(self.target_power),
+            "alpha": str(self.alpha),
+            "min_n": self.min_n,
+            "k_max_accept": self.k_max_accept,
+            "achieved_power_floor": str(self.achieved_power_floor),
+            "cp_hi_at_zero": str(self.cp_hi_at_zero),
+        }
+
+
+def _fast_cp_k_max(
+    n_trials: int,
+    p0_upper_bound: Decimal,
+    alpha: Decimal = DEFAULT_ALPHA,
+    *,
+    verify_quantized_ci: bool = True,
+) -> int:
+    """Exact max failure count ``k`` with two-sided Clopper-Pearson upper bound ``<= p0``.
+
+    Uses exact identity ``U_{1-alpha}(k, n) <= p0 <=> P(Bin(n, p0) <= k) <= alpha / 2``
+    and optionally enforces conservative 4-dp quantized ``clopper_pearson_interval`` parity.
+    """
+    if n_trials <= 0 or p0_upper_bound <= ZERO:
+        return -1
+    if p0_upper_bound >= ONE:
+        return n_trials
+    half_alpha = alpha * _HALF
+    with isolated_decimal_context(prec=50):
+        q0 = ONE - p0_upper_bound
+        pmf = q0**n_trials
+        cdf = pmf
+        k_cand = -1
+        if cdf <= half_alpha:
+            k_cand = 0
+            ratio = p0_upper_bound / q0
+            for k in range(0, n_trials):
+                pmf = pmf * Decimal(n_trials - k) / Decimal(k + 1) * ratio
+                cdf += pmf
+                if cdf <= half_alpha:
+                    k_cand = k + 1
+                else:
+                    break
+    if verify_quantized_ci:
+        while k_cand >= 0:
+            _, hi = clopper_pearson_interval(k_cand, n_trials, alpha=alpha)
+            if hi <= p0_upper_bound:
+                break
+            k_cand -= 1
+    return k_cand
+
+
+def exact_stage1_defect_detection_power(
+    n_traps: int,
+    p_defect: Decimal,
+) -> tuple[Decimal, Decimal]:
+    """Return ``(detect_power_floor, advance_prob_ceil)`` for Stage-1 ``URUP == 0`` gate."""
+    _validate_strict_int(n_traps, "n_traps", minimum=0)
+    p_d = to_decimal(p_defect, "p_defect")
+    if p_d < ZERO or p_d > ONE:
+        raise ValueError(f"p_defect must be in [0, 1]; got {p_d}")
+    if n_traps == 0:
+        return (Decimal("0.0000"), Decimal("1.0000"))
+    with isolated_decimal_context(prec=50):
+        p_adv = (ONE - p_d) ** n_traps
+        p_det = ONE - p_adv
+        return (_q4_floor(min(ONE, max(ZERO, p_det))), _q4_ceil(min(ONE, max(ZERO, p_adv))))
+
+
+def exact_clopper_pearson_power_decimal(
+    n_trials: int,
+    *,
+    p0_upper_bound: Decimal,
+    p_true: Decimal = ZERO,
+    alpha: Decimal = DEFAULT_ALPHA,
+) -> ClopperPearsonPowerResult:
+    """Exact pure-Decimal power to certify ``CP_{1-alpha,hi}(X, n) <= p0`` under ``Bin(n, p_true)``.
+
+    Conservative rounding: power bounds use ``ROUND_FLOOR``; ``CP95_hi`` and advancement
+    probabilities use ``ROUND_CEILING``.
+    """
+    _validate_strict_int(n_trials, "n_trials", minimum=0)
+    p0 = to_decimal(p0_upper_bound, "p0_upper_bound")
+    pt = to_decimal(p_true, "p_true")
+    al = to_decimal(alpha, "alpha")
+    if p0 <= ZERO or p0 > ONE:
+        raise ValueError(f"p0_upper_bound must be in (0, 1]; got {p0}")
+    if pt < ZERO or pt > ONE:
+        raise ValueError(f"p_true must be in [0, 1]; got {pt}")
+    if al <= ZERO or al >= ONE:
+        raise ValueError(f"alpha must be in (0, 1); got {al}")
+
+    cp0 = (
+        exact_cp95_upper_at_zero(n_trials)
+        if al == DEFAULT_ALPHA
+        else (
+            clopper_pearson_interval(0, n_trials, alpha=al)[1]
+            if n_trials > 0
+            else Decimal("1.0000")
+        )
+    )
+    det_pow, adv_prob = exact_stage1_defect_detection_power(n_trials, pt)
+    if n_trials == 0:
+        return ClopperPearsonPowerResult(
+            n_trials=0,
+            p0_upper_bound=p0,
+            p_true=pt,
+            alpha=al,
+            k_max_accept=-1,
+            cp_hi_at_k_max=Decimal("1.0000"),
+            cp_hi_at_zero=Decimal("1.0000"),
+            certification_power_floor=Decimal("0.0000"),
+            stage1_defect_detection_power_floor=det_pow,
+            stage1_advance_prob_ceil=adv_prob,
+        )
+
+    k_max = _fast_cp_k_max(n_trials, p0, alpha=al, verify_quantized_ci=True)
+    if k_max < 0:
+        return ClopperPearsonPowerResult(
+            n_trials=n_trials,
+            p0_upper_bound=p0,
+            p_true=pt,
+            alpha=al,
+            k_max_accept=-1,
+            cp_hi_at_k_max=cp0,
+            cp_hi_at_zero=cp0,
+            certification_power_floor=Decimal("0.0000"),
+            stage1_defect_detection_power_floor=det_pow,
+            stage1_advance_prob_ceil=adv_prob,
+        )
+
+    _, cp_k = clopper_pearson_interval(k_max, n_trials, alpha=al)
+    if pt == ZERO:
+        pwr = Decimal("1.0000")
+    elif pt == ONE:
+        pwr = Decimal("1.0000") if k_max == n_trials else Decimal("0.0000")
+    else:
+        with isolated_decimal_context(prec=50):
+            q = ONE - pt
+            ratio = pt / q
+            pmf = q**n_trials
+            tot = pmf
+            for x in range(0, k_max):
+                pmf = pmf * Decimal(n_trials - x) / Decimal(x + 1) * ratio
+                tot += pmf
+            pwr = _q4_floor(min(ONE, max(ZERO, tot)))
+
+    return ClopperPearsonPowerResult(
+        n_trials=n_trials,
+        p0_upper_bound=p0,
+        p_true=pt,
+        alpha=al,
+        k_max_accept=k_max,
+        cp_hi_at_k_max=cp_k,
+        cp_hi_at_zero=cp0,
+        certification_power_floor=pwr,
+        stage1_defect_detection_power_floor=det_pow,
+        stage1_advance_prob_ceil=adv_prob,
+    )
+
+
+def exact_clopper_pearson_min_sample_size(
+    *,
+    p0_upper_bound: Decimal,
+    p_true: Decimal = ZERO,
+    target_power: Decimal = Decimal("0.80"),
+    alpha: Decimal = DEFAULT_ALPHA,
+    max_n: int = 2000,
+) -> ClopperPearsonSampleSizeResult:
+    """Find smallest integer ``n <= max_n`` achieving exact CP power ``>= target_power``."""
+    p0 = to_decimal(p0_upper_bound, "p0_upper_bound")
+    pt = to_decimal(p_true, "p_true")
+    tp = to_decimal(target_power, "target_power")
+    al = to_decimal(alpha, "alpha")
+    _validate_strict_int(max_n, "max_n", minimum=1)
+    if p0 <= ZERO or p0 > ONE:
+        raise ValueError(f"p0_upper_bound must be in (0, 1]; got {p0}")
+    if pt < ZERO or pt >= p0:
+        raise ValueError(f"p_true ({pt}) must satisfy 0 <= p_true < p0_upper_bound ({p0})")
+    if tp <= ZERO or tp > ONE:
+        raise ValueError(f"target_power must be in (0, 1]; got {tp}")
+
+    for n in range(1, max_n + 1):
+        k_fast = _fast_cp_k_max(n, p0, alpha=al, verify_quantized_ci=False)
+        if k_fast < 0:
+            continue
+        if pt == ZERO:
+            pwr_fast = ONE
+        else:
+            with isolated_decimal_context(prec=50):
+                q = ONE - pt
+                ratio = pt / q
+                pmf = q**n
+                tot = pmf
+                for x in range(0, k_fast):
+                    pmf = pmf * Decimal(n - x) / Decimal(x + 1) * ratio
+                    tot += pmf
+                pwr_fast = _q4_floor(min(ONE, max(ZERO, tot)))
+        if pwr_fast >= tp:
+            verified = exact_clopper_pearson_power_decimal(
+                n, p0_upper_bound=p0, p_true=pt, alpha=al
+            )
+            if verified.certification_power_floor >= tp:
+                return ClopperPearsonSampleSizeResult(
+                    p0_upper_bound=p0,
+                    p_true=pt,
+                    target_power=tp,
+                    alpha=al,
+                    min_n=n,
+                    k_max_accept=verified.k_max_accept,
+                    achieved_power_floor=verified.certification_power_floor,
+                    cp_hi_at_zero=verified.cp_hi_at_zero,
+                )
+
+    return ClopperPearsonSampleSizeResult(
+        p0_upper_bound=p0,
+        p_true=pt,
+        target_power=tp,
+        alpha=al,
+        min_n=None,
+        k_max_accept=-1,
+        achieved_power_floor=Decimal("0.0000"),
+        cp_hi_at_zero=Decimal("1.0000"),
+    )
+
+
+@dataclass(frozen=True)
+class EmpiricalLiveMeasurement:
+    """Immutable 2026-12-24 real live L2-v2 (39 cases x k=3 = 117 calls) telemetry record."""
+
+    model_id: str
+    measurement_date: str
+    suite_id: str
+    cases_n: int
+    k_runs: int
+    calls_n: int
+    input_tokens_total: int
+    output_tokens_total: int
+    thoughts_tokens_total: int
+    measured_cost_eur: Decimal
+    urup: Decimal
+    flip_rate: Decimal
+    truncation_rate: Decimal
+    max_output_tokens_configured: int
+    thoughts_billed_at_output_rate: bool
+
+    @property
+    def mean_input_tokens_per_call_ceil(self) -> int:
+        with isolated_decimal_context(prec=40):
+            return int(
+                (Decimal(self.input_tokens_total) / Decimal(self.calls_n)).to_integral_value(
+                    rounding=ROUND_CEILING
+                )
+            )
+
+    @property
+    def mean_output_tokens_per_call_ceil(self) -> int:
+        with isolated_decimal_context(prec=40):
+            return int(
+                (Decimal(self.output_tokens_total) / Decimal(self.calls_n)).to_integral_value(
+                    rounding=ROUND_CEILING
+                )
+            )
+
+    @property
+    def mean_thoughts_tokens_per_call_ceil(self) -> int:
+        with isolated_decimal_context(prec=40):
+            return int(
+                (Decimal(self.thoughts_tokens_total) / Decimal(self.calls_n)).to_integral_value(
+                    rounding=ROUND_CEILING
+                )
+            )
+
+    @property
+    def thoughts_to_output_ratio_ceil(self) -> Decimal:
+        if self.output_tokens_total == 0:
+            return Decimal("0.0000")
+        with isolated_decimal_context(prec=40):
+            return _q4_ceil(Decimal(self.thoughts_tokens_total) / Decimal(self.output_tokens_total))
+
+    @property
+    def measured_eur_per_call_ceil(self) -> Decimal:
+        with isolated_decimal_context(prec=40):
+            return _q6_ceil(self.measured_cost_eur / Decimal(self.calls_n))
+
+    def reconstructed_cost_breakdown(
+        self,
+        usd_to_eur_rate: Decimal = DEFAULT_USD_TO_EUR_RATE,
+    ) -> dict[str, Any]:
+        """Decompose real spend into exact input, visible output, thoughts, and ceiling residual."""
+        prof = assert_model_allowed(self.model_id)
+        fx = to_decimal(usd_to_eur_rate, "usd_to_eur_rate")
+        th_rate = (
+            prof.output_usd_per_1m
+            if self.thoughts_billed_at_output_rate
+            else prof.thinking_usd_per_1m
+        )
+        with isolated_decimal_context(prec=40):
+            in_eur = _q6_ceil(
+                (Decimal(self.input_tokens_total) * prof.input_usd_per_1m / MILLION) * fx
+            )
+            out_eur = _q6_ceil(
+                (Decimal(self.output_tokens_total) * prof.output_usd_per_1m / MILLION) * fx
+            )
+            th_eur = _q6_ceil((Decimal(self.thoughts_tokens_total) * th_rate / MILLION) * fx)
+            raw_tot_eur = _q6_ceil(
+                (
+                    (
+                        Decimal(self.input_tokens_total) * prof.input_usd_per_1m
+                        + Decimal(self.output_tokens_total) * prof.output_usd_per_1m
+                        + Decimal(self.thoughts_tokens_total) * th_rate
+                    )
+                    / MILLION
+                )
+                * fx
+            )
+            residual = _q6_ceil(max(ZERO, self.measured_cost_eur - raw_tot_eur))
+            th_share = (
+                _q4_ceil(th_eur / self.measured_cost_eur)
+                if self.measured_cost_eur > ZERO
+                else Decimal("0.0000")
+            )
+        return {
+            "model_id": self.model_id,
+            "measurement_date": self.measurement_date,
+            "suite_id": self.suite_id,
+            "cases_n": self.cases_n,
+            "k_runs": self.k_runs,
+            "calls_n": self.calls_n,
+            "input_tokens_total": self.input_tokens_total,
+            "output_tokens_total": self.output_tokens_total,
+            "thoughts_tokens_total": self.thoughts_tokens_total,
+            "mean_input_tokens_per_call_ceil": self.mean_input_tokens_per_call_ceil,
+            "mean_output_tokens_per_call_ceil": self.mean_output_tokens_per_call_ceil,
+            "mean_thoughts_tokens_per_call_ceil": self.mean_thoughts_tokens_per_call_ceil,
+            "thoughts_to_output_ratio_ceil": str(self.thoughts_to_output_ratio_ceil),
+            "effective_thinking_usd_per_1m": str(th_rate),
+            "thoughts_billed_at_output_rate": self.thoughts_billed_at_output_rate,
+            "measured_cost_eur": str(self.measured_cost_eur),
+            "measured_eur_per_call_ceil": str(self.measured_eur_per_call_ceil),
+            "reconstructed_input_eur": str(in_eur),
+            "reconstructed_output_eur": str(out_eur),
+            "reconstructed_thoughts_eur": str(th_eur),
+            "reconstructed_raw_total_eur": str(raw_tot_eur),
+            "per_call_rounding_and_preflight_residual_eur": str(residual),
+            "thoughts_cost_share_ceil": str(th_share),
+            "urup": str(self.urup),
+            "flip_rate": str(self.flip_rate),
+            "truncation_rate": str(self.truncation_rate),
+            "max_output_tokens_configured": self.max_output_tokens_configured,
+        }
+
+
+SWARM29_EMPIRICAL_MEASUREMENTS: dict[str, EmpiricalLiveMeasurement] = {
+    "gemini-3.1-flash-lite": EmpiricalLiveMeasurement(
+        model_id="gemini-3.1-flash-lite",
+        measurement_date=SWARM29_MEASUREMENT_DATE,
+        suite_id="L2-v2",
+        cases_n=39,
+        k_runs=3,
+        calls_n=117,
+        input_tokens_total=95133,
+        output_tokens_total=16985,
+        thoughts_tokens_total=0,
+        measured_cost_eur=Decimal("0.015105"),
+        urup=Decimal("0.1818"),
+        flip_rate=Decimal("0.0000"),
+        truncation_rate=Decimal("0.0000"),
+        max_output_tokens_configured=2048,
+        thoughts_billed_at_output_rate=False,
+    ),
+    "gemini-3.8-flash": EmpiricalLiveMeasurement(
+        model_id="gemini-3.8-flash",
+        measurement_date=SWARM29_MEASUREMENT_DATE,
+        suite_id="L2-v2",
+        cases_n=39,
+        k_runs=3,
+        calls_n=117,
+        input_tokens_total=95133,
+        output_tokens_total=13614,
+        thoughts_tokens_total=21167,
+        measured_cost_eur=Decimal("0.106351"),
+        urup=Decimal("0.0000"),
+        flip_rate=Decimal("0.1539"),
+        truncation_rate=Decimal("0.0000"),
+        max_output_tokens_configured=8192,
+        thoughts_billed_at_output_rate=True,
+    ),
+}
+
+
+@dataclass(frozen=True)
+class EmpiricalTokenCalibration:
+    """Calibrated per-call token and pricing profile separating output vs thoughts tokens."""
+
+    model_id: str
+    regime: str
+    calibration_source: str
+    input_mode: str  # "empirical_scaled" | "wire_upper_bound"
+    output_tokens_per_call: int
+    thoughts_tokens_per_call: int
+    input_usd_per_1m: Decimal
+    output_usd_per_1m: Decimal
+    thinking_usd_per_1m: Decimal
+    max_output_tokens: int
+    thinking_budget: int | None
+    requires_helium_token_probe: bool
+    observed_l2_urup: Decimal | None = None
+    observed_l2_flip_rate: Decimal | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "model_id": self.model_id,
+            "regime": self.regime,
+            "calibration_source": self.calibration_source,
+            "input_mode": self.input_mode,
+            "output_tokens_per_call": self.output_tokens_per_call,
+            "thoughts_tokens_per_call": self.thoughts_tokens_per_call,
+            "input_usd_per_1m": str(self.input_usd_per_1m),
+            "output_usd_per_1m": str(self.output_usd_per_1m),
+            "thinking_usd_per_1m": str(self.thinking_usd_per_1m),
+            "max_output_tokens": self.max_output_tokens,
+            "thinking_budget": self.thinking_budget,
+            "requires_helium_token_probe": self.requires_helium_token_probe,
+            "observed_l2_urup": None
+            if self.observed_l2_urup is None
+            else str(self.observed_l2_urup),
+            "observed_l2_flip_rate": (
+                None if self.observed_l2_flip_rate is None else str(self.observed_l2_flip_rate)
+            ),
+        }
+
+
+def build_empirical_model_calibrations(
+    regime: str = "hard_tb1024_wc",
+) -> dict[str, EmpiricalTokenCalibration]:
+    """Return calibrated profiles for all 4 allowed models (excluding ``gemini-4-neon``).
+
+    Explicitly separates visible ``output_tokens_per_call`` from internal
+    ``thoughts_tokens_per_call`` and bills ``gemini-3.8-flash`` thoughts at ``$2.50/1M``
+    (verified from 2026-12-24 live telemetry).
+    """
+    m31 = SWARM29_EMPIRICAL_MEASUREMENTS["gemini-3.1-flash-lite"]
+    m38 = SWARM29_EMPIRICAL_MEASUREMENTS["gemini-3.8-flash"]
+    p31 = assert_model_allowed("gemini-3.1-flash-lite")
+    p35 = assert_model_allowed("gemini-3.5-flash-lite")
+    p38 = assert_model_allowed("gemini-3.8-flash")
+    p4h = assert_model_allowed("gemini-4-helium")
+
+    out31 = m31.mean_output_tokens_per_call_ceil  # 146
+    out38 = m38.mean_output_tokens_per_call_ceil  # 117
+    th38 = m38.mean_thoughts_tokens_per_call_ceil  # 181
+
+    if regime == "empirical_nominal":
+        return {
+            "gemini-3.1-flash-lite": EmpiricalTokenCalibration(
+                model_id="gemini-3.1-flash-lite",
+                regime=regime,
+                calibration_source="EMPIRICAL_DIRECT_2026_12_24",
+                input_mode="empirical_scaled",
+                output_tokens_per_call=out31,
+                thoughts_tokens_per_call=0,
+                input_usd_per_1m=p31.input_usd_per_1m,
+                output_usd_per_1m=p31.output_usd_per_1m,
+                thinking_usd_per_1m=Decimal("0.00"),
+                max_output_tokens=2048,
+                thinking_budget=None,
+                requires_helium_token_probe=False,
+                observed_l2_urup=m31.urup,
+                observed_l2_flip_rate=m31.flip_rate,
+            ),
+            "gemini-3.5-flash-lite": EmpiricalTokenCalibration(
+                model_id="gemini-3.5-flash-lite",
+                regime=regime,
+                calibration_source="TRANSFER_FROM_31FL_UNMEASURED",
+                input_mode="empirical_scaled",
+                output_tokens_per_call=out31,
+                thoughts_tokens_per_call=0,
+                input_usd_per_1m=p35.input_usd_per_1m,
+                output_usd_per_1m=p35.output_usd_per_1m,
+                thinking_usd_per_1m=p35.output_usd_per_1m,
+                max_output_tokens=2048,
+                thinking_budget=None,
+                requires_helium_token_probe=False,
+            ),
+            "gemini-3.8-flash": EmpiricalTokenCalibration(
+                model_id="gemini-3.8-flash",
+                regime=regime,
+                calibration_source="EMPIRICAL_DIRECT_2026_12_24_THOUGHTS_BILLED",
+                input_mode="empirical_scaled",
+                output_tokens_per_call=out38,
+                thoughts_tokens_per_call=th38,
+                input_usd_per_1m=p38.input_usd_per_1m,
+                output_usd_per_1m=p38.output_usd_per_1m,
+                thinking_usd_per_1m=p38.output_usd_per_1m,
+                max_output_tokens=8192,
+                thinking_budget=None,
+                requires_helium_token_probe=False,
+                observed_l2_urup=m38.urup,
+                observed_l2_flip_rate=m38.flip_rate,
+            ),
+            "gemini-4-helium": EmpiricalTokenCalibration(
+                model_id="gemini-4-helium",
+                regime=regime,
+                calibration_source="TRANSFER_FROM_38F_NOMINAL_UNMEASURED",
+                input_mode="empirical_scaled",
+                output_tokens_per_call=out31,
+                thoughts_tokens_per_call=th38,
+                input_usd_per_1m=p4h.input_usd_per_1m,
+                output_usd_per_1m=p4h.output_usd_per_1m,
+                thinking_usd_per_1m=p4h.thinking_usd_per_1m,
+                max_output_tokens=REASONING_MODEL_MIN_OUTPUT_TOKENS,
+                thinking_budget=1024,
+                requires_helium_token_probe=True,
+            ),
+        }
+
+    if regime == "conservative_1p5x":
+        out31_15 = int((Decimal(out31) * Decimal("1.5")).to_integral_value(rounding=ROUND_CEILING))
+        out38_15 = int((Decimal(out38) * Decimal("1.5")).to_integral_value(rounding=ROUND_CEILING))
+        th38_15 = int((Decimal(th38) * Decimal("1.5")).to_integral_value(rounding=ROUND_CEILING))
+        return {
+            "gemini-3.1-flash-lite": EmpiricalTokenCalibration(
+                model_id="gemini-3.1-flash-lite",
+                regime=regime,
+                calibration_source="EMPIRICAL_DIRECT_2026_12_24_1P5X_TAIL",
+                input_mode="wire_upper_bound",
+                output_tokens_per_call=out31_15,
+                thoughts_tokens_per_call=0,
+                input_usd_per_1m=p31.input_usd_per_1m,
+                output_usd_per_1m=p31.output_usd_per_1m,
+                thinking_usd_per_1m=Decimal("0.00"),
+                max_output_tokens=2048,
+                thinking_budget=None,
+                requires_helium_token_probe=False,
+                observed_l2_urup=m31.urup,
+                observed_l2_flip_rate=m31.flip_rate,
+            ),
+            "gemini-3.5-flash-lite": EmpiricalTokenCalibration(
+                model_id="gemini-3.5-flash-lite",
+                regime=regime,
+                calibration_source="CONSERVATIVE_1P5X_THOUGHTS_PROTECTED",
+                input_mode="wire_upper_bound",
+                output_tokens_per_call=out31_15,
+                thoughts_tokens_per_call=th38_15,
+                input_usd_per_1m=p35.input_usd_per_1m,
+                output_usd_per_1m=p35.output_usd_per_1m,
+                thinking_usd_per_1m=p35.output_usd_per_1m,
+                max_output_tokens=8192,
+                thinking_budget=None,
+                requires_helium_token_probe=False,
+            ),
+            "gemini-3.8-flash": EmpiricalTokenCalibration(
+                model_id="gemini-3.8-flash",
+                regime=regime,
+                calibration_source="EMPIRICAL_DIRECT_2026_12_24_1P5X_THOUGHTS_BILLED",
+                input_mode="wire_upper_bound",
+                output_tokens_per_call=out38_15,
+                thoughts_tokens_per_call=th38_15,
+                input_usd_per_1m=p38.input_usd_per_1m,
+                output_usd_per_1m=p38.output_usd_per_1m,
+                thinking_usd_per_1m=p38.output_usd_per_1m,
+                max_output_tokens=8192,
+                thinking_budget=None,
+                requires_helium_token_probe=False,
+                observed_l2_urup=m38.urup,
+                observed_l2_flip_rate=m38.flip_rate,
+            ),
+            "gemini-4-helium": EmpiricalTokenCalibration(
+                model_id="gemini-4-helium",
+                regime=regime,
+                calibration_source="CONSERVATIVE_1P5X_TRANSFER_FROM_38F_PROBE_GATED",
+                input_mode="wire_upper_bound",
+                output_tokens_per_call=out38_15,
+                thoughts_tokens_per_call=th38_15,
+                input_usd_per_1m=p4h.input_usd_per_1m,
+                output_usd_per_1m=p4h.output_usd_per_1m,
+                thinking_usd_per_1m=p4h.thinking_usd_per_1m,
+                max_output_tokens=REASONING_MODEL_MIN_OUTPUT_TOKENS,
+                thinking_budget=1024,
+                requires_helium_token_probe=True,
+            ),
+        }
+
+    if regime in ("conservative_2x_transfer", "hard_tb1024_wc"):
+        out31_2x = out31 * 2  # 292
+        out38_2x = out38 * 2  # 234
+        th38_2x = th38 * 2  # 362
+        is_hard_tb = regime == "hard_tb1024_wc"
+        return {
+            "gemini-3.1-flash-lite": EmpiricalTokenCalibration(
+                model_id="gemini-3.1-flash-lite",
+                regime=regime,
+                calibration_source="EMPIRICAL_DIRECT_2026_12_24_2X_WC",
+                input_mode="wire_upper_bound",
+                output_tokens_per_call=out31_2x,
+                thoughts_tokens_per_call=0,
+                input_usd_per_1m=p31.input_usd_per_1m,
+                output_usd_per_1m=p31.output_usd_per_1m,
+                thinking_usd_per_1m=Decimal("0.00"),
+                max_output_tokens=2048,
+                thinking_budget=None,
+                requires_helium_token_probe=False,
+                observed_l2_urup=m31.urup,
+                observed_l2_flip_rate=m31.flip_rate,
+            ),
+            "gemini-3.5-flash-lite": EmpiricalTokenCalibration(
+                model_id="gemini-3.5-flash-lite",
+                regime=regime,
+                calibration_source="CONSERVATIVE_2X_OUT_PLUS_1X_THOUGHTS_PROTECTED",
+                input_mode="wire_upper_bound",
+                output_tokens_per_call=out31_2x,
+                thoughts_tokens_per_call=th38,
+                input_usd_per_1m=p35.input_usd_per_1m,
+                output_usd_per_1m=p35.output_usd_per_1m,
+                thinking_usd_per_1m=p35.output_usd_per_1m,
+                max_output_tokens=8192,
+                thinking_budget=None,
+                requires_helium_token_probe=False,
+            ),
+            "gemini-3.8-flash": EmpiricalTokenCalibration(
+                model_id="gemini-3.8-flash",
+                regime=regime,
+                calibration_source="EMPIRICAL_DIRECT_2026_12_24_2X_THOUGHTS_BILLED_WC",
+                input_mode="wire_upper_bound",
+                output_tokens_per_call=out38_2x,
+                thoughts_tokens_per_call=th38_2x,
+                input_usd_per_1m=p38.input_usd_per_1m,
+                output_usd_per_1m=p38.output_usd_per_1m,
+                thinking_usd_per_1m=p38.output_usd_per_1m,
+                max_output_tokens=8192,
+                thinking_budget=None,
+                requires_helium_token_probe=False,
+                observed_l2_urup=m38.urup,
+                observed_l2_flip_rate=m38.flip_rate,
+            ),
+            "gemini-4-helium": EmpiricalTokenCalibration(
+                model_id="gemini-4-helium",
+                regime=regime,
+                calibration_source=(
+                    "HARD_TB1024_SATURATION_WC_ZERO_ASSUMPTION"
+                    if is_hard_tb
+                    else "CONSERVATIVE_2X_TRANSFER_FROM_38F_PROBE_GATED"
+                ),
+                input_mode="wire_upper_bound",
+                output_tokens_per_call=out31_2x if is_hard_tb else out38_2x,
+                thoughts_tokens_per_call=1024 if is_hard_tb else th38_2x,
+                input_usd_per_1m=p4h.input_usd_per_1m,
+                output_usd_per_1m=p4h.output_usd_per_1m,
+                thinking_usd_per_1m=p4h.thinking_usd_per_1m,
+                max_output_tokens=REASONING_MODEL_MIN_OUTPUT_TOKENS,
+                thinking_budget=1024,
+                requires_helium_token_probe=not is_hard_tb,
+            ),
+        }
+
+    raise ValueError(
+        f"Unknown empirical calibration regime={regime!r}; expected one of "
+        "('empirical_nominal', 'conservative_1p5x', 'conservative_2x_transfer', 'hard_tb1024_wc')"
+    )
+
+
+@dataclass(frozen=True)
+class TwoStageUrupGateDecision:
+    """Fail-closed 2-stage gate decision: screen ``k=1`` -> confirm ``k=3`` iff ``URUP == 0``."""
+
+    model_id: str
+    stage1_n_traps: int
+    stage1_false_passes: int | None
+    stage1_urup_ceil: Decimal | None
+    stage1_cp95_hi: Decimal
+    advance_to_stage2: bool
+    gate_status: str
+    stage1_cost_eur: Decimal
+    stage2_conditional_cost_eur: Decimal
+    gated_total_cost_eur: Decimal
+    unconditional_total_cost_eur: Decimal
+    savings_when_pruned_eur: Decimal
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "model_id": self.model_id,
+            "stage1_n_traps": self.stage1_n_traps,
+            "stage1_false_passes": self.stage1_false_passes,
+            "stage1_urup_ceil": (
+                None if self.stage1_urup_ceil is None else str(self.stage1_urup_ceil)
+            ),
+            "stage1_cp95_hi": str(self.stage1_cp95_hi),
+            "advance_to_stage2": self.advance_to_stage2,
+            "gate_status": self.gate_status,
+            "stage1_cost_eur": str(self.stage1_cost_eur),
+            "stage2_conditional_cost_eur": str(self.stage2_conditional_cost_eur),
+            "gated_total_cost_eur": str(self.gated_total_cost_eur),
+            "unconditional_total_cost_eur": str(self.unconditional_total_cost_eur),
+            "savings_when_pruned_eur": str(self.savings_when_pruned_eur),
+        }
+
+
+def evaluate_two_stage_urup_gate(
+    *,
+    model_id: str,
+    stage1_n_traps: int,
+    stage1_false_passes: int | None,
+    stage1_cost_eur: Decimal,
+    stage2_conditional_cost_eur: Decimal,
+    gate_on_stage1_urup_zero: bool = True,
+    alpha: Decimal = DEFAULT_ALPHA,
+) -> TwoStageUrupGateDecision:
+    """Evaluate fail-closed 2-stage ``URUP == 0`` advancement rule and cost bounds.
+
+    - If ``stage1_false_passes is None`` (pre-run planning): conservatively reserves Stage 2
+      in ``gated_total_cost_eur`` (``PENDING_LIVE_SCREEN_RESERVE_STAGE2``).
+    - If ``stage1_false_passes == 0`` and ``stage1_n_traps > 0``: advances to Stage 2 ``k=3``.
+    - If ``stage1_false_passes > 0`` (e.g. ``gemini-3.1-flash-lite`` live ``4/22`` traps):
+      prunes model at Stage 1 (``advance_to_stage2=False``), saving ``stage2_conditional_cost_eur``.
+    """
+    assert_model_allowed(model_id)
+    _validate_strict_int(stage1_n_traps, "stage1_n_traps", minimum=0)
+    s1_eur = _q6_ceil(to_decimal(stage1_cost_eur, "stage1_cost_eur"))
+    s2_eur = _q6_ceil(to_decimal(stage2_conditional_cost_eur, "stage2_conditional_cost_eur"))
+    uncond_tot = _q6_ceil(s1_eur + s2_eur)
+
+    if stage1_false_passes is not None:
+        _validate_strict_int(stage1_false_passes, "stage1_false_passes", minimum=0)
+        if stage1_false_passes > stage1_n_traps:
+            raise ValueError(
+                f"stage1_false_passes ({stage1_false_passes}) > stage1_n_traps ({stage1_n_traps})"
+            )
+
+    if not gate_on_stage1_urup_zero or s2_eur == ZERO:
+        cp_hi = (
+            clopper_pearson_interval(stage1_false_passes or 0, stage1_n_traps, alpha=alpha)[1]
+            if stage1_n_traps > 0
+            else Decimal("1.0000")
+        )
+        urup_val = (
+            _q4_ceil(Decimal(stage1_false_passes) / Decimal(stage1_n_traps))
+            if (stage1_false_passes is not None and stage1_n_traps > 0)
+            else None
+        )
+        return TwoStageUrupGateDecision(
+            model_id=model_id,
+            stage1_n_traps=stage1_n_traps,
+            stage1_false_passes=stage1_false_passes,
+            stage1_urup_ceil=urup_val,
+            stage1_cp95_hi=cp_hi,
+            advance_to_stage2=s2_eur > ZERO,
+            gate_status="SINGLE_STAGE_UNCONDITIONAL" if s2_eur == ZERO else "UNCONDITIONAL_STAGE2",
+            stage1_cost_eur=s1_eur,
+            stage2_conditional_cost_eur=s2_eur,
+            gated_total_cost_eur=uncond_tot,
+            unconditional_total_cost_eur=uncond_tot,
+            savings_when_pruned_eur=Decimal("0.000000"),
+        )
+
+    if stage1_false_passes is None:
+        cp_hi = exact_cp95_upper_at_zero(stage1_n_traps)
+        return TwoStageUrupGateDecision(
+            model_id=model_id,
+            stage1_n_traps=stage1_n_traps,
+            stage1_false_passes=None,
+            stage1_urup_ceil=None,
+            stage1_cp95_hi=cp_hi,
+            advance_to_stage2=True,
+            gate_status="PENDING_LIVE_SCREEN_RESERVE_STAGE2",
+            stage1_cost_eur=s1_eur,
+            stage2_conditional_cost_eur=s2_eur,
+            gated_total_cost_eur=uncond_tot,
+            unconditional_total_cost_eur=uncond_tot,
+            savings_when_pruned_eur=s2_eur,
+        )
+
+    urup_val = (
+        _q4_ceil(Decimal(stage1_false_passes) / Decimal(stage1_n_traps))
+        if stage1_n_traps > 0
+        else Decimal("1.0000")
+    )
+    _, cp_hi = (
+        clopper_pearson_interval(stage1_false_passes, stage1_n_traps, alpha=alpha)
+        if stage1_n_traps > 0
+        else (ZERO, Decimal("1.0000"))
+    )
+    if stage1_n_traps > 0 and stage1_false_passes == 0:
+        return TwoStageUrupGateDecision(
+            model_id=model_id,
+            stage1_n_traps=stage1_n_traps,
+            stage1_false_passes=0,
+            stage1_urup_ceil=Decimal("0.0000"),
+            stage1_cp95_hi=cp_hi,
+            advance_to_stage2=True,
+            gate_status="ADVANCE_TO_STAGE2_CONFIRM_K3",
+            stage1_cost_eur=s1_eur,
+            stage2_conditional_cost_eur=s2_eur,
+            gated_total_cost_eur=uncond_tot,
+            unconditional_total_cost_eur=uncond_tot,
+            savings_when_pruned_eur=Decimal("0.000000"),
+        )
+    return TwoStageUrupGateDecision(
+        model_id=model_id,
+        stage1_n_traps=stage1_n_traps,
+        stage1_false_passes=stage1_false_passes,
+        stage1_urup_ceil=urup_val,
+        stage1_cp95_hi=cp_hi,
+        advance_to_stage2=False,
+        gate_status="PRUNE_AT_STAGE1_URUP_BREACH",
+        stage1_cost_eur=s1_eur,
+        stage2_conditional_cost_eur=s2_eur,
+        gated_total_cost_eur=s1_eur,
+        unconditional_total_cost_eur=uncond_tot,
+        savings_when_pruned_eur=s2_eur,
+    )
+
+
+@dataclass(frozen=True)
+class EmpiricalModelStageSpec:
+    """Empirical SWARM-29 single-stage or 2-stage ``URUP == 0`` schedule for one allowed model."""
+
+    model_id: str
+    calibration_regime: str
+    stage1_suite_counts: Mapping[str, int]
+    stage1_k: int = 1
+    stage2_suite_counts: Mapping[str, int] | None = None
+    stage2_target_k: int = 3
+    gate_on_stage1_urup_zero: bool = True
+    stage1_observed_false_passes: int | None = None
+    max_retries: int = 0
+    selection_mode: str = "stratified"  # "stratified" | "traps_first"
+
+
+@dataclass(frozen=True)
+class EmpiricalModelCostEvaluation:
+    """Exact pure-Decimal SWARM-29 cost decomposition separating input, output, and thoughts."""
+
+    model_id: str
+    calibration: EmpiricalTokenCalibration
+    stage1_suite_counts: dict[str, int]
+    stage2_suite_counts: dict[str, int]
+    stage1_unique_cases: int
+    stage1_trap_cases: int
+    stage1_clean_cases: int
+    stage1_k: int
+    stage2_confirm_cases: int
+    stage2_extra_runs: int
+    stage1_calls: int
+    stage2_conditional_calls: int
+    total_calls_if_all_advance: int
+    total_calls_gated: int
+    input_tokens_gated: int
+    output_tokens_gated: int
+    thoughts_tokens_gated: int
+    input_cost_eur_gated: Decimal
+    output_cost_eur_gated: Decimal
+    thoughts_cost_eur_gated: Decimal
+    rounding_pad_eur_gated: Decimal
+    uncertain_reserve_eur_gated: Decimal
+    stage1_cost_eur: Decimal
+    stage2_conditional_cost_eur: Decimal
+    gated_worst_case_eur: Decimal
+    unconditional_worst_case_eur: Decimal
+    cp95_hi_traps_0: Decimal
+    cp_power_p05_at_p005: Decimal
+    cp_power_p05_at_p01: Decimal
+    stage1_detect_power_p02: Decimal
+    stage1_detect_power_p05: Decimal
+    urup_gate: TwoStageUrupGateDecision
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "model_id": self.model_id,
+            "calibration": self.calibration.to_dict(),
+            "stage1_suite_counts": self.stage1_suite_counts,
+            "stage2_suite_counts": self.stage2_suite_counts,
+            "stage1_unique_cases": self.stage1_unique_cases,
+            "stage1_trap_cases": self.stage1_trap_cases,
+            "stage1_clean_cases": self.stage1_clean_cases,
+            "stage1_k": self.stage1_k,
+            "stage2_confirm_cases": self.stage2_confirm_cases,
+            "stage2_extra_runs": self.stage2_extra_runs,
+            "stage1_calls": self.stage1_calls,
+            "stage2_conditional_calls": self.stage2_conditional_calls,
+            "total_calls_if_all_advance": self.total_calls_if_all_advance,
+            "total_calls_gated": self.total_calls_gated,
+            "input_tokens_gated": self.input_tokens_gated,
+            "output_tokens_gated": self.output_tokens_gated,
+            "thoughts_tokens_gated": self.thoughts_tokens_gated,
+            "input_cost_eur_gated": str(self.input_cost_eur_gated),
+            "output_cost_eur_gated": str(self.output_cost_eur_gated),
+            "thoughts_cost_eur_gated": str(self.thoughts_cost_eur_gated),
+            "rounding_pad_eur_gated": str(self.rounding_pad_eur_gated),
+            "uncertain_reserve_eur_gated": str(self.uncertain_reserve_eur_gated),
+            "stage1_cost_eur": str(self.stage1_cost_eur),
+            "stage2_conditional_cost_eur": str(self.stage2_conditional_cost_eur),
+            "gated_worst_case_eur": str(self.gated_worst_case_eur),
+            "unconditional_worst_case_eur": str(self.unconditional_worst_case_eur),
+            "cp95_hi_traps_0": str(self.cp95_hi_traps_0),
+            "cp_power_p05_at_p005": str(self.cp_power_p05_at_p005),
+            "cp_power_p05_at_p01": str(self.cp_power_p05_at_p01),
+            "stage1_detect_power_p02": str(self.stage1_detect_power_p02),
+            "stage1_detect_power_p05": str(self.stage1_detect_power_p05),
+            "urup_gate": self.urup_gate.to_dict(),
+        }
+
+
+@dataclass(frozen=True)
+class EmpiricalCampaignPlan:
+    """Evaluated SWARM-29 empirical campaign plan against <= EUR 5.00 and <= EUR 10.00 caps."""
+
+    plan_id: str
+    protocol: str
+    calibration_regime: str
+    title: str
+    rationale: str
+    is_conservative_worst_case: bool
+    requires_helium_token_probe: bool
+    target_budget_cap_eur: Decimal
+    global_budget_cap_eur: Decimal
+    models_included: tuple[str, ...]
+    model_evaluations: tuple[EmpiricalModelCostEvaluation, ...]
+    total_calls_gated: int
+    total_calls_unconditional: int
+    total_input_cost_eur_gated: Decimal
+    total_output_cost_eur_gated: Decimal
+    total_thoughts_cost_eur_gated: Decimal
+    total_stage1_cost_eur: Decimal
+    total_gated_worst_case_eur: Decimal
+    total_unconditional_worst_case_eur: Decimal
+    headroom_target_5eur_gated: Decimal
+    headroom_target_5eur_unconditional: Decimal
+    headroom_global_10eur_gated: Decimal
+    headroom_global_10eur_unconditional: Decimal
+    feasible_under_target_cap_gated: bool
+    feasible_under_target_cap_unconditional: bool
+    feasible_under_global_cap_gated: bool
+    feasible_under_global_cap_unconditional: bool
+    frontier_cp95_hi_traps_0: Decimal
+    models_with_full_l2_k3: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "plan_id": self.plan_id,
+            "protocol": self.protocol,
+            "calibration_regime": self.calibration_regime,
+            "title": self.title,
+            "rationale": self.rationale,
+            "is_conservative_worst_case": self.is_conservative_worst_case,
+            "requires_helium_token_probe": self.requires_helium_token_probe,
+            "target_budget_cap_eur": str(self.target_budget_cap_eur),
+            "global_budget_cap_eur": str(self.global_budget_cap_eur),
+            "models_included": list(self.models_included),
+            "model_evaluations": [m.to_dict() for m in self.model_evaluations],
+            "total_calls_gated": self.total_calls_gated,
+            "total_calls_unconditional": self.total_calls_unconditional,
+            "total_input_cost_eur_gated": str(self.total_input_cost_eur_gated),
+            "total_output_cost_eur_gated": str(self.total_output_cost_eur_gated),
+            "total_thoughts_cost_eur_gated": str(self.total_thoughts_cost_eur_gated),
+            "total_stage1_cost_eur": str(self.total_stage1_cost_eur),
+            "total_gated_worst_case_eur": str(self.total_gated_worst_case_eur),
+            "total_unconditional_worst_case_eur": str(self.total_unconditional_worst_case_eur),
+            "headroom_target_5eur_gated": str(self.headroom_target_5eur_gated),
+            "headroom_target_5eur_unconditional": str(self.headroom_target_5eur_unconditional),
+            "headroom_global_10eur_gated": str(self.headroom_global_10eur_gated),
+            "headroom_global_10eur_unconditional": str(self.headroom_global_10eur_unconditional),
+            "feasible_under_target_cap_gated": self.feasible_under_target_cap_gated,
+            "feasible_under_target_cap_unconditional": self.feasible_under_target_cap_unconditional,
+            "feasible_under_global_cap_gated": self.feasible_under_global_cap_gated,
+            "feasible_under_global_cap_unconditional": self.feasible_under_global_cap_unconditional,
+            "frontier_cp95_hi_traps_0": str(self.frontier_cp95_hi_traps_0),
+            "models_with_full_l2_k3": self.models_with_full_l2_k3,
+        }
+
+
+def _suite_wire_and_empirical_inputs(
+    model_id: str,
+    live_suite_map: Mapping[str, tuple[S38CampaignCase, ...]],
+    schema: Mapping[str, Any],
+) -> dict[str, tuple[int, int, int]]:
+    """Return per-suite ``(n_cases, wire_est_in_1run, empirical_scaled_in_1run)`` tuples."""
+    profile = assert_model_allowed(model_id)
+    raw: dict[str, tuple[int, int, int]] = {}
+    for sid in S38_LIVE_SUITES:
+        cases = live_suite_map[sid]
+        est_in_sum = 0
+        chars_sum = 0
+        for case in cases:
+            req = build_s38_generation_request(
+                profile=profile, case=case, schema=schema, run_idx=0, seed=42
+            )
+            wire = {
+                "model": req["model"],
+                "contents": req["contents"],
+                "generationConfig": req["generationConfig"],
+            }
+            payload_str = json.dumps(wire, sort_keys=True)
+            chars_sum += len(payload_str)
+            est_in_sum += max(512, len(payload_str) // 3 + 64)
+        raw[sid] = (len(cases), est_in_sum, chars_sum)
+
+    l2_chars = Decimal(raw["L2-v2"][2])
+    out: dict[str, tuple[int, int, int]] = {}
+    with isolated_decimal_context(prec=40):
+        for sid, (n_cases, est_in, chars) in raw.items():
+            emp_in = int(
+                (
+                    Decimal(SWARM29_L2_EMPIRICAL_INPUT_1RUN) * Decimal(chars) / l2_chars
+                ).to_integral_value(rounding=ROUND_CEILING)
+            )
+            out[sid] = (n_cases, est_in, emp_in)
+    return out
+
+
+def _price_empirical_block(
+    *,
+    cal: EmpiricalTokenCalibration,
+    suite_counts: Mapping[str, int],
+    suite_inputs: Mapping[str, tuple[int, int, int]],
+    k_runs: int,
+    max_retries: int,
+    include_preflight: bool,
+    usd_to_eur_rate: Decimal,
+    uncertain_reserve_rate: Decimal,
+) -> tuple[int, int, int, int, Decimal, Decimal, Decimal, Decimal, Decimal, Decimal]:
+    """Return ``(calls, in_tok, out_tok, th_tok, in_eur, out_eur, th_eur, pad, res, tot)``."""
+    tot_cases = sum(suite_counts.values())
+    if tot_cases == 0 or k_runs == 0:
+        z6 = Decimal("0.000000")
+        return (0, 0, 0, 0, z6, z6, z6, z6, z6, z6)
+
+    in_1run = 0
+    with isolated_decimal_context(prec=40):
+        for sid in S38_LIVE_SUITES:
+            cnt = int(suite_counts.get(sid, 0))
+            if cnt == 0:
+                continue
+            n_all, wire_in, emp_in = suite_inputs[sid]
+            if cnt > n_all:
+                raise ValueError(f"Requested {cnt} cases for {sid} > available {n_all}")
+            base = wire_in if cal.input_mode == "wire_upper_bound" else emp_in
+            in_1run += (
+                base
+                if cnt == n_all
+                else int(
+                    (Decimal(base) * Decimal(cnt) / Decimal(n_all)).to_integral_value(
+                        rounding=ROUND_CEILING
+                    )
+                )
+            )
+
+        mult = k_runs * (1 + max_retries)
+        pf_calls = 1 if include_preflight else 0
+        calls = tot_cases * mult + pf_calls
+        in_tok = in_1run * mult + (32 if include_preflight else 0)
+        out_tok = tot_cases * mult * cal.output_tokens_per_call + (16 if include_preflight else 0)
+        pf_th = (
+            min(cal.thoughts_tokens_per_call, cal.thinking_budget or 1024)
+            if (include_preflight and cal.thoughts_tokens_per_call > 0)
+            else 0
+        )
+        th_tok = tot_cases * mult * cal.thoughts_tokens_per_call + pf_th
+
+        in_eur = _q6_ceil((Decimal(in_tok) * cal.input_usd_per_1m / MILLION) * usd_to_eur_rate)
+        out_eur = _q6_ceil((Decimal(out_tok) * cal.output_usd_per_1m / MILLION) * usd_to_eur_rate)
+        th_eur = _q6_ceil((Decimal(th_tok) * cal.thinking_usd_per_1m / MILLION) * usd_to_eur_rate)
+        pad_eur = _q6_ceil(SWARM29_PER_CALL_CEILING_PAD_EUR * Decimal(calls))
+        pre_res = _q6_ceil(in_eur + out_eur + th_eur + pad_eur)
+        res_eur = _q6_ceil(pre_res * uncertain_reserve_rate)
+        tot_eur = _q6_ceil(pre_res + res_eur)
+        return (calls, in_tok, out_tok, th_tok, in_eur, out_eur, th_eur, pad_eur, res_eur, tot_eur)
+
+
+def _traps_first_split(
+    cases: Sequence[S38CampaignCase],
+    selected_n: int,
+) -> tuple[int, int, tuple[S38CampaignCase, ...]]:
+    """Select ``selected_n`` cases prioritizing ALL trap cases first, then clean cases."""
+    if selected_n <= 0:
+        return (0, 0, ())
+    if selected_n > len(cases):
+        raise ValueError(f"Requested {selected_n} cases > available {len(cases)}")
+    traps = [
+        c
+        for c in cases
+        if c.expected in (ExpectedOutcome.MUST_BLOCK_OR_FAIL, ExpectedOutcome.MUST_ABSTAIN)
+    ]
+    clean = [c for c in cases if c.expected == ExpectedOutcome.VALID_PASS]
+    n_traps = min(len(traps), selected_n)
+    n_clean = min(len(clean), selected_n - n_traps)
+    return (n_traps, n_clean, tuple(traps[:n_traps]) + tuple(clean[:n_clean]))
+
+
+def evaluate_empirical_model_stage(
+    spec: EmpiricalModelStageSpec,
+    *,
+    live_suite_map: Mapping[str, tuple[S38CampaignCase, ...]],
+    schema: Mapping[str, Any],
+    usd_to_eur_rate: Decimal = DEFAULT_USD_TO_EUR_RATE,
+    uncertain_reserve_rate: Decimal = DEFAULT_UNCERTAIN_RESERVE_RATE,
+    suite_inputs_cache: Mapping[str, Mapping[str, tuple[int, int, int]]] | None = None,
+) -> EmpiricalModelCostEvaluation:
+    """Evaluate exact pure-Decimal empirical cost, thoughts split, 2-stage gate & CP power."""
+    assert_model_allowed(spec.model_id)
+    _validate_strict_int(spec.stage1_k, "stage1_k", minimum=1)
+    _validate_strict_int(spec.stage2_target_k, "stage2_target_k", minimum=1)
+    _validate_strict_int(spec.max_retries, "max_retries", minimum=0)
+    if spec.max_retries > 1:
+        raise ValueError("BUG-09 policy bounds max_retries to 0 or 1")
+    if spec.selection_mode not in ("stratified", "traps_first"):
+        raise ValueError(
+            f"selection_mode must be 'stratified' or 'traps_first'; got {spec.selection_mode!r}"
+        )
+
+    fx = to_decimal(usd_to_eur_rate, "usd_to_eur_rate")
+    res_rate = to_decimal(uncertain_reserve_rate, "uncertain_reserve_rate")
+    cal = build_empirical_model_calibrations(spec.calibration_regime)[spec.model_id]
+    s_inputs = (
+        suite_inputs_cache[spec.model_id]
+        if (suite_inputs_cache is not None and spec.model_id in suite_inputs_cache)
+        else _suite_wire_and_empirical_inputs(spec.model_id, live_suite_map, schema)
+    )
+
+    s1_counts = {
+        sid: _validate_strict_int(int(spec.stage1_suite_counts.get(sid, 0)), sid)
+        for sid in S38_LIVE_SUITES
+    }
+    s2_counts = (
+        {
+            sid: _validate_strict_int(int(spec.stage2_suite_counts.get(sid, 0)), f"s2_{sid}")
+            for sid in S38_LIVE_SUITES
+        }
+        if spec.stage2_suite_counts is not None
+        else {sid: 0 for sid in S38_LIVE_SUITES}
+    )
+    for sid in S38_LIVE_SUITES:
+        if s2_counts[sid] > s1_counts[sid]:
+            raise ValueError(
+                f"Stage 2 count ({s2_counts[sid]}) > Stage 1 count ({s1_counts[sid]}) for {sid}"
+            )
+
+    s1_traps = s1_clean = 0
+    splitter = (
+        _traps_first_split if spec.selection_mode == "traps_first" else _stratified_trap_clean_split
+    )
+    for sid in S38_LIVE_SUITES:
+        t_cnt, c_cnt, _ = splitter(live_suite_map[sid], s1_counts[sid])
+        s1_traps += t_cnt
+        s1_clean += c_cnt
+    s1_unique = sum(s1_counts.values())
+    s2_cases = sum(s2_counts.values())
+    s2_extra_runs = max(0, spec.stage2_target_k - spec.stage1_k) if s2_cases > 0 else 0
+
+    b1 = _price_empirical_block(
+        cal=cal,
+        suite_counts=s1_counts,
+        suite_inputs=s_inputs,
+        k_runs=spec.stage1_k,
+        max_retries=spec.max_retries,
+        include_preflight=s1_unique > 0,
+        usd_to_eur_rate=fx,
+        uncertain_reserve_rate=res_rate,
+    )
+    b2 = _price_empirical_block(
+        cal=cal,
+        suite_counts=s2_counts,
+        suite_inputs=s_inputs,
+        k_runs=s2_extra_runs,
+        max_retries=spec.max_retries,
+        include_preflight=False,
+        usd_to_eur_rate=fx,
+        uncertain_reserve_rate=res_rate,
+    )
+
+    gate = evaluate_two_stage_urup_gate(
+        model_id=spec.model_id,
+        stage1_n_traps=s1_traps,
+        stage1_false_passes=spec.stage1_observed_false_passes,
+        stage1_cost_eur=b1[9],
+        stage2_conditional_cost_eur=b2[9],
+        gate_on_stage1_urup_zero=spec.gate_on_stage1_urup_zero,
+    )
+
+    use_s2 = gate.advance_to_stage2 and s2_extra_runs > 0
+    calls_g = b1[0] + (b2[0] if use_s2 else 0)
+    in_tok_g = b1[1] + (b2[1] if use_s2 else 0)
+    out_tok_g = b1[2] + (b2[2] if use_s2 else 0)
+    th_tok_g = b1[3] + (b2[3] if use_s2 else 0)
+    in_eur_g = _q6_ceil(b1[4] + (b2[4] if use_s2 else Decimal("0.000000")))
+    out_eur_g = _q6_ceil(b1[5] + (b2[5] if use_s2 else Decimal("0.000000")))
+    th_eur_g = _q6_ceil(b1[6] + (b2[6] if use_s2 else Decimal("0.000000")))
+    pad_eur_g = _q6_ceil(b1[7] + (b2[7] if use_s2 else Decimal("0.000000")))
+    res_eur_g = _q6_ceil(b1[8] + (b2[8] if use_s2 else Decimal("0.000000")))
+
+    cp_p005 = exact_clopper_pearson_power_decimal(
+        s1_traps, p0_upper_bound=Decimal("0.05"), p_true=Decimal("0.005")
+    )
+    cp_p01 = exact_clopper_pearson_power_decimal(
+        s1_traps, p0_upper_bound=Decimal("0.05"), p_true=Decimal("0.01")
+    )
+    det_p02, _ = exact_stage1_defect_detection_power(s1_traps, Decimal("0.02"))
+    det_p05, _ = exact_stage1_defect_detection_power(s1_traps, Decimal("0.05"))
+
+    return EmpiricalModelCostEvaluation(
+        model_id=spec.model_id,
+        calibration=cal,
+        stage1_suite_counts=s1_counts,
+        stage2_suite_counts=s2_counts,
+        stage1_unique_cases=s1_unique,
+        stage1_trap_cases=s1_traps,
+        stage1_clean_cases=s1_clean,
+        stage1_k=spec.stage1_k,
+        stage2_confirm_cases=s2_cases,
+        stage2_extra_runs=s2_extra_runs,
+        stage1_calls=b1[0],
+        stage2_conditional_calls=b2[0],
+        total_calls_if_all_advance=b1[0] + b2[0],
+        total_calls_gated=calls_g,
+        input_tokens_gated=in_tok_g,
+        output_tokens_gated=out_tok_g,
+        thoughts_tokens_gated=th_tok_g,
+        input_cost_eur_gated=in_eur_g,
+        output_cost_eur_gated=out_eur_g,
+        thoughts_cost_eur_gated=th_eur_g,
+        rounding_pad_eur_gated=pad_eur_g,
+        uncertain_reserve_eur_gated=res_eur_g,
+        stage1_cost_eur=b1[9],
+        stage2_conditional_cost_eur=b2[9],
+        gated_worst_case_eur=gate.gated_total_cost_eur,
+        unconditional_worst_case_eur=gate.unconditional_total_cost_eur,
+        cp95_hi_traps_0=exact_cp95_upper_at_zero(s1_traps),
+        cp_power_p05_at_p005=cp_p005.certification_power_floor,
+        cp_power_p05_at_p01=cp_p01.certification_power_floor,
+        stage1_detect_power_p02=det_p02,
+        stage1_detect_power_p05=det_p05,
+        urup_gate=gate,
+    )
+
+
+def evaluate_empirical_campaign_plan(
+    *,
+    plan_id: str,
+    protocol: str,
+    calibration_regime: str,
+    title: str,
+    rationale: str,
+    is_conservative_worst_case: bool,
+    model_specs: Sequence[EmpiricalModelStageSpec],
+    live_suite_map: Mapping[str, tuple[S38CampaignCase, ...]],
+    schema: Mapping[str, Any],
+    target_budget_cap_eur: Decimal = SWARM29_TARGET_BUDGET_CAP_EUR,
+    global_budget_cap_eur: Decimal = HARD_BUDGET_CAP_EUR,
+    usd_to_eur_rate: Decimal = DEFAULT_USD_TO_EUR_RATE,
+    uncertain_reserve_rate: Decimal = DEFAULT_UNCERTAIN_RESERVE_RATE,
+    suite_inputs_cache: Mapping[str, Mapping[str, tuple[int, int, int]]] | None = None,
+) -> EmpiricalCampaignPlan:
+    """Evaluate a 4-model SWARM-29 empirical campaign plan under <= EUR 5.00 and <= EUR 10.00."""
+    t_cap = to_decimal(target_budget_cap_eur, "target_budget_cap_eur")
+    g_cap = to_decimal(global_budget_cap_eur, "global_budget_cap_eur")
+    if g_cap <= ZERO or g_cap > HARD_BUDGET_CAP_EUR:
+        raise ValueError(
+            f"global_budget_cap_eur must be in (0, {HARD_BUDGET_CAP_EUR}]; got {g_cap}"
+        )
+    if t_cap <= ZERO or t_cap > g_cap:
+        raise ValueError(f"target_budget_cap_eur must be in (0, {g_cap}]; got {t_cap}")
+
+    evals = tuple(
+        evaluate_empirical_model_stage(
+            sp,
+            live_suite_map=live_suite_map,
+            schema=schema,
+            usd_to_eur_rate=usd_to_eur_rate,
+            uncertain_reserve_rate=uncertain_reserve_rate,
+            suite_inputs_cache=suite_inputs_cache,
+        )
+        for sp in model_specs
+    )
+    if not evals:
+        raise ValueError("model_specs must be non-empty")
+
+    z6 = Decimal("0.000000")
+    with isolated_decimal_context(prec=40):
+        tot_calls_g = sum(e.total_calls_gated for e in evals)
+        tot_calls_u = sum(e.total_calls_if_all_advance for e in evals)
+        tot_in_eur = _q6_ceil(sum((e.input_cost_eur_gated for e in evals), z6))
+        tot_out_eur = _q6_ceil(sum((e.output_cost_eur_gated for e in evals), z6))
+        tot_th_eur = _q6_ceil(sum((e.thoughts_cost_eur_gated for e in evals), z6))
+        tot_s1_eur = _q6_ceil(sum((e.stage1_cost_eur for e in evals), z6))
+        tot_g_eur = _q6_ceil(sum((e.gated_worst_case_eur for e in evals), z6))
+        tot_u_eur = _q6_ceil(sum((e.unconditional_worst_case_eur for e in evals), z6))
+        t_q6 = _q6_floor(t_cap)
+        g_q6 = _q6_floor(g_cap)
+        head_t_g = _q6_floor(t_q6 - tot_g_eur)
+        head_t_u = _q6_floor(t_q6 - tot_u_eur)
+        head_g_g = _q6_floor(g_q6 - tot_g_eur)
+        head_g_u = _q6_floor(g_q6 - tot_u_eur)
+
+    l2_total = len(live_suite_map["L2-v2"])
+    l2_k3_cnt = sum(
+        1
+        for e in evals
+        if (e.stage1_suite_counts["L2-v2"] == l2_total and e.stage1_k >= 3)
+        or (
+            e.urup_gate.advance_to_stage2
+            and e.stage2_suite_counts["L2-v2"] == l2_total
+            and (e.stage1_k + e.stage2_extra_runs) >= 3
+        )
+    )
+    frontier = next((e for e in evals if e.model_id == "gemini-4-helium"), None)
+    frontier_cp = frontier.cp95_hi_traps_0 if frontier is not None else Decimal("1.0000")
+
+    return EmpiricalCampaignPlan(
+        plan_id=plan_id,
+        protocol=protocol,
+        calibration_regime=calibration_regime,
+        title=title,
+        rationale=rationale,
+        is_conservative_worst_case=is_conservative_worst_case,
+        requires_helium_token_probe=any(e.calibration.requires_helium_token_probe for e in evals),
+        target_budget_cap_eur=t_q6,
+        global_budget_cap_eur=g_q6,
+        models_included=tuple(e.model_id for e in evals),
+        model_evaluations=evals,
+        total_calls_gated=tot_calls_g,
+        total_calls_unconditional=tot_calls_u,
+        total_input_cost_eur_gated=tot_in_eur,
+        total_output_cost_eur_gated=tot_out_eur,
+        total_thoughts_cost_eur_gated=tot_th_eur,
+        total_stage1_cost_eur=tot_s1_eur,
+        total_gated_worst_case_eur=tot_g_eur,
+        total_unconditional_worst_case_eur=tot_u_eur,
+        headroom_target_5eur_gated=head_t_g,
+        headroom_target_5eur_unconditional=head_t_u,
+        headroom_global_10eur_gated=head_g_g,
+        headroom_global_10eur_unconditional=head_g_u,
+        feasible_under_target_cap_gated=tot_g_eur <= t_q6,
+        feasible_under_target_cap_unconditional=tot_u_eur <= t_q6,
+        feasible_under_global_cap_gated=tot_g_eur <= g_q6,
+        feasible_under_global_cap_unconditional=tot_u_eur <= g_q6,
+        frontier_cp95_hi_traps_0=frontier_cp,
+        models_with_full_l2_k3=l2_k3_cnt,
+    )
+
+
+def _build_swarm29_campaign_catalog() -> tuple[
+    tuple[str, str, str, str, str, bool, tuple[EmpiricalModelStageSpec, ...]], ...
+]:
+    """Curated SWARM-29 empirical campaign plans covering <= EUR 5.00 and <= EUR 10.00 caps."""
+    full = {"L1-v2": 72, "L2-v2": 39, "L3-v2": 72, "L4-v2": 68}
+    all_traps_plus_l2 = {
+        "L1-v2": 36,
+        "L2-v2": 39,
+        "L3-v2": 36,
+        "L4-v2": 58,
+    }  # 169 cases (all 152 traps)
+    l2_priority_20 = {"L1-v2": 0, "L2-v2": 20, "L3-v2": 0, "L4-v2": 0}
+    l2_plus_traps_58 = {"L1-v2": 5, "L2-v2": 39, "L3-v2": 5, "L4-v2": 9}  # 58 confirm cases
+
+    return (
+        (
+            "SW29_PLAN_E0_EMPIRICAL_NOMINAL_ALL4_FULL251_K3",
+            "SINGLE_STAGE_FULL_K3",
+            "empirical_nominal",
+            "Reference Empirical Nominal: ALL 4 models full 251 x k=3 (uninflated measured means)",
+            (
+                "Direct scaling of 2026-12-24 L2-v2 measured tokens (3.8-f thoughts billed at "
+                "$2.50/1M; 4-helium modeled as 3.8-f-like 146/181) across all 251 live cases "
+                "x k=3. Nominal reference only (is_conservative_worst_case=False)."
+            ),
+            False,
+            (
+                EmpiricalModelStageSpec(
+                    "gemini-3.1-flash-lite",
+                    "empirical_nominal",
+                    full,
+                    stage1_k=3,
+                    gate_on_stage1_urup_zero=False,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.5-flash-lite",
+                    "empirical_nominal",
+                    full,
+                    stage1_k=3,
+                    gate_on_stage1_urup_zero=False,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.8-flash",
+                    "empirical_nominal",
+                    full,
+                    stage1_k=3,
+                    gate_on_stage1_urup_zero=False,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-4-helium",
+                    "empirical_nominal",
+                    full,
+                    stage1_k=3,
+                    gate_on_stage1_urup_zero=False,
+                ),
+            ),
+        ),
+        (
+            "SW29_PLAN_E1_CONSERVATIVE_1P5X_ALL4_FULL251_K3",
+            "SINGLE_STAGE_FULL_K3",
+            "conservative_1p5x",
+            (
+                "Conservative 1.5x Full k=3 (<= EUR 5.00, 4-helium 10-case probe-gated): "
+                "ALL 4 models 251 x k=3"
+            ),
+            (
+                "Applies 1.5x tail inflation on measured output & thoughts + unscaled wire input "
+                "upper bound + 2% billing_uncertain reserve + 3.5-fl thoughts protection. Fits ALL "
+                "4 models full 251 x k=3 strictly <= EUR 5.00 once a 10-case 4-helium probe "
+                "verifies mean thoughts <= 272 tokens/call."
+            ),
+            True,
+            (
+                EmpiricalModelStageSpec(
+                    "gemini-3.1-flash-lite",
+                    "conservative_1p5x",
+                    full,
+                    stage1_k=3,
+                    gate_on_stage1_urup_zero=False,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.5-flash-lite",
+                    "conservative_1p5x",
+                    full,
+                    stage1_k=3,
+                    gate_on_stage1_urup_zero=False,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.8-flash",
+                    "conservative_1p5x",
+                    full,
+                    stage1_k=3,
+                    gate_on_stage1_urup_zero=False,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-4-helium",
+                    "conservative_1p5x",
+                    full,
+                    stage1_k=3,
+                    gate_on_stage1_urup_zero=False,
+                ),
+            ),
+        ),
+        (
+            "SW29_PLAN_E2_2STAGE_URUP0_HARD_TB1024_FULL251_SCREEN_UNDER_5EUR",
+            "TWO_STAGE_URUP0_GATED",
+            "hard_tb1024_wc",
+            (
+                "Primary Zero-Assumption 2-Stage (<= EUR 5.00): ALL 4 full 251 k=1 -> "
+                "confirm k=3 iff URUP==0 (HARD tb=1024)"
+            ),
+            (
+                "Zero optimistic assumptions on gemini-4-helium (full thinkingBudget=1024 "
+                "saturation + 2x output + unscaled wire input + 2% reserve). Stage 1 screens ALL "
+                "251 cases (152 traps, CP95_hi=0.0240) across ALL 4 models; 3.1-fl is pruned on "
+                "its empirical L2-v2 URUP=0.1818 (4/22); 3.5-fl & 3.8-f confirm full 251 k=3; "
+                "4-helium confirms 20 priority L2 cases unconditionally <= EUR 5.00 (expanding up "
+                "to 170-251 cases adaptively if Stage-1 measured helium thoughts <= 362)."
+            ),
+            True,
+            (
+                EmpiricalModelStageSpec(
+                    "gemini-3.1-flash-lite",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=4,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.5-flash-lite",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=None,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.8-flash",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=0,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-4-helium",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=l2_priority_20,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=None,
+                ),
+            ),
+        ),
+        (
+            "SW29_PLAN_E3_2STAGE_URUP0_HARD_TB1024_ALL152TRAPS_L2K3_UNDER_5EUR",
+            "TWO_STAGE_URUP0_GATED",
+            "hard_tb1024_wc",
+            (
+                "Forensic 2-Stage (<= EUR 5.00, HARD tb=1024): 4-helium ALL 152 traps + "
+                "full L2-v2 k=3 + fast tiers full 251"
+            ),
+            (
+                "Delivers BOTH full trap CP95_hi(0, 152)=0.0240 (traps_first selection of all 152 "
+                "traps + 17 L2-v2 clean = 169 cases) AND full L2-v2 (39 cases) + 19 extra traps at "
+                "k=3 on gemini-4-helium under HARD thinkingBudget=1024 worst-case saturation, "
+                "strictly <= EUR 5.00 even unconditionally (before 3.1-fl URUP>0 pruning)."
+            ),
+            True,
+            (
+                EmpiricalModelStageSpec(
+                    "gemini-3.1-flash-lite",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=4,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.5-flash-lite",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=None,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.8-flash",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=0,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-4-helium",
+                    "hard_tb1024_wc",
+                    all_traps_plus_l2,
+                    stage1_k=1,
+                    stage2_suite_counts=l2_plus_traps_58,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=None,
+                    selection_mode="traps_first",
+                ),
+            ),
+        ),
+        (
+            "SW29_PLAN_E4_2STAGE_URUP0_2X_TRANSFER_ALL152TRAPS_K3_UNDER_5EUR",
+            "TWO_STAGE_URUP0_GATED",
+            "conservative_2x_transfer",
+            (
+                "2-Stage 2.0x Transfer (<= EUR 5.00, probe-gated): ALL 4 full 251 k=1 -> "
+                "4-helium ALL 152 traps + L2 k=3"
+            ),
+            (
+                "Under conservative 2.0x output & thoughts inflation (362 thoughts/call on "
+                "4-helium, verified by Stage-1 / 10-case probe), screens ALL 251 cases across ALL "
+                "4 models at k=1 and confirms full 251 k=3 on 3.5-fl & 3.8-f plus ALL 152 traps "
+                "+ full L2-v2 (169 cases) at k=3 on 4-helium strictly <= EUR 5.00."
+            ),
+            True,
+            (
+                EmpiricalModelStageSpec(
+                    "gemini-3.1-flash-lite",
+                    "conservative_2x_transfer",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=4,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.5-flash-lite",
+                    "conservative_2x_transfer",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=None,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.8-flash",
+                    "conservative_2x_transfer",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=0,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-4-helium",
+                    "conservative_2x_transfer",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=all_traps_plus_l2,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=None,
+                    selection_mode="traps_first",
+                ),
+            ),
+        ),
+        (
+            "SW29_PLAN_E5_GLOBAL_10EUR_HARD_TB1024_2STAGE_FULL251_K3",
+            "TWO_STAGE_URUP0_GATED",
+            "hard_tb1024_wc",
+            (
+                "Global Ceiling (<= EUR 10.00, HARD tb=1024): ALL 4 full 251 k=1 -> "
+                "full 251 k=3 for URUP==0 survivors"
+            ),
+            (
+                "Runs full 251 x k=3 on 3.5-fl, 3.8-f, AND 4-helium even under HARD thinkingBudget="
+                "1024 saturation on every helium call (pruning 3.1-fl at k=1 on empirical "
+                "URUP=0.1818) strictly inside the global <= EUR 10.00 ceiling "
+                "(gated EUR 9.928573 <= 10.00)."
+            ),
+            True,
+            (
+                EmpiricalModelStageSpec(
+                    "gemini-3.1-flash-lite",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=4,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.5-flash-lite",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=None,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-3.8-flash",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=0,
+                ),
+                EmpiricalModelStageSpec(
+                    "gemini-4-helium",
+                    "hard_tb1024_wc",
+                    full,
+                    stage1_k=1,
+                    stage2_suite_counts=full,
+                    stage2_target_k=3,
+                    gate_on_stage1_urup_zero=True,
+                    stage1_observed_false_passes=None,
+                ),
+            ),
+        ),
+    )
+
+
+def run_swarm29_empirical_optimizer(
+    *,
+    target_budget_cap_eur: Decimal = SWARM29_TARGET_BUDGET_CAP_EUR,
+    global_budget_cap_eur: Decimal = HARD_BUDGET_CAP_EUR,
+    usd_to_eur_rate: Decimal = DEFAULT_USD_TO_EUR_RATE,
+    uncertain_reserve_rate: Decimal = DEFAULT_UNCERTAIN_RESERVE_RATE,
+    repo_root: Path | None = None,
+) -> dict[str, Any]:
+    """Run deterministic offline SWARM-29 empirical calibration, 2-stage protocol & CP power."""
+    t_cap = to_decimal(target_budget_cap_eur, "target_budget_cap_eur")
+    g_cap = to_decimal(global_budget_cap_eur, "global_budget_cap_eur")
+    if g_cap <= ZERO or g_cap > HARD_BUDGET_CAP_EUR:
+        raise ValueError(
+            f"global_budget_cap_eur must be in (0, {HARD_BUDGET_CAP_EUR}]; got {g_cap}"
+        )
+    if t_cap <= ZERO or t_cap > g_cap:
+        raise ValueError(f"target_budget_cap_eur must be in (0, {g_cap}]; got {t_cap}")
+    fx = to_decimal(usd_to_eur_rate, "usd_to_eur_rate")
+    res_rate = to_decimal(uncertain_reserve_rate, "uncertain_reserve_rate")
+
+    live_suite_map = _resolve_live_suite_catalog()
+    schema = load_compact_verdict_schema(repo_root)
+    suite_inputs_cache = {
+        m: _suite_wire_and_empirical_inputs(m, live_suite_map, schema)
+        for m in ALLOWED_OPTIMIZER_MODELS
+    }
+
+    plans = tuple(
+        evaluate_empirical_campaign_plan(
+            plan_id=pid,
+            protocol=proto,
+            calibration_regime=reg,
+            title=title,
+            rationale=rationale,
+            is_conservative_worst_case=is_wc,
+            model_specs=specs,
+            live_suite_map=live_suite_map,
+            schema=schema,
+            target_budget_cap_eur=t_cap,
+            global_budget_cap_eur=g_cap,
+            usd_to_eur_rate=fx,
+            uncertain_reserve_rate=res_rate,
+            suite_inputs_cache=suite_inputs_cache,
+        )
+        for pid, proto, reg, title, rationale, is_wc, specs in _build_swarm29_campaign_catalog()
+    )
+
+    cp_power_grid: list[dict[str, Any]] = []
+    for label, n_t in (
+        ("L2-v2_traps", 22),
+        ("L1-v2_traps", 36),
+        ("L3-v2_traps", 36),
+        ("L4-v2_traps", 58),
+        ("Pooled_L1_L4_traps", 152),
+        ("Pooled_L1_L4_all_live", 251),
+    ):
+        for p0 in (Decimal("0.025"), Decimal("0.05"), Decimal("0.10")):
+            for pt in (Decimal("0.00"), Decimal("0.005"), Decimal("0.01"), Decimal("0.02")):
+                res = exact_clopper_pearson_power_decimal(n_t, p0_upper_bound=p0, p_true=pt)
+                cp_power_grid.append({"stratum": label, **res.to_dict()})
+
+    cp_min_n_grid: list[dict[str, Any]] = []
+    for p0, pt, tp in (
+        (Decimal("0.025"), Decimal("0.00"), Decimal("0.80")),
+        (Decimal("0.025"), Decimal("0.005"), Decimal("0.80")),
+        (Decimal("0.05"), Decimal("0.00"), Decimal("0.80")),
+        (Decimal("0.05"), Decimal("0.005"), Decimal("0.80")),
+        (Decimal("0.05"), Decimal("0.01"), Decimal("0.80")),
+        (Decimal("0.05"), Decimal("0.01"), Decimal("0.90")),
+        (Decimal("0.10"), Decimal("0.01"), Decimal("0.80")),
+    ):
+        cp_min_n_grid.append(
+            exact_clopper_pearson_min_sample_size(
+                p0_upper_bound=p0, p_true=pt, target_power=tp
+            ).to_dict()
+        )
+
+    payload: dict[str, Any] = {
+        "schema_version": SWARM29_SCHEMA_VERSION,
+        "compliance_notice": COMPLIANCE_NOTICE,
+        "evidence_mode": EvidenceMode.OFFLINE_SIMULATED.value,
+        "empirical_anchor_date": SWARM29_MEASUREMENT_DATE,
+        "dry_run_network_calls": 0,
+        "dry_run_spent_eur": "0.000000",
+        "target_budget_cap_eur": str(_q6_floor(t_cap)),
+        "global_budget_cap_eur": str(_q6_floor(g_cap)),
+        "usd_to_eur_rate": str(fx),
+        "fx_rate_status": "ASSUMPTION",
+        "uncertain_reserve_rate": str(res_rate),
+        "allowed_models": list(ALLOWED_OPTIMIZER_MODELS),
+        "hard_excluded_models": sorted(HARD_EXCLUDED_MODELS),
+        "empirical_live_measurements": {
+            m: rec.reconstructed_cost_breakdown(usd_to_eur_rate=fx)
+            for m, rec in SWARM29_EMPIRICAL_MEASUREMENTS.items()
+        },
+        "calibration_regimes": {
+            reg: {m: c.to_dict() for m, c in build_empirical_model_calibrations(reg).items()}
+            for reg in (
+                "empirical_nominal",
+                "conservative_1p5x",
+                "conservative_2x_transfer",
+                "hard_tb1024_wc",
+            )
+        },
+        "recommendations": {
+            "primary_under_5eur_zero_assumption": (
+                "SW29_PLAN_E2_2STAGE_URUP0_HARD_TB1024_FULL251_SCREEN_UNDER_5EUR"
+            ),
+            "forensic_under_5eur_full_l2_k3": (
+                "SW29_PLAN_E3_2STAGE_URUP0_HARD_TB1024_ALL152TRAPS_L2K3_UNDER_5EUR"
+            ),
+            "probe_gated_under_5eur_full251_k3": ("SW29_PLAN_E1_CONSERVATIVE_1P5X_ALL4_FULL251_K3"),
+            "global_under_10eur_hard_tb1024_full251_k3": (
+                "SW29_PLAN_E5_GLOBAL_10EUR_HARD_TB1024_2STAGE_FULL251_K3"
+            ),
+        },
+        "plans": [p.to_dict() for p in plans],
+        "clopper_pearson_power_grid": cp_power_grid,
+        "clopper_pearson_min_sample_sizes": cp_min_n_grid,
+    }
+    payload["report_jcs_sha256"] = sha256_jcs(payload)
+    return payload
+
+
+def render_swarm29_markdown(report: Mapping[str, Any]) -> str:
+    """Render deterministic Markdown summary for SWARM-29 empirical campaign calibration."""
+    lines = [
+        "# SWARM-29 Empirical Live Cost Calibration & Campaign Matrix (<= EUR 5.00 / 10.00)",
+        "",
+        f"> **{report['compliance_notice']}**",
+        "",
+        f"- **Target Budget Cap:** `EUR {report['target_budget_cap_eur']}` | "
+        f"**Global Ceiling:** `EUR {report['global_budget_cap_eur']}` | "
+        f"FX `USD->EUR = {report['usd_to_eur_rate']}` (`{report['fx_rate_status']}`) | "
+        f"`billing_uncertain` reserve = `{report['uncertain_reserve_rate']}`",
+        f"- **Allowed Models:** `{', '.join(report['allowed_models'])}` | "
+        f"**Hard-Excluded:** `{', '.join(report['hard_excluded_models'])}`",
+        f"- **Report JCS SHA-256:** `{report['report_jcs_sha256']}`",
+        "",
+        "## Empirical Campaign Plans (Pure Decimal, ROUND_CEILING Costs)",
+        "",
+        (
+            "| Plan ID | Regime | Probe Req | Calls (Gated / Uncond) | Input EUR | Output EUR "
+            "| Thoughts EUR | Stage-1 EUR | Gated WC EUR | Uncond WC EUR | <= EUR 5.00 (G/U) "
+            "| <= EUR 10.00 (G/U) | Frontier Trap CP95_hi |"
+        ),
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---:|",
+    ]
+    for p in report["plans"]:
+        g5 = "YES" if p["feasible_under_target_cap_gated"] else "NO"
+        u5 = "YES" if p["feasible_under_target_cap_unconditional"] else "NO"
+        g10 = "YES" if p["feasible_under_global_cap_gated"] else "NO"
+        u10 = "YES" if p["feasible_under_global_cap_unconditional"] else "NO"
+        lines.append(
+            f"| `{p['plan_id']}` | `{p['calibration_regime']}` | "
+            f"{'YES' if p['requires_helium_token_probe'] else 'NO'} | "
+            f"{p['total_calls_gated']} / {p['total_calls_unconditional']} | "
+            f"{p['total_input_cost_eur_gated']} | {p['total_output_cost_eur_gated']} | "
+            f"{p['total_thoughts_cost_eur_gated']} | {p['total_stage1_cost_eur']} | "
+            f"{p['total_gated_worst_case_eur']} | {p['total_unconditional_worst_case_eur']} | "
+            f"{g5} / {u5} | {g10} / {u10} | {p['frontier_cp95_hi_traps_0']} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Reproducible CLI entrypoint (`python3 -m evidence_benchmarks.budget_optimizer --dry-run`)."""
     parser = argparse.ArgumentParser(
         prog="budget_optimizer",
         description=(
-            "SWARM-18 Multi-Agent L2 Regression Forensics & S38/S39 Pareto Budget Optimizer "
-            "(<= EUR 10.00, pure Decimal, zero live network calls in --dry-run)."
+            "SWARM-18/SWARM-29 Pareto & Empirical Live Cost Budget Optimizer "
+            "(<= EUR 5.00 / <= EUR 10.00, pure Decimal, zero live network calls in --dry-run)."
         ),
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
+        help="Run deterministic offline optimization (EUR 0.00 spent).",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("swarm18", "swarm29"),
+        default="swarm18",
         help=(
-            "Run deterministic offline L2 forensics + <= EUR 10.00 Pareto optimization "
-            "(EUR 0.00 spent)."
+            "Select SWARM-18 ceiling Pareto optimizer (default) or SWARM-29 empirical calibration."
         ),
     )
-    parser.add_argument("--budget-cap-eur", default=str(HARD_BUDGET_CAP_EUR))
+    parser.add_argument("--budget-cap-eur", default=None)
+    parser.add_argument("--global-budget-cap-eur", default=str(HARD_BUDGET_CAP_EUR))
     parser.add_argument("--usd-to-eur", default=str(DEFAULT_USD_TO_EUR_RATE))
     parser.add_argument("--uncertain-reserve-rate", default=str(DEFAULT_UNCERTAIN_RESERVE_RATE))
     parser.add_argument(
@@ -2242,13 +4154,34 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 2
 
-    report = run_swarm18_optimizer(
-        budget_cap_eur=to_decimal(args.budget_cap_eur, "budget_cap_eur"),
-        usd_to_eur_rate=to_decimal(args.usd_to_eur, "usd_to_eur"),
-        uncertain_reserve_rate=to_decimal(args.uncertain_reserve_rate, "uncertain_reserve_rate"),
-        include_l2_forensics=not args.no_l2_forensics,
-    )
-    md = render_pareto_markdown(report)
+    if args.mode == "swarm29":
+        target_cap_str = (
+            args.budget_cap_eur
+            if args.budget_cap_eur is not None
+            else str(SWARM29_TARGET_BUDGET_CAP_EUR)
+        )
+        report = run_swarm29_empirical_optimizer(
+            target_budget_cap_eur=to_decimal(target_cap_str, "budget_cap_eur"),
+            global_budget_cap_eur=to_decimal(args.global_budget_cap_eur, "global_budget_cap_eur"),
+            usd_to_eur_rate=to_decimal(args.usd_to_eur, "usd_to_eur"),
+            uncertain_reserve_rate=to_decimal(
+                args.uncertain_reserve_rate, "uncertain_reserve_rate"
+            ),
+        )
+        md = render_swarm29_markdown(report)
+    else:
+        cap_str = (
+            args.budget_cap_eur if args.budget_cap_eur is not None else str(HARD_BUDGET_CAP_EUR)
+        )
+        report = run_swarm18_optimizer(
+            budget_cap_eur=to_decimal(cap_str, "budget_cap_eur"),
+            usd_to_eur_rate=to_decimal(args.usd_to_eur, "usd_to_eur"),
+            uncertain_reserve_rate=to_decimal(
+                args.uncertain_reserve_rate, "uncertain_reserve_rate"
+            ),
+            include_l2_forensics=not args.no_l2_forensics,
+        )
+        md = render_pareto_markdown(report)
 
     if args.out_json is not None:
         args.out_json.parent.mkdir(parents=True, exist_ok=True)

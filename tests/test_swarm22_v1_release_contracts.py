@@ -172,7 +172,7 @@ def _walk_schema_nodes(node: Any, path: str, out: dict[str, list[tuple[str, Any]
 
 def test_all_schemas_zero_number_zero_float_meta_valid_and_strict_additional_properties() -> None:
     schema_files = sorted(SCHEMAS_DIR.glob("*.json"))
-    assert len(schema_files) == 9
+    assert len(schema_files) == 10
 
     for sf in schema_files:
         raw = sf.read_text(encoding="utf-8")
@@ -203,6 +203,7 @@ def test_cross_version_v1_to_v5_schema_compatibility_and_live_manifest_validatio
     v2_schema = _load_json_strict(SCHEMAS_DIR / "bench_v2_schema.json")
     v3_schema = _load_json_strict(SCHEMAS_DIR / "bench_v3_schema.json")
     v4_schema = _load_json_strict(SCHEMAS_DIR / "compact_verdict_v4.schema.json")
+    compact_v5_schema = _load_json_strict(SCHEMAS_DIR / "compact_verdict_v5.schema.json")
     v5_schema = _load_json_strict(SCHEMAS_DIR / "sut_verdict_contract_v5.schema.json")
     cve_schema = _load_json_strict(SCHEMAS_DIR / "cve_blind_packet_v1.schema.json")
     plm_schema = _load_json_strict(SCHEMAS_DIR / "plm_vault_contract_v1.schema.json")
@@ -253,12 +254,19 @@ def test_cross_version_v1_to_v5_schema_compatibility_and_live_manifest_validatio
         errs = list(v3_validator.iter_errors(manifest))
         assert errs == [], f"Manifest {manifest.get('suite_id')} failed bench_v3: {errs[:2]}"
 
-    # Cross-version v4 -> v5 verdict contract alignment
+    # Cross-version v4 & compact_v5 -> sut_v5 verdict contract alignment
     v4_actions = set(v4_schema["properties"]["action"]["enum"])
+    compact_v5_actions = set(compact_v5_schema["properties"]["action"]["enum"])
     v5_actions = set(v5_schema["properties"]["gate_action"]["enum"])
     assert v4_actions.issubset(v5_actions)
+    assert compact_v5_actions.issubset(v5_actions)
+    assert "ESCALATE" not in compact_v5_actions
     assert (
         v4_schema["properties"]["confidence"]["pattern"]
+        == v5_schema["properties"]["confidence"]["pattern"]
+    )
+    assert (
+        compact_v5_schema["properties"]["confidence"]["pattern"]
         == v5_schema["properties"]["confidence"]["pattern"]
     )
     assert (

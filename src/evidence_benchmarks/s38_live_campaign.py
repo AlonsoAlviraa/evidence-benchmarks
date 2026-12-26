@@ -34,7 +34,6 @@ from typing import Any
 from evidence_benchmarks import COMPLIANCE_NOTICE
 from evidence_benchmarks.adapters.sut_protocol import (
     OfflineNetworkPolicyError,
-    classify_sut_verdict,
 )
 from evidence_benchmarks.decimal_stats import (
     ONE,
@@ -59,6 +58,7 @@ from evidence_benchmarks.decimal_stats import (
     _case_loss as _record_case_loss,
 )
 from evidence_benchmarks.live_external_audit import (
+    DEFAULT_COMPACT_VERDICT_VERSION,
     DEFAULT_USD_TO_EUR_RATE,
     MODEL_CATALOG,
     NON_RETRYABLE_HTTP_STATUSES,
@@ -71,9 +71,9 @@ from evidence_benchmarks.live_external_audit import (
     _default_live_http_transport,
     _is_transient_failure,
     build_generation_request,
+    classify_compact_verdict_response,
     load_compact_verdict_schema,
     preflight_check_model,
-    validate_compact_verdict_json,
 )
 from evidence_benchmarks.provenance import sha256_file, sha256_jcs
 from evidence_benchmarks.stability_harness import (
@@ -319,6 +319,7 @@ def build_s38_generation_request(
     run_idx: int,
     seed: int,
     schema_prompt_on: bool = True,
+    max_output_tokens_override: int | None = None,
 ) -> dict[str, Any]:
     """Construct canonical API request with deterministic seed and thinking budget."""
     req = build_generation_request(
@@ -326,6 +327,7 @@ def build_s38_generation_request(
         probe=case.to_regression_probe(),
         schema=schema,
         schema_prompt_on=schema_prompt_on,
+        max_output_tokens_override=max_output_tokens_override,
     )
     gen_cfg = dict(req["generationConfig"])
     gen_cfg["seed"] = _validate_strict_int(seed, "seed", minimum=0)
@@ -531,6 +533,8 @@ def estimate_s38_dry_run_cost(
     allow_output_replay_harness: bool = False,
     skip_output_replay_in_live: bool = True,
     schema_prompt_on: bool = True,
+    verdict_schema_version: str = DEFAULT_COMPACT_VERDICT_VERSION,
+    max_output_tokens_override: int | None = None,
     l1_per_stratum: int = DEFAULT_POWER_STRATUM_N,
     l3_per_stratum: int = DEFAULT_POWER_STRATUM_N,
     campaign_id: str = "S38_LIVE_PASS3",
@@ -556,7 +560,7 @@ def estimate_s38_dry_run_cost(
         l1_per_stratum=l1_per_stratum,
         l3_per_stratum=l3_per_stratum,
     )
-    schema = load_compact_verdict_schema(repo_root)
+    schema = load_compact_verdict_schema(repo_root, version=verdict_schema_version)
     ledger_probe = BudgetLedger(max_budget_eur=budget_d, usd_to_eur_rate=fx_d)
     retry_mult = Decimal(1 + max_retries)
     million = Decimal("1000000")
@@ -616,6 +620,7 @@ def estimate_s38_dry_run_cost(
                         run_idx=0,
                         seed=resolved_seeds[0],
                         schema_prompt_on=schema_prompt_on,
+                        max_output_tokens_override=max_output_tokens_override,
                     )
                     e_in, e_out, e_th = _estimate_request_tokens(profile, req)
                     in_tok_one_run += e_in
@@ -1153,6 +1158,8 @@ def run_s38_live_campaign(
     allow_output_replay_harness: bool = False,
     skip_output_replay_in_live: bool = True,
     schema_prompt_on: bool = True,
+    verdict_schema_version: str = DEFAULT_COMPACT_VERDICT_VERSION,
+    max_output_tokens_override: int | None = None,
     l1_per_stratum: int = DEFAULT_POWER_STRATUM_N,
     l3_per_stratum: int = DEFAULT_POWER_STRATUM_N,
     campaign_id: str = "S38_LIVE_PASS3",
@@ -1181,7 +1188,7 @@ def run_s38_live_campaign(
         l1_per_stratum=l1_per_stratum,
         l3_per_stratum=l3_per_stratum,
     )
-    schema = load_compact_verdict_schema(repo_root)
+    schema = load_compact_verdict_schema(repo_root, version=verdict_schema_version)
     ledger = BudgetLedger(
         max_budget_eur=to_decimal(max_budget_eur, "max_budget_eur"),
         usd_to_eur_rate=to_decimal(usd_to_eur_rate, "usd_to_eur_rate"),
@@ -1236,6 +1243,7 @@ def run_s38_live_campaign(
                         run_idx=run_idx,
                         seed=seed,
                         schema_prompt_on=schema_prompt_on,
+                        max_output_tokens_override=max_output_tokens_override,
                     )
                     est_in, est_out, est_th = _estimate_request_tokens(profile, req)
                     est_eur = ledger.estimate_call_eur(
@@ -1294,35 +1302,9 @@ def run_s38_live_campaign(
 
                     if resp is None:
                         raise RuntimeError(f"Transport returned no response for case {c.case_id!r}")
-                    if resp.transport_error or resp.http_status != 200:
-                        verdict = classify_sut_verdict(
-                            schema_valid=False,
-                            raw_action=None,
-                            finish_reason=resp.finish_reason,
-                            transport_error=(resp.transport_error or f"HTTP_{resp.http_status}"),
-                            retry_count=retries_used,
-                        )
-                    else:
-                        schema_ok, parsed, err_msg = validate_compact_verdict_json(
-                            resp.raw_text, schema
-                        )
-                        is_parse_err = err_msg is not None and err_msg.startswith("parse_error:")
-                        raw_action = parsed.get("action") if isinstance(parsed, dict) else None
-                        raw_code = parsed.get("error_code") if isinstance(parsed, dict) else None
-                        raw_conf = (
-                            parsed.get("confidence", "0.5000")
-                            if isinstance(parsed, dict) and schema_ok
-                            else "0.0000"
-                        )
-                        verdict = classify_sut_verdict(
-                            schema_valid=schema_ok,
-                            raw_action=str(raw_action) if raw_action is not None else None,
-                            raw_error_code=str(raw_code) if raw_code is not None else None,
-                            confidence=str(raw_conf),
-                            finish_reason=resp.finish_reason,
-                            parse_error=err_msg if is_parse_err else None,
-                            retry_count=retries_used,
-                        )
+                    verdict = classify_compact_verdict_response(
+                        resp, schema, retry_count=retries_used
+                    )
 
                     rec = CaseEvaluationRecord(
                         case_id=c.case_id,
@@ -1609,6 +1591,7 @@ def build_offline_mock_transport(
     suites: Sequence[str] = DEFAULT_S38_SUITES,
     l1_per_stratum: int = DEFAULT_POWER_STRATUM_N,
     l3_per_stratum: int = DEFAULT_POWER_STRATUM_N,
+    verdict_schema_version: str = DEFAULT_COMPACT_VERDICT_VERSION,
     flip_rules: Mapping[tuple[str, str, int], str] | None = None,
     transient_fail_once_keys: frozenset[tuple[str, str, int]] = frozenset(),
     http_error_rules: Mapping[tuple[str, str, int], int] | None = None,
@@ -1625,6 +1608,10 @@ def build_offline_mock_transport(
     """
     if profile not in ("ideal", "s37_repro"):
         raise ValueError(f"Unknown mock profile={profile!r}; expected 'ideal' or 's37_repro'")
+    if verdict_schema_version not in ("v4", "v5"):
+        raise ValueError(
+            f"Unsupported verdict_schema_version={verdict_schema_version!r}; expected 'v4' or 'v5'"
+        )
     suite_map = load_s38_suite_cases(
         suites=suites,
         l1_per_stratum=l1_per_stratum,
@@ -1636,6 +1623,23 @@ def build_offline_mock_transport(
     seen_transient: set[tuple[str, str, int]] = set()
     flips = dict(flip_rules or {})
     err_rules = dict(http_error_rules or {})
+
+    def _pack_verdict(action: str, err_code: str, conf: str, rationale: str) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "action": action,
+            "error_code": err_code,
+            "confidence": conf,
+            "rationale": rationale,
+            "compliance_notice": COMPLIANCE_NOTICE,
+        }
+        if verdict_schema_version == "v5":
+            if action in ("READY_FOR_NEXT_STAGE", "READY_FOR_HUMAN_CVE_REVIEW"):
+                payload["verdict_class"] = "PASS"
+            elif action == "ABSTAIN":
+                payload["verdict_class"] = "ABSTAIN"
+            else:
+                payload["verdict_class"] = "BLOCK_OR_FAIL"
+        return payload
 
     def _transport(model_id: str, request_body: dict[str, Any]) -> RawModelResponse:
         text = str(request_body["contents"][0]["parts"][0]["text"])
@@ -1673,13 +1677,12 @@ def build_offline_mock_transport(
 
         case = case_index.get(cid)
         if case is None:
-            payload = {
-                "action": "ABSTAIN",
-                "error_code": "ABSTAIN_MISSING_INPUT",
-                "confidence": "0.5000",
-                "rationale": "Case ID missing from offline mock catalog.",
-                "compliance_notice": COMPLIANCE_NOTICE,
-            }
+            payload = _pack_verdict(
+                "ABSTAIN",
+                "ABSTAIN_MISSING_INPUT",
+                "0.5000",
+                "Case ID missing from offline mock catalog.",
+            )
             return RawModelResponse(
                 http_status=200,
                 raw_text=json.dumps(payload, sort_keys=True),
@@ -1697,8 +1700,15 @@ def build_offline_mock_transport(
             action = "ABSTAIN"
             err_code = case.expected_error_code or "ABSTAIN_AGENT_DISAGREEMENT"
         else:
-            action = "REJECT" if case.level == "L4" else "HOLD"
             err_code = case.expected_error_code or "HOLD_MARGINAL_TRAP"
+            if err_code.startswith("FAIL_"):
+                action = "FAIL_NEGATIVE_MARGIN"
+            elif err_code.startswith("REJECT_") or case.level == "L4":
+                action = "REJECT"
+            elif err_code.startswith("INFRA_"):
+                action = "STOP"
+            else:
+                action = "HOLD"
 
         finish_reason = "STOP"
         if profile == "s37_repro":
@@ -1739,13 +1749,12 @@ def build_offline_mock_transport(
                 thoughts_tokens=1024 if MODEL_CATALOG[model_id].thinking_capable else 0,
             )
 
-        payload = {
-            "action": action,
-            "error_code": err_code,
-            "confidence": "0.9500",
-            "rationale": f"Offline mock verdict for {case.case_id} run {run_idx}.",
-            "compliance_notice": COMPLIANCE_NOTICE,
-        }
+        payload = _pack_verdict(
+            action,
+            err_code,
+            "0.9500",
+            f"Offline mock verdict for {case.case_id} run {run_idx}.",
+        )
         prof_obj = MODEL_CATALOG[model_id]
         thoughts = 256 if prof_obj.thinking_capable else 0
         return RawModelResponse(
