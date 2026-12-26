@@ -232,7 +232,7 @@ def test_repository_continuity_anchors_and_rounding_direction() -> None:
 # =============================================================================
 
 
-@settings(max_examples=25, deadline=None)
+@settings(max_examples=25, deadline=None, derandomize=True)
 @given(
     theta1=st.integers(min_value=-90, max_value=90),
     theta2=st.integers(min_value=-90, max_value=90),
@@ -269,7 +269,7 @@ def test_hypothesis_symmetric_layup_has_zero_b_and_exact_d_star_equals_d(
             assert (qb0[i][j] - qb180[i][j]).copy_abs() <= Decimal("1e-24")
 
 
-@settings(max_examples=20, deadline=None)
+@settings(max_examples=20, deadline=None, derandomize=True)
 @given(
     e1_gpa=st.integers(min_value=100, max_value=220),
     e2_gpa=st.integers(min_value=6, max_value=15),
@@ -308,7 +308,7 @@ def test_hypothesis_asymmetric_0_90_d_star_strictly_softens_buckling(
     assert buck.b_coupling_knockdown_ratio < Decimal("0.85")
 
 
-@settings(max_examples=20, deadline=None)
+@settings(max_examples=20, deadline=None, derandomize=True)
 @given(
     a_mm=st.integers(min_value=150, max_value=900),
     b_mm=st.integers(min_value=150, max_value=350),
@@ -401,7 +401,7 @@ def test_cfrp_qi_axial_extension_and_ply_stress_equilibrium() -> None:
 # =============================================================================
 
 
-@settings(max_examples=20, deadline=None)
+@settings(max_examples=20, deadline=None, derandomize=True)
 @given(
     gcxz=st.integers(min_value=15, max_value=120),
     ecz=st.integers(min_value=30, max_value=250),
@@ -427,7 +427,7 @@ def test_hypothesis_sandwich_allen_plantema_bounds(gcxz: int, ecz: int, tc: int)
     assert Decimal("0") < sw.core_shear_knockdown < Decimal("1")
 
 
-@settings(max_examples=15, deadline=None)
+@settings(max_examples=15, deadline=None, derandomize=True)
 @given(
     nx=st.integers(min_value=2, max_value=6),
     ny=st.integers(min_value=2, max_value=6),
@@ -559,7 +559,7 @@ def test_pcomp_field_shift_cquad4_t1t4_mat8_cord2r_and_f06_traps() -> None:
 # =============================================================================
 
 
-@settings(max_examples=20, deadline=None)
+@settings(max_examples=20, deadline=None, derandomize=True)
 @given(
     ratio_x10=st.integers(min_value=50, max_value=250),
 )
@@ -580,7 +580,7 @@ def test_hypothesis_ply_drop_ramp_1_to_15_boundary(ratio_x10: int) -> None:
         assert res.rf_ramp >= Decimal("1.0000")
 
 
-@settings(max_examples=20, deadline=None)
+@settings(max_examples=20, deadline=None, derandomize=True)
 @given(
     f12_x100=st.integers(min_value=-180, max_value=180),
 )
@@ -603,7 +603,7 @@ def test_hypothesis_tsai_wu_f12_stability_gate(f12_x100: int) -> None:
         assert (res.rf_tsai_wu - Decimal("2") * res2.rf_tsai_wu).copy_abs() <= Decimal("0.0005")
 
 
-@settings(max_examples=20, deadline=None)
+@settings(max_examples=20, deadline=None, derandomize=True)
 @given(
     s2_int=st.integers(min_value=-240, max_value=60),
     t12_int=st.integers(min_value=0, max_value=80),
