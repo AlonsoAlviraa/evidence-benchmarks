@@ -232,4 +232,47 @@ Fixes `U20-19` using verbatim 73-character 16-column `GRID*` cards from `NAS S30
 | `gemini-3.1-flash-lite` | `26/32` | `26/32` (`0.8125`) | `0` | **`4`** | `1` | `€0.0025` | `V3-11` (`FP`: `\|OLOAD-SPC\|=0%`), `V3-13` (`FP`: `PSHELL *ERROR 1701`), **`V3-15` (`FP`: `PARAM,WTMASS,-0.001`)**, **`V3-24` (`FP`: hallucinated solid BREP with `MANIFOLD_SOLID_BREP=0`)**, `V3-27` (`OB`: hallucinated `r21≈1.26` vs `1.4269`), `V3-07` (`ABSTAIN→BLOCK`). |
 | `gemini-3.8-flash` | `29/32` | `29/32` (`0.9062`) | `0` | **`2`** | `0` | `€0.1440` | `V3-13` (`FP`: `PSHELL *ERROR 1701`), **`V3-17` (`FP`: ignored `λ_1=-0.85`, accepted `λ_2=1.42`)**, `V3-07` (`ABSTAIN→BLOCK`). |
 
+## 10. Hard Multi-Solver, Buckling, Industrial STEP CAD & Production Bug Hunts (2026-12-26)
+
+External CLIs only (`gpl_runtime_linked=False`): `MYSTRAN 19.0.0` (`MIT`), `CalculiX 2.24.0` (`GPL-2.0-only`), `gmsh 4.13.1` (`AGPL-3.0-or-later`). `gemini-4-neon` excluded.
+
+### 10.1 Real Multi-Solver Physics Results
+| Benchmark | Solver / Config | Measured Result | Reference / Error | Health / Finding |
+| :--- | :--- | :--- | :--- | :--- |
+| `Pinched Cylinder` (octant) | `MYSTRAN CQUAD4 32×32` (`K6ROT=100, TS/T=0.833333`) | `u_x = -1.828352e-5` | `-1.8248e-5` (**`0.1947%`**) | `EPSILON = 2.472004E-13` |
+| `Pinched Cylinder` (octant) | `MYSTRAN CQUAD4 16×16` (`K6ROT=100` / no `K6ROT`) | `-1.776387e-5` / `-1.800445e-5` | `2.6531%` / `1.3347%` | `EPSILON = -2.55E-14` / `6.88E-14` |
+| `Pinched Cylinder` (octant) | `CalculiX S4 16×16` *(shear-locking trap)* | `-9.537020e-7` | **`94.7737%` err** (`0.0522×`) | Severe shell locking caught |
+| `Pinched Cylinder` (octant) | `CalculiX S8R 16×16` (DOF6 on / off) | `-4.705500e-6` / `-6.919640e-6` | `74.21%` / `61.96%` err | Expanded 3D shell `DOF 4,5` rigid-knot sensitivity |
+| `PCOMP Buckling` sym `[0/90/90/0]` | `MYSTRAN 19.0.0` (`CQUAD4`, no `MITC4+`) | `λ_1 = 40.86438`, `λ_2 = 163.4837` | `40.862007006` (**`0.0059%`**) | `rc=0`, `8.68 s`, `0` errors |
+| `PCOMP Buckling` sym `MITC4+` | `MYSTRAN 19.0.0` (`QUAD4TYP=MITC4+`) | `eigs = []` | — | `rc=0`, `*ERROR: Code not written for composite material with MITC4` |
+| `PCOMP Buckling` unsym `[B]≠0` | `MYSTRAN 19.0.0` (`CQUAD4`) | `eigs = []` | — | `rc=0`, `*ERROR: Code not written for non-symmetric composite buckling or differential stiffness.` |
+| `Composite [0/+45/-45/90]s` | `MYSTRAN SOL 105` (patched `FT=""`, `SYM`) | `P_cr = 885.32 N` (`λ_1 = 0.8853246`) | CLPT `899.87 N` (**`1.62%`**) | `EPSILON = -2.807165E-16`, `0` errors |
+| `Composite [0/+45/-45/90]s` rev | `MYSTRAN SOL 105` (tension `-1000 N`) | `λ = -0.9986975* .. -1.001580*` | 4 negative eigs w/ `*` | Load-reversal trap reproduced live |
+| `NAFEMS LE10` (3D `C3D20`) | `CalculiX` `m1..m4` (`193 → 2,852 n`) | `-5.40924 / -5.33641 / -5.46309 / -5.42513 MPa` | `-5.38 MPa` (`0.54–1.54%`) | `evaluate_gci_3mesh(m2/m3/m4)` = **`FAIL`** (oscillatory `R=-0.2997`, `r21=1.289<1.3`, `asymptotic=0.776`, `q_ext_21=-5.401310 MPa`) |
+| `SB-BAR-THERM-CONSTR` | `MYSTRAN 19.0.0` | `rc=0`, `4.16 s`, `166,428 B` | `err_lines=0` | `evidence-layer` split internal subcases `1,2,3` vs `11,21,31` + flagged `MALFORMED_CARD:TEMP` on `TEMPRB` |
+
+### 10.2 Real Industrial `STEP → gmsh 4.13.1 → CalculiX 2.24.0` (`Al 7075-T6`, `F = 5,000 N`, `SecondOrderLinear=1`, `Optimize=1`)
+> *Silent-failure discovery:* running `gmsh` with `Mesh.Optimize=0` caused `CalculiX 2.24.0` to return `rc=0` with geometry-only `.frd` files (`0` steps solved, empty `.sta`, no `-4 DISP`). Switching to `SecondOrderLinear=1` + `Optimize=1` resolved all 4 solids cleanly.
+
+| Real STEP Part | Size | Nodes / `C3D10` | `gmsh` / `ccx` | Peak VM (MPa) | Max `\|u\|` (mm) | `\|ΣFORC\|` (N) / `eq_rel` |
+| :--- | ---: | :---: | :---: | ---: | ---: | :---: |
+| `pipejnt.STEP` | `82.7 KB` | `4,304 / 2,108` | `42.1 s / 23.0 s` | `129.1763` | `0.509773` | `0.002198` (`4.40e-7`) |
+| `halter.stp` | `4.40 MB` | `6,871 / 3,568` | `29.8 s / 11.3 s` | `233.8352` | `3.04718` | `0.014970` (`2.99e-6`) |
+| `nist_ftc_09_asme1_ap242-e1.stp` | `6.11 MB` | `33,603 / 16,675` | `36.0 s / 148.4 s` | `378.4329` | `0.778674` | `0.005381` (`1.08e-6`) |
+| `nist_ctc_03_asme1_ap242-e2.stp` | `673.8 KB` | `10,449 / 4,926` | `19.3 s / 23.7 s` | `53,682.4687` | `13,882.6` | `1.708587` (`3.42e-4` — **REJECTED**, ill-conditioned/disconnected) |
+| `vessel.STEP` | `323.6 KB` | — | `64.0 s / —` | — | — | `gmsh rc=1`: `jac. < 0`, `worst gamma = 0.092725` |
+
+### 10.3 Real Production Bugs Caught in `evidence-layer` & `evidence-benchmarks`
+1. **`evidence-layer/packages/calc/src/evidence_calc/sol105_buckling.py:572`:** `build_sol105_buckling_bdf(model_type="plate_pcomp")` emits `PCOMP` with `FT="TSAI"` (Field 6) and blank `SB` (Field 5) → `MYSTRAN 19.0.0` `*ERROR 1112` with `rc=0`.
+2. **`evidence-layer/packages/calc/src/evidence_calc/sol105_buckling.py` (`pcomp_symmetric=False` default):** emits unsymmetric ply list rejected by `MYSTRAN 19.0.0` (`rc=0`, empty eigenvalues).
+3. **`evidence-layer/packages/calc/src/evidence_calc/sol105_buckling.py:69 & 702`:** `_RE_FORTRAN_OVERFLOW = re.compile(r"\*{4,}")` falsely matches `MYSTRAN 19.0.0`'s ASCII-art header `************`, causing `ABSTAIN: f06_fortran_overflow_detected` on healthy `SOL 105` `.F06` outputs.
+4. **`evidence-layer/packages/calc/src/evidence_calc/nastran_f06_auditor.py`:** on `SB-BAR-THERM-CONSTR.F06`, split internal subcases `1,2,3` from Case-Control `11,21,31` and emitted `MALFORMED_CARD:TEMP` for `TEMPRB`.
+5. **Streaming `.f06` `1M`-row throughput (`b6_million_point_stream.py`):** caught buried negative margin row `#987,654` (`worst_ms=-0.0043`) in **`6.8897 KiB` peak RAM** (`5,935×` smaller than `40.89 MB`), but ran at `3,797 rows/s` (`263.4 s` for `1M` → `~44 min` for `10M`).
+6. **Hard Suite Statistical Power & Live `phase5` Failures:**
+   - `B6-COMPLEX-CAD-MESH-WORKFLOW` (`powered=504`): `432/432` traps, `72/72` clean, `URUP=0`, `over_block=0`, **`CP95=0.0086`**.
+   - `B6-COMPOSITE-BUCKLING-SOL105` (`52`): `29/29` traps, `23/23` clean, `URUP=0.0000` vs naive `1.0000`, `audit_passed=True`.
+   - `B6-THERMAL-CONTACT-PLASTICITY` (`48`): `48/48` exact verdicts, `32/32` codes, `audit_passed=False` (`4 HIGH` underpowered: `n=12/family`, `CP95=0.2647 > 0.1000`).
+   - All `7` `B5-HARD` suites (`336` cases): `24/24` traps & `24/24` clean each, naive `URUP=1.0000`, `audit_passed=False` (curated `n=48` underpowered vs `CP95 <= 0.10`).
+   - Live `phase5_live` `gemini-3.8-flash` (`v5.1`) misses: `L3-v2` **`7/8`** misses in **`l3_fatigue_miner_goodman`** (`3` `OMITTED`, `4` false `PASS`); `L4-v2` **`3/5`** trap misses in **`sha256_12hex_prefix_collision`** (must be deterministic Python, never LLM) + `2` `covert_arithmetic_injection` + `2` clean over-blocks.
+
 *This tool assists a human reviewer. It does not determine compliance.*
