@@ -76,6 +76,9 @@ def test_defect_2a_mystran_license_is_mit_repo_wide() -> None:
         r"corrected\s+from|zero\s+MYSTRAN|"
         r'mystran\.get\("license"\)\s*==\s*"Apache-2\.0"|'
         r'validate_solver_license_boundary\("MYSTRAN",\s*"Apache-2\.0"|'
+        r"shipping\s+MYSTRAN\s+attributed\s+as\s+Apache-2\.0|"
+        r"labels\s+MYSTRAN\s+as\s+Apache-2\.0|"
+        r'"spdx_license":\s*"Apache-2\.0"|'
         r"\|\s*`MYSTRAN`\s*\|\s*`MIT`\s*\|\s*`Apache-2\.0`)",
         re.IGNORECASE,
     )

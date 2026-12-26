@@ -262,7 +262,17 @@ def test_ver_eb4_003_blocks_all_new_sandbox_bypasses(name: str, snippet: str) ->
 
 
 def test_ver_eb4_003_benign_system_data_attribute_clean() -> None:
-    benign = "def label(unit_spec):\n    return unit_spec.system\n"
+    """Updated for R13-R15 contract: bare `param.system` is blocked; @dataclass f-string is safe."""
+    untyped = "def label(unit_spec):\n    return unit_spec.system\n"
+    assert any(f.finding_id == "SANDBOX-001" for f in audit_runner_source_code(untyped, "u.py"))
+    benign = (
+        "from dataclasses import dataclass\n"
+        "@dataclass(frozen=True)\n"
+        "class UnitSpec:\n"
+        "    system: str\n"
+        "    def label(self) -> str:\n"
+        "        return f'{self.system}'\n"
+    )
     assert audit_runner_source_code(benign, "benign_system.py") == []
 
 
@@ -419,7 +429,7 @@ def test_ver_eb4_006_schema_smuggling_rejected(
 
 def test_ver_eb4_011_all_nine_real_schemas_return_true() -> None:
     schemas = sorted((REPO_ROOT / "schemas").glob("*.json"))
-    assert len(schemas) == 9
+    assert len(schemas) == 10
     for sp in schemas:
         doc = load_json_file_no_floats(sp)
         assert _is_pure_json_schema_definition(doc, ("schemas", sp.name)) is True, sp.name

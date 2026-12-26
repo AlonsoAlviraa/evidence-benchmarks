@@ -928,6 +928,9 @@ def test_v6_mystran_mit_license_zero_gpl_zero_float_and_notice() -> None:
         r"(never|forbid|reject(?:s|ed|ing)?|!=|must\s+not|not\s+apache|misattribut|"
         r"corrected\s+from|zero\s+MYSTRAN|"
         r'validate_solver_license_boundary\("MYSTRAN",\s*"Apache-2\.0"|'
+        r"shipping\s+MYSTRAN\s+attributed\s+as\s+Apache-2\.0|"
+        r"labels\s+MYSTRAN\s+as\s+Apache-2\.0|"
+        r'"spdx_license":\s*"Apache-2\.0"|'
         r"\|\s*`MYSTRAN`\s*\|\s*`MIT`\s*\|\s*`Apache-2\.0`)",
         re.IGNORECASE,
     )

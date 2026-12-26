@@ -628,7 +628,7 @@ def test_ver_eb8_005_schema_smuggling_rejected(
 
 def test_ver_eb8_005_all_nine_real_schemas_pass() -> None:
     schemas = sorted((REPO_ROOT / "schemas").glob("*.json"))
-    assert len(schemas) == 9
+    assert len(schemas) == 10
     for sp in schemas:
         doc = load_json_file_no_floats(sp)
         assert _is_pure_json_schema_definition(doc, ("schemas", sp.name)) is True, sp.name

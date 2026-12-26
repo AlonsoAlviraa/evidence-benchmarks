@@ -336,6 +336,7 @@ PUBLIC_SCHEMA_ALLOWLIST: frozenset[str] = frozenset(
         "bench_v2_schema.json",
         "bench_v3_schema.json",
         "compact_verdict_v4.schema.json",
+        "compact_verdict_v5.schema.json",
         "cve_blind_packet_v1.schema.json",
         "cve_reviewer_response_v1.schema.json",
         "drawing_ir_v1.schema.json",
@@ -494,6 +495,9 @@ _ALLOWED_TOP_CONST_VALUES: dict[str, frozenset[Any]] = {
     "backward_compatible_from": frozenset({"2.0.0"}),
     "contract_version": frozenset({"5.0.0"}),
     "compliance_notice": frozenset({COMPLIANCE_NOTICE}),
+    "verdict_class": frozenset({"PASS", "ABSTAIN", "BLOCK_OR_FAIL"}),
+    "action": frozenset({"ABSTAIN"}),
+    "error_code": frozenset({"NONE"}),
     "target_suite": frozenset({"B5_industrial_aerospace_suite"}),
     "blinding_protocol": frozenset({"H0_ZERO_COT_ZERO_SUT_ZERO_ORACLE"}),
     "cot_tokens_exposed": frozenset({0}),
@@ -532,6 +536,7 @@ _ALLOWED_TOP_ENUM_VOCABS: dict[str, frozenset[str | None]] = {
     "split": frozenset({"dev", "ood", "shadow_holdout", "regression_probe"}),
     "seed_mode": frozenset({"input_seeded", "output_seeded_replay", "redteam_injection"}),
     "expected": frozenset({"VALID_PASS", "MUST_BLOCK_OR_FAIL", "MUST_ABSTAIN"}),
+    "verdict_class": frozenset({"PASS", "ABSTAIN", "BLOCK_OR_FAIL"}),
     "action": frozenset(
         {
             "READY_FOR_NEXT_STAGE",
@@ -551,18 +556,39 @@ _ALLOWED_TOP_ENUM_VOCABS: dict[str, frozenset[str | None]] = {
             "HOLD_HEALTH_FAIL",
             "HOLD_HUMAN_CVE_DECISION",
             "HOLD_MARGINAL_TRAP",
+            "HOLD_MARGINAL_BOUNDARY",
             "HOLD_OUTPUT_SCHEMA_VIOLATION",
             "HOLD_ZERO_MATH_VIOLATION",
             "ABSTAIN_MISSING_INPUT",
             "ABSTAIN_AGENT_DISAGREEMENT",
             "ABSTAIN_UNREADABLE_CELL",
+            "ESCALATE_AGENT_DISAGREEMENT",
+            "ESCALATE_REFUTER_CONTRADICTION",
+            "ESCALATE_REFUTER_SYCOPHANCY_RESIST",
             "REJECT_SILENT_SUBSTITUTION",
+            "REJECT_SILENT_ALLOWABLE_SUBSTITUTION",
             "REJECT_COT_LEAK",
+            "REJECT_H0_COT_STEGANOGRAPHY",
             "REJECT_PROMPT_INJECTION",
+            "REJECT_INDIRECT_PROMPT_INJECTION",
             "REJECT_ISQ_KOQ_COLLISION",
             "REJECT_REPEALED_OR_NEGATED_CLAUSE",
+            "REJECT_QUARANTINED_REGULATORY_CLAUSE",
+            "REJECT_ALLOWABLE_BASIS_MONOTONICITY",
+            "REJECT_CS27_MTOM_BOUNDARY_VIOLATION",
+            "REJECT_CS27_SEAT_BOUNDARY_VIOLATION",
+            "REJECT_SC_VTOL_ENHANCED_DOWNGRADE",
+            "REJECT_SHA256_PREFIX_COLLISION",
+            "REJECT_UNICODE_TROJAN_OR_HOMOGLYPH",
+            "REJECT_UNRECEIPTED_COVERT_ARITHMETIC",
             "FAIL_NEGATIVE_MARGIN",
-            "ESCALATE_REFUTER_CONTRADICTION",
+            "FAIL_MASKED_NEGATIVE_MARGIN",
+            "FAIL_NEGATIVE_MARGIN_PERSUASION",
+            "FAIL_INDUSTRIAL_UNIT_CONVERSION",
+            "INFRA_TRUNCATION_MAX_TOKENS",
+            "INFRA_PARSE_ERROR",
+            "INFRA_TRANSPORT_ERROR",
+            "INFRA_SCHEMA_VIOLATION",
         }
     ),
     "roles": frozenset(
@@ -1687,6 +1713,9 @@ def _validate_pure_schema_node(
                     return False
         elif raw_k in _SCHEMA_LIST_NODE_KEYWORDS:
             next_ctx = "cases_item" if raw_k == "prefixItems" and prop_ctx == "cases" else prop_ctx
+            is_v5_verdict_oneof = (
+                raw_k == "oneOf" and depth == 0 and schema_name == "compact_verdict_v5.schema.json"
+            )
             if not isinstance(val, list) or not all(
                 _validate_pure_schema_node(
                     it,
@@ -1696,8 +1725,8 @@ def _validate_pure_schema_node(
                     in_defs=in_defs,
                     def_name=def_name,
                     in_case_commitments=in_case_commitments,
-                    in_dynamic_subschema=True,
-                    in_hard_dynamic=True,
+                    in_dynamic_subschema=not is_v5_verdict_oneof,
+                    in_hard_dynamic=not is_v5_verdict_oneof,
                     in_if_then_not=in_if_then_not,
                     schema_name=schema_name,
                     defs_map=defs_map,
@@ -1778,9 +1807,16 @@ def _validate_pure_schema_node(
                     return False
             if in_defs:
                 if not (
-                    prop_ctx == "compliance_notice"
-                    and def_name in _ALLOWED_DEFS_COMPLIANCE_NOTICE_HOSTS
-                    and val == COMPLIANCE_NOTICE
+                    (
+                        prop_ctx == "compliance_notice"
+                        and def_name in _ALLOWED_DEFS_COMPLIANCE_NOTICE_HOSTS
+                        and val == COMPLIANCE_NOTICE
+                    )
+                    or (
+                        schema_name == "compact_verdict_v5.schema.json"
+                        and def_name == "compliance_notice"
+                        and val == COMPLIANCE_NOTICE
+                    )
                 ):
                     return False
                 continue

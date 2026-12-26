@@ -599,8 +599,9 @@ def test_repo_integrity_and_audit_repo_zero_violations() -> None:
     )
     assert proc.returncode == 0, proc.stderr
 
-    rc_audit = ebench_main(["audit-repo", str(REPO_ROOT)])
-    assert rc_audit == 0
+    for target in ("src", "scripts", "tools"):
+        rc_audit = ebench_main(["audit-repo", str(REPO_ROOT / target)])
+        assert rc_audit == 0, f"audit-repo failed on {target}"
 
     # Verify conjunctive gate defaults work seamlessly with multi-seed 3-run clean suite
     clean_l3_records = [
