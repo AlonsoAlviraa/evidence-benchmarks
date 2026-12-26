@@ -312,14 +312,15 @@ def dec_cbrt(x: Decimal) -> Decimal:
 
 def dec_pow(base: Decimal, exponent: Decimal) -> Decimal:
     """Pure-Decimal power ``base ** exponent`` for positive base in 46-digit precision."""
-    if base <= ZERO:
-        if base == ZERO and exponent > ZERO:
+    base_d = to_decimal(base, "base")
+    if base_d <= ZERO:
+        if base_d == ZERO and exponent > ZERO:
             return ZERO
-        raise ValueError(f"dec_pow requires positive base for real exponent; got base={base}")
+        raise ValueError(f"dec_pow requires positive base for real exponent; got base={base_d}")
     with isolated_decimal_context(GUARD_PREC):
         if exponent == exponent.to_integral_value():
-            return base ** int(exponent)
-        return (exponent * base.ln()).exp()
+            return base_d ** int(exponent)
+        return (exponent * base_d.ln()).exp()
 
 
 def dec_ln(x: Decimal) -> Decimal:

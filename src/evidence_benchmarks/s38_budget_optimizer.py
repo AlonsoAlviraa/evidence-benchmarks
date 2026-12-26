@@ -300,8 +300,10 @@ def _exact_paired_mcnemar_power_cached(
     p01: Decimal,
     alpha_d: Decimal,
 ) -> Decimal:
-    p10 = dp + p01
-    p_disc = p10 + p01
+    dp_d = to_decimal(dp, "dp")
+    p01_d = to_decimal(p01, "p01")
+    p10 = dp_d + p01_d
+    p_disc = p10 + p01_d
     if p_disc <= ZERO or p_disc >= ONE:
         raise ValueError(f"p_disc = p10 + p01 must be in (0, 1); got {p_disc}")
 

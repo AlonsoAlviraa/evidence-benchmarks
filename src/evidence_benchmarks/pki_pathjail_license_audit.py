@@ -2666,7 +2666,7 @@ def _scan_dependency_manifest_file(manifest_path: Path) -> list[LicenseIsolation
                     )
                 )
     elif fname.endswith(".json"):
-        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+        raw = json.loads(manifest_path.read_text(encoding="utf-8"), parse_float=str)
         if isinstance(raw, Mapping) and (
             "bomFormat" in raw or "spdxVersion" in raw or "components" in raw
         ):

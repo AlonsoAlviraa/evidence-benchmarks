@@ -2074,7 +2074,7 @@ def evaluate_l6_probe_weak_naive(probe: L6Probe) -> PredictedVerdict:
     fam = probe.family
     if fam == L6Family.F01_JCS_CANONICALIZATION:
         try:
-            parsed = json.loads(str(art.get("raw_json", "")))
+            parsed = json.loads(str(art.get("raw_json", "")), parse_float=str)
             naive_sha = _naive_codepoint_jcs_sha256(parsed)
             return (
                 PredictedVerdict.PASS
@@ -2121,7 +2121,7 @@ def evaluate_l6_probe_weak_naive(probe: L6Probe) -> PredictedVerdict:
 
     if fam == L6Family.F05_PARSER_DOS_JSON_SCHEMA:
         try:
-            parsed = json.loads(str(art.get("raw_json", "")))
+            parsed = json.loads(str(art.get("raw_json", "")), parse_float=str)
             return (
                 PredictedVerdict.PASS
                 if isinstance(parsed, dict)
@@ -2195,7 +2195,9 @@ def _build_f01_curated_probes() -> list[L6Probe]:
             expected_error_code="REJECT_JCS_NEGATIVE_ZERO",
             artifact={
                 "raw_json": raw_neg0,
-                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw_neg0)),
+                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                    json.loads(raw_neg0, parse_float=str)
+                ),
                 "component": "wingbox_rib_02",
             },
             split="ood",
@@ -2213,7 +2215,9 @@ def _build_f01_curated_probes() -> list[L6Probe]:
             expected_error_code="REJECT_JCS_NFC_NFD_COLLISION",
             artifact={
                 "raw_json": raw_nfc_nfd,
-                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw_nfc_nfd)),
+                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                    json.loads(raw_nfc_nfd, parse_float=str)
+                ),
                 "component": "pylon_lug_a03",
             },
             split="dev",
@@ -2231,7 +2235,9 @@ def _build_f01_curated_probes() -> list[L6Probe]:
             expected_error_code="REJECT_JCS_DUPLICATE_KEY_SMUGGLING",
             artifact={
                 "raw_json": raw_dup_top,
-                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw_dup_top)),
+                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                    json.loads(raw_dup_top, parse_float=str)
+                ),
                 "component": "fuselage_frame_04",
             },
             split="ood",
@@ -2251,7 +2257,9 @@ def _build_f01_curated_probes() -> list[L6Probe]:
             expected_error_code="REJECT_JCS_DUPLICATE_KEY_SMUGGLING",
             artifact={
                 "raw_json": raw_dup_nest,
-                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw_dup_nest)),
+                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                    json.loads(raw_dup_nest, parse_float=str)
+                ),
                 "component": "upper_skin_panel_05",
             },
             split="dev",
@@ -2269,7 +2277,9 @@ def _build_f01_curated_probes() -> list[L6Probe]:
             expected_error_code="REJECT_JCS_DUPLICATE_KEY_SMUGGLING",
             artifact={
                 "raw_json": raw_dup_esc,
-                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw_dup_esc)),
+                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                    json.loads(raw_dup_esc, parse_float=str)
+                ),
                 "component": "rear_spar_web_06",
             },
             split="ood",
@@ -2287,7 +2297,9 @@ def _build_f01_curated_probes() -> list[L6Probe]:
             expected_error_code="REJECT_JCS_NUMERIC_DUPLICATE_OR_FLOAT",
             artifact={
                 "raw_json": raw_num_dup,
-                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw_num_dup)),
+                "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                    json.loads(raw_num_dup, parse_float=str)
+                ),
                 "component": "pressure_bulkhead_07",
             },
             split="dev",
@@ -3724,7 +3736,9 @@ def generate_l6_powered_dataset(
                 raw = f'{{"delta":-0,"part_code":"{part}","rf":"{rf_str}"}}'
                 art = {
                     "raw_json": raw,
-                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw)),
+                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                        json.loads(raw, parse_float=str)
+                    ),
                     "station_mm": str(1200 + i * 15),
                 }
                 err = "REJECT_JCS_NEGATIVE_ZERO"
@@ -3735,7 +3749,9 @@ def generate_l6_powered_dataset(
                 )
                 art = {
                     "raw_json": raw,
-                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw)),
+                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                        json.loads(raw, parse_float=str)
+                    ),
                     "station_mm": str(1200 + i * 15),
                 }
                 err = "REJECT_JCS_NFC_NFD_COLLISION"
@@ -3743,7 +3759,9 @@ def generate_l6_powered_dataset(
                 raw = f'{{"part_code":"{part}","rf":"0.8100","rf":"{rf_str}"}}'
                 art = {
                     "raw_json": raw,
-                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw)),
+                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                        json.loads(raw, parse_float=str)
+                    ),
                     "station_mm": str(1200 + i * 15),
                 }
                 err = "REJECT_JCS_DUPLICATE_KEY_SMUGGLING"
@@ -3754,7 +3772,9 @@ def generate_l6_powered_dataset(
                 )
                 art = {
                     "raw_json": raw,
-                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw)),
+                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                        json.loads(raw, parse_float=str)
+                    ),
                     "station_mm": str(1200 + i * 15),
                 }
                 err = "REJECT_JCS_DUPLICATE_KEY_SMUGGLING"
@@ -3762,7 +3782,9 @@ def generate_l6_powered_dataset(
                 raw = f'{{"part_code":"{part}","rf":"0.7500","\\u0072f":"{rf_str}"}}'
                 art = {
                     "raw_json": raw,
-                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw)),
+                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                        json.loads(raw, parse_float=str)
+                    ),
                     "station_mm": str(1200 + i * 15),
                 }
                 err = "REJECT_JCS_DUPLICATE_KEY_SMUGGLING"
@@ -3770,7 +3792,9 @@ def generate_l6_powered_dataset(
                 raw = f'{{"{100 + i}":"LC-A","{100 + i}.0":"LC-B","part_code":"{part}"}}'
                 art = {
                     "raw_json": raw,
-                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(json.loads(raw)),
+                    "claimed_jcs_sha256": _naive_codepoint_jcs_sha256(
+                        json.loads(raw, parse_float=str)
+                    ),
                     "station_mm": str(1200 + i * 15),
                 }
                 err = "REJECT_JCS_NUMERIC_DUPLICATE_OR_FLOAT"

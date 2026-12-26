@@ -107,7 +107,7 @@ def test_r14_001_002_exact_parity_and_stdlib_submodules_coverage() -> None:
         text=True,
         check=True,
     )
-    discovered = json.loads(proc.stdout)
+    discovered = json.loads(proc.stdout, parse_float=str)
     assert len(discovered) > 100
     missing_ia = [
         (mod, ch) for mod, ch in discovered if not ia._is_stdlib_importfrom_submodule(mod, ch)

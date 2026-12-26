@@ -75,14 +75,17 @@ _COMPOUND_OP_CATEGORIES: frozenset[str] = frozenset({"Sm", "So", "Po", "Sk", "Pd
 _SLASH_MAPPED_OPS: frozenset[str] = frozenset(
     {"/", "\u2215", "\uff0f", "\u00f7", "\u2044", "\u29f8", "\u27cb", "\u2571"}
 )
-_QUOTED_IMPERIAL_PAIR_RE = re.compile(
-    r'(["\'`|(~'
-    "\u2032\u2033\u00a6\u2016"
-    r"])[ \t]*((?:in|ft)[ \t]+(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)"
+_IMPERIAL_PAIR_BODY = (
+    r"(?:(?:in|ft)[ \t]+(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)"
     r"|(?:lbf|lb|lbs|kip|kips|ozf|oz|ksi|psi|ft)[ \t]+in"
-    r'|(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)[ \t]+ft)[ \t]*["\'`|)~'
-    "\u2032\u2033\u00a6\u2016"
-    r"]",
+    r"|(?:lbf|lb|lbs|kip|kips|ozf|oz|ton|tons)[ \t]+ft)"
+)
+_QUOTED_IMPERIAL_PAIR_RE = re.compile(
+    rf"([^A-Za-z0-9_\s])({_IMPERIAL_PAIR_BODY})([^A-Za-z0-9_\s])",
+    re.IGNORECASE,
+)
+_SPACED_QUOTED_IMPERIAL_PAIR_RE = re.compile(
+    rf"([^A-Za-z0-9_\s,;.=])[ \t]*({_IMPERIAL_PAIR_BODY})[ \t]*([^A-Za-z0-9_\s,;.=])",
     re.IGNORECASE,
 )
 _SENTENCE_PUNCT_CHARS: frozenset[str] = frozenset({",", ";", ":", "!", "?"})
@@ -164,6 +167,23 @@ def _is_compound_run_char(ch: str) -> bool:
     return False
 
 
+def _is_general_sep_char(ch: str) -> bool:
+    return (
+        not _is_unit_tok_char(ch)
+        and ch not in (" ", "\t", "^", "%", "\uff0e")
+        and ch not in _SLASH_MAPPED_OPS
+    )
+
+
+def _are_compound_unit_partners(l_tok: str, r_tok: str) -> bool:
+    if not (l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok)):
+        return False
+    l_low, r_low = l_tok.lower(), r_tok.lower()
+    if r_low == "in" and l_low not in _IMPERIAL_PRECEDING_IN_UNITS and l_low != "in":
+        return False
+    return not (l_low == "in" and r_low not in _IMPERIAL_FORCE_AFTER_LENGTH_UNITS and r_low != "in")
+
+
 def _normalize_space_and_invisible(text: str) -> str:
     """Normalize invisibles, Unicode brackets/quotes, ops, Pd dashes, and compound runs."""
     pass1: list[str] = []
@@ -199,6 +219,7 @@ def _normalize_space_and_invisible(text: str) -> str:
             pass1.append(ch)
 
     cleaned = _QUOTED_IMPERIAL_PAIR_RE.sub(r"(\2)", "".join(pass1))
+    cleaned = _SPACED_QUOTED_IMPERIAL_PAIR_RE.sub(r"(\2)", cleaned)
     out: list[str] = []
     n = len(cleaned)
     idx = 0
@@ -216,75 +237,49 @@ def _normalize_space_and_invisible(text: str) -> str:
             out.append(ch)
             idx += 1
             continue
-        if ch in ("|", "+"):
+        if _is_general_sep_char(ch):
             end = idx + 1
             scan = end
             while scan < n:
-                if cleaned[scan] in ("|", "+"):
+                if _is_general_sep_char(cleaned[scan]):
                     scan += 1
                     end = scan
                 elif cleaned[scan] in (" ", "\t"):
                     scan += 1
                 else:
                     break
-            l_tok, r_tok, _ = _extract_adjacent_tokens_span(cleaned, idx, end)
-            if l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok):
-                out.append("*")
-                idx = end
-                continue
-        if ch == ".":
-            end = idx + 1
-            dot_count = 1
-            scan = end
-            while scan < n:
-                if cleaned[scan] == ".":
-                    dot_count += 1
-                    scan += 1
-                    end = scan
-                elif cleaned[scan] in (" ", "\t"):
-                    scan += 1
-                else:
-                    break
-            if dot_count >= 2:
-                l_tok, r_tok, _ = _extract_adjacent_tokens_span(cleaned, idx, end)
-                if l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok):
-                    out.append("*")
-                    idx = end
-                    continue
-        if ch in ("&", ":", "=", ";"):
-            end = idx + 1
-            while end < n and cleaned[end] in ("&", ":", "=", ";"):
-                end += 1
+            raw_run = cleaned[idx:end]
             l_tok, r_tok, tightly_adj = _extract_adjacent_tokens_span(cleaned, idx, end)
-            if (
-                tightly_adj
-                and l_tok
-                and r_tok
-                and _is_b3_unit_token(l_tok)
-                and _is_b3_unit_token(r_tok)
-            ):
-                out.append("*")
-                idx = end
-                continue
-        if _is_compound_run_char(ch):
-            end = idx + 1
-            while end < n and _is_compound_run_char(cleaned[end]):
-                end += 1
-            run_len = end - idx
-            if run_len >= 2 or ch in ("\\", "~") or ord(ch) > 127:
-                l_tok, r_tok, tightly_adj = _extract_adjacent_tokens_span(cleaned, idx, end)
-                is_between_units = bool(
-                    l_tok and r_tok and _is_b3_unit_token(l_tok) and _is_b3_unit_token(r_tok)
-                )
+            is_sentence_period = (
+                raw_run == "."
+                and idx > 0
+                and cleaned[idx - 1] not in (" ", "\t")
+                and end < n
+                and cleaned[end] in (" ", "\t")
+                and not (r_tok and r_tok[0].islower() and _are_compound_unit_partners(l_tok, r_tok))
+            )
+            if not is_sentence_period:
+                is_between_units = _are_compound_unit_partners(l_tok, r_tok)
                 if (
                     not is_between_units
                     and tightly_adj
+                    and len(raw_run) >= 1
                     and l_tok.isalpha()
                     and r_tok.isalpha()
+                    and (
+                        len(raw_run) >= 2
+                        or (
+                            ord(ch) > 127
+                            and unicodedata.normalize("NFKC", ch) not in _SENTENCE_PUNCT_CHARS
+                            and ch not in _OPERATOR_CHAR_MAP
+                        )
+                        or ch in ("\\", "~")
+                    )
                     and not (
-                        run_len == 1
-                        and ord(ch) > 127
-                        and unicodedata.normalize("NFKC", ch) in _SENTENCE_PUNCT_CHARS
+                        raw_run == "."
+                        and r_tok
+                        and r_tok[0].isupper()
+                        and not _are_compound_unit_partners(l_tok, r_tok)
                     )
                 ):
                     is_between_units = True

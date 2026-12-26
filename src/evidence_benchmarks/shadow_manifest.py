@@ -831,14 +831,17 @@ _SCHEMA_VERBOSE_FLAG_RE = re.compile(r"\(\?[A-Za-z-]*x")
 _SCHEMA_LOOKAROUND_RE = re.compile(r"\(\?(?:=|!|<=|<!)")
 _SCHEMA_EMPTY_ALT_RE = re.compile(r"\((?:\?:)?\s*\||\|\s*\)|\|\|")
 _SCHEMA_NON_NEGATED_CLASS_RE = re.compile(r"\[([^\[\]\^]+)\]")
-_SCHEMA_INNER_ALT_GROUP_RE = re.compile(r"\((?:\?:)?([^()]*\|[^()]*)\)")
-_SCHEMA_ZERO_QUANT_RE = re.compile(r"(?<!\\)\{\s*(?:0\b|,)")
-_SCHEMA_BACKREF_RE = re.compile(r"(?<!\\)(?:\\\\)*\\(?:[1-9](?!\d)|[1-9]\d(?!\d)|g<)")
+_SCHEMA_INNER_ALT_GROUP_RE = re.compile(r"\((?:\?:)?([^()]*\|[^()]*)\)(?![?*])")
+_SCHEMA_INNER_OPT_GROUP_RE = re.compile(r"\((?:\?:)?([^()]*)\)[?*]\??")
+_SCHEMA_OPT_CLASS_UNIT_RE = re.compile(r"(\[[^\[\]]*\])[?*]\??")
+_SCHEMA_ZERO_QUANT_RE = re.compile(r"(?<!\\)(?:\\\\)*\{\s*(?:0+\b|,)")
+_SCHEMA_BACKREF_RE = re.compile(r"(?<!\\)(?:\\\\)*(?:\\(?:[1-9]\d*|g[<{'\x27]|k[<{'\x27])|\(\?P=)")
+_SCHEMA_CARET_CLASS_RE = re.compile(r"(?<!\\)(?:\\\\)*\[(?:\\.|[^\]])*\^")
 _SCHEMA_OPT_GROUP_RE = re.compile(r"\((?:\?:)?[^()]*\)[?*]\??")
 _SCHEMA_OPT_CLASS_RE = re.compile(r"\[[^\[\]]*\][?*]\??")
 _SCHEMA_OPT_ESC_RE = re.compile(r"\\.[?*]\??")
 _SCHEMA_OPT_ATOM_RE = re.compile(r"[^\\()\[\]|*+?][?*]\??")
-_SCHEMA_SINGLE_ALPHA_OPT_RE = re.compile(r"(?<!\\)([A-Za-z])\?")
+_SCHEMA_SINGLE_ALNUM_OPT_RE = re.compile(r"(?<!\\)([A-Za-z0-9])[?*]\??")
 _SCHEMA_ALNUM_ONLY_RE = re.compile(r"[^a-z0-9]+")
 _SCHEMA_MAX_ALT_BRANCHES = 32
 
@@ -971,52 +974,100 @@ def _expand_char_class_chars(body: str) -> list[str] | None:
 def _expand_schema_regex_branches(
     text: str, max_branches: int = _SCHEMA_MAX_ALT_BRANCHES
 ) -> tuple[list[str], bool]:
-    """Expand bounded alternation, char-class, and single-alpha optional branches; fail closed."""
+    """Independently expand bounded optional/star, alternation, and char-class branches."""
     base = _SCHEMA_COMMENT_GROUP_RE.sub("", text)
-    base = _SCHEMA_NAMED_GROUP_RE.sub("", base)
+    base = _SCHEMA_NAMED_GROUP_RE.sub("(", base)
     base = _SCHEMA_MOD_GROUP_RE.sub(
         lambda m: "(" if m.group(0) in ("(?:",) or m.group(0).endswith(":") else "", base
     )
     branches: list[str] = [base]
-    if _has_unescaped_pipe_outside_class(base):
-        for _ in range(16):
-            next_branches: list[str] = []
-            expanded_any = False
-            for br in branches:
-                m = _SCHEMA_INNER_ALT_GROUP_RE.search(br)
-                if m is None:
-                    next_branches.append(br)
-                    continue
+
+    def _add_unique(out: list[str], seen: set[str], cand: str) -> bool:
+        if cand not in seen:
+            seen.add(cand)
+            out.append(cand)
+            return len(out) > max_branches
+        return False
+
+    # Stage 1: interleaved independent expansion of optional/star groups, alternations,
+    # optional/star char classes, and optional/star single alphanumeric atoms.
+    for _ in range(16):
+        next_branches: list[str] = []
+        seen_b: set[str] = set()
+        expanded_any = False
+        for br in branches:
+            m_opt_grp = _SCHEMA_INNER_OPT_GROUP_RE.search(br)
+            if m_opt_grp is not None:
                 expanded_any = True
-                prefix = br[: m.start()]
-                suffix = br[m.end() :]
-                for opt in m.group(1).split("|"):
-                    next_branches.append(f"{prefix}{opt}{suffix}")
-                    if len(next_branches) > max_branches:
+                prefix = br[: m_opt_grp.start()]
+                suffix = br[m_opt_grp.end() :]
+                inner = m_opt_grp.group(1)
+                kept = f"({inner})" if _has_unescaped_pipe_outside_class(inner) else inner
+                for opt in ("", kept):
+                    if _add_unique(next_branches, seen_b, f"{prefix}{opt}{suffix}"):
                         return (next_branches[:max_branches], True)
-            branches = next_branches
-            if len(branches) > max_branches:
-                return (branches[:max_branches], True)
-            if not expanded_any:
-                break
+                continue
+            m_alt = _SCHEMA_INNER_ALT_GROUP_RE.search(br)
+            if m_alt is not None:
+                expanded_any = True
+                prefix = br[: m_alt.start()]
+                suffix = br[m_alt.end() :]
+                for opt in _split_top_level_unescaped_pipes(m_alt.group(1)):
+                    if _add_unique(next_branches, seen_b, f"{prefix}{opt}{suffix}"):
+                        return (next_branches[:max_branches], True)
+                continue
+            m_opt_cls = _SCHEMA_OPT_CLASS_UNIT_RE.search(br)
+            if m_opt_cls is not None:
+                expanded_any = True
+                prefix = br[: m_opt_cls.start()]
+                suffix = br[m_opt_cls.end() :]
+                cls_tok = m_opt_cls.group(1)
+                cls_body = cls_tok[1:-1]
+                opts = (
+                    ("", cls_tok)
+                    if any(ch.isascii() and ch.isalnum() for ch in cls_body)
+                    else ("",)
+                )
+                for opt in opts:
+                    if _add_unique(next_branches, seen_b, f"{prefix}{opt}{suffix}"):
+                        return (next_branches[:max_branches], True)
+                continue
+            m_opt_atom = _SCHEMA_SINGLE_ALNUM_OPT_RE.search(br)
+            if m_opt_atom is not None:
+                expanded_any = True
+                prefix = br[: m_opt_atom.start()]
+                suffix = br[m_opt_atom.end() :]
+                for opt in ("", m_opt_atom.group(1)):
+                    if _add_unique(next_branches, seen_b, f"{prefix}{opt}{suffix}"):
+                        return (next_branches[:max_branches], True)
+                continue
+            if _add_unique(next_branches, seen_b, br):
+                return (next_branches[:max_branches], True)
+        branches = next_branches
+        if not expanded_any:
+            break
+    else:
+        return (branches[:max_branches], True)
+
+    # Split any remaining top-level unescaped alternation pipes.
+    if any(_has_unescaped_pipe_outside_class(br) for br in branches):
         final_branches: list[str] = []
+        seen_f: set[str] = set()
         for br in branches:
             if _has_unescaped_pipe_outside_class(br):
                 for part in _split_top_level_unescaped_pipes(br):
-                    final_branches.append(part)
-                    if len(final_branches) > max_branches:
+                    if _add_unique(final_branches, seen_f, part):
                         return (final_branches[:max_branches], True)
-            else:
-                final_branches.append(br)
-                if len(final_branches) > max_branches:
-                    return (final_branches[:max_branches], True)
+            elif _add_unique(final_branches, seen_f, br):
+                return (final_branches[:max_branches], True)
         if any(_has_unescaped_pipe_outside_class(br) for br in final_branches):
             return (final_branches[:max_branches], True)
         branches = final_branches
 
-    # Expand letter-bearing non-negated char classes (e.g. [HX], [G-I], [AX], [eE]).
+    # Stage 2: expand letter-bearing non-negated char classes (e.g. [HX], [G-I], [AX], [eE]).
     for _ in range(8):
         next_branches = []
+        seen_c: set[str] = set()
         expanded_any = False
         for br in branches:
             cleaned_br = _strip_char_class_fillers(br)
@@ -1027,7 +1078,8 @@ def _expand_schema_regex_branches(
                     m_cls = (cand.start(), cand.end(), chars)
                     break
             if m_cls is None:
-                next_branches.append(cleaned_br)
+                if _add_unique(next_branches, seen_c, cleaned_br):
+                    return (next_branches[:max_branches], True)
                 continue
             expanded_any = True
             c_start, c_end, chars = m_cls
@@ -1036,30 +1088,7 @@ def _expand_schema_regex_branches(
             prefix = cleaned_br[:c_start]
             suffix = cleaned_br[c_end:]
             for ch in chars:
-                next_branches.append(f"{prefix}{ch}{suffix}")
-                if len(next_branches) > max_branches:
-                    return (next_branches[:max_branches], True)
-        branches = next_branches
-        if not expanded_any:
-            break
-    else:
-        return (branches[:max_branches], True)
-
-    # Expand single-letter optional atoms (e.g. SX?HD-01 -> SHD-01, SXHD-01).
-    for _ in range(8):
-        next_branches = []
-        expanded_any = False
-        for br in branches:
-            m_opt = _SCHEMA_SINGLE_ALPHA_OPT_RE.search(br)
-            if m_opt is None:
-                next_branches.append(br)
-                continue
-            expanded_any = True
-            prefix = br[: m_opt.start()]
-            suffix = br[m_opt.end() :]
-            for opt in ("", m_opt.group(1)):
-                next_branches.append(f"{prefix}{opt}{suffix}")
-                if len(next_branches) > max_branches:
+                if _add_unique(next_branches, seen_c, f"{prefix}{ch}{suffix}"):
                     return (next_branches[:max_branches], True)
         branches = next_branches
         if not expanded_any:
@@ -1170,6 +1199,7 @@ def _matches_any_hard_schema_smuggle(text: str) -> bool:
     if (
         _SCHEMA_ZERO_QUANT_RE.search(text) is not None
         or _SCHEMA_BACKREF_RE.search(text) is not None
+        or _SCHEMA_CARET_CLASS_RE.search(text) is not None
     ):
         return True
     branches, exceeded = _expand_schema_regex_branches(text)
@@ -1420,6 +1450,7 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
                 or _SCHEMA_EMPTY_ALT_RE.search(pat_probe) is not None
                 or _SCHEMA_ZERO_QUANT_RE.search(pat_probe) is not None
                 or _SCHEMA_BACKREF_RE.search(pat_probe) is not None
+                or _SCHEMA_CARET_CLASS_RE.search(pat_probe) is not None
             ):
                 return True
     if kind == "$id":
@@ -1494,7 +1525,7 @@ def _is_smuggled_schema_string(val: str, kind: str) -> bool:
     for match in _SCHEMA_JSON_BRACKET_RE.finditer(val):
         cand = match.group(0)
         try:
-            parsed = json.loads(cand)
+            parsed = json.loads(cand, parse_float=str)
         except (json.JSONDecodeError, ValueError):
             continue
         if isinstance(parsed, (dict, list)):

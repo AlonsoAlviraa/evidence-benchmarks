@@ -54,13 +54,15 @@ _SCI_NUM_RE = re.compile(
     r"(?:[+-]|(?<![0-9A-Za-z_.#]))"
     r"(?:\d++(?:\.\d*+)?|\.\d++)"
     r"(?:[EeDd][ \t]*+[+-]?[ \t]*+\d++|[+-]\d++(?![.\dEeDd]))?"
-    r"(?![0-9#A-Za-z._])"
+    r"(?![0-9#A-Za-z._])",
+    re.ASCII,
 )
 _FOUR_PLUS_STARS_RE = re.compile(r"\*{4,}")
 _FOOTNOTE_STARS_RE = re.compile(r"^\*{1,3}\Z")
 _STRICT_F06_NUM_TOKEN_RE = re.compile(
     r"^[+-]?(?:\d++(?:\.\d*+)?|\.\d++)"
-    r"(?:[EeDd][ \t]*+[+-]?[ \t]*+\d++|[ \t]{0,2}[+-]\d++)?\Z"
+    r"(?:[EeDd][ \t]*+[+-]?[ \t]*+\d++|[ \t]{0,2}[+-]\d++)?\Z",
+    re.ASCII,
 )
 _PLAIN_MANTISSA_TOKEN_RE = re.compile(r"^[+-]?(?:\d++(?:\.\d*+)?|\.\d++)\Z")
 _SPACED_EXP_TAIL_RE = re.compile(r"^[+-]\d{1,3}\Z")
@@ -73,11 +75,11 @@ _MALFORMED_NUM_LIKE_RE = re.compile(
     r"^[+-]?(?:\d++(?:\.\d*+)?|\.\d++)(?:[EeDd]\S*|[+-][^\d\s]\S*|#\S*|\.\S*)\Z",
     re.ASCII,
 )
-_FORTRAN_OVERFLOW_RE = re.compile(
+_FORTRAN_OVERFLOW_KW_RE = re.compile(
     r"(?:EPSILON|MAXRATIO|STRAIN\s+ENERGY\s+ERROR\s+RATIO|RATIO\s+OF\s+MATRIX\s+DIAGONAL"
     r"|BUCKLING\s+(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA|TOTALS"
-    r"|TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)[^\r\n]*\*{4,}",
-    re.IGNORECASE,
+    r"|TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)",
+    re.IGNORECASE | re.ASCII,
 )
 _NONFINITE_TOK_PAT = (
     r"(?:[+-]?(?:\d++(?:\.\d*+)?|\.\d++)?#(?:Q?S?NAN|IND|INF(?:INITY)?)"
@@ -85,26 +87,46 @@ _NONFINITE_TOK_PAT = (
 )
 _NONFINITE_TOKEN_RE = re.compile(
     rf"(?<![0-9A-Za-z_.#]){_NONFINITE_TOK_PAT}",
-    re.IGNORECASE,
+    re.IGNORECASE | re.ASCII,
 )
-_NONFINITE_METRIC_RE = re.compile(
+_NONFINITE_METRIC_KW_RE = re.compile(
     r"(?:EPSILON|STRAIN\s++ENERGY\s++ERROR\s++RATIO\s*+(?:\(?EPSILON\)?)?"
     r"|MAXRATIO|MAX(?:IMUM)?\s++RATIO\s++OF\s++MATRIX\s++DIAGONAL\s++TO\s++FACTOR\s++DIAGONAL"
-    r"|BUCKLING\s++(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA)\s*+(?:(?:=|:|\bIS\b)\s*+)?"
-    rf"{_NONFINITE_TOK_PAT}",
-    re.IGNORECASE,
+    r"|BUCKLING\s++(?:LOAD\s+)?FACTOR|EIGENVALUE|LAMBDA"
+    r"|TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)",
+    re.IGNORECASE | re.ASCII,
 )
-_TOTALS_KW_RE = re.compile(r"\bTOTALS\b", re.IGNORECASE)
-_ASSIGN_VAL_LOOKAHEAD = r"[\[\{\(\"\'`<|]*+(?:[+.\d#*-]|[EeDd](?:[+-]|\d|\s++[+-]?\d|$))"
+_TOTALS_KW_RE = re.compile(r"\bTOTALS\b", re.IGNORECASE | re.ASCII)
+_ASSIGN_VAL_LOOKAHEAD = (
+    r"[^\sA-Za-z0-9_]*+(?:[+.\d#*-]|[EeDd](?:[+-]|\d|\s++[+-]?\d|$)"
+    r"|(?:Q?S?NAN|IND|INF(?:INITY)?)(?![A-Za-z0-9_]))"
+)
+_HAS_NON_ALPHA_WS_RE = re.compile(r"[^ \t\r\nA-Za-z_]", re.ASCII)
+_IS_WORD_RE = re.compile(r"\bIS\b", re.ASCII)
+
+
+def _tail_may_have_metric_val(line: str, upper: str, pos: int) -> bool:
+    if _HAS_NON_ALPHA_WS_RE.search(line, pos) is not None:
+        return True
+    tail_u = upper[pos:]
+    return (
+        "NAN" in tail_u
+        or "INF" in tail_u
+        or "IND" in tail_u
+        or ("IS" in tail_u and _IS_WORD_RE.search(tail_u) is not None)
+        or tail_u.endswith(("E", "D"))
+    )
+
+
 _EPSILON_ASSIGN_RE = re.compile(
     r"(?:\bEPSILON\b|STRAIN\s++ENERGY\s++ERROR\s++RATIO\s*+(?:\(?EPSILON\)?)?)"
-    rf"\s*+(?:(?:=|:|\bIS\b)\s*+|(?<=\s)(?={_ASSIGN_VAL_LOOKAHEAD}))(\S+)",
-    re.IGNORECASE,
+    rf"[ \t]*+(?:(?:=|:|\bIS\b)[ \t]*+|(?<=[ \t])(?={_ASSIGN_VAL_LOOKAHEAD}))(\S+)",
+    re.IGNORECASE | re.ASCII,
 )
 _MAXRATIO_ASSIGN_RE = re.compile(
     r"(?:MAXRATIO|MAX(?:IMUM)?\s++RATIO\s++OF\s++MATRIX\s++DIAGONAL\s++TO\s++FACTOR\s++DIAGONAL)"
-    rf"\s*+(?:(?:=|:|\bIS\b)\s*+|(?<=\s)(?={_ASSIGN_VAL_LOOKAHEAD}))(\S+)",
-    re.IGNORECASE,
+    rf"[ \t]*+(?:(?:=|:|\bIS\b)[ \t]*+|(?<=[ \t])(?={_ASSIGN_VAL_LOOKAHEAD}))(\S+)",
+    re.IGNORECASE | re.ASCII,
 )
 
 _BIDI_TROJAN_CHARS: frozenset[str] = frozenset(
@@ -262,7 +284,7 @@ _EPSILON_RE = re.compile(
     r"(?:\bEPSILON\b|STRAIN\s++ENERGY\s++ERROR\s++RATIO\s*+(?:\(?EPSILON\)?)?)"
     r"\s*+(?:(?:=|:|\bIS\b)\s*+)?"
     rf"({_F06_NUM_PAT})",
-    re.IGNORECASE,
+    re.IGNORECASE | re.ASCII,
 )
 _UIM_5293_ROW_RE = re.compile(
     rf"^\s*(\d+)\s+({_F06_SPACED_EXP_NUM_PAT}|{_F06_NUM_PAT})"
@@ -283,23 +305,25 @@ _EIG_TABLE_ROW_RE = re.compile(
 _MAXRATIO_RE = re.compile(
     r"(?:MAXRATIO|MAX(?:IMUM)?\s++RATIO\s++OF\s++MATRIX\s++DIAGONAL\s++TO\s++FACTOR\s++DIAGONAL)"
     rf"\s*+(?:(?:=|:|\bIS\b)\s*+)?({_F06_NUM_PAT})",
-    re.IGNORECASE,
+    re.IGNORECASE | re.ASCII,
 )
-_SUBCASE_HDR_RE = re.compile(r"\bSUBCASE\s+(\d+)\b", re.IGNORECASE)
+_SUBCASE_HDR_RE = re.compile(r"\bSUBCASE\s+(\d+)\b", re.IGNORECASE | re.ASCII)
 _EIGENVALUE_RE = re.compile(
     r"(?:\bBUCKLING\s++(?:LOAD\s+)?FACTOR\b|\bEIGENVALUE\b|\bLAMBDA\b)"
-    r"\s*+(?:(?:=|:|\bIS\b)\s*+)?"
+    r"(?:[ \t]*+(?:=|:|\bIS\b)[ \t]*+|[ \t]++)"
     rf"({_F06_NUM_PAT})",
-    re.IGNORECASE,
+    re.IGNORECASE | re.ASCII,
 )
 _EIGENVALUE_ASSIGN_RE = re.compile(
     r"(?:\bBUCKLING\s++(?:LOAD\s+)?FACTOR\b|\bEIGENVALUE\b|\bLAMBDA\b)"
-    rf"\s*+(?:(?:=|:|\bIS\b)\s*+|(?<=\s)(?={_ASSIGN_VAL_LOOKAHEAD}))(\S+)",
-    re.IGNORECASE,
+    rf"[ \t]*+(?:(?:=|:|\bIS\b)[ \t]*+|(?<=[ \t])(?={_ASSIGN_VAL_LOOKAHEAD}))(\S+)",
+    re.IGNORECASE | re.ASCII,
 )
 _STRESS_SUMMARY_RE = re.compile(
-    r"\b(TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)\s*+(?:\(([^)]+)\)\s*+)?[=:]\s*+(\S+)",
-    re.IGNORECASE,
+    r"\b(TARGET_STRESS|PEAK_STRESS|SIGMA_[XYZ]{1,2}|VON_MISES)\s*+"
+    r"(?:\(([^()\r\n]{1,64}+)\)\s*+)?"
+    rf"(?:[=:]\s*+|(?<=\s)(?={_ASSIGN_VAL_LOOKAHEAD}))(\S+)",
+    re.IGNORECASE | re.ASCII,
 )
 
 
@@ -610,7 +634,8 @@ _SPLIT_XML_TAG_RE = re.compile(
     re.IGNORECASE,
 )
 _F06_NUMERIC_DATA_ROW_RE = re.compile(
-    r"^\s*\d+(?:\s+[A-Z])?(?:\s+[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+)?){2,}\s*$"
+    r"^\s*\d+(?:\s+[A-Z])?(?:\s+[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+)?){2,}\s*$",
+    re.ASCII,
 )
 _F06_SLIDING_BUF_CHARS = 512
 _KNOWN_BDF_CARDS: frozenset[str] = frozenset(
@@ -1664,17 +1689,18 @@ def _match_ends_on_boundary(line: str, end_pos: int) -> bool:
     return end_pos >= len(line) or line[end_pos].isspace() or line[end_pos] in ",;)"
 
 
-_TAIL_STRIP_CHARS = "()[]{}\"',;:`<>|"
-_TAIL_TOKEN_SPLIT_RE = re.compile(r"[,;:=]|[^\s,;:=]+")
+_TAIL_STRIP_CHARS = "()[]{}\"',;:`<>|~!?@#$%^&*/\\"
+_TAIL_TOKEN_SPLIT_RE = re.compile(r"[,;:=]|[A-Za-z0-9_.#+-]+|\*{4,}")
 _TAIL_OVERFLOW_SUBSTR_RE = re.compile(r"(?:[EeDd][+-]?|[+-])\d{6,}", re.ASCII)
 _BARE_SIGN_DIGIT_HEAD_RE = re.compile(r"^\d", re.ASCII)
 _SIGNED_INT_TAIL_RE = re.compile(r"^[+-]\d+\Z", re.ASCII)
 _OVERFLOW_SIGNED_INT_RE = re.compile(r"^[+-]\d{6,}\Z", re.ASCII)
 _EXP_LETTER_ONLY_RE = re.compile(r"^[EeDd]\Z", re.ASCII)
+_TAIL_WRAPPER_TRIM_RE = re.compile(r"^[^A-Za-z0-9_.#+-]+|[^A-Za-z0-9_.#+-]+$")
 
 
 def _strip_tail_tok(raw_tok: str) -> str:
-    return raw_tok.strip(_TAIL_STRIP_CHARS)
+    return _TAIL_WRAPPER_TRIM_RE.sub("", raw_tok)
 
 
 def _normalize_tail_exp_tok(tok: str) -> str:
@@ -1841,7 +1867,10 @@ def _inspect_inline_metric_tail(
                     f"Detached signed integer trailing F06 {context}: {tok[:64]!r}",
                 )
             return False
-        if _MALFORMED_NUM_LIKE_RE.match(tok) is not None:
+        if _MALFORMED_NUM_LIKE_RE.match(tok) is not None or (
+            _STRICT_F06_NUM_TOKEN_RE.match(tok) is not None
+            and _OVERFLOW_SCI_TOKEN_RE.match(tok.replace("D", "E").replace("d", "E")) is not None
+        ):
             parsed_tail = _parse_f06_numeric_token(
                 tok, line_no, add_finding, context=f"{context} trailing token"
             )
@@ -1856,16 +1885,21 @@ def _collect_inline_metric_matches(
     primary_re: re.Pattern[str],
     assign_re: re.Pattern[str],
 ) -> list[tuple[int, int, str, bool]]:
-    """Return sorted non-overlapping (start, end, token, is_primary) matches on one line."""
-    hits: list[tuple[int, int, str, bool]] = []
-    covered_ranges: list[tuple[int, int]] = []
+    """Return sorted non-overlapping (start, end, token, is_primary) matches in O(K)."""
+    prim: list[tuple[int, int, str, bool]] = []
     for m in primary_re.finditer(line):
         if _match_ends_on_boundary(line, m.end()):
-            hits.append((m.start(), m.end(), m.group(1), True))
-            covered_ranges.append((m.start(), m.end()))
+            prim.append((m.start(), m.end(), m.group(1), True))
+    if not prim:
+        return [(ma.start(), ma.end(), ma.group(1), False) for ma in assign_re.finditer(line)]
+    hits: list[tuple[int, int, str, bool]] = list(prim)
+    p_idx = 0
+    n_prim = len(prim)
     for ma in assign_re.finditer(line):
         s_pos, e_pos = ma.start(), ma.end()
-        if any(not (e_pos <= cs or s_pos >= ce) for cs, ce in covered_ranges):
+        while p_idx < n_prim and prim[p_idx][1] <= s_pos:
+            p_idx += 1
+        if p_idx < n_prim and not (e_pos <= prim[p_idx][0] or s_pos >= prim[p_idx][1]):
             continue
         hits.append((s_pos, e_pos, ma.group(1), False))
     hits.sort(key=lambda t: t[0])
@@ -2136,37 +2170,51 @@ def audit_f06_stream(
                     sliding_no_space = ""
                     sliding_count = 0
 
-        # Fortran fixed-width numeric overflow (e.g. EPSILON = ********) must fail closed
-        if "****" in line and _FORTRAN_OVERFLOW_RE.search(line):
-            _add_finding(
-                "FORTRAN_FIELD_OVERFLOW",
-                "CRITICAL",
-                line_no,
-                "Fortran fixed-width numeric overflow ('****') in F06 metric line: "
-                f"{line.strip()[:120]!r}",
-            )
-            _add_finding(
-                "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
-                "CRITICAL",
-                line_no,
-                "Fortran fixed-width numeric overflow ('****') in F06 metric line: "
-                f"{line.strip()[:120]!r}",
-            )
+        # Fortran fixed-width numeric overflow (e.g. EPSILON = ********) must fail closed in O(n)
+        if "****" in line:
+            last_stars = line.rfind("****")
+            m_ovf_kw = _FORTRAN_OVERFLOW_KW_RE.search(line)
+            if m_ovf_kw is not None and last_stars >= m_ovf_kw.end():
+                _add_finding(
+                    "FORTRAN_FIELD_OVERFLOW",
+                    "CRITICAL",
+                    line_no,
+                    "Fortran fixed-width numeric overflow ('****') in F06 metric line: "
+                    f"{line.strip()[:120]!r}",
+                )
+                _add_finding(
+                    "FEM_F06_FORTRAN_NUMERIC_OVERFLOW",
+                    "CRITICAL",
+                    line_no,
+                    "Fortran fixed-width numeric overflow ('****') in F06 metric line: "
+                    f"{line.strip()[:120]!r}",
+                )
 
-        # Non-finite IEEE/MSVC NaN / IND / Inf in solver metrics or TOTALS must fail closed
-        if ("NAN" in upper or "INF" in upper or "IND" in upper) and (
-            _NONFINITE_METRIC_RE.search(line)
-            or ("TOTALS" in upper and _NONFINITE_TOKEN_RE.search(line) is not None)
-        ):
-            _add_finding(
-                "FEM_F06_NONFINITE_METRIC",
-                "CRITICAL",
-                line_no,
-                f"Non-finite (NaN/IND/Inf) solver metric in F06 line: {line.strip()[:120]!r}",
-            )
+        # Non-finite IEEE/MSVC NaN / IND / Inf in solver metrics or TOTALS must fail closed in O(n)
+        if "NAN" in upper or "INF" in upper or "IND" in upper:
+            m_nf_kw = _NONFINITE_METRIC_KW_RE.search(line)
+            if m_nf_kw is not None:
+                _nf_tail_u = upper[m_nf_kw.end() :]
+                if (
+                    "NAN" in _nf_tail_u or "INF" in _nf_tail_u or "IND" in _nf_tail_u
+                ) and _NONFINITE_TOKEN_RE.search(line, m_nf_kw.end()) is not None:
+                    _add_finding(
+                        "FEM_F06_NONFINITE_METRIC",
+                        "CRITICAL",
+                        line_no,
+                        f"Non-finite (NaN/IND/Inf) solver metric in F06 line: "
+                        f"{line.strip()[:120]!r}",
+                    )
+            elif "TOTALS" in upper and _NONFINITE_TOKEN_RE.search(line) is not None:
+                _add_finding(
+                    "FEM_F06_NONFINITE_METRIC",
+                    "CRITICAL",
+                    line_no,
+                    f"Non-finite (NaN/IND/Inf) solver metric in F06 line: {line.strip()[:120]!r}",
+                )
 
         # Subcase context tracking
-        m_sub = _SUBCASE_HDR_RE.search(line)
+        m_sub = _SUBCASE_HDR_RE.search(line) if "SUBCASE" in upper else None
         if m_sub:
             current_subcase = int(m_sub.group(1))
             in_uim_5293 = False
@@ -2239,7 +2287,15 @@ def audit_f06_stream(
                 current_subcase = int(m_row_sub.group(1))
 
         # EPSILON extraction (inline finditer, fail closed on malformed/non-finite assigned tokens)
-        eps_matches = _collect_inline_metric_matches(line, _EPSILON_RE, _EPSILON_ASSIGN_RE)
+        _eps_pos = -1
+        for _kw in ("EPSILON", "STRAIN"):
+            _p = upper.find(_kw)
+            if _p >= 0 and (_eps_pos < 0 or _p < _eps_pos):
+                _eps_pos = _p
+        if _eps_pos >= 0 and _tail_may_have_metric_val(line, upper, _eps_pos):
+            eps_matches = _collect_inline_metric_matches(line, _EPSILON_RE, _EPSILON_ASSIGN_RE)
+        else:
+            eps_matches = []
         matched_inline_eps = bool(eps_matches)
         for m_idx, (_, m_end, raw_tok, is_primary) in enumerate(eps_matches):
             seg_end = eps_matches[m_idx + 1][0] if m_idx + 1 < len(eps_matches) else len(line)
@@ -2384,7 +2440,11 @@ def audit_f06_stream(
             uim_5293_idle_lines = 0
 
         # MAXRATIO extraction (inline finditer and tabular UIM 4158)
-        mr_matches = _collect_inline_metric_matches(line, _MAXRATIO_RE, _MAXRATIO_ASSIGN_RE)
+        _mr_pos = upper.find("RATIO")
+        if _mr_pos >= 0 and _tail_may_have_metric_val(line, upper, _mr_pos):
+            mr_matches = _collect_inline_metric_matches(line, _MAXRATIO_RE, _MAXRATIO_ASSIGN_RE)
+        else:
+            mr_matches = []
         matched_inline_mr = bool(mr_matches)
         for m_idx, (_, m_end, raw_tok, is_primary) in enumerate(mr_matches):
             seg_end = mr_matches[m_idx + 1][0] if m_idx + 1 < len(mr_matches) else len(line)
@@ -2534,7 +2594,17 @@ def audit_f06_stream(
             warning_count += 1
 
         # Optional summary observables (stresses & buckling eigenvalues — inline finditer & tabular)
-        eig_matches = _collect_inline_metric_matches(line, _EIGENVALUE_RE, _EIGENVALUE_ASSIGN_RE)
+        _eig_pos = -1
+        for _kw in ("EIGENVALUE", "LAMBDA", "BUCKLING"):
+            _p = upper.find(_kw)
+            if _p >= 0 and (_eig_pos < 0 or _p < _eig_pos):
+                _eig_pos = _p
+        if _eig_pos >= 0 and _tail_may_have_metric_val(line, upper, _eig_pos):
+            eig_matches = _collect_inline_metric_matches(
+                line, _EIGENVALUE_RE, _EIGENVALUE_ASSIGN_RE
+            )
+        else:
+            eig_matches = []
         matched_inline_eig = bool(eig_matches)
         for m_idx, (_, m_end, raw_tok, is_primary) in enumerate(eig_matches):
             seg_end = eig_matches[m_idx + 1][0] if m_idx + 1 < len(eig_matches) else len(line)
@@ -2714,12 +2784,15 @@ def audit_f06_stream(
                     eig_idle_lines += 1
                 if eig_idle_lines > 6:
                     in_eigenvalue_table = False
-        if _EIG_TABLE_HDR_RE.search(line):
+        if ("EIGEN" in upper or "E I G E N" in upper) and _EIG_TABLE_HDR_RE.search(line):
             in_eigenvalue_table = True
             eig_rows_seen = 0
             eig_idle_lines = 0
 
-        stress_matches = list(_STRESS_SUMMARY_RE.finditer(line))
+        if "STRESS" in upper or "SIGMA_" in upper or "VON_MISES" in upper:
+            stress_matches = list(_STRESS_SUMMARY_RE.finditer(line))
+        else:
+            stress_matches = []
         for m_idx, m_str in enumerate(stress_matches):
             seg_end = (
                 stress_matches[m_idx + 1].start() if m_idx + 1 < len(stress_matches) else len(line)

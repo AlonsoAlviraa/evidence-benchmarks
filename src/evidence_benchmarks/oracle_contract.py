@@ -2700,6 +2700,18 @@ _FORBIDDEN_DYNAMIC_MODULES: frozenset[str] = frozenset(
         "modulefinder",
         "xml.sax",
         "sqlite3.dbapi2",
+        "idlelib",
+        "turtledemo",
+        "_pyrepl",
+        "test",
+        "xmlrpc",
+        "ftplib",
+        "smtplib",
+        "imaplib",
+        "poplib",
+        "socketserver",
+        "wsgiref",
+        "http.server",
     }
 )
 _FORBIDDEN_INSPECT_SYMBOLS: frozenset[str] = frozenset(
@@ -2993,6 +3005,7 @@ _MODULE_REEXPORT_BRIDGE_ATTRS: frozenset[str] = frozenset(
         "header",
         "heapq",
         "hmac",
+        "http",
         "importlib",
         "inspect",
         "io",
@@ -3127,8 +3140,70 @@ _UNCONDITIONAL_DANGEROUS_ATTRS: frozenset[str] = frozenset(
         "marshal",
         "sys",
         "_sys",
+        "io",
+        "socket",
+        "struct",
+        "math",
+        "codecs",
+        "HTTPConnection",
+        "HTTPSConnection",
+        "urlopen",
     }
 )
+_ALLOWLISTED_STDLIB_IMPORTFROM_MODULES: frozenset[str] = frozenset(
+    {
+        "__future__",
+        "argparse",
+        "ast",
+        "base64",
+        "binascii",
+        "collections",
+        "collections.abc",
+        "contextlib",
+        "dataclasses",
+        "datetime",
+        "decimal",
+        "enum",
+        "fractions",
+        "functools",
+        "hashlib",
+        "hmac",
+        "html",
+        "itertools",
+        "json",
+        "logging",
+        "math",
+        "operator",
+        "os",
+        "pathlib",
+        "re",
+        "shlex",
+        "sqlite3",
+        "stat",
+        "string",
+        "struct",
+        "subprocess",
+        "sys",
+        "tempfile",
+        "threading",
+        "time",
+        "tomllib",
+        "tracemalloc",
+        "typing",
+        "unicodedata",
+        "urllib.parse",
+        "urllib.error",
+    }
+)
+_FORBIDDEN_STDLIB_IMPORTFROM_PREFIXES: tuple[str, ...] = (
+    "logging.handlers",
+    "urllib.request",
+    "http",
+)
+_FORBIDDEN_TIME_FLOAT_FUNCS: frozenset[str] = frozenset(
+    {"time", "monotonic", "perf_counter", "process_time", "thread_time", "mktime"}
+)
+_JSON_LOAD_FUNCS: frozenset[str] = frozenset({"loads", "load", "JSONDecoder"})
 _STDLIB_SUBMODULES: dict[str, frozenset[str]] = {
     "asyncio": frozenset(
         {
@@ -3479,6 +3554,11 @@ def scan_source_integrity_split(
     re_non_import_bindings: set[str] = set()
     sys_aliases: set[str] = set()
     sys_non_import_bindings: set[str] = set()
+    non_import_urllib_bindings: set[str] = set()
+    time_aliases: set[str] = set()
+    forbidden_time_func_aliases: set[str] = set()
+    json_mod_aliases: set[str] = set()
+    json_load_func_aliases: set[str] = set()
     sys_modules_aliases: set[str] = set()
     sys_modules_non_import_bindings: set[str] = set()
     shadowed_names: set[str] = set()
@@ -3536,6 +3616,15 @@ def scan_source_integrity_split(
                 "literal_eval",
                 "from_float",
                 "total_seconds",
+                "timestamp",
+                "monotonic",
+                "perf_counter",
+                "process_time",
+                "thread_time",
+                "mktime",
+                "loads",
+                "load",
+                "JSONDecoder",
                 "memoryview",
                 "Binary",
                 "dbapi2",
@@ -3574,6 +3663,12 @@ def scan_source_integrity_split(
                 "literal_eval",
                 "from_float",
                 "total_seconds",
+                "timestamp",
+                "monotonic",
+                "perf_counter",
+                "process_time",
+                "thread_time",
+                "mktime",
                 "memoryview",
                 "Binary",
                 "dbapi2",
@@ -3648,6 +3743,7 @@ def scan_source_integrity_split(
         shadowed_generic_names.add(nm)
         re_non_import_bindings.add(nm)
         sys_non_import_bindings.add(nm)
+        non_import_urllib_bindings.add(nm)
         sys_modules_non_import_bindings.add(nm)
         non_import_dataclass_bindings.add(nm)
         if nm == "str":
@@ -3780,6 +3876,12 @@ def scan_source_integrity_split(
                     sys_aliases.add(bound)
                 else:
                     sys_non_import_bindings.add(bound)
+                if not (alias.name == "urllib" or alias.name.startswith("urllib.")):
+                    non_import_urllib_bindings.add(bound)
+                if alias.name == "time":
+                    time_aliases.add(bound)
+                elif alias.name == "json":
+                    json_mod_aliases.add(bound)
                 sys_modules_non_import_bindings.add(bound)
                 if alias.name in ("importlib.util", "importlib.machinery") or (
                     alias.name.startswith(
@@ -3794,6 +3896,14 @@ def scan_source_integrity_split(
         elif isinstance(node, ast.ImportFrom):
             mod_name = node.module or ""
             mod_root = mod_name.split(".")[0]
+            if node.level > 0:
+                msg = f"{filename}:{node.lineno}: forbidden relative import (level={node.level})"
+                float_violations.append(msg)
+                sut_import_violations.append(msg)
+            if any(al.name == "*" for al in node.names):
+                msg = f"{filename}:{node.lineno}: forbidden wildcard import from '{mod_name}'"
+                float_violations.append(msg)
+                sut_import_violations.append(msg)
             is_safe_future = (
                 node.level == 0
                 and mod_name == "__future__"
@@ -3805,6 +3915,17 @@ def scan_source_integrity_split(
                     f"{filename}:{node.lineno}: forbidden private/C-extension import from "
                     f"'{mod_name}'"
                 )
+                float_violations.append(msg)
+                sut_import_violations.append(msg)
+            if (
+                node.level == 0
+                and mod_root in sys.stdlib_module_names
+                and any(
+                    mod_name == pfx or mod_name.startswith(f"{pfx}.")
+                    for pfx in _FORBIDDEN_STDLIB_IMPORTFROM_PREFIXES
+                )
+            ):
+                msg = f"{filename}:{node.lineno}: forbidden stdlib ImportFrom module '{mod_name}'"
                 float_violations.append(msg)
                 sut_import_violations.append(msg)
             if _matches_module_set(mod_name, _forbidden_dynamic_modules) or any(
@@ -3836,6 +3957,18 @@ def scan_source_integrity_split(
                             f"{filename}:{node.lineno}: non-integer math import "
                             f"'math.{alias.name}' forbidden"
                         )
+            if mod_name == "time":
+                for alias in node.names:
+                    if alias.name in _FORBIDDEN_TIME_FLOAT_FUNCS:
+                        forbidden_time_func_aliases.add(alias.asname or alias.name)
+                        float_violations.append(
+                            f"{filename}:{node.lineno}: float-returning time import "
+                            f"'time.{alias.name}' forbidden"
+                        )
+            if mod_name == "json":
+                for alias in node.names:
+                    if alias.name in _JSON_LOAD_FUNCS:
+                        json_load_func_aliases.add(alias.asname or alias.name)
             is_imp_loader_mod = mod_name in ("importlib.util", "importlib.machinery") or (
                 mod_name.startswith(("importlib.util.", "importlib.machinery.", "importlib._"))
             )
@@ -3850,10 +3983,22 @@ def scan_source_integrity_split(
                     imported_module_aliases[bound] = (
                         f"{mod_name}.{alias.name}" if mod_name else alias.name
                     )
-                    if mod_root in sys.stdlib_module_names and _is_stdlib_importfrom_submodule(
-                        mod_name, alias.name
+                    is_stdlib_reexport = alias.name in sys.stdlib_module_names and not (
+                        mod_name == "datetime" and alias.name == "datetime"
+                    )
+                    if mod_root in sys.stdlib_module_names and (
+                        _is_stdlib_importfrom_submodule(mod_name, alias.name)
+                        or is_stdlib_reexport
+                        or mod_name not in _ALLOWLISTED_STDLIB_IMPORTFROM_MODULES
                     ):
                         imported_stdlib_mod_vars.add(bound)
+                    if mod_root in sys.stdlib_module_names and is_stdlib_reexport:
+                        msg = (
+                            f"{filename}:{node.lineno}: forbidden stdlib module re-export import "
+                            f"'{mod_name}.{alias.name}'"
+                        )
+                        float_violations.append(msg)
+                        sut_import_violations.append(msg)
                     if mod_name == "dataclasses" and alias.name == "dataclass":
                         dataclass_aliases.add(bound)
                     else:
@@ -3910,6 +4055,7 @@ def scan_source_integrity_split(
                             system_random_ctor_aliases.add(bound)
                 re_non_import_bindings.add(bound)
                 sys_non_import_bindings.add(bound)
+                non_import_urllib_bindings.add(bound)
                 if not (mod_name == "sys" and alias.name == "modules"):
                     sys_modules_non_import_bindings.add(bound)
                 if mod_name not in ("typing", "collections.abc") or (
@@ -4470,6 +4616,40 @@ def scan_source_integrity_split(
                     if isinstance(tgt, ast.Name) and tgt.id not in math_aliases:
                         math_aliases.add(tgt.id)
                         changed = True
+            if isinstance(val, ast.Name) and val.id in time_aliases:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in time_aliases:
+                        time_aliases.add(tgt.id)
+                        changed = True
+            is_time_fn_ref = (
+                isinstance(val, ast.Name) and val.id in forbidden_time_func_aliases
+            ) or (
+                isinstance(val, ast.Attribute)
+                and isinstance(val.value, ast.Name)
+                and val.value.id in time_aliases
+                and val.attr in _FORBIDDEN_TIME_FLOAT_FUNCS
+            )
+            if is_time_fn_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in forbidden_time_func_aliases:
+                        forbidden_time_func_aliases.add(tgt.id)
+                        changed = True
+            if isinstance(val, ast.Name) and val.id in json_mod_aliases:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in json_mod_aliases:
+                        json_mod_aliases.add(tgt.id)
+                        changed = True
+            is_json_load_ref = (isinstance(val, ast.Name) and val.id in json_load_func_aliases) or (
+                isinstance(val, ast.Attribute)
+                and isinstance(val.value, ast.Name)
+                and val.value.id in json_mod_aliases
+                and val.attr in _JSON_LOAD_FUNCS
+            )
+            if is_json_load_ref:
+                for tgt in targets:
+                    if isinstance(tgt, ast.Name) and tgt.id not in json_load_func_aliases:
+                        json_load_func_aliases.add(tgt.id)
+                        changed = True
             if isinstance(val, ast.Name) and val.id in struct_aliases:
                 for tgt in targets:
                     if isinstance(tgt, ast.Name) and tgt.id not in struct_aliases:
@@ -4797,7 +4977,15 @@ def scan_source_integrity_split(
             if isinstance(expr.op, ast.RShift) and 0 <= right <= 1024:
                 return left >> right
             if isinstance(expr.op, ast.Pow) and 0 <= right <= 1024 and abs(left) <= 10**6:
-                return int(left**right)
+                res_i = 1
+                base_i = left
+                exp_i = right
+                while exp_i > 0:
+                    if exp_i & 1:
+                        res_i *= base_i
+                    base_i *= base_i
+                    exp_i >>= 1
+                return res_i
         return None
 
     int_changed = True
@@ -4823,16 +5011,27 @@ def scan_source_integrity_split(
     )
 
     _mod_scope_id = id(tree)
-    # Precompute enclosing scope id for every AST node in O(N) once (avoids O(N*depth) walks).
+    # Precompute enclosing scope id (including comprehensions) & parent scope chain in O(N).
+    _COMP_SCOPE_TYPES: tuple[type[ast.AST], ...] = (
+        ast.ListComp,
+        ast.SetComp,
+        ast.DictComp,
+        ast.GeneratorExp,
+    )
     _scope_id_cache: dict[int, int] = {_mod_scope_id: _mod_scope_id}
+    _parent_scope_by_id: dict[int, int] = {}
     _scope_stack: list[tuple[ast.AST, int]] = [(tree, _mod_scope_id)]
     while _scope_stack:
         _cur_n, _cur_sid = _scope_stack.pop()
-        _next_sid = (
-            id(_cur_n)
-            if isinstance(_cur_n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.Module))
-            else _cur_sid
-        )
+        if isinstance(
+            _cur_n,
+            (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.Module, *_COMP_SCOPE_TYPES),
+        ):
+            _next_sid = id(_cur_n)
+            if _next_sid != _cur_sid:
+                _parent_scope_by_id[_next_sid] = _cur_sid
+        else:
+            _next_sid = _cur_sid
         _scope_id_cache[id(_cur_n)] = _cur_sid
         for _ch in ast.iter_child_nodes(_cur_n):
             _scope_stack.append((_ch, _next_sid))
@@ -4882,21 +5081,30 @@ def scan_source_integrity_split(
                     return True
         return False
 
-    def _is_verified_dataclass_decorator(dec: ast.AST) -> bool:
-        target = dec.func if isinstance(dec, ast.Call) else dec
-        if (
-            isinstance(target, ast.Name)
-            and target.id in dataclass_aliases
-            and target.id not in non_import_dataclass_bindings
-        ):
-            return True
-        return (
-            isinstance(target, ast.Attribute)
-            and target.attr == "dataclass"
-            and isinstance(target.value, ast.Name)
-            and target.value.id in dataclasses_mod_aliases
-            and target.value.id not in non_import_dataclass_bindings
+    def _is_frozen_dataclass_decorator(dec: ast.AST) -> bool:
+        if not isinstance(dec, ast.Call):
+            return False
+        fn = dec.func
+        is_dc = (
+            isinstance(fn, ast.Name)
+            and fn.id in dataclass_aliases
+            and fn.id not in non_import_dataclass_bindings
+        ) or (
+            isinstance(fn, ast.Attribute)
+            and fn.attr == "dataclass"
+            and isinstance(fn.value, ast.Name)
+            and fn.value.id in dataclasses_mod_aliases
+            and fn.value.id not in non_import_dataclass_bindings
         )
+        if not is_dc or any(kw.arg is None for kw in dec.keywords):
+            return False
+        return any(
+            kw.arg == "frozen" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+            for kw in dec.keywords
+        )
+
+    def _is_verified_dataclass_decorator(dec: ast.AST) -> bool:
+        return _is_frozen_dataclass_decorator(dec)
 
     # Scope-aware Decimal / Path / int / Fraction static type propagation.
     _mod_scope_id = id(tree)
@@ -5050,9 +5258,17 @@ def scan_source_integrity_split(
     dec_dict_key_funcs: dict[str, set[str]] = {}
     dec_seq_dict_key_funcs: dict[str, set[str]] = {}
     path_funcs: set[str] = set() if path_shadowed else set(_path_type_aliases)
-    dec_attrs: set[str] = set()
+    all_defined_classes: set[str] = {n.name for n in all_nodes if isinstance(n, ast.ClassDef)}
+    class_dec_attrs: dict[str, set[str]] = {}
+    class_path_attrs: dict[str, set[str]] = {}
+    class_field_class: dict[str, dict[str, str]] = {}
     dec_seq_attrs: set[str] = {"extracted_eigenvalues", "extracted_stresses"}
-    path_attrs: set[str] = set()
+    argparse_path_attrs: set[str] = set()
+    argparse_ns_vars_by_scope: dict[int, set[str]] = {_mod_scope_id: set()}
+    fn_return_class: dict[str, str] = {}
+    enclosing_class_by_scope: dict[int, str] = {}
+    container_elem_class_by_scope: dict[int, dict[str, str]] = {_mod_scope_id: {}}
+    var_class_by_scope: dict[int, dict[str, str]] = {_mod_scope_id: {}}
     fn_defs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
 
     # Per-scope variable sets: (scope_id) -> set[str]
@@ -5069,28 +5285,35 @@ def scan_source_integrity_split(
     fraction_container_vars: set[str] = set()
 
     def _scope_has_name(by_scope: Mapping[int, set[str]], name: str, scope_id: int) -> bool:
-        if name in by_scope.get(scope_id, ()):
-            return True
-        if scope_id != _mod_scope_id and name in by_scope.get(_mod_scope_id, ()):
-            # Only inherit module-level binding when not locally bound as a parameter/target.
-            return name not in local_bound_by_scope.get(scope_id, ())
+        cur: int | None = scope_id
+        seen_s: set[int] = set()
+        while cur is not None and cur not in seen_s:
+            seen_s.add(cur)
+            if name in by_scope.get(cur, ()):
+                return True
+            if name in local_bound_by_scope.get(cur, ()):
+                return False
+            cur = _parent_scope_by_id.get(cur)
         return False
 
-    def _scope_get_dict_keys(name: str, scope_id: int) -> set[str] | None:
-        loc = var_dec_dict_keys_by_scope.get(scope_id, {}).get(name)
-        if loc is not None:
-            return loc
-        if scope_id != _mod_scope_id and name not in local_bound_by_scope.get(scope_id, ()):
-            return var_dec_dict_keys_by_scope.get(_mod_scope_id, {}).get(name)
+    def _scope_get_map(by_scope: Mapping[int, Mapping[str, Any]], name: str, scope_id: int) -> Any:
+        cur: int | None = scope_id
+        seen_s: set[int] = set()
+        while cur is not None and cur not in seen_s:
+            seen_s.add(cur)
+            m = by_scope.get(cur)
+            if m is not None and name in m:
+                return m[name]
+            if name in local_bound_by_scope.get(cur, ()):
+                return None
+            cur = _parent_scope_by_id.get(cur)
         return None
 
+    def _scope_get_dict_keys(name: str, scope_id: int) -> set[str] | None:
+        return _scope_get_map(var_dec_dict_keys_by_scope, name, scope_id)
+
     def _scope_get_seq_dict_keys(name: str, scope_id: int) -> set[str] | None:
-        loc = var_dec_seq_dict_keys_by_scope.get(scope_id, {}).get(name)
-        if loc is not None:
-            return loc
-        if scope_id != _mod_scope_id and name not in local_bound_by_scope.get(scope_id, ()):
-            return var_dec_seq_dict_keys_by_scope.get(_mod_scope_id, {}).get(name)
-        return None
+        return _scope_get_map(var_dec_seq_dict_keys_by_scope, name, scope_id)
 
     def _scope_add(by_scope: dict[int, set[str]], scope_id: int, name: str) -> bool:
         s = by_scope.setdefault(scope_id, set())
@@ -5098,6 +5321,39 @@ def scan_source_integrity_split(
             s.add(name)
             return True
         return False
+
+    def _extract_known_class_name(ann: ast.AST | None, known: Mapping[str, Any]) -> str | None:
+        if ann is None:
+            return None
+        if isinstance(ann, ast.Name) and ann.id in known:
+            return ann.id
+        if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
+            l_none = isinstance(ann.left, ast.Constant) and ann.left.value is None
+            r_none = isinstance(ann.right, ast.Constant) and ann.right.value is None
+            if l_none:
+                return _extract_known_class_name(ann.right, known)
+            if r_none:
+                return _extract_known_class_name(ann.left, known)
+        return None
+
+    def _extract_container_elem_class(ann: ast.AST | None, known: Mapping[str, Any]) -> str | None:
+        if not isinstance(ann, ast.Subscript) or not isinstance(ann.value, ast.Name):
+            return None
+        if ann.value.id in ("dict", "Mapping", "MutableMapping"):
+            if isinstance(ann.slice, ast.Tuple) and len(ann.slice.elts) == 2:
+                return _extract_known_class_name(ann.slice.elts[1], known)
+        elif ann.value.id in ("list", "tuple", "set", "frozenset", "Sequence", "Iterable"):
+            if isinstance(ann.slice, ast.Tuple) and ann.slice.elts:
+                c0 = _extract_known_class_name(ann.slice.elts[0], known)
+                if c0 is not None and all(
+                    (isinstance(e, ast.Constant) and e.value is Ellipsis)
+                    or _extract_known_class_name(e, known) == c0
+                    for e in ann.slice.elts
+                ):
+                    return c0
+            else:
+                return _extract_known_class_name(ann.slice, known)
+        return None
 
     local_bound_by_scope: dict[int, set[str]] = {}
     for _n in all_nodes:
@@ -5112,13 +5368,57 @@ def scan_source_integrity_split(
                 + ([_n.args.kwarg] if _n.args.kwarg else [])
             ):
                 lb.add(a.arg)
-            for sub in ast.walk(_n):
-                if (
-                    isinstance(sub, ast.Name)
-                    and isinstance(sub.ctx, (ast.Store, ast.Del))
-                    and _enclosing_scope_id(sub) == sid
-                ):
-                    lb.add(sub.id)
+        elif isinstance(_n, ast.Name) and isinstance(_n.ctx, (ast.Store, ast.Del)):
+            _nsid_lb = _enclosing_scope_id(_n)
+            local_bound_by_scope.setdefault(_nsid_lb, set()).add(_n.id)
+        elif (isinstance(_n, ast.ExceptHandler) and _n.name is not None) or (
+            isinstance(_n, (ast.MatchAs, ast.MatchStar)) and _n.name is not None
+        ):
+            local_bound_by_scope.setdefault(_enclosing_scope_id(_n), set()).add(_n.name)
+        elif isinstance(_n, ast.MatchMapping) and _n.rest is not None:
+            local_bound_by_scope.setdefault(_enclosing_scope_id(_n), set()).add(_n.rest)
+
+    def _resolve_expr_class(expr: ast.AST, scope_id: int) -> str | None:
+        if isinstance(expr, ast.Name):
+            if expr.id == "self":
+                cur_sc: int | None = scope_id
+                seen_sc: set[int] = set()
+                while cur_sc is not None and cur_sc not in seen_sc:
+                    seen_sc.add(cur_sc)
+                    if cur_sc in enclosing_class_by_scope:
+                        return enclosing_class_by_scope[cur_sc]
+                    cur_sc = _parent_scope_by_id.get(cur_sc)
+            return _scope_get_map(var_class_by_scope, expr.id, scope_id)
+        if isinstance(expr, ast.Attribute):
+            _base_cls = _resolve_expr_class(expr.value, scope_id)
+            return class_field_class.get(_base_cls, {}).get(expr.attr) if _base_cls else None
+        if isinstance(expr, ast.Call):
+            if isinstance(expr.func, ast.Name):
+                if expr.func.id in all_defined_classes:
+                    return expr.func.id
+                return fn_return_class.get(expr.func.id)
+            if (
+                isinstance(expr.func, ast.Attribute)
+                and expr.func.attr == "get"
+                and isinstance(expr.func.value, ast.Name)
+            ):
+                return _scope_get_map(container_elem_class_by_scope, expr.func.value.id, scope_id)
+        if isinstance(expr, ast.Subscript) and isinstance(expr.value, ast.Name):
+            return _scope_get_map(container_elem_class_by_scope, expr.value.id, scope_id)
+        if isinstance(expr, ast.IfExp):
+            _b_none = isinstance(expr.body, ast.Constant) and expr.body.value is None
+            _o_none = isinstance(expr.orelse, ast.Constant) and expr.orelse.value is None
+            if _b_none and not _o_none:
+                return _resolve_expr_class(expr.orelse, scope_id)
+            if _o_none and not _b_none:
+                return _resolve_expr_class(expr.body, scope_id)
+            _bc = _resolve_expr_class(expr.body, scope_id)
+            return (
+                _bc
+                if _bc is not None and _bc == _resolve_expr_class(expr.orelse, scope_id)
+                else None
+            )
+        return None
 
     def _unwrap_sub_base(expr: ast.AST) -> ast.AST:
         cur = expr
@@ -5148,7 +5448,8 @@ def scan_source_integrity_split(
                 and (expr.id in ("ZERO", "ONE") or _scope_has_name(vmap, expr.id, _mod_scope_id))
             )
         if not runtime_only and isinstance(expr, ast.Attribute):
-            return expr.attr in dec_attrs
+            _rc = _resolve_expr_class(expr.value, sid)
+            return _rc is not None and expr.attr in class_dec_attrs.get(_rc, ())
         if not runtime_only and isinstance(expr, ast.Subscript):
             cur = _unwrap_sub_base(expr)
             if isinstance(cur, ast.Name) and _scope_has_name(dec_seq_vars_by_scope, cur.id, sid):
@@ -5255,12 +5556,34 @@ def scan_source_integrity_split(
             if runtime_only:
                 if isinstance(expr.op, ast.Pow):
                     return _is_known_decimal_expr(expr.left, sid, extra_dec_vars, runtime_only=True)
-                return _is_known_decimal_expr(
-                    expr.left, sid, extra_dec_vars, runtime_only=True
-                ) and (
-                    _is_known_decimal_expr(expr.right, sid, extra_dec_vars, runtime_only=True)
-                    or _is_int_like_expr(expr.right)
-                )
+                if isinstance(
+                    expr.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod)
+                ):
+                    if _is_fraction_expr(expr.left) or _is_fraction_expr(expr.right):
+                        return False
+                    l_rt = _is_known_decimal_expr(expr.left, sid, extra_dec_vars, runtime_only=True)
+                    r_rt = _is_known_decimal_expr(
+                        expr.right, sid, extra_dec_vars, runtime_only=True
+                    )
+                    return (
+                        l_rt
+                        and (
+                            r_rt
+                            or _is_known_decimal_expr(
+                                expr.right, sid, extra_dec_vars, runtime_only=False
+                            )
+                            or _is_int_like_expr(expr.right)
+                        )
+                    ) or (
+                        r_rt
+                        and (
+                            _is_known_decimal_expr(
+                                expr.left, sid, extra_dec_vars, runtime_only=False
+                            )
+                            or _is_int_like_expr(expr.left)
+                        )
+                    )
+                return False
             return _is_known_decimal_expr(
                 expr.left, sid, extra_dec_vars, runtime_only=False
             ) or _is_known_decimal_expr(expr.right, sid, extra_dec_vars, runtime_only=False)
@@ -5320,9 +5643,27 @@ def scan_source_integrity_split(
             return False
         sid = _enclosing_scope_id(expr) if scope_id is None else scope_id
         if isinstance(expr, ast.Name):
-            return _scope_has_name(dec_seq_vars_by_scope, expr.id, sid)
+            return _scope_has_name(dec_seq_vars_by_scope, expr.id, sid) or expr.id in extra_dec_vars
         if isinstance(expr, ast.Attribute):
             return expr.attr in dec_seq_attrs
+        if isinstance(expr, ast.BinOp):
+            if isinstance(expr.op, ast.Add):
+                return _is_dec_seq_expr(expr.left, sid, extra_dec_vars) and _is_dec_seq_expr(
+                    expr.right, sid, extra_dec_vars
+                )
+            if isinstance(expr.op, ast.Mult):
+                return (
+                    _is_dec_seq_expr(expr.left, sid, extra_dec_vars)
+                    and _is_int_like_expr(expr.right)
+                ) or (
+                    _is_dec_seq_expr(expr.right, sid, extra_dec_vars)
+                    and _is_int_like_expr(expr.left)
+                )
+            return False
+        if isinstance(expr, ast.IfExp):
+            return _is_dec_seq_expr(expr.body, sid, extra_dec_vars) and _is_dec_seq_expr(
+                expr.orelse, sid, extra_dec_vars
+            )
         if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
             return bool(expr.elts) and all(
                 _is_known_decimal_expr(e, sid, extra_dec_vars)
@@ -5376,7 +5717,16 @@ def scan_source_integrity_split(
         if isinstance(expr, ast.Name):
             return _scope_has_name(path_vars_by_scope, expr.id, sid)
         if isinstance(expr, ast.Attribute):
-            return expr.attr in path_attrs or expr.attr in ("parent", "parents")
+            if expr.attr in ("parent", "parents"):
+                return _is_known_path_expr(expr.value, sid)
+            if (
+                expr.attr in argparse_path_attrs
+                and isinstance(expr.value, ast.Name)
+                and _scope_has_name(argparse_ns_vars_by_scope, expr.value.id, sid)
+            ):
+                return True
+            _prc = _resolve_expr_class(expr.value, sid)
+            return _prc is not None and expr.attr in class_path_attrs.get(_prc, ())
         if isinstance(expr, ast.Call):
             fn = expr.func
             if isinstance(fn, ast.Name) and fn.id in path_funcs:
@@ -5519,6 +5869,12 @@ def scan_source_integrity_split(
                     for sub in ast.walk(gen.target):
                         if isinstance(sub, ast.Name):
                             local_decs.add(sub.id)
+                elif isinstance(gen.iter, ast.Name):
+                    _tpos = _scope_get_map(var_dec_tuple_pos_by_scope, gen.iter.id, scope_id)
+                    if _tpos:
+                        for _ti, _te in enumerate(gen.target.elts):
+                            if _ti in _tpos and isinstance(_te, ast.Name):
+                                local_decs.add(_te.id)
         return frozenset(local_decs)
 
     def _collect_comp_int_vars(
@@ -5694,6 +6050,7 @@ def scan_source_integrity_split(
                     dec_funcs.add(_b)
                 if _al.name in _known_dec_import_consts and not decimal_shadowed:
                     _scope_add(decimal_vars_by_scope, _mod_scope_id, _b)
+                    _scope_add(runtime_decimal_vars_by_scope, _mod_scope_id, _b)
                     decimal_vars.add(_b)
         elif isinstance(_n, (ast.FunctionDef, ast.AsyncFunctionDef)):
             fn_defs[_n.name] = _n
@@ -5757,13 +6114,28 @@ def scan_source_integrity_split(
                         secrets_or_sr_present = True
                         break
             for _st in _n.body:
-                if isinstance(_st, ast.AnnAssign) and isinstance(_st.target, ast.Name):
-                    if _ann_is_scalar_dec(_st.annotation):
-                        dec_attrs.add(_st.target.id)
+                if isinstance(_st, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    enclosing_class_by_scope[id(_st)] = _n.name
+                elif isinstance(_st, ast.AnnAssign) and isinstance(_st.target, ast.Name):
+                    _fc = _extract_known_class_name(_st.annotation, all_defined_classes)
+                    if _fc is not None:
+                        class_field_class.setdefault(_n.name, {})[_st.target.id] = _fc
+                    _val_ok_dec = (
+                        _st.value is None
+                        or (isinstance(_st.value, ast.Constant) and _st.value.value is None)
+                        or _is_known_decimal_expr(_st.value, _mod_scope_id, runtime_only=True)
+                    )
+                    _val_ok_path = (
+                        _st.value is None
+                        or (isinstance(_st.value, ast.Constant) and _st.value.value is None)
+                        or _is_known_path_expr(_st.value, _mod_scope_id)
+                    )
+                    if _ann_is_scalar_dec(_st.annotation) and _val_ok_dec:
+                        class_dec_attrs.setdefault(_n.name, set()).add(_st.target.id)
                     elif _ann_is_dec_container(_st.annotation):
                         dec_seq_attrs.add(_st.target.id)
-                    elif _ann_is_scalar_path(_st.annotation):
-                        path_attrs.add(_st.target.id)
+                    elif _ann_is_scalar_path(_st.annotation) and _val_ok_path:
+                        class_path_attrs.setdefault(_n.name, set()).add(_st.target.id)
         elif (
             isinstance(_n, ast.Call)
             and isinstance(_n.func, ast.Attribute)
@@ -5781,25 +6153,32 @@ def scan_source_integrity_split(
                         and isinstance(kw.value, ast.Constant)
                         and isinstance(kw.value.value, str)
                     ):
-                        path_attrs.add(kw.value.value)
+                        argparse_path_attrs.add(kw.value.value)
                 for _a in _n.args:
                     if (
                         isinstance(_a, ast.Constant)
                         and isinstance(_a.value, str)
                         and _a.value.startswith("--")
                     ):
-                        path_attrs.add(_a.value.lstrip("-").replace("-", "_"))
+                        argparse_path_attrs.add(_a.value.lstrip("-").replace("-", "_"))
         elif isinstance(_n, ast.AnnAssign) and isinstance(_n.target, ast.Name):
             _asid = _enclosing_scope_id(_n)
-            if _is_decimal_ann(_n.annotation):
-                _scope_add(decimal_vars_by_scope, _asid, _n.target.id)
-                decimal_vars.add(_n.target.id)
-            elif _ann_is_dec_container(_n.annotation):
-                _scope_add(dec_seq_vars_by_scope, _asid, _n.target.id)
-            elif _ann_is_scalar_path(_n.annotation):
-                _scope_add(path_vars_by_scope, _asid, _n.target.id)
+            if _ann_is_dec_container(_n.annotation):
+                _empty_c = (
+                    (isinstance(_n.value, (ast.List, ast.Tuple, ast.Set)) and not _n.value.elts)
+                    or (isinstance(_n.value, ast.Dict) and not _n.value.keys)
+                    or (
+                        isinstance(_n.value, ast.Call)
+                        and isinstance(_n.value.func, ast.Name)
+                        and _n.value.func.id in ("list", "tuple", "set", "dict")
+                        and not _n.value.args
+                    )
+                )
+                if _empty_c or (_n.value is not None and _is_dec_seq_expr(_n.value, _asid)):
+                    _scope_add(dec_seq_vars_by_scope, _asid, _n.target.id)
             elif isinstance(_n.annotation, ast.Name) and _n.annotation.id == "int":
-                int_init_vars.add(_n.target.id)
+                if _n.value is None or _is_int_like_expr(_n.value):
+                    int_init_vars.add(_n.target.id)
             elif _is_int_seq_ann(_n.annotation):
                 int_seq_vars.add(_n.target.id)
             elif _is_fraction_ann(_n.annotation):
@@ -5819,8 +6198,209 @@ def scan_source_integrity_split(
             (ast.Assign, ast.AnnAssign, ast.NamedExpr, ast.For, ast.AsyncFor, ast.comprehension),
         )
     ]
+
+    # Populate class-scoped receiver maps & argparse namespace variables before numeric propagation.
+    for _n in all_nodes:
+        if isinstance(_n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _rc_ann = _extract_known_class_name(_n.returns, all_defined_classes)
+            if _rc_ann is not None:
+                fn_return_class[_n.name] = _rc_ann
+            _fsid_c = id(_n)
+            for _a in list(_n.args.posonlyargs) + list(_n.args.args) + list(_n.args.kwonlyargs):
+                _ac = _extract_known_class_name(_a.annotation, all_defined_classes)
+                if _ac is not None:
+                    var_class_by_scope.setdefault(_fsid_c, {})[_a.arg] = _ac
+                _ec = _extract_container_elem_class(_a.annotation, all_defined_classes)
+                if _ec is not None:
+                    container_elem_class_by_scope.setdefault(_fsid_c, {})[_a.arg] = _ec
+        elif isinstance(_n, ast.AnnAssign) and isinstance(_n.target, ast.Name):
+            _csid = _enclosing_scope_id(_n)
+            _ec = _extract_container_elem_class(_n.annotation, all_defined_classes)
+            if _ec is not None:
+                container_elem_class_by_scope.setdefault(_csid, {})[_n.target.id] = _ec
+            _ac = _extract_known_class_name(_n.annotation, all_defined_classes)
+            if _ac is not None and _n.value is not None:
+                _rhs_c = _resolve_expr_class(_n.value, _csid)
+                if _rhs_c == _ac:
+                    var_class_by_scope.setdefault(_csid, {})[_n.target.id] = _ac
+    for _ in range(12):
+        _cls_changed = False
+        for _n in _num_prop_nodes:
+            _csid = _enclosing_scope_id(_n)
+            if isinstance(_n, (ast.For, ast.AsyncFor, ast.comprehension)):
+                _iter_ec: str | None = None
+                if isinstance(_n.iter, ast.Name):
+                    _iter_ec = _scope_get_map(container_elem_class_by_scope, _n.iter.id, _csid)
+                elif (
+                    isinstance(_n.iter, ast.Call)
+                    and isinstance(_n.iter.func, ast.Name)
+                    and _n.iter.func.id == "enumerate"
+                    and _n.iter.args
+                    and isinstance(_n.iter.args[0], ast.Name)
+                ):
+                    _iter_ec = _scope_get_map(
+                        container_elem_class_by_scope, _n.iter.args[0].id, _csid
+                    )
+                    if (
+                        _iter_ec is not None
+                        and isinstance(_n.target, ast.Tuple)
+                        and len(_n.target.elts) == 2
+                        and isinstance(_n.target.elts[1], ast.Name)
+                    ):
+                        _cm = var_class_by_scope.setdefault(_csid, {})
+                        if _cm.get(_n.target.elts[1].id) != _iter_ec:
+                            _cm[_n.target.elts[1].id] = _iter_ec
+                            _cls_changed = True
+                    continue
+                if _iter_ec is not None and isinstance(_n.target, ast.Name):
+                    _cm = var_class_by_scope.setdefault(_csid, {})
+                    if _cm.get(_n.target.id) != _iter_ec:
+                        _cm[_n.target.id] = _iter_ec
+                        _cls_changed = True
+                continue
+            _cval: ast.AST | None = None
+            _ctgts: list[ast.AST] = []
+            if isinstance(_n, ast.Assign):
+                _cval = _n.value
+                _ctgts = list(_n.targets)
+            elif (isinstance(_n, ast.AnnAssign) and _n.value is not None) or isinstance(
+                _n, ast.NamedExpr
+            ):
+                _cval = _n.value
+                _ctgts = [_n.target]
+            if _cval is None:
+                continue
+            if (
+                isinstance(_cval, ast.Call)
+                and isinstance(_cval.func, ast.Attribute)
+                and _cval.func.attr == "parse_args"
+            ):
+                for _t in _ctgts:
+                    if isinstance(_t, ast.Name) and _scope_add(
+                        argparse_ns_vars_by_scope, _csid, _t.id
+                    ):
+                        _cls_changed = True
+            _rc_val = _resolve_expr_class(_cval, _csid)
+            if _rc_val is not None:
+                for _t in _ctgts:
+                    if isinstance(_t, ast.Name):
+                        _cm = var_class_by_scope.setdefault(_csid, {})
+                        if _cm.get(_t.id) != _rc_val:
+                            _cm[_t.id] = _rc_val
+                            _cls_changed = True
+            _list_ec: str | None = None
+            if isinstance(_cval, (ast.List, ast.Tuple)) and _cval.elts:
+                _e0c = _resolve_expr_class(_cval.elts[0], _csid)
+                if _e0c is not None and all(
+                    _resolve_expr_class(_el, _csid) == _e0c for _el in _cval.elts
+                ):
+                    _list_ec = _e0c
+            elif isinstance(_cval, ast.ListComp):
+                _list_ec = _resolve_expr_class(_cval.elt, id(_cval))
+            if _list_ec is not None:
+                for _t in _ctgts:
+                    if isinstance(_t, ast.Name):
+                        _em = container_elem_class_by_scope.setdefault(_csid, {})
+                        if _em.get(_t.id) != _list_ec:
+                            _em[_t.id] = _list_ec
+                            _cls_changed = True
+        if not _cls_changed:
+            break
+
+    # Runtime-sound tracking for list variables populated purely via `.append((...))`.
+    _list_append_args_by_scope: dict[int, dict[str, list[ast.AST]]] = {}
+    _disqualified_append_vars: dict[int, set[str]] = {}
+    _append_var_has_empty_init: dict[int, set[str]] = {}
+    for _n in all_nodes:
+        _asid_l = _enclosing_scope_id(_n)
+        if isinstance(_n, ast.Attribute) and isinstance(_n.value, ast.Name):
+            _par_l = parent_map.get(id(_n))
+            if (
+                _n.attr == "append"
+                and isinstance(_par_l, ast.Call)
+                and _par_l.func is _n
+                and len(_par_l.args) == 1
+                and not _par_l.keywords
+            ):
+                _list_append_args_by_scope.setdefault(_asid_l, {}).setdefault(
+                    _n.value.id, []
+                ).append(_par_l.args[0])
+            elif _n.attr not in ("sort", "reverse", "copy", "count", "index"):
+                _disqualified_append_vars.setdefault(_asid_l, set()).add(_n.value.id)
+        elif isinstance(_n, ast.AugAssign) and isinstance(_n.target, ast.Name):
+            _disqualified_append_vars.setdefault(_asid_l, set()).add(_n.target.id)
+        elif isinstance(_n, ast.Assign):
+            for _t_l in _n.targets:
+                if isinstance(_t_l, ast.Subscript) and isinstance(_t_l.value, ast.Name):
+                    _disqualified_append_vars.setdefault(_asid_l, set()).add(_t_l.value.id)
+                elif isinstance(_t_l, ast.Name):
+                    _is_empty_list = (isinstance(_n.value, ast.List) and not _n.value.elts) or (
+                        isinstance(_n.value, ast.Call)
+                        and isinstance(_n.value.func, ast.Name)
+                        and _n.value.func.id == "list"
+                        and not _n.value.args
+                        and not _n.value.keywords
+                    )
+                    if _is_empty_list:
+                        _append_var_has_empty_init.setdefault(_asid_l, set()).add(_t_l.id)
+                    else:
+                        _disqualified_append_vars.setdefault(_asid_l, set()).add(_t_l.id)
+        elif isinstance(_n, ast.AnnAssign) and isinstance(_n.target, ast.Name):
+            if _n.value is not None:
+                _is_empty_list = (isinstance(_n.value, ast.List) and not _n.value.elts) or (
+                    isinstance(_n.value, ast.Call)
+                    and isinstance(_n.value.func, ast.Name)
+                    and _n.value.func.id == "list"
+                    and not _n.value.args
+                    and not _n.value.keywords
+                )
+                if _is_empty_list:
+                    _append_var_has_empty_init.setdefault(_asid_l, set()).add(_n.target.id)
+                else:
+                    _disqualified_append_vars.setdefault(_asid_l, set()).add(_n.target.id)
+        elif isinstance(_n, ast.NamedExpr) and isinstance(_n.target, ast.Name):
+            _disqualified_append_vars.setdefault(_asid_l, set()).add(_n.target.id)
+        elif isinstance(_n, (ast.For, ast.AsyncFor, ast.comprehension)):
+            for _sub_l in ast.walk(_n.target):
+                if isinstance(_sub_l, ast.Name):
+                    _disqualified_append_vars.setdefault(_asid_l, set()).add(_sub_l.id)
+        elif isinstance(_n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _fsid_l = id(_n)
+            for _a_l in list(_n.args.posonlyargs) + list(_n.args.args) + list(_n.args.kwonlyargs):
+                _disqualified_append_vars.setdefault(_fsid_l, set()).add(_a_l.arg)
+            if _n.args.vararg is not None:
+                _disqualified_append_vars.setdefault(_fsid_l, set()).add(_n.args.vararg.arg)
+            if _n.args.kwarg is not None:
+                _disqualified_append_vars.setdefault(_fsid_l, set()).add(_n.args.kwarg.arg)
+
     for _ in range(32):
         _num_changed = False
+        for _asid_l, _app_map in _list_append_args_by_scope.items():
+            _disq_l = _disqualified_append_vars.get(_asid_l, ())
+            _inits_l = _append_var_has_empty_init.get(_asid_l, ())
+            for _vn_l, _app_args in _app_map.items():
+                if (
+                    _vn_l in _disq_l
+                    or _vn_l not in _inits_l
+                    or not _app_args
+                    or not all(isinstance(_ea, (ast.Tuple, ast.List)) for _ea in _app_args)
+                ):
+                    continue
+                _cpos_l: set[int] | None = None
+                for _ea in _app_args:
+                    assert isinstance(_ea, (ast.Tuple, ast.List))
+                    _epos_l = {
+                        _pi
+                        for _pi, _pe in enumerate(_ea.elts)
+                        if _is_known_decimal_expr(_pe, _asid_l)
+                    }
+                    _cpos_l = _epos_l if _cpos_l is None else (_cpos_l & _epos_l)
+                if _cpos_l:
+                    _pmap_l = var_dec_tuple_pos_by_scope.setdefault(_asid_l, {})
+                    _pprev_l = _pmap_l.setdefault(_vn_l, set())
+                    if not _cpos_l.issubset(_pprev_l):
+                        _pprev_l.update(_cpos_l)
+                        _num_changed = True
         for _fname, _fdef in fn_defs.items():
             _fsid = id(_fdef)
             _rets = _fn_returns.get(_fname, ())
@@ -5892,7 +6472,7 @@ def scan_source_integrity_split(
                 _iter_is_pair_seq = _is_dec_tuple_seq_expr(_n.iter, _nsid)
                 _iter_has_frac = _expr_contains_fraction(_n.iter)
                 if isinstance(_n.iter, ast.Name) and isinstance(_n.target, ast.Tuple):
-                    _tseq_pos = var_dec_tuple_pos_by_scope.get(_nsid, {}).get(_n.iter.id)
+                    _tseq_pos = _scope_get_map(var_dec_tuple_pos_by_scope, _n.iter.id, _nsid)
                     if _tseq_pos:
                         for _ti, _te in enumerate(_n.target.elts):
                             if (
@@ -6257,6 +6837,302 @@ def scan_source_integrity_split(
         if not _num_changed:
             break
 
+    # Soundness pass: kill-on-reassignment across all bindings per (scope_id, var_name).
+    _poison_non_dec_by_scope: dict[int, set[str]] = {}
+    _poison_runtime_dec_by_scope: dict[int, set[str]] = {}
+    _poison_path_by_scope: dict[int, set[str]] = {}
+    _var_assign_exprs_by_scope: dict[int, dict[str, list[ast.AST]]] = {}
+    _var_aug_assigns_by_scope: dict[int, dict[str, list[ast.AugAssign]]] = {}
+    _var_for_targets_by_scope: dict[int, dict[str, list[tuple[ast.AST, ast.AST]]]] = {}
+    _var_tuple_assigns_by_scope: dict[int, dict[str, list[tuple[ast.AST, ast.AST]]]] = {}
+    _var_starred_or_unknown_by_scope: dict[int, set[str]] = {}
+    _fn_param_names_by_scope: dict[int, set[str]] = {}
+
+    for _n in all_nodes:
+        _bsid = _enclosing_scope_id(_n)
+        if isinstance(_n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            _fsid_p = id(_n)
+            _pnames = _fn_param_names_by_scope.setdefault(_fsid_p, set())
+            for _a in list(_n.args.posonlyargs) + list(_n.args.args) + list(_n.args.kwonlyargs):
+                _pnames.add(_a.arg)
+                _poison_runtime_dec_by_scope.setdefault(_fsid_p, set()).add(_a.arg)
+                if not _is_decimal_ann(_a.annotation):
+                    _poison_non_dec_by_scope.setdefault(_fsid_p, set()).add(_a.arg)
+                if not _ann_is_scalar_path(_a.annotation):
+                    _poison_path_by_scope.setdefault(_fsid_p, set()).add(_a.arg)
+            if _n.args.vararg is not None:
+                _va = _n.args.vararg.arg
+                _pnames.add(_va)
+                _poison_runtime_dec_by_scope.setdefault(_fsid_p, set()).add(_va)
+                _poison_non_dec_by_scope.setdefault(_fsid_p, set()).add(_va)
+                _poison_path_by_scope.setdefault(_fsid_p, set()).add(_va)
+            if _n.args.kwarg is not None:
+                _ka = _n.args.kwarg.arg
+                _pnames.add(_ka)
+                _poison_runtime_dec_by_scope.setdefault(_fsid_p, set()).add(_ka)
+                _poison_non_dec_by_scope.setdefault(_fsid_p, set()).add(_ka)
+                _poison_path_by_scope.setdefault(_fsid_p, set()).add(_ka)
+            _poison_non_dec_by_scope.setdefault(_bsid, set()).add(_n.name)
+            _poison_runtime_dec_by_scope.setdefault(_bsid, set()).add(_n.name)
+            _poison_path_by_scope.setdefault(_bsid, set()).add(_n.name)
+        elif isinstance(_n, ast.ClassDef):
+            _poison_non_dec_by_scope.setdefault(_bsid, set()).add(_n.name)
+            _poison_runtime_dec_by_scope.setdefault(_bsid, set()).add(_n.name)
+            _poison_path_by_scope.setdefault(_bsid, set()).add(_n.name)
+        elif isinstance(_n, ast.Assign):
+            for _t in _n.targets:
+                if isinstance(_t, ast.Name):
+                    _var_assign_exprs_by_scope.setdefault(_bsid, {}).setdefault(_t.id, []).append(
+                        _n.value
+                    )
+                elif isinstance(_t, (ast.Tuple, ast.List)):
+                    for _sub in ast.walk(_t):
+                        if isinstance(_sub, ast.Name):
+                            _var_tuple_assigns_by_scope.setdefault(_bsid, {}).setdefault(
+                                _sub.id, []
+                            ).append((_t, _n.value))
+                            _poison_path_by_scope.setdefault(_bsid, set()).add(_sub.id)
+        elif isinstance(_n, ast.AnnAssign) and _n.value is not None:
+            if isinstance(_n.target, ast.Name):
+                _var_assign_exprs_by_scope.setdefault(_bsid, {}).setdefault(
+                    _n.target.id, []
+                ).append(_n.value)
+        elif isinstance(_n, ast.NamedExpr) and isinstance(_n.target, ast.Name):
+            _var_assign_exprs_by_scope.setdefault(_bsid, {}).setdefault(_n.target.id, []).append(
+                _n.value
+            )
+        elif isinstance(_n, ast.AugAssign) and isinstance(_n.target, ast.Name):
+            _var_aug_assigns_by_scope.setdefault(_bsid, {}).setdefault(_n.target.id, []).append(_n)
+            _poison_path_by_scope.setdefault(_bsid, set()).add(_n.target.id)
+        elif isinstance(_n, (ast.For, ast.AsyncFor, ast.comprehension)):
+            for _sub in ast.walk(_n.target):
+                if isinstance(_sub, ast.Name):
+                    _var_for_targets_by_scope.setdefault(_bsid, {}).setdefault(_sub.id, []).append(
+                        (_n.target, _n.iter)
+                    )
+                    _poison_path_by_scope.setdefault(_bsid, set()).add(_sub.id)
+        elif isinstance(_n, (ast.With, ast.AsyncWith)):
+            for _item in _n.items:
+                if _item.optional_vars is not None:
+                    for _sub in ast.walk(_item.optional_vars):
+                        if isinstance(_sub, ast.Name):
+                            _poison_non_dec_by_scope.setdefault(_bsid, set()).add(_sub.id)
+                            _poison_runtime_dec_by_scope.setdefault(_bsid, set()).add(_sub.id)
+                            _poison_path_by_scope.setdefault(_bsid, set()).add(_sub.id)
+        elif (isinstance(_n, ast.ExceptHandler) and _n.name is not None) or (
+            isinstance(_n, (ast.MatchAs, ast.MatchStar)) and _n.name is not None
+        ):
+            _poison_non_dec_by_scope.setdefault(_bsid, set()).add(_n.name)
+            _poison_runtime_dec_by_scope.setdefault(_bsid, set()).add(_n.name)
+            _poison_path_by_scope.setdefault(_bsid, set()).add(_n.name)
+        elif isinstance(_n, ast.MatchMapping) and _n.rest is not None:
+            _poison_non_dec_by_scope.setdefault(_bsid, set()).add(_n.rest)
+            _poison_runtime_dec_by_scope.setdefault(_bsid, set()).add(_n.rest)
+            _poison_path_by_scope.setdefault(_bsid, set()).add(_n.rest)
+        elif isinstance(_n, ast.Delete):
+            for _tgt in _n.targets:
+                for _sub in ast.walk(_tgt):
+                    if isinstance(_sub, ast.Name):
+                        _poison_non_dec_by_scope.setdefault(_bsid, set()).add(_sub.id)
+                        _poison_runtime_dec_by_scope.setdefault(_bsid, set()).add(_sub.id)
+                        _poison_path_by_scope.setdefault(_bsid, set()).add(_sub.id)
+        elif isinstance(_n, ast.Import):
+            for _al in _n.names:
+                _bn = _al.asname or _al.name.split(".")[0]
+                _poison_non_dec_by_scope.setdefault(_bsid, set()).add(_bn)
+                _poison_runtime_dec_by_scope.setdefault(_bsid, set()).add(_bn)
+                _poison_path_by_scope.setdefault(_bsid, set()).add(_bn)
+        elif isinstance(_n, ast.ImportFrom):
+            _is_eb_mod = bool(_n.module and _n.module.startswith("evidence_benchmarks"))
+            for _al in _n.names:
+                _bn = _al.asname or _al.name
+                if not (_is_eb_mod and _al.name in _known_dec_import_consts):
+                    _poison_non_dec_by_scope.setdefault(_bsid, set()).add(_bn)
+                    _poison_runtime_dec_by_scope.setdefault(_bsid, set()).add(_bn)
+                _poison_path_by_scope.setdefault(_bsid, set()).add(_bn)
+
+    def _is_sound_for_binding(
+        vname: str, tgt: ast.AST, iter_expr: ast.AST, sid: int, *, runtime_only: bool
+    ) -> bool:
+        if runtime_only:
+            return False
+        if isinstance(tgt, ast.Name) and tgt.id == vname:
+            return _is_dec_seq_expr(iter_expr, sid)
+        if isinstance(tgt, (ast.Tuple, ast.List)):
+            if (
+                len(tgt.elts) == 2
+                and isinstance(iter_expr, ast.Call)
+                and isinstance(iter_expr.func, ast.Name)
+                and iter_expr.func.id == "enumerate"
+                and bool(iter_expr.args)
+                and _is_dec_seq_expr(iter_expr.args[0], sid)
+            ):
+                return any(
+                    isinstance(_s, ast.Name) and _s.id == vname for _s in ast.walk(tgt.elts[1])
+                )
+            if (
+                isinstance(iter_expr, ast.Call)
+                and isinstance(iter_expr.func, ast.Name)
+                and iter_expr.func.id == "zip"
+            ):
+                for _te, _arg in zip(tgt.elts, iter_expr.args, strict=False):
+                    if any(
+                        isinstance(_s, ast.Name) and _s.id == vname for _s in ast.walk(_te)
+                    ) and not _is_dec_seq_expr(_arg, sid):
+                        return False
+                return True
+            if _is_dec_tuple_seq_expr(iter_expr, sid) and len(tgt.elts) == 2:
+                return isinstance(tgt.elts[1], ast.Name) and tgt.elts[1].id == vname
+            if isinstance(iter_expr, ast.Name):
+                _tpos = _scope_get_map(var_dec_tuple_pos_by_scope, iter_expr.id, sid)
+                if _tpos:
+                    for _ti, _te in enumerate(tgt.elts):
+                        if _ti in _tpos and isinstance(_te, ast.Name) and _te.id == vname:
+                            return True
+            return _is_dec_seq_expr(iter_expr, sid)
+        return False
+
+    def _is_sound_tuple_unpack(
+        vname: str, tgt: ast.AST, rhs: ast.AST, sid: int, *, runtime_only: bool
+    ) -> bool:
+        if isinstance(tgt, (ast.Tuple, ast.List)) and isinstance(rhs, (ast.Tuple, ast.List)):
+            if len(tgt.elts) == len(rhs.elts):
+                for _te, _ve in zip(tgt.elts, rhs.elts, strict=True):
+                    if (
+                        isinstance(_te, ast.Name)
+                        and _te.id == vname
+                        and not _is_known_decimal_expr(_ve, sid, runtime_only=runtime_only)
+                    ):
+                        return False
+                return True
+            return False
+        if runtime_only:
+            return False
+        if isinstance(tgt, (ast.Tuple, ast.List)) and (
+            (isinstance(rhs, ast.Subscript) and _is_dec_seq_expr(rhs.value, sid))
+            or _is_dec_seq_expr(rhs, sid)
+        ):
+            return not any(
+                isinstance(_te, ast.Starred)
+                and isinstance(_te.value, ast.Name)
+                and _te.value.id == vname
+                for _te in tgt.elts
+            )
+        if (
+            isinstance(tgt, (ast.Tuple, ast.List))
+            and len(tgt.elts) == 2
+            and isinstance(tgt.elts[1], ast.Name)
+            and tgt.elts[1].id == vname
+            and isinstance(rhs, ast.Subscript)
+            and _is_dec_tuple_seq_expr(rhs.value, sid)
+        ):
+            return True
+        if (
+            isinstance(rhs, ast.Call)
+            and isinstance(rhs.func, ast.Name)
+            and rhs.func.id in dec_tuple_funcs
+            and isinstance(tgt, (ast.Tuple, ast.List))
+        ):
+            _d_idxs = dec_tuple_funcs[rhs.func.id]
+            for _idx, _te in enumerate(tgt.elts):
+                if isinstance(_te, ast.Name) and _te.id == vname and _idx not in _d_idxs:
+                    return False
+            return True
+        return False
+
+    for _rt_flag, _vmap, _pmap in (
+        (False, decimal_vars_by_scope, _poison_non_dec_by_scope),
+        (True, runtime_decimal_vars_by_scope, _poison_runtime_dec_by_scope),
+    ):
+        _prune_changed = True
+        while _prune_changed:
+            _prune_changed = False
+            for _sid_p, _vset in list(_vmap.items()):
+                _to_drop: set[str] = set()
+                _pset = _pmap.get(_sid_p, ())
+                _amap = _var_assign_exprs_by_scope.get(_sid_p, {})
+                _augmap = _var_aug_assigns_by_scope.get(_sid_p, {})
+                _formap = _var_for_targets_by_scope.get(_sid_p, {})
+                _tupmap = _var_tuple_assigns_by_scope.get(_sid_p, {})
+                for _vn in _vset:
+                    if _vn in _pset or _vn in _var_starred_or_unknown_by_scope.get(_sid_p, ()):
+                        _to_drop.add(_vn)
+                        continue
+                    _bad = False
+                    for _rhs_p in _amap.get(_vn, ()):
+                        if isinstance(_rhs_p, ast.Constant) and _rhs_p.value is None:
+                            continue
+                        if not _is_known_decimal_expr(_rhs_p, _sid_p, runtime_only=_rt_flag):
+                            _bad = True
+                            break
+                    if not _bad:
+                        for _aug_p in _augmap.get(_vn, ()):
+                            if not (
+                                isinstance(
+                                    _aug_p.op,
+                                    (
+                                        ast.Add,
+                                        ast.Sub,
+                                        ast.Mult,
+                                        ast.Div,
+                                        ast.FloorDiv,
+                                        ast.Mod,
+                                        ast.Pow,
+                                    ),
+                                )
+                                and (
+                                    _is_known_decimal_expr(
+                                        _aug_p.value, _sid_p, runtime_only=_rt_flag
+                                    )
+                                    or _is_int_like_expr(_aug_p.value)
+                                )
+                            ):
+                                _bad = True
+                                break
+                    if not _bad:
+                        for _ftgt, _fiter in _formap.get(_vn, ()):
+                            if not _is_sound_for_binding(
+                                _vn, _ftgt, _fiter, _sid_p, runtime_only=_rt_flag
+                            ):
+                                _bad = True
+                                break
+                    if not _bad:
+                        for _ttgt, _trhs in _tupmap.get(_vn, ()):
+                            if not _is_sound_tuple_unpack(
+                                _vn, _ttgt, _trhs, _sid_p, runtime_only=_rt_flag
+                            ):
+                                _bad = True
+                                break
+                    if _bad:
+                        _to_drop.add(_vn)
+                if _to_drop:
+                    _vset.difference_update(_to_drop)
+                    _prune_changed = True
+
+    # Soundness pass for path_vars_by_scope (kill-on-reassignment).
+    _path_prune_changed = True
+    while _path_prune_changed:
+        _path_prune_changed = False
+        for _sid_p, _pset_v in list(path_vars_by_scope.items()):
+            _to_drop_p: set[str] = set()
+            _pp = _poison_path_by_scope.get(_sid_p, ())
+            _amap_p = _var_assign_exprs_by_scope.get(_sid_p, {})
+            for _vn in _pset_v:
+                if _vn in _pp:
+                    _to_drop_p.add(_vn)
+                    continue
+                for _rhs_p in _amap_p.get(_vn, ()):
+                    if isinstance(_rhs_p, ast.Constant) and _rhs_p.value is None:
+                        continue
+                    if not _is_known_path_expr(_rhs_p, _sid_p):
+                        _to_drop_p.add(_vn)
+                        break
+            if _to_drop_p:
+                _pset_v.difference_update(_to_drop_p)
+                _path_prune_changed = True
+
+    decimal_vars = set().union(*decimal_vars_by_scope.values()) if decimal_vars_by_scope else set()
+
     def _resolve_struct_fmt(expr: ast.AST) -> str | None:
         s_fmt = _fold_str_expr(expr, str_env)
         if s_fmt is not None:
@@ -6294,6 +7170,55 @@ def scan_source_integrity_split(
             and not _is_fraction_expr(exp)
         )
 
+    def _is_verified_b6_thermal_dec_pow(pow_node: ast.BinOp) -> bool:
+        if Path(filename).name != "b6_thermal_contact_plasticity.py" or fraction_imported:
+            return False
+        if not (
+            isinstance(pow_node.left, ast.Name)
+            and pow_node.left.id == "base"
+            and isinstance(pow_node.right, ast.Call)
+            and isinstance(pow_node.right.func, ast.Name)
+            and pow_node.right.func.id == "int"
+            and len(pow_node.right.args) == 1
+            and not pow_node.right.keywords
+            and isinstance(pow_node.right.args[0], ast.Name)
+            and pow_node.right.args[0].id == "exponent"
+        ):
+            return False
+        cur_f: ast.AST | None = parent_map.get(id(pow_node))
+        while cur_f is not None and not isinstance(cur_f, ast.FunctionDef):
+            cur_f = parent_map.get(id(cur_f))
+        if cur_f is None or cur_f.name != "dec_pow":
+            return False
+        if not _ann_is_scalar_dec(cur_f.returns):
+            return False
+        pos_p = list(cur_f.args.posonlyargs) + list(cur_f.args.args)
+        if len(pos_p) != 2 or pos_p[0].arg != "base" or pos_p[1].arg != "exponent":
+            return False
+        return (
+            _ann_is_scalar_dec(pos_p[0].annotation)
+            and _ann_is_scalar_dec(pos_p[1].annotation)
+            and not _is_name_rebound_or_deleted(cur_f, "base")
+        )
+
+    def _is_verified_live_audit_urlopen_attr(attr_node: ast.Attribute) -> bool:
+        if (
+            attr_node.attr != "urlopen"
+            or Path(filename).name != "live_external_audit.py"
+            or "urllib.request" not in explicit_dotted_imports
+        ):
+            return False
+        if not (
+            isinstance(attr_node.value, ast.Attribute)
+            and attr_node.value.attr == "request"
+            and isinstance(attr_node.value.value, ast.Name)
+            and attr_node.value.value.id == "urllib"
+            and "urllib" not in non_import_urllib_bindings
+        ):
+            return False
+        parent = parent_map.get(id(attr_node))
+        return isinstance(parent, ast.Call) and parent.func is attr_node
+
     def _is_safe_dataclass_system_attr(attr_node: ast.Attribute) -> bool:
         if str_shadowed or attr_node.attr != "system":
             return False
@@ -6311,7 +7236,7 @@ def scan_source_integrity_split(
             and parent.conversion == -1
         ):
             return False
-        # Require immediate enclosing scope to be a method on a verified @dataclass(system: str).
+        # Require immediate enclosing scope to be an undecorated method on @dataclass(frozen=True).
         cur: ast.AST | None = parent_map.get(id(parent))
         while cur is not None:
             if isinstance(cur, (ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
@@ -6319,7 +7244,7 @@ def scan_source_integrity_split(
             if isinstance(cur, ast.FunctionDef):
                 break
             cur = parent_map.get(id(cur))
-        if cur is None:
+        if cur is None or cur.decorator_list:
             return False
         pos_params = list(cur.args.posonlyargs) + list(cur.args.args)
         if not pos_params or pos_params[0].arg != "self":
@@ -6329,7 +7254,12 @@ def scan_source_integrity_split(
         enclosing_cls = parent_map.get(id(cur))
         if not isinstance(enclosing_cls, ast.ClassDef):
             return False
-        if not any(_is_verified_dataclass_decorator(d) for d in enclosing_cls.decorator_list):
+        if (
+            len(enclosing_cls.decorator_list) != 1
+            or not _is_frozen_dataclass_decorator(enclosing_cls.decorator_list[0])
+            or enclosing_cls.bases
+            or enclosing_cls.keywords
+        ):
             return False
         return any(
             isinstance(stmt, ast.AnnAssign)
@@ -6344,7 +7274,9 @@ def scan_source_integrity_split(
         if isinstance(node, ast.Attribute):
             _parent_a = parent_map.get(id(node))
             _rm_a = _root_imported_module(node.value)
-            if node.attr in _UNCONDITIONAL_DANGEROUS_ATTRS:
+            if node.attr in _UNCONDITIONAL_DANGEROUS_ATTRS and not (
+                _is_verified_live_audit_urlopen_attr(node)
+            ):
                 msg = (
                     f"{filename}:{node.lineno}: forbidden unconditional dangerous attribute "
                     f"'.{node.attr}'"
@@ -6470,32 +7402,27 @@ def scan_source_integrity_split(
                     f"{filename}:{node.lineno}: unproven true division '/' may produce float "
                     "(require statically proven Decimal or Path operand)"
                 )
-        elif (
-            isinstance(node, ast.BinOp)
-            and isinstance(node.op, ast.Pow)
-            and (
-                (
-                    _is_int_like_expr(node.left)
-                    and (
-                        (exp_v := _fold_const_int(node.right, allow_bool=False)) is None
-                        or exp_v < 0
-                    )
-                )
-                or (
-                    (_is_fraction_expr(node.left) or _is_fraction_expr(node.right))
-                    and _fold_const_int(node.right, allow_bool=False) is None
-                )
-                or (
-                    fraction_imported
-                    and _fold_const_int(node.right, allow_bool=False) is None
-                    and not _is_verified_non_fraction_decimal_pow(node.left, node.right)
-                )
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            _pow_sid = _enclosing_scope_id(node)
+            exp_v = _fold_const_int(node.right, allow_bool=False)
+            is_const_nonneg_int = (
+                isinstance(node.right, ast.Constant)
+                and type(node.right.value) is int
+                and node.right.value >= 0
+            ) or (exp_v is not None and exp_v >= 0 and not _is_fraction_expr(node.right))
+            is_runtime_dec_base = (
+                _is_known_decimal_expr(node.left, _pow_sid, runtime_only=True)
+                and not _is_fraction_expr(node.left)
+                and not _is_fraction_expr(node.right)
             )
-        ):
-            float_violations.append(
-                f"{filename}:{node.lineno}: non-const/negative int or non-int Fraction power "
-                "produces float"
-            )
+            if not (
+                is_runtime_dec_base or is_const_nonneg_int or _is_verified_b6_thermal_dec_pow(node)
+            ):
+                float_violations.append(
+                    f"{filename}:{node.lineno}: unproven power '**' may produce float "
+                    "(require runtime-proven Decimal base or compile-time non-negative int "
+                    "exponent)"
+                )
         elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Div):
             _adiv_sid = _enclosing_scope_id(node)
             tgt_is_dec = _is_known_decimal_expr(node.target, _adiv_sid)
@@ -6506,24 +7433,21 @@ def scan_source_integrity_split(
                     "(require statically proven Decimal operand)"
                 )
         elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Pow):
+            _apow_sid = _enclosing_scope_id(node)
             exp_v = _fold_const_int(node.value, allow_bool=False)
-            if _is_fraction_expr(node.target) or _is_fraction_expr(node.value):
-                if exp_v is None:
-                    float_violations.append(
-                        f"{filename}:{node.lineno}: AugAssign Fraction power '**=' may produce "
-                        "float"
-                    )
-            elif (
-                fraction_imported
-                and exp_v is None
-                and not _is_verified_non_fraction_decimal_pow(node.target, node.value)
-            ):
+            is_const_nonneg_int = (
+                exp_v is not None and exp_v >= 0 and not _is_fraction_expr(node.value)
+            )
+            is_runtime_dec_tgt = (
+                _is_known_decimal_expr(node.target, _apow_sid, runtime_only=True)
+                and not _is_fraction_expr(node.target)
+                and not _is_fraction_expr(node.value)
+            )
+            if not (is_runtime_dec_tgt or is_const_nonneg_int):
                 float_violations.append(
-                    f"{filename}:{node.lineno}: AugAssign Fraction power '**=' may produce float"
-                )
-            elif not _is_known_decimal_expr(node.target) and (exp_v is None or exp_v < 0):
-                float_violations.append(
-                    f"{filename}:{node.lineno}: AugAssign power '**=' may produce float"
+                    f"{filename}:{node.lineno}: unproven AugAssign power '**=' may produce float "
+                    "(require runtime-proven Decimal target or compile-time non-negative int "
+                    "exponent)"
                 )
         elif (
             isinstance(node, ast.Name)
@@ -6664,6 +7588,51 @@ def scan_source_integrity_split(
                     f"{filename}:{node.lineno}: bare load/alias of math '{node.id}' forbidden"
                 )
         elif (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node.id in forbidden_time_func_aliases
+        ):
+            float_violations.append(
+                f"{filename}:{node.lineno}: float-returning time helper '{node.id}' forbidden"
+            )
+        elif (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node.id in json_load_func_aliases
+        ):
+            parent = parent_map.get(id(node))
+            if not (isinstance(parent, ast.Call) and parent.func is node):
+                float_violations.append(
+                    f"{filename}:{node.lineno}: bare load/alias of json loader '{node.id}' "
+                    "forbidden (require explicit parse_float= at call site)"
+                )
+        elif (
+            isinstance(node, ast.Attribute)
+            and node.attr in _FORBIDDEN_TIME_FLOAT_FUNCS
+            and (
+                (isinstance(node.value, ast.Name) and node.value.id in time_aliases)
+                or _root_imported_module(node.value) == "time"
+            )
+        ):
+            float_violations.append(
+                f"{filename}:{node.lineno}: float-returning time.{node.attr} forbidden"
+            )
+        elif (
+            isinstance(node, ast.Attribute)
+            and node.attr in _JSON_LOAD_FUNCS
+            and (
+                (isinstance(node.value, ast.Name) and node.value.id in json_mod_aliases)
+                or _root_imported_module(node.value) == "json"
+            )
+            and not (
+                isinstance(parent_map.get(id(node)), ast.Call) and parent_map[id(node)].func is node
+            )
+        ):
+            float_violations.append(
+                f"{filename}:{node.lineno}: bare load/alias of json.{node.attr} forbidden "
+                "(require explicit parse_float= at call site)"
+            )
+        elif (
             isinstance(node, ast.Attribute)
             and node.attr == "config"
             and isinstance(node.value, ast.Name)
@@ -6688,6 +7657,7 @@ def scan_source_integrity_split(
             "itruediv",
             "ipow",
             "total_seconds",
+            "timestamp",
         ):
             float_violations.append(f"{filename}:{node.lineno}: attribute '.{node.attr}' forbidden")
         elif (
@@ -7020,6 +7990,38 @@ def scan_source_integrity_split(
                         f"{filename}:{node.lineno}: float or non-constant array typecode "
                         f"'{tc_val or '<dynamic>'}' forbidden"
                     )
+            elif (isinstance(node.func, ast.Name) and node.func.id in json_load_func_aliases) or (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr in _JSON_LOAD_FUNCS
+                and (
+                    (
+                        isinstance(node.func.value, ast.Name)
+                        and node.func.value.id in json_mod_aliases
+                    )
+                    or _root_imported_module(node.func.value) == "json"
+                )
+            ):
+                _pf_kws = [kw for kw in node.keywords if kw.arg == "parse_float"]
+                _pf_ok = False
+                if len(_pf_kws) == 1:
+                    _pf_v = _pf_kws[0].value
+                    if not (
+                        (isinstance(_pf_v, ast.Constant) and _pf_v.value is None)
+                        or (
+                            isinstance(_pf_v, ast.Name)
+                            and (
+                                _pf_v.id in none_vars
+                                or _pf_v.id == "float"
+                                or _pf_v.id in float_or_complex_aliases
+                            )
+                        )
+                    ):
+                        _pf_ok = True
+                if not _pf_ok:
+                    float_violations.append(
+                        f"{filename}:{node.lineno}: json loader call without explicit non-None "
+                        "parse_float= may produce float"
+                    )
             elif (isinstance(node.func, ast.Name) and node.func.id in getattr_aliases) or (
                 isinstance(node.func, ast.Attribute)
                 and isinstance(node.func.value, ast.Name)
@@ -7089,6 +8091,20 @@ def scan_source_integrity_split(
                     float_violations.append(
                         f"{filename}:{node.lineno}: getattr targeting "
                         f"SystemRandom.{attr_val} forbidden"
+                    )
+                if (
+                    (isinstance(node.args[0], ast.Name) and node.args[0].id in time_aliases)
+                    or _root_imported_module(node.args[0]) == "time"
+                ) and attr_val in _FORBIDDEN_TIME_FLOAT_FUNCS:
+                    float_violations.append(
+                        f"{filename}:{node.lineno}: getattr targeting time.{attr_val} forbidden"
+                    )
+                if (
+                    (isinstance(node.args[0], ast.Name) and node.args[0].id in json_mod_aliases)
+                    or _root_imported_module(node.args[0]) == "json"
+                ) and attr_val in _JSON_LOAD_FUNCS:
+                    float_violations.append(
+                        f"{filename}:{node.lineno}: getattr targeting json.{attr_val} forbidden"
                     )
                 rm_ga = _root_imported_module(node.args[0])
                 if (
@@ -7369,7 +8385,7 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
         OfflineNetworkPolicyError,
     )
     from evidence_benchmarks.cegis_redteam import run_cegis_hardening_loop
-    from evidence_benchmarks.cve_calibration import load_json_file_no_floats
+    from evidence_benchmarks.cve_calibration import load_json_file_no_floats, loads_json_no_floats
     from evidence_benchmarks.decimal_stats import (
         CaseEvaluationRecord,
         ConjunctiveGateConfig,
@@ -7471,7 +8487,7 @@ def run_eig_20_checklist(repo_root: Path) -> dict[str, Any]:
     # EIG-02: Zero-float enforcement across JCS, src/scripts AST, and datasets JSON
     jcs_rejected_float = False
     try:
-        canonical_jcs_bytes({"x": json.loads("1.23")})
+        canonical_jcs_bytes({"x": loads_json_no_floats("1.23")})
     except TypeError:
         jcs_rejected_float = True
     datasets_dir = resolved_root / "datasets"

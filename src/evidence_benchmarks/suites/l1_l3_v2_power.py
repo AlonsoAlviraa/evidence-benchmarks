@@ -903,7 +903,7 @@ class DeterministicOutputReplayInjector:
         cid = str(case["case_id"])
         exp_code = str(case["expected_error_code"])
         try:
-            parsed = json.loads(raw_output)
+            parsed = json.loads(raw_output, parse_float=Decimal)
         except json.JSONDecodeError:
             return CaseEvaluationRecord(
                 case_id=cid,
