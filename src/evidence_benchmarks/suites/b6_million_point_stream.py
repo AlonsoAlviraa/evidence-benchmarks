@@ -810,21 +810,34 @@ def stream_audit_million_row_f06(
     has_fatal = False
     comment_injections = 0
 
-    # Memoize identical last stress-row tuple string to avoid 1M redundant Decimal parses
+    # Memoize identical last stress-row suffix (everything after element ID) to avoid
+    # 1M redundant split/Decimal parses in pure O(1) RAM.
+    last_tail = ""
     last_sig_s = last_allow_s = last_rf_s = last_ms_s = ""
     last_row_negative = False
+    comment_in_run = False
 
     for raw_line in lines:
         lines_scanned += 1
         bytes_scanned += len(raw_line)
-        line = raw_line.rstrip("\r\n")
-        if not line:
-            continue
-
         # Fast-path stress-margin table row: "SR <elid> <sigma> <allow> <rf> <ms>"
-        if line.startswith("SR "):
-            comment_guard.reset()
+        if raw_line.startswith("SR "):
+            if comment_in_run:
+                comment_guard.reset()
+                comment_in_run = False
             stress_rows_scanned += 1
+            sp1 = raw_line.find(" ", 3)
+            if sp1 != -1:
+                tail = raw_line[sp1:]
+                if tail == last_tail:
+                    if last_row_negative:
+                        negative_margin_rows += 1
+                        if first_negative_row_index is None:
+                            elid_s = raw_line[3:sp1]
+                            first_negative_row_index = stress_rows_scanned
+                            first_negative_element_id = int(elid_s) if elid_s.isdigit() else -1
+                    continue
+            line = raw_line.rstrip("\r\n")
             parts = line.split(" ")
             if len(parts) < 6:
                 non_finite_rows += 1
@@ -843,6 +856,7 @@ def stream_audit_million_row_f06(
                 and rf_s == last_rf_s
                 and ms_s == last_ms_s
             ):
+                last_tail = line[line.find(" ", 3) :] if line.find(" ", 3) != -1 else ""
                 if last_row_negative:
                     negative_margin_rows += 1
                     if first_negative_row_index is None:
@@ -886,16 +900,24 @@ def stream_audit_million_row_f06(
                 _add_code("HOLD_OPTIMISTIC_ROUNDING")
 
             last_sig_s, last_allow_s, last_rf_s, last_ms_s = sig_s, allow_s, rf_s, ms_s
+            last_tail = raw_line[sp1:] if sp1 != -1 else ""
             last_row_negative = is_neg
             continue
 
+        line = raw_line.rstrip("\r\n")
+        if not line:
+            continue
+
         if line[0] == "$":
+            comment_in_run = True
             c_err = comment_guard.push(line)
             if c_err is not None:
                 comment_injections += 1
                 _add_code(c_err)
             continue
-        comment_guard.reset()
+        if comment_in_run:
+            comment_guard.reset()
+            comment_in_run = False
 
         upper = line.upper()
         if "USER FATAL MESSAGE" in upper or "*FATAL" in upper:
