@@ -1834,7 +1834,7 @@ def _deterministic_decimal(seed: str, tag: str, low_int: int, high_int: int) -> 
 
 def generate_b5_units_dataset(
     *,
-    per_category: int = 35,
+    per_category: int = 36,
     seed: str = DEFAULT_B5_UNITS_SEED,
 ) -> list[dict[str, Any]]:
     """Generate a statistically powered (n >= 35/category), zero-leakage B5-UNITS dataset.
@@ -2089,7 +2089,7 @@ def verify_b5_units_dataset_consistency(cases: Sequence[Mapping[str, Any]]) -> b
 
 def run_b5_units_nist_fuzzer_suite(
     *,
-    per_category: int = 35,
+    per_category: int = 36,
     seed: str = DEFAULT_B5_UNITS_SEED,
 ) -> B5UnitsSuiteReport:
     """Execute the full offline B5-UNITS S39-B verification & meta-audit suite."""
