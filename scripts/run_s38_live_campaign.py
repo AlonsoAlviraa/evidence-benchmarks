@@ -159,7 +159,6 @@ def main(argv: list[str] | None = None) -> int:
                 max_output_tokens_override=args.max_output_tokens,
                 l1_per_stratum=args.l1_per_stratum,
                 l3_per_stratum=args.l3_per_stratum,
-                inter_call_delay_ms=args.inter_call_delay_ms,
                 campaign_id=campaign_id,
             )
             if args.out_dir is not None:
