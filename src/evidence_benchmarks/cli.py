@@ -443,6 +443,14 @@ def main(argv: list[str] | None = None) -> int:
         help="Verify generator bit-for-bit determinism without blocking on stale disk JSONs.",
     )
 
+    sub.add_parser(
+        "run-b7",
+        help=(
+            "Run B7-STRESS-ENGINEER-MASTERY v1.0.0 (1,000-point rubric + 864 cases across "
+            "parts, mesh/GCI, redesign, dual-solver pipeline, and ultra-hard traps)."
+        ),
+    )
+
     args = parser.parse_args(argv)
     if args.command == "run-all":
         return _cmd_run_all()
@@ -872,6 +880,12 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(json.dumps(rc1_rep.to_dict(), indent=2))
         return 0 if rc1_rep.overall_automated_passed else 1
+    if args.command == "run-b7":
+        from evidence_benchmarks.suites.b7_mastery_benchmark import run_b7_mastery_benchmark
+
+        b7_rep = run_b7_mastery_benchmark()
+        print(json.dumps(b7_rep.to_dict(), indent=2))
+        return 0 if b7_rep.all_suites_passed else 1
     return 2
 
 
