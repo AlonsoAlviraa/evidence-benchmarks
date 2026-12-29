@@ -455,13 +455,21 @@ def run_b7_mastery_benchmark() -> B7MasterySummary:
 
     # 3. Redesign optimizer (144 powered cases)
     red_rep = run_b7_redesign_optimizer_suite()
-    red_ok = bool(red_rep.get("passed")) and int(red_rep.get("audit_critical_count", 0)) == 0
+    red_ok = (
+        bool(red_rep.get("passed"))
+        and int(red_rep.get("audit_critical_count", 0)) == 0
+        and int(red_rep.get("audit_high_count", 0)) == 0
+    )
     red_sha = str(red_rep.get("dataset_jcs_sha256") or sha256_jcs(red_rep))
 
     # 4. Dual-solver pipeline (216 powered cases)
     pip_rep = run_b7_self_audit(per_family=36)
     pip_audit = pip_rep.get("audit") or {}
-    pip_ok = bool(pip_rep.get("audit_passed", pip_audit.get("passed", False)))
+    pip_ok = (
+        bool(pip_rep.get("audit_passed", pip_audit.get("passed", False)))
+        and int(pip_rep.get("audit_critical", pip_audit.get("critical_count", 0))) == 0
+        and int(pip_rep.get("audit_high", pip_audit.get("high_count", 0))) == 0
+    )
     pip_cases = int(pip_rep.get("total_cases", pip_rep.get("case_count", 216)))
     pip_sha = str(pip_rep.get("dataset_jcs_sha256") or sha256_jcs(pip_rep))
 
@@ -470,6 +478,18 @@ def run_b7_mastery_benchmark() -> B7MasterySummary:
 
     # 6. Calibrated 1,000-point leaderboard
     board = build_calibrated_reference_leaderboard()
+    excluded_present = any(
+        any(
+            ex.replace("-", "")
+            in "".join(
+                ch
+                for ch in f"{sc.submission_id} {sc.candidate_name}".lower()
+                if ch.isalnum()
+            )
+            for ex in POLICY_EXCLUDED_MODELS
+        )
+        for sc in board
+    )
     board_dicts = tuple(
         {
             "rank": idx + 1,
@@ -496,12 +516,18 @@ def run_b7_mastery_benchmark() -> B7MasterySummary:
     all_ok = (
         reverified == len(catalog)
         and mesh_audit.passed
+        and mesh_audit.critical_count == 0
+        and mesh_audit.high_count == 0
         and lifted == len(s4_s5)
         and red_ok
         and pip_ok
         and trp_audit.passed
+        and trp_audit.critical_count == 0
+        and trp_audit.high_count == 0
         and trp_sum.urup_total == Decimal("0.0000")
         and trp_sum.over_block_golden_rate == Decimal("0.0000")
+        and trp_sum.per_family_max_cp95_hi <= Decimal("0.1000")
+        and not excluded_present
     )
     sub_hashes = {
         "b7_parts_catalog": cat_sha,

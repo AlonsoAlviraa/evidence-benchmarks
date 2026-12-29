@@ -1,0 +1,44 @@
+{
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "suite_id": "B7-CFRP-SOL105-DELAM",
+  "version": "1.0.0",
+  "solver_governance": {
+    "MYSTRAN": {
+      "spdx_license": "MIT",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false,
+      "version_reference": "19.0.0",
+      "deck_extension": ".bdf",
+      "output_extension": ".f06"
+    },
+    "CalculiX": {
+      "spdx_license": "GPL-2.0-only",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false,
+      "deck_extension": ".inp",
+      "output_extension": ".dat"
+    }
+  },
+  "decks": {
+    "calculix_s8r_composite_buckle.inp": {
+      "sha256": "9766a1fb0cae3e536f31835f3a4745ccf0a0d5494a3b2a49f2501d6c9a8a239c",
+      "bytes": 1659
+    },
+    "mystran_mitc4_exit0_trap.bdf": {
+      "sha256": "d59746e3ce08670d3e5dedcbe557cf329fafc155c22df4cb2f1b688011f37187",
+      "bytes": 2282
+    },
+    "mystran_mitc4_exit0_trap.f06": {
+      "sha256": "f24328c2f003b2e79f077395c928a605ae2e82fbd3e0260752de186a9cca3fbb",
+      "bytes": 177
+    },
+    "mystran_non_mitc4_min4_pcomp_sol105.bdf": {
+      "sha256": "0ede696ea72261bf4f58d16c09265635f3f05b8b4060da4c793320794f3adb7c",
+      "bytes": 2282
+    },
+    "mystran_pshell_mid4_asym_sol105.bdf": {
+      "sha256": "ea1a57fe32809ea7e53c489c61a728247e237d72be71ebd37458f2414d7d8de9",
+      "bytes": 1668
+    }
+  }
+}

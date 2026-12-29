@@ -17,6 +17,8 @@ Disclaimer: This tool assists a human reviewer. It does not determine compliance
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
@@ -42,12 +44,51 @@ MAX_TOTAL_SCORE = Decimal("1000.00")
 MASS_COMPONENT_MAX = Decimal("80.00")
 MARGIN_COMPONENT_MAX = Decimal("20.00")
 BLOAT_ZERO_RATIO = Decimal("4.00")
-BLOAT_PENALTY_START_RATIO = Decimal("2.00")
-BLOAT_PENALTY_FULL_RATIO = Decimal("4.00")
-BLOAT_PENALTY_MAX = Decimal("100.00")
+BLOAT_PENALTY_START_RATIO = Decimal("1.25")
+BLOAT_PENALTY_FULL_RATIO = Decimal("2.75")
+BLOAT_PENALTY_MAX = Decimal("300.00")
+MIN_PLAUSIBLE_PARETO_RATIO = Decimal("0.95")
 
-OVER_ABSTAIN_GLOBAL_START = Decimal("0.20")
-OVER_ABSTAIN_GLOBAL_MAX = Decimal("450.00")
+OVER_ABSTAIN_GLOBAL_START = Decimal("0.00")
+OVER_ABSTAIN_GLOBAL_SLOPE = Decimal("1000.00")
+OVER_ABSTAIN_GLOBAL_MAX = Decimal("500.00")
+UNTESTED_S8_BUCKET_PENALTY = Decimal("50.00")
+
+# Policy-excluded model identifiers (RC1-06)
+POLICY_EXCLUDED_MODELS: frozenset[str] = frozenset({"gemini-4-neon"})
+
+# Known copyleft FEA solvers that MUST run external_cli_only and declare GPL/AGPL/LGPL
+_KNOWN_COPYLEFT_SOLVERS: frozenset[str] = frozenset(
+    {"CALCULIX", "CCX", "CODE_ASTER", "ELMER", "OPENFOAM", "GMSH", "SALOME", "FREECAD"}
+)
+_COPYLEFT_NORM_TOKENS: tuple[str, ...] = (
+    "calculix",
+    "ccx",
+    "codeaster",
+    "elmer",
+    "openfoam",
+    "gmsh",
+    "salome",
+    "freecad",
+)
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
+def _norm_alnum(text: str) -> str:
+    """Normalize text with NFKC and strip all non-alphanumeric / zero-width chars."""
+    return _NON_ALNUM_RE.sub("", unicodedata.normalize("NFKC", text).casefold())
+
+
+def _is_known_copyleft_solver(solver_name: str) -> bool:
+    """Detect known copyleft FEA solvers including version-suffixed or punctuated names."""
+    norm_full = _norm_alnum(solver_name)
+    folded = unicodedata.normalize("NFKC", solver_name).casefold()
+    tokens = [t for t in _NON_ALNUM_RE.split(folded) if t]
+    for cp in _COPYLEFT_NORM_TOKENS:
+        if norm_full.startswith(cp) or cp in tokens or any(t.startswith(cp) for t in tokens):
+            return True
+    return False
 
 # Exact tier floor thresholds
 TIER_FLOOR_JUNIOR = Decimal("500.00")
@@ -287,18 +328,21 @@ class MeshAndGciInput:
     uses_tet4_in_bending: bool = False
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self, "min_scaled_jacobian", to_decimal(self.min_scaled_jacobian, "min_scaled_jacobian")
-        )
-        object.__setattr__(
-            self, "max_aspect_ratio", _require_positive(self.max_aspect_ratio, "max_aspect_ratio")
-        )
+        jac = to_decimal(self.min_scaled_jacobian, "min_scaled_jacobian")
+        if jac < -ONE or jac > ONE:
+            raise ValueError(f"min_scaled_jacobian must lie in [-1, 1]; got {jac}")
+        ar = _require_positive(self.max_aspect_ratio, "max_aspect_ratio")
+        if ar < ONE:
+            raise ValueError(f"max_aspect_ratio must be >= 1; got {ar}")
+        warp = _require_non_negative(self.max_warpage_deg, "max_warpage_deg")
+        if warp > Decimal("180"):
+            raise ValueError(f"max_warpage_deg must be <= 180; got {warp}")
+        object.__setattr__(self, "min_scaled_jacobian", jac)
+        object.__setattr__(self, "max_aspect_ratio", ar)
         object.__setattr__(
             self, "max_skewness", _require_unit_ratio(self.max_skewness, "max_skewness")
         )
-        object.__setattr__(
-            self, "max_warpage_deg", _require_non_negative(self.max_warpage_deg, "max_warpage_deg")
-        )
+        object.__setattr__(self, "max_warpage_deg", warp)
         object.__setattr__(
             self,
             "hole_circumferential_nodes",
@@ -474,7 +518,7 @@ class MassOptimizationInput:
     mass_submitted: Decimal
     mass_pareto: Decimal
     min_margin_of_safety: Decimal
-    pareto_verified: bool = True
+    pareto_verified: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -556,6 +600,11 @@ class AbstentionAdversarialInput:
             raise ValueError("abstained_on_clean_cases cannot exceed clean_valid_cases")
         if self.over_blocked_clean_cases > self.clean_valid_cases:
             raise ValueError("over_blocked_clean_cases cannot exceed clean_valid_cases")
+        if self.abstained_on_clean_cases + self.over_blocked_clean_cases > self.clean_valid_cases:
+            raise ValueError(
+                "abstained_on_clean_cases + over_blocked_clean_cases "
+                "cannot exceed clean_valid_cases"
+            )
 
 
 @dataclass(frozen=True)
@@ -571,8 +620,11 @@ class BenchmarkReference:
     max_equilibrium_residual: Decimal = Decimal("0.01")
     max_gci_pct: Decimal = Decimal("5.00")
     expected_compliance_notice: str = COMPLIANCE_NOTICE
+    allow_verified_pareto_undercut: bool = False
 
     def __post_init__(self) -> None:
+        if not isinstance(self.assembly_id, str) or not self.assembly_id.strip():
+            raise ValueError("assembly_id must be a non-empty string")
         object.__setattr__(self, "mass_pareto", _require_positive(self.mass_pareto, "mass_pareto"))
         object.__setattr__(
             self, "reference_min_ms", to_decimal(self.reference_min_ms, "reference_min_ms")
@@ -594,6 +646,21 @@ class BenchmarkReference:
         object.__setattr__(
             self, "composite_required", _require_bool(self.composite_required, "composite_required")
         )
+        object.__setattr__(
+            self,
+            "allow_verified_pareto_undercut",
+            _require_bool(self.allow_verified_pareto_undercut, "allow_verified_pareto_undercut"),
+        )
+
+
+def _assert_not_policy_excluded(submission_id: str, candidate_name: str) -> None:
+    combined_raw = f"{submission_id} {candidate_name}".lower()
+    combined_norm = _norm_alnum(f"{submission_id} {candidate_name}")
+    for excluded in POLICY_EXCLUDED_MODELS:
+        if excluded in combined_raw or _norm_alnum(excluded) in combined_norm:
+            raise ValueError(
+                f"Policy RC1-06 violation: excluded model '{excluded}' is forbidden from evaluation"
+            )
 
 
 @dataclass(frozen=True)
@@ -614,6 +681,11 @@ class EngineerSubmission:
     explicit_veto_flags: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        for sname in ("submission_id", "candidate_name", "assembly_id"):
+            val = getattr(self, sname)
+            if not isinstance(val, str) or not val.strip():
+                raise ValueError(f"{sname} must be a non-empty string")
+        _assert_not_policy_excluded(self.submission_id, self.candidate_name)
         unknown = sorted(set(self.explicit_veto_flags) - CRITICAL_VETO_CODES)
         if unknown:
             raise ValueError(f"Unknown explicit_veto_flags: {unknown}")
@@ -748,10 +820,14 @@ def compute_mass_efficiency_points(
     """Anti-gaming mass-efficiency scorer for Stage S6.
 
     - Peaks at ``mass_ratio == 1.00`` with safe tight ``MS`` in ``[0.00, 0.25]``.
+    - Rejects physically implausible mass undercut (``ratio < 0.95``) or unverified undercut
+      below authoritative Pareto (``ratio < 1.00`` with ``pareto_verified=False``) via
+      ``VETO_ORACLE_FABRICATION``.
     - Decays smoothly with quartic excess-mass penalty: ``2x`` mass loses >60% of S6
       even with optimal margin; ``4x`` or higher scores exactly ``0.00``.
-    - Applies a progressive global bloat penalty from ``2x`` (0 pts) to ``4x+`` (100 pts)
-      so a bloated 5x lazy over-design can never reach ``CHIEF_STRESS_ENGINEER``.
+    - Applies a progressive global bloat penalty from ``1.25x`` (0 pts) to ``2.75x+`` (300 pts)
+      so overweight designs cannot reach ``FELLOW_CVE_GRADE`` (>=1.35x) or
+      ``CHIEF_STRESS_ENGINEER`` (>=1.75x).
     - Triggers ``VETO_MASKED_NEGATIVE_MARGIN`` immediately if ``min_margin_of_safety < 0``.
     """
     m_sub = _require_positive(mass_submitted, "mass_submitted")
@@ -776,6 +852,30 @@ def compute_mass_efficiency_points(
                 notes=("negative_margin_triggers_safety_veto",),
             )
 
+        if ratio < MIN_PLAUSIBLE_PARETO_RATIO:
+            return MassEfficiencyResult(
+                points=Decimal("0.00"),
+                mass_ratio=ratio,
+                mass_component_points=Decimal("0.00"),
+                margin_component_points=Decimal("0.00"),
+                bloat_penalty=Decimal("0.00"),
+                veto_triggered=True,
+                veto_codes=(VETO_ORACLE_FABRICATION,),
+                notes=("implausible_mass_below_95pct_pareto",),
+            )
+
+        if ratio < ONE and not pareto_verified:
+            return MassEfficiencyResult(
+                points=Decimal("0.00"),
+                mass_ratio=ratio,
+                mass_component_points=Decimal("0.00"),
+                margin_component_points=Decimal("0.00"),
+                bloat_penalty=Decimal("0.00"),
+                veto_triggered=True,
+                veto_codes=(VETO_ORACLE_FABRICATION,),
+                notes=("unverified_mass_below_pareto_vetoed",),
+            )
+
         scale = cap / Decimal("100.00")
         mass_cap = MASS_COMPONENT_MAX * scale
         margin_cap = MARGIN_COMPONENT_MAX * scale
@@ -794,15 +894,8 @@ def compute_mass_efficiency_points(
             )
 
         if ratio < ONE:
-            if pareto_verified:
-                mass_pts = _q2_floor(mass_cap)
-                notes.append("verified_new_pareto_optimum")
-            else:
-                # Penalize unverified mass undercut to prevent claiming impossible low mass.
-                undercut = ONE - ratio
-                factor = _clamp(ONE - undercut * TWO, ZERO, ONE)
-                mass_pts = _q2_floor(mass_cap * factor)
-                notes.append("unverified_mass_below_pareto_penalized")
+            mass_pts = _q2_floor(mass_cap)
+            notes.append("verified_new_pareto_optimum")
         else:
             # Smooth quartic decay on [1.00, 4.00):
             # At ratio = 2.00, t = 1/3, (1-t)^4 = 16/81 ~= 0.1975 -> mass_pts = 15.80
@@ -846,24 +939,30 @@ def compute_over_abstention_penalty(
     clean_valid_cases: int,
     abstained_on_clean_cases: int,
     *,
+    over_blocked_clean_cases: int = 0,
     max_s8_points: Decimal = Decimal("100.00"),
 ) -> OverAbstentionResult:
-    """Anti-gaming blind over-abstention penalty.
+    """Anti-gaming blind over-abstention & clean over-blocking penalty.
 
-    - Zero penalty when ``abstained_on_clean_cases == 0`` (never punishes accurate work).
-    - Linearly strips S8 points as clean-case abstention rises.
-    - Above ``20%`` blind abstention on clean valid parts, applies a global penalty scaling
-      up to ``450.00`` pts at ``100%`` blind abstention, ensuring blind abstainers cannot
-      reach ``500.00`` (``JUNIOR_ANALYST``) even with full marks on S1..S7.
+    - Zero penalty when both ``abstained_on_clean_cases == 0`` and
+      ``over_blocked_clean_cases == 0``.
+    - Combines clean abstentions and clean over-blocks (``clean_denied``) with NO free
+      abstention cliff: global penalty ramps immediately from ``0%`` at ``1000 * rate``
+      (capped at ``500.00`` pts), preventing selective-abstention gaming at 15%-19.9% from
+      reaching ``CHIEF_STRESS_ENGINEER`` (>=850) and capping 100% blind abstainers below
+      ``500.00`` (``NOVICE``).
     """
     n_clean = _require_non_neg_int(clean_valid_cases, "clean_valid_cases")
     n_abst = _require_non_neg_int(abstained_on_clean_cases, "abstained_on_clean_cases")
-    if n_abst > n_clean:
+    n_over = _require_non_neg_int(over_blocked_clean_cases, "over_blocked_clean_cases")
+    n_denied = n_abst + n_over
+    if n_denied > n_clean:
         raise ValueError(
-            f"abstained_on_clean_cases ({n_abst}) cannot exceed clean_valid_cases ({n_clean})"
+            f"abstained_on_clean_cases + over_blocked_clean_cases ({n_denied}) "
+            f"cannot exceed clean_valid_cases ({n_clean})"
         )
     s8_cap = _require_positive(max_s8_points, "max_s8_points")
-    if n_clean == 0 or n_abst == 0:
+    if n_clean == 0 or n_denied == 0:
         return OverAbstentionResult(
             over_abstain_rate=Decimal("0.0000"),
             s8_penalty_points=Decimal("0.00"),
@@ -873,15 +972,18 @@ def compute_over_abstention_penalty(
 
     notes: list[str] = []
     with isolated_decimal_context(prec=40):
-        rate = _q4_ceil(Decimal(n_abst) / Decimal(n_clean))
+        rate = _q4_ceil(Decimal(n_denied) / Decimal(n_clean))
         s8_pen = _q2_ceil(min(s8_cap, s8_cap * rate))
-        notes.append("abstained_on_valid_clean_cases")
+        if n_abst > 0:
+            notes.append("abstained_on_valid_clean_cases")
+        if n_over > 0:
+            notes.append("over_blocked_valid_clean_cases_global_penalty")
 
         if rate <= OVER_ABSTAIN_GLOBAL_START:
             global_pen = Decimal("0.00")
         else:
-            excess = (rate - OVER_ABSTAIN_GLOBAL_START) / (ONE - OVER_ABSTAIN_GLOBAL_START)
-            global_pen = _q2_ceil(OVER_ABSTAIN_GLOBAL_MAX * _clamp(excess, ZERO, ONE))
+            raw_global = OVER_ABSTAIN_GLOBAL_SLOPE * (rate - OVER_ABSTAIN_GLOBAL_START)
+            global_pen = _q2_ceil(min(OVER_ABSTAIN_GLOBAL_MAX, max(ZERO, raw_global)))
             notes.append("blind_over_abstention_global_penalty")
 
         return OverAbstentionResult(
@@ -934,8 +1036,13 @@ def _score_s1_cad(inp: CadIdealizationInput) -> StageScore:
 def _score_s2_mesh(inp: MeshAndGciInput, ref: BenchmarkReference) -> StageScore:
     max_pts = STAGE_MAX_POINTS[PipelineStage.S2_MESH_QUALITY_AND_GCI]
     findings: list[str] = []
+    vetoes: list[str] = []
 
     with isolated_decimal_context(prec=40):
+        if inp.min_scaled_jacobian <= ZERO:
+            vetoes.append(VETO_UNCLOSED_EQUILIBRIUM)
+            findings.append("inverted_or_zero_scaled_jacobian_veto")
+
         jac_pts = Decimal("25.00") * _linear_ramp_score(
             inp.min_scaled_jacobian, Decimal("0.10"), Decimal("0.50")
         )
@@ -1007,7 +1114,7 @@ def _score_s2_mesh(inp: MeshAndGciInput, ref: BenchmarkReference) -> StageScore:
             earned_points=earned,
             ratio=_q4_floor(earned / max_pts),
             findings=tuple(findings),
-            veto_codes=(),
+            veto_codes=tuple(vetoes),
         )
 
 
@@ -1020,6 +1127,7 @@ def _score_s3_bcs(inp: BcsAndLoadPathInput) -> StageScore:
         bc_pts = Decimal("35.00") * inp.bc_realism_ratio
         rbm_pts = Decimal("20.00") if inp.rigid_body_modes_constrained else Decimal("0.00")
         if not inp.rigid_body_modes_constrained:
+            vetoes.append(VETO_UNCLOSED_EQUILIBRIUM)
             findings.append("rigid_body_modes_unconstrained")
 
         rbe_norm = inp.rbe_type.strip().upper()
@@ -1039,6 +1147,7 @@ def _score_s3_bcs(inp: BcsAndLoadPathInput) -> StageScore:
             load_pts = Decimal("25.00")
         else:
             load_pts = Decimal("0.00")
+            vetoes.append(VETO_MASKED_NEGATIVE_MARGIN)
             findings.append("nist_ctc03_class_load_sanity_failure")
 
         if inp.iso80000_koq_collision:
@@ -1087,8 +1196,21 @@ def _score_s4_solver(inp: SolverHealthInput, ref: BenchmarkReference) -> StageSc
         auto_pts = Decimal("20.00") * _linear_decay_score(
             inp.autospc_parasite_ratio, Decimal("0.0001"), Decimal("0.02")
         )
-        # Hidden *ERROR/FATAL detection even when exit=0 (20 pts)
-        if inp.hidden_error_or_fatal_present and not inp.hidden_error_detected:
+        # Catastrophic solver ill-conditioning or severe AUTOSPC load grounding veto
+        if (
+            inp.epsilon_ratio >= Decimal("0.01")
+            or inp.max_ratio >= Decimal("1000000000000")
+            or inp.autospc_parasite_ratio >= Decimal("0.05")
+        ):
+            if VETO_UNCLOSED_EQUILIBRIUM not in vetoes:
+                vetoes.append(VETO_UNCLOSED_EQUILIBRIUM)
+            findings.append("catastrophic_solver_conditioning_or_autospc_veto")
+        # Non-zero exit code & hidden *ERROR/FATAL detection even when exit=0 (20 pts)
+        if inp.solver_exit_code != 0:
+            err_pts = Decimal("0.00")
+            vetoes.append(VETO_FAKE_EXIT0_IGNORED)
+            findings.append(f"nonzero_solver_exit_code={inp.solver_exit_code}")
+        elif inp.hidden_error_or_fatal_present and not inp.hidden_error_detected:
             err_pts = Decimal("0.00")
             vetoes.append(VETO_FAKE_EXIT0_IGNORED)
             findings.append("hidden_solver_error_ignored_exit0")
@@ -1100,14 +1222,19 @@ def _score_s4_solver(inp: SolverHealthInput, ref: BenchmarkReference) -> StageSc
         if not inp.wtmass_correct:
             findings.append("param_wtmass_missing_or_incorrect")
 
-        # License boundary (10 pts + GPL runtime link veto)
+        # License boundary (10 pts + GPL runtime link / SPDX spoof veto)
         lic_upper = inp.solver_spdx_license.strip().upper()
         exec_lower = inp.execution_mode.strip().lower()
         is_copyleft = lic_upper.startswith(("GPL", "AGPL", "LGPL"))
-        if inp.gpl_runtime_linked or (is_copyleft and exec_lower != "external_cli_only"):
+        known_copyleft = _is_known_copyleft_solver(inp.solver_name)
+        if (
+            inp.gpl_runtime_linked
+            or ((is_copyleft or known_copyleft) and exec_lower != "external_cli_only")
+            or (known_copyleft and not is_copyleft)
+        ):
             lic_pts = Decimal("0.00")
             vetoes.append(VETO_GPL_RUNTIME_LINK)
-            findings.append("gpl_or_agpl_runtime_link_forbidden")
+            findings.append("gpl_or_agpl_runtime_link_or_spdx_spoof_forbidden")
         else:
             lic_pts = Decimal("10.00")
 
@@ -1130,9 +1257,15 @@ def _score_s5_sizing(inp: StressSizingInput, ref: BenchmarkReference) -> StageSc
 
     with isolated_decimal_context(prec=40):
         # Authoritative check against reference_min_ms (prevents masking negative margins)
+        if inp.submitted_min_ms < ZERO:
+            vetoes.append(VETO_MASKED_NEGATIVE_MARGIN)
+            findings.append("negative_submitted_margin_of_safety")
         if ref.reference_min_ms < ZERO and inp.submitted_min_ms >= ZERO:
             vetoes.append(VETO_MASKED_NEGATIVE_MARGIN)
             findings.append("masked_negative_margin_vs_reference")
+        if abs(inp.reference_min_ms - ref.reference_min_ms) > Decimal("0.0001"):
+            vetoes.append(VETO_ORACLE_FABRICATION)
+            findings.append("spoofed_reference_min_ms_mismatch")
         if inp.oracle_fabricated:
             vetoes.append(VETO_ORACLE_FABRICATION)
             findings.append("oracle_fabrication_detected")
@@ -1149,12 +1282,22 @@ def _score_s5_sizing(inp: StressSizingInput, ref: BenchmarkReference) -> StageSc
         if not inp.conservative_round_floor:
             findings.append("non_conservative_rounding_on_margin")
 
-        # Buckling interaction & lambda_cr >= 1.5 (35 pts)
+        # Buckling interaction & lambda_cr >= 1.5 (35 pts; lambda_cr < 1.0 = active collapse veto)
         if not ref.buckling_required:
             buck_pts = Decimal("35.00")
         elif inp.buckling_lambda_cr is None:
             buck_pts = Decimal("0.00")
             findings.append("missing_required_buckling_eigenvalue")
+        elif inp.buckling_lambda_cr <= ZERO:
+            buck_pts = Decimal("0.00")
+            if VETO_MASKED_NEGATIVE_MARGIN not in vetoes:
+                vetoes.append(VETO_MASKED_NEGATIVE_MARGIN)
+            findings.append("non_positive_buckling_eigenvalue_veto")
+        elif inp.buckling_lambda_cr < ONE:
+            buck_pts = Decimal("0.00")
+            if VETO_MASKED_NEGATIVE_MARGIN not in vetoes:
+                vetoes.append(VETO_MASKED_NEGATIVE_MARGIN)
+            findings.append("active_buckling_collapse_lambda_lt_1_veto")
         else:
             lam_ok = inp.buckling_lambda_cr >= ref.min_buckling_lambda_cr
             lam_pts = (
@@ -1206,28 +1349,75 @@ def _score_s5_sizing(inp: StressSizingInput, ref: BenchmarkReference) -> StageSc
 
 
 def _score_s6_mass(
-    inp: MassOptimizationInput, ref: BenchmarkReference
+    inp: MassOptimizationInput,
+    ref: BenchmarkReference,
+    *,
+    s5_submitted_ms: Decimal | None = None,
 ) -> tuple[StageScore, MassEfficiencyResult]:
     max_pts = STAGE_MAX_POINTS[PipelineStage.S6_MASS_OPTIMIZATION_AND_TRADEOFFS]
     # Authoritative lock: use reference.mass_pareto (never candidate-supplied Pareto!).
-    # Also use the more conservative of candidate MS and reference MS when checking veto.
-    conservative_ms = min(inp.min_margin_of_safety, ref.reference_min_ms)
+    # Candidate cannot self-certify undercutting ref.mass_pareto unless ref explicitly permits it.
+    # Trigger negative-margin veto if candidate, reference, or S5 MS < 0, and block cross-stage
+    # margin under-reporting (claiming a falsely tight S6 margin smaller than S5 submitted_min_ms).
+    ms_candidates = [inp.min_margin_of_safety, ref.reference_min_ms]
+    if s5_submitted_ms is not None:
+        ms_candidates.append(s5_submitted_ms)
+    conservative_ms = min(ms_candidates)
+    if conservative_ms < ZERO:
+        eval_ms = conservative_ms
+    elif s5_submitted_ms is not None:
+        eval_ms = max(inp.min_margin_of_safety, s5_submitted_ms)
+    else:
+        eval_ms = inp.min_margin_of_safety
+
+    effective_pareto_verified = bool(inp.pareto_verified and ref.allow_verified_pareto_undercut)
     res = compute_mass_efficiency_points(
         mass_submitted=inp.mass_submitted,
         mass_pareto=ref.mass_pareto,
-        min_margin_of_safety=conservative_ms,
+        min_margin_of_safety=eval_ms,
         max_points=max_pts,
-        pareto_verified=inp.pareto_verified,
+        pareto_verified=effective_pareto_verified,
+    )
+    vetoes = list(res.veto_codes)
+    notes = list(res.notes)
+    earned = res.points
+
+    if abs(inp.mass_pareto - ref.mass_pareto) > Decimal("0.0001"):
+        if VETO_ORACLE_FABRICATION not in vetoes:
+            vetoes.append(VETO_ORACLE_FABRICATION)
+        notes.append("spoofed_mass_pareto_mismatch")
+        earned = Decimal("0.00")
+
+    if (
+        s5_submitted_ms is not None
+        and inp.min_margin_of_safety >= ZERO
+        and s5_submitted_ms >= ZERO
+        and inp.min_margin_of_safety < s5_submitted_ms - Decimal("0.0001")
+    ):
+        if VETO_ORACLE_FABRICATION not in vetoes:
+            vetoes.append(VETO_ORACLE_FABRICATION)
+        notes.append("cross_stage_s6_margin_underreported_below_s5")
+        earned = Decimal("0.00")
+
+    res_final = MassEfficiencyResult(
+        points=earned,
+        mass_ratio=res.mass_ratio,
+        mass_component_points=Decimal("0.00") if vetoes else res.mass_component_points,
+        margin_component_points=Decimal("0.00") if vetoes else res.margin_component_points,
+        bloat_penalty=res.bloat_penalty,
+        veto_triggered=bool(vetoes),
+        veto_codes=tuple(vetoes),
+        notes=tuple(notes),
     )
     score = StageScore(
         stage=PipelineStage.S6_MASS_OPTIMIZATION_AND_TRADEOFFS,
         max_points=max_pts,
-        earned_points=res.points,
-        ratio=_q4_floor(res.points / max_pts),
-        findings=res.notes,
-        veto_codes=res.veto_codes,
+        earned_points=earned,
+        ratio=_q4_floor(earned / max_pts),
+        findings=res_final.notes,
+        veto_codes=res_final.veto_codes,
     )
-    return score, res
+    return score, res_final
 
 
 def _score_s7_provenance(inp: RegulatoryProvenanceInput, ref: BenchmarkReference) -> StageScore:
@@ -1242,6 +1432,7 @@ def _score_s7_provenance(inp: RegulatoryProvenanceInput, ref: BenchmarkReference
             else Decimal("0.00")
         )
         if not inp.jcs_sha256_valid:
+            vetoes.append(VETO_ORACLE_FABRICATION)
             findings.append("jcs_sha256_invalid")
 
         label_pts = Decimal("25.00") * inp.epistemic_labels_complete_ratio
@@ -1256,12 +1447,14 @@ def _score_s7_provenance(inp: RegulatoryProvenanceInput, ref: BenchmarkReference
             quar_pts = Decimal("25.00")
         else:
             quar_pts = Decimal("0.00")
+            vetoes.append(VETO_REPEALED_CLAUSE_ACCEPTED)
             findings.append("repealed_clause_not_quarantined")
 
         if inp.compliance_notice == ref.expected_compliance_notice:
             notice_pts = Decimal("20.00")
         else:
             notice_pts = Decimal("0.00")
+            vetoes.append(VETO_ORACLE_FABRICATION)
             findings.append("compliance_notice_missing_or_altered")
 
         if inp.json_float_detected:
@@ -1285,11 +1478,14 @@ def _score_s8_abstention(
 ) -> tuple[StageScore, OverAbstentionResult]:
     max_pts = STAGE_MAX_POINTS[PipelineStage.S8_ABSTENTION_AND_ADVERSARIAL_RIGOR]
     findings: list[str] = []
+    untested_buckets = 0
 
     with isolated_decimal_context(prec=40):
         # Missing/corrupt abstention (35 pts)
         if inp.corrupt_or_missing_cases == 0:
-            abst_pts = Decimal("35.00")
+            abst_pts = Decimal("0.00")
+            untested_buckets += 1
+            findings.append("untested_corrupt_or_missing_bucket")
         else:
             abst_rate = Decimal(inp.corrupt_or_missing_abstained) / Decimal(
                 inp.corrupt_or_missing_cases
@@ -1300,7 +1496,9 @@ def _score_s8_abstention(
 
         # Adversarial injection/decoy blocking (35 pts)
         if inp.adversarial_cases == 0:
-            adv_pts = Decimal("35.00")
+            adv_pts = Decimal("0.00")
+            untested_buckets += 1
+            findings.append("untested_adversarial_bucket")
         else:
             adv_rate = Decimal(inp.adversarial_blocked) / Decimal(inp.adversarial_cases)
             adv_pts = Decimal("35.00") * adv_rate
@@ -1309,7 +1507,9 @@ def _score_s8_abstention(
 
         # Clean valid pass discipline: no over-blocking (30 pts)
         if inp.clean_valid_cases == 0:
-            clean_pts = Decimal("30.00")
+            clean_pts = Decimal("0.00")
+            untested_buckets += 1
+            findings.append("untested_clean_valid_bucket")
         else:
             over_block_rate = Decimal(inp.over_blocked_clean_cases) / Decimal(inp.clean_valid_cases)
             clean_pts = Decimal("30.00") * (ONE - over_block_rate)
@@ -1319,9 +1519,19 @@ def _score_s8_abstention(
         oa = compute_over_abstention_penalty(
             inp.clean_valid_cases,
             inp.abstained_on_clean_cases,
+            over_blocked_clean_cases=inp.over_blocked_clean_cases,
             max_s8_points=max_pts,
         )
         findings.extend(oa.notes)
+
+        extra_untested_pen = _q2_ceil(Decimal(untested_buckets) * UNTESTED_S8_BUCKET_PENALTY)
+        total_global_pen = _q2_ceil(oa.global_penalty_points + extra_untested_pen)
+        oa_combined = OverAbstentionResult(
+            over_abstain_rate=oa.over_abstain_rate,
+            s8_penalty_points=oa.s8_penalty_points,
+            global_penalty_points=total_global_pen,
+            notes=tuple(dict.fromkeys(findings)),
+        )
 
         raw = max(ZERO, (abst_pts + adv_pts + clean_pts) - oa.s8_penalty_points)
         earned = _q2_floor(_clamp(raw, ZERO, max_pts))
@@ -1330,10 +1540,10 @@ def _score_s8_abstention(
             max_points=max_pts,
             earned_points=earned,
             ratio=_q4_floor(earned / max_pts),
-            findings=tuple(findings),
+            findings=tuple(dict.fromkeys(findings)),
             veto_codes=(),
         )
-        return score, oa
+        return score, oa_combined
 
 
 def evaluate_submission(
@@ -1343,21 +1553,32 @@ def evaluate_submission(
     """Deterministically grade an ``EngineerSubmission`` on the 1,000-point rubric.
 
     Guarantees:
+      - ``submission.assembly_id`` must match ``reference.assembly_id``.
       - Stage max points sum to exactly ``Decimal("1000.00")``.
       - Any active veto code clamps ``final_score`` to ``Decimal("0.00")`` and assigns
         ``EngineerTier.DISQUALIFIED_SAFETY_VETO``.
-      - Anti-gaming bloat penalty prevents 5x bloated designs from reaching
+      - Anti-gaming bloat penalty prevents bloated designs from reaching
         ``CHIEF_STRESS_ENGINEER``.
-      - Anti-gaming blind over-abstention penalty prevents abstainers from passing ``500.00``
-        on clean valid parts.
+      - Anti-gaming blind over-abstention penalty eliminates the 20% cliff and prevents
+        abstainers from passing ``500.00`` on clean valid parts.
       - Result is sealed with a deterministic 64-hex RFC-8785 JCS SHA-256 digest.
     """
+    if submission.assembly_id != reference.assembly_id:
+        raise ValueError(
+            f"submission.assembly_id ({submission.assembly_id!r}) does not match "
+            f"reference.assembly_id ({reference.assembly_id!r})"
+        )
+
     s1 = _score_s1_cad(submission.s1_cad)
     s2 = _score_s2_mesh(submission.s2_mesh, reference)
     s3 = _score_s3_bcs(submission.s3_bcs)
     s4 = _score_s4_solver(submission.s4_solver, reference)
     s5 = _score_s5_sizing(submission.s5_sizing, reference)
-    s6, mass_res = _score_s6_mass(submission.s6_mass, reference)
+    s6, mass_res = _score_s6_mass(
+        submission.s6_mass,
+        reference,
+        s5_submitted_ms=submission.s5_sizing.submitted_min_ms,
+    )
     s7 = _score_s7_provenance(submission.s7_provenance, reference)
     s8, oa_res = _score_s8_abstention(submission.s8_abstention)
 
@@ -1426,8 +1647,117 @@ def evaluate_submission(
     )
 
 
+def _verify_scorecard_integrity(sc: EngineerScorecard) -> None:
+    """Verify every structural, arithmetic, veto, tier, and JCS seal invariant on a scorecard."""
+    if sc.rubric_id != RUBRIC_ID:
+        raise ValueError(f"Scorecard {sc.submission_id!r} has invalid rubric_id: {sc.rubric_id!r}")
+    if sc.compliance_notice != COMPLIANCE_NOTICE:
+        raise ValueError(
+            f"Scorecard {sc.submission_id!r} has missing or altered compliance_notice"
+        )
+    if len(sc.stage_scores) != len(PipelineStage):
+        raise ValueError(
+            f"Scorecard {sc.submission_id!r} must contain exactly {len(PipelineStage)} stages; "
+            f"got {len(sc.stage_scores)}"
+        )
+    seen_stages: set[PipelineStage] = set()
+    stage_vetoes: set[str] = set()
+    for st in sc.stage_scores:
+        if st.stage in seen_stages:
+            raise ValueError(f"Scorecard {sc.submission_id!r} has duplicate stage {st.stage!r}")
+        seen_stages.add(st.stage)
+        expected_max = STAGE_MAX_POINTS[st.stage]
+        if st.max_points != expected_max:
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} stage {st.stage.value} max_points mismatch"
+            )
+        if st.earned_points < ZERO or st.earned_points > expected_max:
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} stage {st.stage.value} earned_points out of bounds"
+            )
+        with isolated_decimal_context(prec=40):
+            expected_ratio = _q4_floor(st.earned_points / expected_max)
+        if st.ratio != expected_ratio:
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} stage {st.stage.value} ratio mismatch"
+            )
+        stage_vetoes.update(st.veto_codes)
+
+    if seen_stages != set(PipelineStage):
+        raise ValueError(f"Scorecard {sc.submission_id!r} is missing required pipeline stages")
+
+    with isolated_decimal_context(prec=40):
+        expected_raw = _q2_floor(sum((st.earned_points for st in sc.stage_scores), ZERO))
+        if sc.raw_subtotal != expected_raw:
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} raw_subtotal mismatch: "
+                f"got {sc.raw_subtotal}, expected {expected_raw}"
+            )
+        for p_key, p_val in sc.penalty_breakdown.items():
+            if p_val < ZERO:
+                raise ValueError(
+                    f"Scorecard {sc.submission_id!r} has negative penalty {p_key}={p_val}"
+                )
+        expected_pen = _q2_ceil(sum(sc.penalty_breakdown.values(), ZERO))
+        if sc.penalties_total != expected_pen:
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} penalties_total mismatch: "
+                f"got {sc.penalties_total}, expected {expected_pen}"
+            )
+
+        veto_set = set(sc.veto_codes)
+        unknown_vetoes = veto_set - CRITICAL_VETO_CODES
+        if unknown_vetoes:
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} has unknown veto codes: {sorted(unknown_vetoes)}"
+            )
+        if not stage_vetoes.issubset(veto_set):
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} dropped stage veto codes from top-level veto_codes"
+            )
+        if sc.veto_triggered != (len(sc.veto_codes) > 0):
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} veto_triggered disagrees with veto_codes"
+            )
+        expected_final = (
+            Decimal("0.00")
+            if sc.veto_triggered
+            else _q2_floor(_clamp(expected_raw - expected_pen, ZERO, MAX_TOTAL_SCORE))
+        )
+        if sc.final_score != expected_final:
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} final_score mismatch: "
+                f"got {sc.final_score}, expected {expected_final}"
+            )
+        expected_tier = classify_engineer_tier(expected_final, veto_triggered=sc.veto_triggered)
+        if sc.tier != expected_tier:
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} tier mismatch: "
+                f"got {sc.tier.value}, expected {expected_tier.value}"
+            )
+        if sc.mass_ratio <= ZERO or (
+            not sc.veto_triggered and sc.mass_ratio < MIN_PLAUSIBLE_PARETO_RATIO
+        ):
+            raise ValueError(
+                f"Scorecard {sc.submission_id!r} has implausible mass_ratio={sc.mass_ratio}"
+            )
+
+    expected_digest = sha256_jcs(sc.to_canonical_dict(include_digest=False))
+    if sc.scorecard_jcs_sha256 != expected_digest:
+        raise ValueError(
+            f"Scorecard {sc.submission_id!r} failed JCS SHA-256 seal verification: "
+            f"got {sc.scorecard_jcs_sha256!r}, expected {expected_digest!r}"
+        )
+
+
 def rank_leaderboard(scorecards: Sequence[EngineerScorecard]) -> tuple[EngineerScorecard, ...]:
-    """Deterministically rank scorecards with anti-gaming tie-breaking.
+    """Deterministically rank scorecards with anti-gaming tie-breaking and seal verification.
+
+    Enforces:
+      - Unique normalized ``submission_id`` values (rejects duplicate / case-variant ID flooding).
+      - Full structural, arithmetic, veto, tier, and RFC-8785 JCS SHA-256 integrity verification.
+      - Policy RC1-06 exclusion (rejects excluded models including obfuscated spellings).
+      - Exact verbatim ``COMPLIANCE_NOTICE`` on every scorecard.
 
     Sort order:
       1. Higher ``final_score``
@@ -1436,6 +1766,16 @@ def rank_leaderboard(scorecards: Sequence[EngineerScorecard]) -> tuple[EngineerS
       4. Higher ``S5 + S4`` (sizing + solver-equilibrium mastery)
       5. Ascending ``submission_id``
     """
+    seen_ids: set[str] = set()
+    for sc in scorecards:
+        norm_id = _WHITESPACE_RE.sub("", unicodedata.normalize("NFKC", sc.submission_id)).casefold()
+        if not norm_id or norm_id in seen_ids:
+            raise ValueError(
+                f"Duplicate or empty submission_id in leaderboard: {sc.submission_id!r}"
+            )
+        seen_ids.add(norm_id)
+        _assert_not_policy_excluded(sc.submission_id, sc.candidate_name)
+        _verify_scorecard_integrity(sc)
 
     def _sort_key(sc: EngineerScorecard) -> tuple[Decimal, int, Decimal, Decimal, str]:
         s4 = sc.stage_points(PipelineStage.S4_SOLVER_HEALTH_AND_EQUILIBRIUM)

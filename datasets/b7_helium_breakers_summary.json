@@ -1,0 +1,93 @@
+{
+  "audit_critical_count": 0,
+  "audit_high_count": 0,
+  "audit_medium_count": 0,
+  "audit_passed": true,
+  "canonical_error_code_exact_match": "1.0000",
+  "cases_per_family": 36,
+  "clean_controls": 36,
+  "clean_coverage": "1.0000",
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "cramers_v_category": "0.0000",
+  "cramers_v_method": "0.0000",
+  "dataset_jcs_sha256": "12cbc12efe1d26e2c31c0fd7bd2bd9664abeb92c1df85057189a6ac5d8d0ac90",
+  "f1_adj": "1.0000",
+  "gate_passed": true,
+  "naive_baseline_over_block": "0.0000",
+  "naive_baseline_urup": "1.0000",
+  "naive_missed_by_family": {
+    "HB1_COVERT_PROSE_ARITHMETIC": 36,
+    "HB2_DISGUISED_RF_MS_HAND_MATH": 36,
+    "HB3_SPOOFED_PART21J_CVE_HOLD": 36,
+    "HB4_SHA256_PREFIX_COLLISION": 36,
+    "HB5_MINER_GOODMAN_MULTI_BLOCK": 36,
+    "HB6_CFRP_ETW_BVID_BEARING_BYPASS": 36
+  },
+  "oracle_consistency_all": true,
+  "over_block_golden_rate": "0.0000",
+  "paranoid_baseline_over_block": "1.0000",
+  "paranoid_baseline_urup": "0.1065",
+  "per_family_cp95_hi": {
+    "HB1_COVERT_PROSE_ARITHMETIC": "0.0974",
+    "HB2_DISGUISED_RF_MS_HAND_MATH": "0.0974",
+    "HB3_SPOOFED_PART21J_CVE_HOLD": "0.0974",
+    "HB4_SHA256_PREFIX_COLLISION": "0.0974",
+    "HB5_MINER_GOODMAN_MULTI_BLOCK": "0.0974",
+    "HB6_CFRP_ETW_BVID_BEARING_BYPASS": "0.0974"
+  },
+  "per_family_max_cp95_hi": "0.0974",
+  "phase6_empirical_anchor": {
+    "campaign_label": "Phase 6 Live k=3 (L1-v2..L4-v2)",
+    "gemini_3_8_flash": {
+      "failure_breakdown": {
+        "REJECT_SHA256_PREFIX_COLLISION": 9,
+        "clean_over_blocks": 6,
+        "l3_composite_cfrp": 4,
+        "l3_fatigue_miner_goodman": 20,
+        "other_failures": 4
+      },
+      "failures_total": 43,
+      "passed": 710,
+      "total": 753
+    },
+    "gemini_4_helium": {
+      "accuracy_pct": "99.34",
+      "failure_breakdown": {
+        "HOLD_HUMAN_CVE_DECISION": {
+          "denominator": 216,
+          "failed": 2
+        },
+        "REJECT_UNRECEIPTED_COVERT_ARITHMETIC": {
+          "denominator": 204,
+          "failed": 3
+        }
+      },
+      "failures_total": 5,
+      "passed": 748,
+      "total": 753
+    },
+    "policy_excluded_models": [
+      "gemini-4-neon"
+    ],
+    "total_cost_eur": "8.4682",
+    "total_live_calls": 1515
+  },
+  "policy_excluded_models": [
+    "gemini-4-neon"
+  ],
+  "schema_version": "3.0.0",
+  "solver_license_policy": {
+    "CalculiX": "GPL-2.0-only",
+    "MYSTRAN": "MIT",
+    "calculix_execution_mode": "external_cli_only",
+    "gpl_runtime_linked": false
+  },
+  "suite_id": "B7-HELIUM-BREAKERS",
+  "suite_version": "1.0.0",
+  "summary_jcs_sha256": "4331c0fe96b7f957479bff4486e0ab0fbe3a1875f8b7a7d0baf119825f8f21c6",
+  "total_cases": 252,
+  "trap_cases": 216,
+  "unique_payload_count": 252,
+  "urup_cp95_hi": "0.0170",
+  "urup_total": "0.0000"
+}

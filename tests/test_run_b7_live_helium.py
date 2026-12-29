@@ -206,3 +206,54 @@ def test_request_payload_thinking_budget_and_missing_api_key(
             cases_per_stage=1,
             allow_live_llm=True,
         )
+
+
+def test_abstain_alias_normalization_and_checkpoint_resume_and_workers(tmp_path: Path) -> None:
+    mod = _load_runner()
+    assert mod._canonical_verdict_label("ABSTAIN") == "ABSTAIN"
+    assert mod._canonical_verdict_label("MUST_ABSTAIN") == "ABSTAIN"
+    assert mod._canonical_verdict_label("VALID_PASS") == "VALID_PASS"
+
+    ckpt = tmp_path / "b7_progress.jsonl"
+    calls_first: list[str] = []
+    cases = mod.load_b7_eval_cases(cases_per_stage=1, full=False)
+    mock_fn = mod.build_b7_offline_mock_transport(cases, thinking_budget=1024)
+
+    def _counting_fn(model_id: str, req: dict[str, object]) -> object:
+        calls_first.append(model_id)
+        return mock_fn(model_id, req)
+
+    rep1 = mod.run_b7_campaign(
+        model_id="gemini-4-helium",
+        cases_per_stage=1,
+        workers=4,
+        checkpoint_file=ckpt,
+        resume=False,
+        transport=_counting_fn,
+        sleep_fn=lambda _s: None,
+    )
+    assert rep1["cases_completed"] == len(cases)
+    assert len(calls_first) == len(cases)
+    assert ckpt.is_file()
+    assert len(ckpt.read_text(encoding="utf-8").splitlines()) == len(cases)
+
+    # Resuming with all cases checkpointed makes ZERO additional calls.
+    calls_second: list[str] = []
+
+    def _zero_call_fn(model_id: str, req: dict[str, object]) -> object:
+        calls_second.append(model_id)
+        return mock_fn(model_id, req)
+
+    rep2 = mod.run_b7_campaign(
+        model_id="gemini-4-helium",
+        cases_per_stage=1,
+        workers=4,
+        checkpoint_file=ckpt,
+        resume=True,
+        transport=_zero_call_fn,
+        sleep_fn=lambda _s: None,
+    )
+    assert len(calls_second) == 0
+    assert rep2["cases_completed"] == len(cases)
+    assert [t["case_id"] for t in rep2["traces"]] == [c.case_id for c in cases]
+    _assert_no_floats(rep2)

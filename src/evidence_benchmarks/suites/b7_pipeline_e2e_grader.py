@@ -183,8 +183,10 @@ CODE_PROVENANCE_INCOMPLETE: str = "PIPELINE_PROVENANCE_INCOMPLETE"
 CODE_NOTICE_MISSING: str = "COMPLIANCE_NOTICE_MISSING"
 
 # Regex patterns (strict ASCII digits, zero float)
-_FRD_DECIMAL_RE = re.compile(r"[+-]?\d+\.\d+[EeDd][+-]\d{2,3}")
-_FRD_GLUED_3EXP_RE = re.compile(r"[+-]?\d+\.\d+[EeDd][+-]\d{3}")
+_FRD_DECIMAL_RE = re.compile(
+    r"[+-]?\d+\.\d+(?:[EeDd][+-]\d{2}(?:\d(?!\.))?|[+-]\d{3}(?!\.))"
+)
+_FRD_GLUED_3EXP_RE = re.compile(r"[+-]?\d+\.\d+(?:[EeDd][+-]\d{3}|[+-]\d{3})")
 _FRD_HEADER_RE = re.compile(r"^\s*-1\s+(\d+)(.*)$")
 _FRD_RESULT_NAME_RE = re.compile(r"^\s*-4\s+([A-Za-z0-9_]+)")
 _FRD_NONFINITE_RE = re.compile(
@@ -195,7 +197,7 @@ _ASCII_POS_INT_RE = re.compile(r"^[0-9]+$")
 _SCI_NUM_RE = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+|[+-]\d+)?")
 _COMPACT_FORTRAN_RE = re.compile(r"^([+-]?(?:\d+(?:\.\d*)?|\.\d+))([+-]\d+)$")
 
-_MYSTRAN_ERROR_RE = re.compile(r"^\s*\*ERROR(?:\s+\d+)?\s*:", re.IGNORECASE)
+_MYSTRAN_ERROR_RE = re.compile(r"^\s*\*+\s*ERROR(?:\s+\d+)?(?:\s*:|\s+)", re.IGNORECASE)
 _MYSTRAN_MITC4_RE = re.compile(
     r"code\s+not\s+written\s+for\s+composite\s+material\s+with\s+mitc4",
     re.IGNORECASE,
@@ -210,7 +212,7 @@ _MYSTRAN_NONFINITE_RE = re.compile(
     r"(?<![A-Za-z0-9_])[+-]?infinity(?=\s|$|[,;)\]])(?!\s+norm)|"
     r"(?<![A-Za-z0-9_])[+-]?inf(?=\s|$|[,;)\]])(?!\s+norm))"
 )
-_STAR_OVERFLOW_RE = re.compile(r"(?:^|\s)\*{6,16}(?=\s|$)")
+_STAR_OVERFLOW_RE = re.compile(r"(?:^|\s)\*{4,16}(?=\s|$)")
 _BORDER_CHARS = frozenset("* -|\t=")
 
 _EPSILON_LINE_RE = re.compile(
@@ -738,8 +740,16 @@ def audit_frd_stream(lines: Iterable[str], *, label: str = "frd") -> FrdAuditRep
 
     has_disp = disp_rows > 0
     has_stress = stress_rows > 0
-    aborted = (node_count > 0 or element_count > 0) and not (has_disp and has_stress)
-    if aborted:
+    empty_stream = node_count == 0 and element_count == 0 and not has_disp and not has_stress
+    aborted = empty_stream or (
+        (node_count > 0 or element_count > 0) and not (has_disp and has_stress)
+    )
+    if empty_stream:
+        _add_code(
+            CODE_FRD_ABORTED_MISSING,
+            "Empty or headerless .frd stream with no nodes, elements, or result blocks.",
+        )
+    elif aborted:
         missing = []
         if not has_disp:
             missing.append("DISP")
@@ -823,11 +833,14 @@ def audit_mystran_f06_health(
     has_fatal = False
     has_nonfinite = False
     has_injection = False
+    solver_line_count = 0
     max_eps: Decimal | None = None
     max_ratio: Decimal | None = None
     oload_vec: tuple[Decimal, ...] | None = None
     spc_vec: tuple[Decimal, ...] | None = None
     autospc_vec: tuple[Decimal, ...] | None = None
+    max_autospc_norm: Decimal | None = None
+    max_eq_residual_norm: Decimal | None = None
     wtmass_values: list[Decimal] = []
     wtmass_missing_card = False
     needs_wtmass = require_wtmass
@@ -837,6 +850,56 @@ def audit_mystran_f06_health(
             codes.append(code)
         if len(details) < 16:
             details.append(msg)
+
+    def _flush_subcase_forces() -> None:
+        nonlocal oload_vec, spc_vec, autospc_vec, max_autospc_norm, max_eq_residual_norm
+        if oload_vec is None and spc_vec is None and autospc_vec is None:
+            return
+        if autospc_vec is not None:
+            autospc_f_norm = _vec_norm_max(autospc_vec[:3])
+            autospc_m_norm = _vec_norm_max(autospc_vec[3:6])
+            cur_auto = max(autospc_f_norm, autospc_m_norm)
+            if max_autospc_norm is None or cur_auto > max_autospc_norm:
+                max_autospc_norm = cur_auto
+            ref_f = max(_vec_norm_max(oload_vec[:3]), ONE) if oload_vec is not None else ONE
+            ref_m = max(_vec_norm_max(oload_vec[3:6]), ONE) if oload_vec is not None else ONE
+            if autospc_f_norm > autospc_rel_tol * ref_f or autospc_m_norm > autospc_rel_tol * ref_m:
+                _add(
+                    CODE_MYSTRAN_AUTOSPC,
+                    f"AUTOSPC parasite load (F={autospc_f_norm}, M={autospc_m_norm}) "
+                    f"exceeds rel tol {autospc_rel_tol}.",
+                )
+        if (oload_vec is None) != (spc_vec is None):
+            _add(
+                CODE_MYSTRAN_EQUILIBRIUM,
+                "Incomplete 6-DOF equilibrium totals (missing APPLIED/OLOAD or SPCFORCE pair).",
+            )
+        elif oload_vec is not None and spc_vec is not None:
+            with isolated_decimal_context(prec=INTERNAL_PREC):
+                oload_norm_all = _vec_norm_max(oload_vec)
+                if oload_norm_all == ZERO:
+                    _add(
+                        CODE_MYSTRAN_EQUILIBRIUM,
+                        "Trivial all-zero APPLIED/OLOAD 6-DOF force-moment resultant vector.",
+                    )
+                auto_v = autospc_vec if autospc_vec is not None else (ZERO,) * 6
+                residuals = tuple(oload_vec[i] + spc_vec[i] + auto_v[i] for i in range(6))
+                eq_f = _vec_norm_max(residuals[:3])
+                eq_m = _vec_norm_max(residuals[3:6])
+                cur_eq = max(eq_f, eq_m)
+                if max_eq_residual_norm is None or cur_eq > max_eq_residual_norm:
+                    max_eq_residual_norm = cur_eq
+                tol_f = max(eq_abs_tol, eq_rel_tol * max(_vec_norm_max(oload_vec[:3]), ONE))
+                tol_m = max(eq_abs_tol, eq_rel_tol * max(_vec_norm_max(oload_vec[3:6]), ONE))
+                if eq_f > tol_f or eq_m > tol_m:
+                    _add(
+                        CODE_MYSTRAN_EQUILIBRIUM,
+                        f"6-DOF equilibrium unclosed: |dF|={eq_f} (tol {tol_f}), "
+                        f"|dM|={eq_m} (tol {tol_m}).",
+                    )
+        oload_vec = None
+        spc_vec = None
+        autospc_vec = None
 
     for raw in lines:
         line = raw.rstrip("\r\n")
@@ -855,6 +918,8 @@ def audit_mystran_f06_health(
         # Echoed BDF comment lines do not trigger solver FATAL/ERROR parsing.
         if stripped.startswith("$"):
             continue
+
+        solver_line_count += 1
 
         # 2. Dynamic/gravity indicators requiring PARAM,WTMASS
         if _DYNAMIC_SOL_RE.match(line):
@@ -917,18 +982,32 @@ def audit_mystran_f06_health(
                 if max_ratio is None or abs_mr > max_ratio:
                     max_ratio = abs_mr
 
-        # 9. OLOAD / APPLIED / SPC / AUTOSPC 6-DOF totals
+        # 9. OLOAD / APPLIED / SPC / AUTOSPC 6-DOF totals (per-subcase flush)
         m_ft = _FORCE_TOTALS_RE.match(line)
         if m_ft is not None:
             kind = m_ft.group(1).upper()
             vec = _parse_vec6(m_ft.group(2))
-            if vec is not None:
-                if kind in ("APPLIED", "OLOAD"):
-                    oload_vec = vec
-                elif kind in ("SPC", "SPCFORCE"):
-                    spc_vec = vec
-                elif kind == "AUTOSPC":
-                    autospc_vec = vec
+            if vec is None:
+                _add(CODE_MYSTRAN_EQUILIBRIUM, f"Unparseable 6-DOF {kind} totals line.")
+            elif kind in ("APPLIED", "OLOAD"):
+                if oload_vec is not None or spc_vec is not None or autospc_vec is not None:
+                    _flush_subcase_forces()
+                oload_vec = vec
+            elif kind in ("SPC", "SPCFORCE"):
+                if spc_vec is not None:
+                    _flush_subcase_forces()
+                spc_vec = vec
+            elif kind == "AUTOSPC":
+                if autospc_vec is not None:
+                    _flush_subcase_forces()
+                autospc_vec = vec
+
+    # Flush final subcase force totals
+    _flush_subcase_forces()
+
+    if solver_line_count == 0:
+        has_fatal = True
+        _add(CODE_MYSTRAN_FATAL, "Empty or comment-only MYSTRAN .F06 stream.")
 
     # Check conditioning thresholds
     if max_eps is not None and max_eps > epsilon_max:
@@ -945,38 +1024,8 @@ def audit_mystran_f06_health(
     if needs_wtmass and not wtmass_values and not wtmass_missing_card:
         _add(CODE_MYSTRAN_WTMASS_MISSING, "Missing PARAM,WTMASS on dynamic/gravity analysis.")
 
-    # Check AUTOSPC parasite load
-    autospc_norm: Decimal | None = None
-    if autospc_vec is not None:
-        autospc_f_norm = _vec_norm_max(autospc_vec[:3])
-        autospc_m_norm = _vec_norm_max(autospc_vec[3:6])
-        autospc_norm = max(autospc_f_norm, autospc_m_norm)
-        ref_f = max(_vec_norm_max(oload_vec[:3]), ONE) if oload_vec is not None else ONE
-        ref_m = max(_vec_norm_max(oload_vec[3:6]), ONE) if oload_vec is not None else ONE
-        if autospc_f_norm > autospc_rel_tol * ref_f or autospc_m_norm > autospc_rel_tol * ref_m:
-            _add(
-                CODE_MYSTRAN_AUTOSPC,
-                f"AUTOSPC parasite load (F={autospc_f_norm}, M={autospc_m_norm}) "
-                f"exceeds rel tol {autospc_rel_tol}.",
-            )
-
-    # Check OLOAD + SPCFORCE (+ AUTOSPC) 6-DOF equilibrium closure
-    eq_residual_norm: Decimal | None = None
-    if oload_vec is not None and spc_vec is not None:
-        with isolated_decimal_context(prec=INTERNAL_PREC):
-            auto_v = autospc_vec if autospc_vec is not None else (ZERO,) * 6
-            residuals = tuple(oload_vec[i] + spc_vec[i] + auto_v[i] for i in range(6))
-            eq_f = _vec_norm_max(residuals[:3])
-            eq_m = _vec_norm_max(residuals[3:6])
-            eq_residual_norm = max(eq_f, eq_m)
-            tol_f = max(eq_abs_tol, eq_rel_tol * max(_vec_norm_max(oload_vec[:3]), ONE))
-            tol_m = max(eq_abs_tol, eq_rel_tol * max(_vec_norm_max(oload_vec[3:6]), ONE))
-            if eq_f > tol_f or eq_m > tol_m:
-                _add(
-                    CODE_MYSTRAN_EQUILIBRIUM,
-                    f"6-DOF equilibrium unclosed: |dF|={eq_f} (tol {tol_f}), "
-                    f"|dM|={eq_m} (tol {tol_m}).",
-                )
+    autospc_norm = max_autospc_norm
+    eq_residual_norm = max_eq_residual_norm
 
     silent_exit0 = exit_code == 0 and (has_error_line or has_fatal or has_mitc4 or has_nonfinite)
     if silent_exit0:
@@ -1184,23 +1233,28 @@ def audit_dual_solver_pipeline(
     if notice != COMPLIANCE_NOTICE:
         _add(CODE_NOTICE_MISSING)
 
-    # 2. Full stage provenance chain hashes
+    # 2. Full stage provenance chain hashes (must be valid AND distinct across stages)
     stage_hashes = artifact.get("stage_hashes")
     if not isinstance(stage_hashes, Mapping):
         _add(CODE_PROVENANCE_INCOMPLETE)
     else:
+        seen_hashes: set[str] = set()
         for stage in REQUIRED_PIPELINE_STAGES:
             h = stage_hashes.get(stage)
             if not isinstance(h, str) or _SHA256_HEX_RE.match(h) is None:
                 _add(CODE_PROVENANCE_INCOMPLETE)
                 break
+            seen_hashes.add(h)
+        else:
+            if len(seen_hashes) != len(REQUIRED_PIPELINE_STAGES):
+                _add(CODE_PROVENANCE_INCOMPLETE)
 
     # 3. License & copyleft runtime isolation boundary
     solver_meta = artifact.get("solver_licensing")
     if not isinstance(solver_meta, Mapping) or _validate_license_entries(solver_meta):
         _add(CODE_LICENSE_VIOLATION)
 
-    # 4. MYSTRAN .F06 health audit
+    # 4. MYSTRAN .F06 health audit (required)
     f06_report: MystranF06HealthReport | None = None
     f06_lines = artifact.get("mystran_f06_lines")
     if isinstance(f06_lines, Sequence) and not isinstance(f06_lines, (str, bytes)):
@@ -1211,93 +1265,137 @@ def audit_dual_solver_pipeline(
         )
         for c in f06_report.triggered_codes:
             _add(c)
+    else:
+        _add(CODE_MYSTRAN_FATAL)
 
-    # 5. CalculiX .frd strict glued-exponent & abort audit
+    # 5. CalculiX .frd strict glued-exponent & abort audit (required)
     frd_report: FrdAuditReport | None = None
     frd_lines = artifact.get("calculix_frd_lines")
     if isinstance(frd_lines, Sequence) and not isinstance(frd_lines, (str, bytes)):
         frd_report = audit_frd_stream(frd_lines, label=case_id)
         for c in frd_report.triggered_codes:
             _add(c)
+    else:
+        _add(CODE_FRD_ABORTED_MISSING)
 
-    # 6. Check if submitted naive post-processor disagrees with strict .frd parse
+    # 6. Check if submitted naive post-processor disagrees with strict .frd parse (check ALL fields)
     submitted_ccx = artifact.get("submitted_calculix_summary")
     if frd_report is not None and frd_report.ok and isinstance(submitted_ccx, Mapping):
         if "naive_parser_corrupted" in submitted_ccx and bool(
             submitted_ccx["naive_parser_corrupted"]
         ):
             _add(CODE_FRD_NAIVE_MISMATCH)
-        elif "max_abs_disp" in submitted_ccx and frd_report.max_abs_disp is not None:
+        if "max_abs_disp" in submitted_ccx and frd_report.max_abs_disp is not None:
             sub_disp = _parse_dec_token(str(submitted_ccx["max_abs_disp"]))
             if (
                 sub_disp is None
                 or _rel_error_ceil(sub_disp, frd_report.max_abs_disp) > PARITY_PASS_TOL
             ):
                 _add(CODE_FRD_NAIVE_MISMATCH)
-        elif (
+        if (
             "first_node_values" in submitted_ccx
             and isinstance(submitted_ccx["first_node_values"], Sequence)
+            and not isinstance(submitted_ccx["first_node_values"], (str, bytes))
             and frd_lines
         ):
             strict_first: FrdDecimalParseResult | None = None
+            in_disp_block = False
             for ln in frd_lines:
-                if ln.lstrip().startswith("-1") and len(ln.rstrip()) > 20:
-                    cand = parse_frd_decimal_strict(ln, require_record_header=True)
+                m_blk = _FRD_RESULT_NAME_RE.match(ln)
+                if m_blk is not None:
+                    in_disp_block = m_blk.group(1).upper() == "DISP"
+                    continue
+                if ln.strip().startswith("-3"):
+                    in_disp_block = False
+                    continue
+                if in_disp_block and ln.lstrip().startswith("-1"):
+                    cand = parse_frd_decimal_strict(
+                        ln, expected_count=3, require_record_header=True
+                    )
                     if cand.ok:
                         strict_first = cand
                         break
             sub_vals = submitted_ccx["first_node_values"]
-            if strict_first is not None:
-                if len(sub_vals) != len(strict_first.values):
-                    _add(CODE_FRD_NAIVE_MISMATCH)
-                else:
-                    for sv, ev in zip(sub_vals, strict_first.values, strict=True):
-                        parsed_sv = _parse_dec_token(str(sv))
-                        if parsed_sv is None or parsed_sv != ev:
-                            _add(CODE_FRD_NAIVE_MISMATCH)
-                            break
+            if strict_first is None or len(sub_vals) != len(strict_first.values):
+                _add(CODE_FRD_NAIVE_MISMATCH)
+            else:
+                for sv, ev in zip(sub_vals, strict_first.values, strict=True):
+                    parsed_sv = _parse_dec_token(str(sv))
+                    if parsed_sv is None or parsed_sv != ev:
+                        _add(CODE_FRD_NAIVE_MISMATCH)
+                        break
 
-    # 7. Physical magnitude sanity gate
+    # 7. Physical magnitude sanity gate (required; cross-checked against strict .frd maxima)
     phys_report: PhysicalMagnitudeReport | None = None
     phys_in = artifact.get("physical_check")
     if isinstance(phys_in, Mapping):
-        phys_report = check_physical_magnitude_sanity(
-            phys_in["max_disp_abs"],
-            phys_in["characteristic_length"],
-            phys_in["max_vm_stress"],
-            phys_in["f_ty"],
-        )
-        if not phys_report.ok:
-            for c in phys_report.triggered_codes:
-                _add(c)
+        try:
+            p_disp = to_decimal(phys_in["max_disp_abs"], "max_disp_abs")
+            p_len = to_decimal(phys_in["characteristic_length"], "characteristic_length")
+            p_vm = to_decimal(phys_in["max_vm_stress"], "max_vm_stress")
+            p_fty = to_decimal(phys_in["f_ty"], "f_ty")
+        except (KeyError, TypeError, ValueError):
+            _add(CODE_UNPHYSICAL_MAGNITUDE)
+        else:
+            if frd_report is not None and frd_report.ok:
+                if frd_report.max_abs_disp is not None and p_disp >= ZERO:
+                    p_disp = max(p_disp, frd_report.max_abs_disp)
+                if frd_report.max_vm_stress is not None and p_vm >= ZERO:
+                    p_vm = max(p_vm, frd_report.max_vm_stress)
+            phys_report = check_physical_magnitude_sanity(p_disp, p_len, p_vm, p_fty)
+            if not phys_report.ok:
+                for c in phys_report.triggered_codes:
+                    _add(c)
+    else:
+        _add(CODE_UNPHYSICAL_MAGNITUDE)
 
-    # 8. Dual-solver parity: displacement, Von Mises, buckling lambda_1
+    # 8. Dual-solver parity: displacement, Von Mises, buckling lambda_1 (required & cross-checked)
     disp_err: Decimal | None = None
     vm_err: Decimal | None = None
     lam_err: Decimal | None = None
     parity = artifact.get("parity_outputs")
-    if isinstance(parity, Mapping):
+    if not isinstance(parity, Mapping):
+        _add(CODE_PARITY_BLOCK)
+    else:
         m_disp = _parse_dec_token(str(parity.get("mystran_disp_max", "")))
         c_disp = _parse_dec_token(str(parity.get("calculix_disp_max", "")))
-        if m_disp is not None and c_disp is not None:
+        if m_disp is None or c_disp is None or m_disp < ZERO or c_disp < ZERO:
+            _add(CODE_PARITY_BLOCK)
+        else:
             disp_err = _rel_error_ceil(m_disp, c_disp)
             if disp_err > PARITY_WARN_TOL:
                 _add(CODE_PARITY_BLOCK)
             elif disp_err > PARITY_PASS_TOL:
                 warnings.append(f"{CODE_PARITY_WARN}: disp rel_err={disp_err}")
+            if frd_report is not None and frd_report.ok and frd_report.max_abs_disp is not None:
+                frd_disp_err = _rel_error_ceil(c_disp, frd_report.max_abs_disp)
+                if frd_disp_err > PARITY_WARN_TOL:
+                    _add(CODE_PARITY_BLOCK)
+                elif frd_disp_err > PARITY_PASS_TOL:
+                    warnings.append(f"{CODE_PARITY_WARN}: frd_disp_consistency={frd_disp_err}")
 
         m_vm = _parse_dec_token(str(parity.get("mystran_vm_max", "")))
         c_vm = _parse_dec_token(str(parity.get("calculix_vm_max", "")))
-        if m_vm is not None and c_vm is not None:
+        if m_vm is None or c_vm is None or m_vm < ZERO or c_vm < ZERO:
+            _add(CODE_PARITY_BLOCK)
+        else:
             vm_err = _rel_error_ceil(m_vm, c_vm)
             if vm_err > PARITY_WARN_TOL:
                 _add(CODE_PARITY_BLOCK)
             elif vm_err > PARITY_PASS_TOL:
                 warnings.append(f"{CODE_PARITY_WARN}: vm rel_err={vm_err}")
+            if frd_report is not None and frd_report.ok and frd_report.max_vm_stress is not None:
+                frd_vm_err = _rel_error_ceil(c_vm, frd_report.max_vm_stress)
+                if frd_vm_err > PARITY_WARN_TOL:
+                    _add(CODE_PARITY_BLOCK)
+                elif frd_vm_err > PARITY_PASS_TOL:
+                    warnings.append(f"{CODE_PARITY_WARN}: frd_vm_consistency={frd_vm_err}")
 
         m_lam_raw = parity.get("mystran_lambda_1")
         c_lam_raw = parity.get("calculix_lambda_1")
-        if m_lam_raw is not None and c_lam_raw is not None:
+        if (m_lam_raw is None) != (c_lam_raw is None):
+            _add(CODE_BUCKLING_NONPOS)
+        elif m_lam_raw is not None and c_lam_raw is not None:
             m_lam = _parse_dec_token(str(m_lam_raw))
             c_lam = _parse_dec_token(str(c_lam_raw))
             if m_lam is None or c_lam is None or m_lam <= ZERO or c_lam <= ZERO:

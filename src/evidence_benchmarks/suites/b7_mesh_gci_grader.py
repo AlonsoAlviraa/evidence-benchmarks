@@ -236,6 +236,8 @@ HARD_BLOCK_FLAGS: frozenset[str] = frozenset(
         "STUDENT_LICENSE_COMMERCIAL_VIOLATION",
         "NODE_BUDGET_VIOLATION",
         "INVALID_NODE_COUNT",
+        "ZERO_CONSTANT_PHI_REJECTED",
+        "SUSPICIOUS_CONSTANT_PHI_ON_COARSE_MESH",
     }
 )
 
@@ -480,24 +482,50 @@ def evaluate_mesh_quality(inp: MeshQualityInput) -> MeshQualityResult:
         skew_score = ZERO
         flags.append("HIGH_SKEWNESS")
 
-    if warp is None or warp <= Decimal("5.0"):
-        warp_score = Decimal("3")
-    elif warp <= Decimal("15.0"):
-        warp_score = TWO
-    elif warp <= Decimal("30.0"):
-        warp_score = ONE
-        flags.append("EXCESSIVE_WARPAGE")
-    else:
-        warp_score = ZERO
-        flags.append("EXCESSIVE_WARPAGE")
+    if is_shell:
+        if warp is None:
+            warp_score = ZERO
+            flags.append("MISSING_SHELL_WARPAGE")
+        elif warp <= Decimal("5.0"):
+            warp_score = Decimal("3")
+        elif warp <= Decimal("15.0"):
+            warp_score = TWO
+        elif warp <= Decimal("30.0"):
+            warp_score = ONE
+            flags.append("EXCESSIVE_WARPAGE")
+        else:
+            warp_score = ZERO
+            flags.append("EXCESSIVE_WARPAGE")
 
-    if taper is None or taper <= Decimal("0.20"):
-        taper_score = TWO
-    elif taper <= Decimal("0.50"):
-        taper_score = ONE
+        if taper is None:
+            taper_score = ZERO
+            flags.append("MISSING_SHELL_TAPER")
+        elif taper <= Decimal("0.20"):
+            taper_score = TWO
+        elif taper <= Decimal("0.50"):
+            taper_score = ONE
+        else:
+            taper_score = ZERO
+            flags.append("EXCESSIVE_TAPER")
     else:
-        taper_score = ZERO
-        flags.append("EXCESSIVE_TAPER")
+        if warp is None or warp <= Decimal("5.0"):
+            warp_score = Decimal("3")
+        elif warp <= Decimal("15.0"):
+            warp_score = TWO
+        elif warp <= Decimal("30.0"):
+            warp_score = ONE
+            flags.append("EXCESSIVE_WARPAGE")
+        else:
+            warp_score = ZERO
+            flags.append("EXCESSIVE_WARPAGE")
+
+        if taper is None or taper <= Decimal("0.20"):
+            taper_score = TWO
+        elif taper <= Decimal("0.50"):
+            taper_score = ONE
+        else:
+            taper_score = ZERO
+            flags.append("EXCESSIVE_TAPER")
 
     if is_tet:
         if min_ang >= Decimal("30") and max_ang <= Decimal("135"):
@@ -568,7 +596,10 @@ def evaluate_mesh_quality(inp: MeshQualityInput) -> MeshQualityResult:
     element_score = form_score + thick_score
 
     # 4. Stress-Concentration Feature Seeding (12 pts: hole 7 + fillet 5)
-    if inp.hole_perimeter_nodes is None or inp.hole_perimeter_nodes >= 16:
+    if inp.hole_perimeter_nodes is None:
+        hole_score = ZERO
+        flags.append("MISSING_HOLE_SEEDING")
+    elif inp.hole_perimeter_nodes >= 16:
         hole_score = Decimal("7")
     elif inp.hole_perimeter_nodes >= 12:
         hole_score = Decimal("4")
@@ -580,7 +611,13 @@ def evaluate_mesh_quality(inp: MeshQualityInput) -> MeshQualityResult:
         hole_score = ZERO
         flags.append("UNDER_SEEDED_HOLE_KT")
 
-    if fillet_r is None or fillet_r <= Decimal("0.05"):
+    if fillet_r is None:
+        fillet_score = ZERO
+        flags.append("MISSING_FILLET_CHORDAL")
+    elif fillet_r < ZERO:
+        fillet_score = ZERO
+        flags.append("EXCESSIVE_FILLET_CHORDAL")
+    elif fillet_r <= Decimal("0.05"):
         fillet_score = Decimal("5")
     elif fillet_r <= Decimal("0.10"):
         fillet_score = Decimal("3")
@@ -758,8 +795,16 @@ def compute_roache_gci_3mesh(
 
     if h1_d <= ZERO or h2_d <= ZERO or h3_d <= ZERO:
         raise ValueError("Mesh sizes h1, h2, h3 must all be > 0")
-    if fs <= ZERO:
-        raise ValueError("safety_factor_fs must be > 0")
+    if fs < FS_THREE_MESH:
+        raise ValueError(
+            f"safety_factor_fs must be >= {FS_THREE_MESH} per Roache (1998); got {fs}"
+        )
+    if r_min < Decimal("1.15"):
+        raise ValueError(f"min_refinement_ratio must be >= 1.15; got {r_min}")
+    if a_lo < Decimal("0.85") or a_lo > ONE or a_hi < ONE or a_hi > Decimal("1.15"):
+        raise ValueError(
+            f"asymptotic range bounds [{a_lo}, {a_hi}] must bracket 1.00 within [0.85, 1.15]"
+        )
 
     flags: list[str] = []
     if not (h1_d < h2_d < h3_d):
@@ -810,8 +855,28 @@ def compute_roache_gci_3mesh(
         eps_32 = p3 - p2
         eps_21 = p2 - p1
 
-        # Exact mesh-independent constant solution
+        # Exact mesh-independent constant solution (reject trivial all-zero null response)
         if eps_21 == ZERO and eps_32 == ZERO:
+            if p1 == ZERO:
+                return RoacheGciResult(
+                    status=ConvergenceStatus.DIVERGENT,
+                    score=ZERO,
+                    max_score=B7_GCI_MAX_SCORE,
+                    r_21=r_21.quantize(Q6),
+                    r_32=r_32.quantize(Q6),
+                    safety_factor_fs=fs,
+                    apparent_order_p=None,
+                    phi_ext_21=None,
+                    e_a_21=None,
+                    e_ext_21=None,
+                    gci_fine_21=None,
+                    gci_fine_21_pct=None,
+                    gci_med_32=None,
+                    asymptotic_range_ratio=None,
+                    in_asymptotic_range=False,
+                    flags=("GCI_DIVERGENT", "ZERO_CONSTANT_PHI_REJECTED"),
+                    compliance_notice=COMPLIANCE_NOTICE,
+                )
             return RoacheGciResult(
                 status=ConvergenceStatus.CONVERGED_MONOTONIC,
                 score=B7_GCI_MAX_SCORE,
@@ -1190,9 +1255,17 @@ def grade_mesh_and_gci(
         is_commercial_doa=is_commercial_doa,
     )
 
-    all_flags = tuple(dict.fromkeys([*mesh_res.flags, *gci_res.flags, *route_res.flags]))
+    extra_flags: list[str] = []
+    gci_effective_score = gci_res.score
+    if "EXACT_MESH_INDEPENDENT" in gci_res.flags and mesh_res.score < Decimal("60"):
+        extra_flags.append("SUSPICIOUS_CONSTANT_PHI_ON_COARSE_MESH")
+        gci_effective_score = ZERO
+
+    all_flags = tuple(
+        dict.fromkeys([*mesh_res.flags, *gci_res.flags, *route_res.flags, *extra_flags])
+    )
     aborted = mesh_res.aborted or any(f in ABORT_FLAGS for f in all_flags)
-    raw_sum = mesh_res.score + gci_res.score + route_res.score
+    raw_sum = mesh_res.score + gci_effective_score + route_res.score
     total = ZERO if aborted else raw_sum
 
     has_block = any(f in HARD_BLOCK_FLAGS for f in all_flags)

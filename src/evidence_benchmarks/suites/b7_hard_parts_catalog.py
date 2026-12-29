@@ -417,20 +417,34 @@ def gci_celik_2008_pct(
     fs: Decimal = Decimal("1.25"),
 ) -> Decimal:
     """Compute Celik et al. (2008) Grid Convergence Index (%) in pure Decimal."""
+    p_fine = to_decimal(phi_fine, "phi_fine")
+    p_med = to_decimal(phi_med, "phi_med")
+    p_coarse = to_decimal(phi_coarse, "phi_coarse")
+    r_val = to_decimal(r21, "r21")
+    fs_val = to_decimal(fs, "fs")
+    if r_val <= ONE:
+        raise ValueError(f"r21 must be > 1 for mesh refinement; got {r_val}")
+    if fs_val < Decimal("1.25"):
+        raise ValueError(f"safety factor fs must be >= 1.25 per Roache (1998); got {fs_val}")
     with isolated_decimal_context(prec=INTERNAL_PREC):
-        e21 = phi_med - phi_fine
-        e32 = phi_coarse - phi_med
-        if phi_fine == ZERO or e21 == ZERO or e32 == ZERO:
+        e21 = p_med - p_fine
+        e32 = p_coarse - p_med
+        if e21 == ZERO and e32 == ZERO:
+            if p_fine == ZERO:
+                return Decimal("99.9900")
             return ZERO
+        if p_fine == ZERO or e21 == ZERO or e32 == ZERO:
+            # Degenerate plateau or zero reference solution cannot claim 0% discretization error.
+            return Decimal("99.9900")
         ratio = abs(e32 / e21)
-        p_order = dec_ln(ratio) / dec_ln(r21)
+        p_order = dec_ln(ratio) / dec_ln(r_val)
         if p_order < Decimal("0.5"):
             p_order = Decimal("0.5")
-        ea21 = abs(e21 / phi_fine)
-        denom = dec_pow(r21, p_order) - ONE
+        ea21 = abs(e21 / p_fine)
+        denom = dec_pow(r_val, p_order) - ONE
         if denom <= ZERO:
             return Decimal("99.9900")
-        gci = (fs * ea21 / denom) * HUNDRED
+        gci = (fs_val * ea21 / denom) * HUNDRED
         return _q_ceil(gci, Q4)
 
 
@@ -2266,6 +2280,9 @@ def reverify_part_scenario(
                 except (TypeError, ValueError, InvalidOperation):
                     if rec_val != sto_val:
                         mismatches.append(f"{key}: {sto_val!r} != {rec_val!r}")
+
+    if not verify_scenario_seal(scenario):
+        mismatches.append("sha256_jcs_seal_missing_or_invalid")
 
     return {
         "scenario_id": scenario.get("scenario_id"),

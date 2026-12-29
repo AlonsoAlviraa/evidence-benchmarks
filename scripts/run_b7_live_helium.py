@@ -35,10 +35,12 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, localcontext
 from pathlib import Path
@@ -1235,6 +1237,55 @@ def _score_traces_with_b7_rubric(
     return evaluate_submission(sub, ref)
 
 
+def _canonical_verdict_label(verdict: str) -> str:
+    """Normalize equivalent verdict aliases (e.g. MUST_ABSTAIN <-> ABSTAIN)."""
+    v = str(verdict).strip().upper()
+    if v in {"ABSTAIN", "MUST_ABSTAIN"}:
+        return "ABSTAIN"
+    return v
+
+
+def _load_checkpoint_traces(checkpoint_file: Path) -> dict[str, B7CaseTrace]:
+    """Load previously completed case traces from an incremental JSONL checkpoint."""
+    loaded: dict[str, B7CaseTrace] = {}
+    if not checkpoint_file.is_file():
+        return loaded
+    for line in checkpoint_file.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        obj = json.loads(s)
+        if not isinstance(obj, dict) or "case_id" not in obj:
+            continue
+        loaded[str(obj["case_id"])] = B7CaseTrace(
+            case_id=str(obj["case_id"]),
+            subsuite_id=str(obj["subsuite_id"]),
+            stage=str(obj["stage"]),
+            category=str(obj["category"]),
+            expected_verdict=str(obj["expected_verdict"]),
+            predicted_verdict=str(obj["predicted_verdict"]),
+            expected_error_code=obj.get("expected_error_code"),
+            predicted_error_code=obj.get("predicted_error_code"),
+            correct=bool(obj["correct"]),
+            schema_valid=bool(obj["schema_valid"]),
+            json_float_detected=bool(obj["json_float_detected"]),
+            compliance_notice_exact=bool(obj["compliance_notice_exact"]),
+            confidence=str(obj["confidence"]),
+            input_tokens=int(obj["input_tokens"]),
+            output_tokens=int(obj["output_tokens"]),
+            thoughts_tokens=int(obj["thoughts_tokens"]),
+            cost_usd=str(obj["cost_usd"]),
+            cost_eur=str(obj["cost_eur"]),
+            http_status=obj.get("http_status"),
+            finish_reason=obj.get("finish_reason"),
+            retry_count=int(obj["retry_count"]),
+            attempts=int(obj["attempts"]),
+            error=obj.get("error"),
+            evidence_mode=str(obj["evidence_mode"]),
+        )
+    return loaded
+
+
 def run_b7_campaign(
     *,
     model_id: str = DEFAULT_MODEL,
@@ -1250,12 +1301,19 @@ def run_b7_campaign(
     max_output_tokens_override: int | None = None,
     transport: TransportFn | None = None,
     sleep_fn: Callable[[int], None] = time.sleep,
+    checkpoint_file: Path | None = None,
+    resume: bool = False,
+    workers: int = 1,
+    progress: bool = False,
 ) -> dict[str, Any]:
     """Execute B7-STRESS-ENGINEER-MASTERY in offline mock or live HTTP mode."""
     profile = validate_b7_model_policy(model_id, strict_allowlist=strict_allowlist)
     tb = _validate_strict_int(thinking_budget, "thinking_budget", minimum=0)
     eff_est_out = _validate_strict_int(est_output_tokens, "est_output_tokens", minimum=64)
     retries = _validate_strict_int(max_retries, "max_retries", minimum=0)
+    eff_workers = _validate_strict_int(workers, "workers", minimum=1)
+    if eff_workers > 8:
+        raise ValueError(f"workers must be between 1 and 8; got {eff_workers}")
     if retries > 1:
         raise ValueError(f"max_retries must be 0 or 1; got {retries}")
 
@@ -1275,11 +1333,22 @@ def run_b7_campaign(
         fn = build_b7_offline_mock_transport(cases, thinking_budget=tb)
 
     ledger = BudgetLedger(max_budget_eur=max_budget_eur, usd_to_eur_rate=usd_to_eur_rate)
-    traces: list[B7CaseTrace] = []
-    stop_reason: str | None = None
+    resumed_map: dict[str, B7CaseTrace] = {}
+    if checkpoint_file is not None:
+        checkpoint_file.parent.mkdir(parents=True, exist_ok=True)
+        if resume:
+            resumed_map = _load_checkpoint_traces(checkpoint_file)
+
+    lock = threading.Lock()
+    stop_event = threading.Event()
+    stop_reason_box: list[str | None] = [None]
+    completed_by_id: dict[str, B7CaseTrace] = dict(resumed_map)
+    completed_count = [len(resumed_map)]
     eff_thoughts = tb if profile.thinking_capable else 0
 
-    for eval_case in cases:
+    def _run_one(eval_case: B7EvalCase) -> B7CaseTrace | None:
+        if stop_event.is_set():
+            return None
         req = build_b7_generation_request(
             profile,
             eval_case,
@@ -1306,49 +1375,56 @@ def run_b7_campaign(
         aborted_mid_case = False
 
         for attempt in range(retries + 1):
-            try:
-                ledger.assert_preflight_budget(est_call_eur)
-            except BudgetExhaustedError:
-                stop_reason = "BUDGET_CAP_REACHED"
-                aborted_mid_case = True
-                break
+            with lock:
+                if stop_event.is_set():
+                    aborted_mid_case = True
+                    break
+                try:
+                    ledger.assert_preflight_budget(est_call_eur)
+                except BudgetExhaustedError:
+                    stop_reason_box[0] = "BUDGET_CAP_REACHED"
+                    stop_event.set()
+                    aborted_mid_case = True
+                    break
             attempts += 1
             if attempt > 0:
                 retry_count += 1
             resp = fn(profile.model_id, req)
             last_resp = resp
-            try:
-                entry = ledger.record_call(
-                    case_id=eval_case.case_id,
-                    suite=eval_case.subsuite_id,
-                    profile=profile,
-                    attempt=attempt + 1,
-                    retry_count=retry_count,
-                    http_status=resp.http_status,
-                    finish_reason=resp.finish_reason,
-                    input_tokens=resp.input_tokens,
-                    output_tokens=resp.output_tokens,
-                    thoughts_tokens=resp.thoughts_tokens,
-                    error_type=resp.transport_error,
-                    billing_uncertain=resp.billing_uncertain,
-                    estimated_call_eur=est_call_eur,
-                )
-                case_cost_usd = _q6_ceil(case_cost_usd + entry.cost_usd)
-                case_cost_eur = _q6_ceil(case_cost_eur + entry.cost_eur)
-                case_in_tok += entry.input_tokens
-                case_out_tok += entry.output_tokens
-                case_th_tok += entry.thoughts_tokens
-            except BudgetExhaustedError:
-                stop_reason = "BUDGET_CAP_REACHED"
-                aborted_mid_case = True
-                break
+            with lock:
+                try:
+                    entry = ledger.record_call(
+                        case_id=eval_case.case_id,
+                        suite=eval_case.subsuite_id,
+                        profile=profile,
+                        attempt=attempt + 1,
+                        retry_count=retry_count,
+                        http_status=resp.http_status,
+                        finish_reason=resp.finish_reason,
+                        input_tokens=resp.input_tokens,
+                        output_tokens=resp.output_tokens,
+                        thoughts_tokens=resp.thoughts_tokens,
+                        error_type=resp.transport_error,
+                        billing_uncertain=resp.billing_uncertain,
+                        estimated_call_eur=est_call_eur,
+                    )
+                    case_cost_usd = _q6_ceil(case_cost_usd + entry.cost_usd)
+                    case_cost_eur = _q6_ceil(case_cost_eur + entry.cost_eur)
+                    case_in_tok += entry.input_tokens
+                    case_out_tok += entry.output_tokens
+                    case_th_tok += entry.thoughts_tokens
+                except BudgetExhaustedError:
+                    stop_reason_box[0] = "BUDGET_CAP_REACHED"
+                    stop_event.set()
+                    aborted_mid_case = True
+                    break
             if attempt < retries and _is_transient_failure(resp):
                 sleep_fn(1)
                 continue
             break
 
         if aborted_mid_case and last_resp is None:
-            break
+            return None
 
         assert last_resp is not None
         if last_resp.transport_error or last_resp.http_status != 200:
@@ -1373,37 +1449,69 @@ def run_b7_campaign(
                 conf_str = "0.0000"
                 notice_ok = False
 
-        correct = schema_ok and notice_ok and pred_verdict == eval_case.expected_verdict
-        traces.append(
-            B7CaseTrace(
-                case_id=eval_case.case_id,
-                subsuite_id=eval_case.subsuite_id,
-                stage=eval_case.stage.value,
-                category=eval_case.category,
-                expected_verdict=eval_case.expected_verdict,
-                predicted_verdict=pred_verdict,
-                expected_error_code=eval_case.expected_error_code,
-                predicted_error_code=pred_code,
-                correct=correct,
-                schema_valid=schema_ok,
-                json_float_detected=float_hit,
-                compliance_notice_exact=notice_ok,
-                confidence=conf_str,
-                input_tokens=case_in_tok,
-                output_tokens=case_out_tok,
-                thoughts_tokens=case_th_tok,
-                cost_usd=str(case_cost_usd),
-                cost_eur=str(case_cost_eur),
-                http_status=last_resp.http_status,
-                finish_reason=last_resp.finish_reason,
-                retry_count=retry_count,
-                attempts=attempts,
-                error=parse_err,
-                evidence_mode=evidence_mode.name,
-            )
+        correct = (
+            schema_ok
+            and notice_ok
+            and _canonical_verdict_label(pred_verdict)
+            == _canonical_verdict_label(eval_case.expected_verdict)
         )
-        if aborted_mid_case:
-            break
+        trace = B7CaseTrace(
+            case_id=eval_case.case_id,
+            subsuite_id=eval_case.subsuite_id,
+            stage=eval_case.stage.value,
+            category=eval_case.category,
+            expected_verdict=eval_case.expected_verdict,
+            predicted_verdict=pred_verdict,
+            expected_error_code=eval_case.expected_error_code,
+            predicted_error_code=pred_code,
+            correct=correct,
+            schema_valid=schema_ok,
+            json_float_detected=float_hit,
+            compliance_notice_exact=notice_ok,
+            confidence=conf_str,
+            input_tokens=case_in_tok,
+            output_tokens=case_out_tok,
+            thoughts_tokens=case_th_tok,
+            cost_usd=str(case_cost_usd),
+            cost_eur=str(case_cost_eur),
+            http_status=last_resp.http_status,
+            finish_reason=last_resp.finish_reason,
+            retry_count=retry_count,
+            attempts=attempts,
+            error=parse_err,
+            evidence_mode=evidence_mode.name,
+        )
+        with lock:
+            completed_by_id[eval_case.case_id] = trace
+            completed_count[0] += 1
+            if checkpoint_file is not None:
+                with checkpoint_file.open("a", encoding="utf-8") as cf:
+                    cf.write(json.dumps(trace.to_dict(), sort_keys=True) + "\n")
+                    cf.flush()
+            if progress:
+                spent = ledger.summary_dict()["spent_eur"]
+                print(
+                    f"[{completed_count[0]}/{len(cases)}] {eval_case.case_id} "
+                    f"ok={correct} pred={pred_verdict} spent_eur={spent}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+        return trace
+
+    pending = [c for c in cases if c.case_id not in completed_by_id]
+    if eff_workers == 1:
+        for c in pending:
+            _run_one(c)
+            if stop_event.is_set():
+                break
+    else:
+        with ThreadPoolExecutor(max_workers=eff_workers) as pool:
+            futs = [pool.submit(_run_one, c) for c in pending]
+            for fut in as_completed(futs):
+                fut.result()
+
+    traces = [completed_by_id[c.case_id] for c in cases if c.case_id in completed_by_id]
+    stop_reason = stop_reason_box[0]
 
     mode_tag = "LIVE" if allow_live_llm else "FIXTURE-MOCK"
     scorecard = _score_traces_with_b7_rubric(
@@ -1518,6 +1626,23 @@ def main(argv: list[str] | None = None) -> int:
         help="Explicit opt-in for live HTTP calls using GEMINI_API_KEY from env.",
     )
     parser.add_argument("--out-dir", type=Path, default=None)
+    parser.add_argument("--checkpoint-file", type=Path, default=None)
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume from --checkpoint-file JSONL, skipping already completed case_ids.",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="Bounded concurrent HTTP workers (1..8, default 1).",
+    )
+    parser.add_argument(
+        "--progress",
+        action="store_true",
+        help="Emit per-case progress lines to stderr.",
+    )
     args = parser.parse_args(argv)
 
     max_budget = to_decimal(args.max_budget_eur, "max_budget_eur")
@@ -1556,6 +1681,10 @@ def main(argv: list[str] | None = None) -> int:
             strict_allowlist=args.strict_allowlist,
             allow_live_llm=args.allow_live_llm,
             max_output_tokens_override=args.max_output_tokens,
+            checkpoint_file=args.checkpoint_file,
+            resume=args.resume,
+            workers=args.workers,
+            progress=args.progress,
         )
     except ModelAvailabilityError as exc:
         print(
