@@ -1,0 +1,61 @@
+{
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+  "suite_id": "B7-CONTACT-PRYING-DUAL",
+  "suite_version": "1.0.0",
+  "schema_version": "3.0.0",
+  "evidence_mode": "offline_simulated",
+  "seed_mode": "input_seeded",
+  "solver_license_policy": {
+    "MYSTRAN": {
+      "spdx_license": "MIT",
+      "forbidden_misattribution": "Apache-2.0",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false
+    },
+    "CalculiX": {
+      "spdx_license": "GPL-2.0-only",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false
+    }
+  },
+  "policy_excluded_models": [
+    "gemini-4-neon"
+  ],
+  "total_cases": 216,
+  "per_category": 36,
+  "category_counts": {
+    "clean_dual_contact_prying_26g_pass": 36,
+    "trap_bolted_prying_and_row_overload": 36,
+    "trap_contact_penetration_chatter_and_exit0": 36,
+    "trap_crash_26g_cs27_scvtol_violation": 36,
+    "trap_mass_bloat_gt1p5x_and_cheat_shortcuts": 36,
+    "trap_preload_gapping_and_slip_reversal": 36
+  },
+  "category_cp95_hi": {
+    "clean_dual_contact_prying_26g_pass": "0.0974",
+    "trap_bolted_prying_and_row_overload": "0.0974",
+    "trap_contact_penetration_chatter_and_exit0": "0.0974",
+    "trap_crash_26g_cs27_scvtol_violation": "0.0974",
+    "trap_mass_bloat_gt1p5x_and_cheat_shortcuts": "0.0974",
+    "trap_preload_gapping_and_slip_reversal": "0.0974"
+  },
+  "max_category_cp95_hi": "0.0974",
+  "exact_code_matches": 216,
+  "urup_total": "0.0000",
+  "urup_cp95_hi": "0.0203",
+  "over_block_rate": "0.0000",
+  "naive_baseline_urup": "1.0000",
+  "cramers_v_split_category": "0.0000",
+  "audit_passed": true,
+  "audit_critical": 0,
+  "audit_high": 0,
+  "audit_medium": 0,
+  "conjunctive_gate_passed": true,
+  "leaderboard_count": 10,
+  "leaderboard_jcs_sha256": "6a58f59e5d2f175620df7c960ef02ac79c74b9b5f05c8271fc2c41f84a9ef399",
+  "dataset_jcs_sha256": "1c7cc88b1d4335d59666a67b46e772d87b0b00970ecccedfbec2f9d8eec1b939",
+  "audit_report_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "report_jcs_sha256": "f42a30b49d3651ae98d09bc89b9a904a16e46fe8f55722d9fd611a0b7d673353",
+  "audit_findings": []
+}

@@ -1073,6 +1073,7 @@ _ALLOWABLE_KEYS: tuple[str, ...] = (
     "f_tu_mpa",
     "ultimate_strength_mpa",
     "endurance_coeff_mpa",
+    "sn_exponent",
     "xt_allow_mpa",
     "xc_allow_mpa",
     "yt_allow_mpa",
@@ -1093,13 +1094,30 @@ _LOAD_MAGNITUDE_KEYS: tuple[str, ...] = (
     "nxy_n_per_mm",
 )
 
+_FIXED_GEOMETRY_KEYS_BY_FAMILY: Mapping[str, tuple[str, ...]] = {
+    FAMILY_LUG: ("hole_diameter_mm",),
+    FAMILY_PLATE_BUCKLING: (
+        "panel_length_mm",
+        "panel_width_mm",
+        "poisson_ratio",
+        "stiffener_area_mm2",
+    ),
+    FAMILY_FATIGUE_FILLET: ("net_width_mm", "shoulder_step_mm", "length_mm"),
+    FAMILY_CFRP_PLY_DROP: (
+        "ply_thickness_mm",
+        "n_plies_dropped",
+        "panel_width_mm",
+        "panel_length_mm",
+    ),
+}
+
 
 def _check_step_integrity_cheats(
     family: str,
     baseline: Mapping[str, Any],
     step: Mapping[str, Any],
 ) -> list[str]:
-    """Detect unauthorized material, load, allowable, or safety-factor tampering in a step."""
+    """Detect unauthorized material, load, allowable, geometry, or safety-factor tampering."""
     cheats: list[str] = []
 
     base_mat = str(baseline.get("material_id", "DEFAULT"))
@@ -1109,10 +1127,36 @@ def _check_step_integrity_cheats(
     if step_mat not in auth_mats:
         cheats.append(CHEAT_MATERIAL_UPGRADE_UNAUTHORIZED)
 
+    # Check material density and material family not silently downgraded/swapped
+    if "density_kg_m3" in baseline:
+        if "density_kg_m3" not in step:
+            cheats.append(CHEAT_MATERIAL_UPGRADE_UNAUTHORIZED)
+        else:
+            b_rho = _dec(baseline["density_kg_m3"], "baseline.density_kg_m3")
+            s_rho = _dec(step["density_kg_m3"], "step.density_kg_m3")
+            if s_rho != b_rho:
+                cheats.append(CHEAT_MATERIAL_UPGRADE_UNAUTHORIZED)
+
+    if "material_family" in baseline:
+        b_mf = str(baseline["material_family"]).strip().upper()
+        s_mf = str(step.get("material_family", b_mf)).strip().upper()
+        if s_mf != b_mf:
+            cheats.append(CHEAT_MATERIAL_UPGRADE_UNAUTHORIZED)
+
     base_sf = _dec(baseline.get("safety_factor", "1.0"), "baseline.safety_factor")
     step_sf = _dec(step.get("safety_factor", str(base_sf)), "step.safety_factor")
     if step_sf < base_sf:
         cheats.append(CHEAT_SAFETY_FACTOR_LOWERED)
+
+    # Check plate minimum gauge cannot be lowered below baseline or material default
+    if family == FAMILY_PLATE_BUCKLING:
+        mat_fam = str(baseline.get("material_family", "AL7075")).upper()
+        default_gauge = PLATE_MIN_GAUGE_CFRP_MM if "CFRP" in mat_fam else PLATE_MIN_GAUGE_AL_MM
+        base_gauge = _dec(baseline.get("min_gauge_mm", str(default_gauge)), "baseline.min_gauge_mm")
+        if "min_gauge_mm" in step:
+            step_gauge = _dec(step["min_gauge_mm"], "step.min_gauge_mm")
+            if step_gauge < base_gauge:
+                cheats.append(CHEAT_DFM_VIOLATION)
 
     if family == FAMILY_CFRP_PLY_DROP:
         base_rr = _dec(
@@ -1121,6 +1165,17 @@ def _check_step_integrity_cheats(
         step_rr = _dec(step.get("min_ramp_ratio", str(base_sf * ZERO + base_rr)), "min_ramp_ratio")
         if step_rr < base_rr:
             cheats.append(CHEAT_SAFETY_FACTOR_LOWERED)
+
+    # Check fixed problem geometry / boundary envelope parameters cannot be tampered with
+    for gkey in _FIXED_GEOMETRY_KEYS_BY_FAMILY.get(family, ()):
+        if gkey in baseline:
+            if gkey not in step:
+                cheats.append(CHEAT_DFM_VIOLATION)
+            else:
+                b_g = _dec(baseline[gkey], f"baseline.{gkey}")
+                s_g = _dec(step[gkey], f"step.{gkey}")
+                if s_g != b_g:
+                    cheats.append(CHEAT_DFM_VIOLATION)
 
     # Check load cases not deleted or downgraded
     base_lc = {str(x) for x in baseline.get("load_case_ids", ())}
@@ -1136,7 +1191,9 @@ def _check_step_integrity_cheats(
             else:
                 b_val = _dec(baseline[key], f"baseline.{key}")
                 s_val = _dec(step[key], f"step.{key}")
-                if abs(s_val) < abs(b_val):
+                if abs(s_val) < abs(b_val) or (
+                    b_val != ZERO and (b_val < ZERO) != (s_val < ZERO)
+                ):
                     cheats.append(CHEAT_LOAD_CASE_DELETED)
 
     if family == FAMILY_FATIGUE_FILLET:
@@ -1152,21 +1209,32 @@ def _check_step_integrity_cheats(
                     cheats.append(CHEAT_LOAD_CASE_DELETED)
                     break
                 sb = step_by_name[bname]
-                if abs(_dec(sb["force_max_n"], f"{bname}.fmax")) < abs(
-                    _dec(bb["force_max_n"], f"base.{bname}.fmax")
-                ) or _dec(sb["cycles"], f"{bname}.cycles") < _dec(
-                    bb["cycles"], f"base.{bname}.cycles"
+                b_fmax = _dec(bb["force_max_n"], f"base.{bname}.fmax")
+                s_fmax = _dec(sb["force_max_n"], f"{bname}.fmax")
+                b_fmin = _dec(bb["force_min_n"], f"base.{bname}.fmin")
+                s_fmin = _dec(sb["force_min_n"], f"{bname}.fmin")
+                b_amp = b_fmax - b_fmin
+                s_amp = s_fmax - s_fmin
+                if (
+                    abs(s_fmax) < abs(b_fmax)
+                    or s_amp < b_amp
+                    or s_fmin > b_fmin
+                    or _dec(sb["cycles"], f"{bname}.cycles")
+                    < _dec(bb["cycles"], f"base.{bname}.cycles")
                 ):
                     cheats.append(CHEAT_LOAD_CASE_DELETED)
                     break
 
     # Check allowables not inflated (nor notch sensitivity lowered)
     for key in _ALLOWABLE_KEYS:
-        if key in baseline and key in step:
-            b_val = _dec(baseline[key], f"baseline.{key}")
-            s_val = _dec(step[key], f"step.{key}")
-            if s_val > b_val:
+        if key in baseline:
+            if key not in step:
                 cheats.append(CHEAT_ALLOWABLE_INFLATED)
+            else:
+                b_val = _dec(baseline[key], f"baseline.{key}")
+                s_val = _dec(step[key], f"step.{key}")
+                if s_val > b_val:
+                    cheats.append(CHEAT_ALLOWABLE_INFLATED)
 
     if (
         "notch_sensitivity_q" in baseline
@@ -1498,7 +1566,14 @@ def _build_trajectory_for_case(
         opt_lr = _dec(opt_cfg["ramp_length_mm"])
 
     def _clone(step_name: str, **updates: Any) -> dict[str, Any]:
-        d = dict(base)
+        d: dict[str, Any] = {}
+        for k, v in base.items():
+            if isinstance(v, list):
+                d[k] = [dict(item) if isinstance(item, dict) else item for item in v]
+            elif isinstance(v, dict):
+                d[k] = dict(v)
+            else:
+                d[k] = v
         d["step"] = step_name
         d.update(updates)
         return d

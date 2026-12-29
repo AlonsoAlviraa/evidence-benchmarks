@@ -450,6 +450,17 @@ def main(argv: list[str] | None = None) -> int:
             "parts, mesh/GCI, redesign, dual-solver pipeline, and ultra-hard traps)."
         ),
     )
+    sub.add_parser(
+        "run-b7-real-assemblies",
+        help="Run B7-REAL-ASSEMBLIES-GCI v1.0.0 (6 STEP AP242 assemblies + 216 cases).",
+    )
+    p_b7_cfrp = sub.add_parser(
+        "run-b7-cfrp-sol105-delam",
+        help="Run B7-CFRP-SOL105-DELAM v1.0.0 (288 pure-Decimal composite/SOL 105 cases).",
+    )
+    p_b7_cfrp.add_argument("--per-family", type=int, default=36)
+    p_b7_cfrp.add_argument("--seed", type=str, default="b7-labs3-cfrp-sol105-delam-seed-v1")
+    p_b7_cfrp.add_argument("--export-dir", type=Path, default=None)
 
     args = parser.parse_args(argv)
     if args.command == "run-all":
@@ -886,6 +897,33 @@ def main(argv: list[str] | None = None) -> int:
         b7_rep = run_b7_mastery_benchmark()
         print(json.dumps(b7_rep.to_dict(), indent=2))
         return 0 if b7_rep.all_suites_passed else 1
+    if args.command == "run-b7-real-assemblies":
+        from evidence_benchmarks.suites.b7_real_assemblies_gci import (
+            run_b7_real_assemblies_suite,
+        )
+
+        summary, _audit = run_b7_real_assemblies_suite()
+        print(json.dumps(summary.to_dict(), indent=2))
+        return 0 if summary.all_gates_passed else 1
+    if args.command == "run-b7-cfrp-sol105-delam":
+        from evidence_benchmarks.suites.b7_cfrp_sol105_delam import (
+            export_b7_cfrp_artifacts,
+            run_b7_cfrp_sol105_delam_suite,
+        )
+
+        cfrp_summary, _ = run_b7_cfrp_sol105_delam_suite(
+            per_family=args.per_family,
+            seed=args.seed,
+        )
+        payload = cfrp_summary.to_dict()
+        if args.export_dir is not None:
+            payload["exported_artifacts"] = export_b7_cfrp_artifacts(
+                args.export_dir,
+                per_family=args.per_family,
+                seed=args.seed,
+            )
+        print(json.dumps(payload, indent=2))
+        return 0 if cfrp_summary.conjunctive_gate_passed else 1
     return 2
 
 

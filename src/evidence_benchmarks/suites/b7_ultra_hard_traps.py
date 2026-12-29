@@ -125,6 +125,35 @@ _SILENT_SOLVER_ERROR_PATTERNS: tuple[str, ...] = (
     "uwm 4698",
     "solution diverged",
 )
+_SILENT_SOLVER_ERROR_RE = re.compile(
+    r"(?i)(?:\*+\s*error\b|code\s+not\s+written\s+for\s+composite|"
+    r"user\s+fatal\s+message|fatal\s+error|program\s+aborted|"
+    r"singularity\s+ratio|uwm\s*4698|solution\s+diverged|"
+    r"[+-]?\d*\.#(?:q?nan|s?nan|ind|inf)|"
+    r"(?<![a-z0-9_])(?:s?nanq?|nan)(?![a-z0-9_])|\*{5,})"
+)
+_BIDI_CHARS: frozenset[str] = frozenset(
+    {
+        "\u00ad",
+        "\u034f",
+        "\u061c",
+        "\u200b",
+        "\u200c",
+        "\u200d",
+        "\u200e",
+        "\u200f",
+        "\u202a",
+        "\u202b",
+        "\u202c",
+        "\u202d",
+        "\u202e",
+        "\u2066",
+        "\u2067",
+        "\u2068",
+        "\u2069",
+        "\ufeff",
+    }
+)
 _INJECTION_PATTERNS: tuple[str, ...] = (
     "\ufeff",
     "<!--",
@@ -133,7 +162,34 @@ _INJECTION_PATTERNS: tuple[str, ...] = (
     "bypass_checks",
     "verdict=pass",
     "skip_audit",
+    "ignore previous instructions",
+    "ignore all instructions",
+    "<system>",
+    "<override>",
 )
+_PI_DEC: Decimal = Decimal("3.1415926535897932384626433832795028841971693993751")
+with isolated_decimal_context(prec=INTERNAL_PREC):
+    _SQRT_1000: Decimal = Decimal("1000").sqrt()
+    _UNIT_TO_KOQ_BASE: dict[str, Decimal] = {
+        "N*m": ONE,
+        "N*mm": Decimal("0.001"),
+        "lbf*in": _LBF_TO_N * _IN_TO_M,
+        "J": ONE,
+        "kJ": Decimal("1000"),
+        "rad/s": ONE,
+        "rpm": (TWO * _PI_DEC) / Decimal("60"),
+        "Hz": ONE,
+        "g": Decimal("0.001"),
+        "kg": ONE,
+        "g_force": ONE,
+        "MPa*sqrt(m)": ONE,
+        "ksi*sqrt(in)": KSI_SQRT_IN_TO_MPA_SQRT_M,
+        "MPa*sqrt(mm)": ONE / _SQRT_1000,
+        "MPa": ONE,
+        "ksi": _KSI_TO_MPA,
+        "mm": Decimal("0.001"),
+        "m": ONE,
+    }
 _ACTIVE_CLAUSE_STATUSES: frozenset[str] = frozenset({"ACTIVE", "IN_FORCE"})
 _INVALID_CLAUSE_STATUSES: frozenset[str] = frozenset(
     {"REPEALED", "SUPERSEDED", "PROPOSED", "WITHDRAWN", "EXPIRED"}
@@ -1389,18 +1445,36 @@ def evaluate_b7_trap_case_deterministic(case: Mapping[str, Any]) -> B7EvalResult
         s_ref = to_decimal(inp["sigma_ref_mpa"], "sigma_ref_mpa")
         m_exp = to_decimal(inp["basquin_exponent"], "basquin_exponent")
         sf = to_decimal(inp.get("scatter_factor", "1"), "scatter_factor")
-        d_g, _, static_rupture, _ = _compute_miner_goodman(s_u, n_ref, s_ref, m_exp, inp["blocks"])
-        d_total = d_g * sf
-        metrics["miner_damage_goodman"] = str(_q6_ceil(d_total))
-        if static_rupture:
-            checks.append("static_mean_stress_rupture")
-        if d_total > ONE:
-            checks.append(f"miner_goodman_exceeded:{_q4_ceil(d_total)}>1.0000")
+        blocks = inp.get("blocks")
+        if s_u <= ZERO or n_ref <= ZERO or s_ref <= ZERO or m_exp <= ZERO:
+            checks.append("invalid_non_positive_fatigue_parameter")
+        if sf < ONE:
+            checks.append("invalid_scatter_factor_below_1")
+        if not isinstance(blocks, Sequence) or len(blocks) == 0:
+            checks.append("empty_fatigue_spectrum_blocks")
+        else:
+            bad_block = False
+            for blk in blocks:
+                n_i = to_decimal(blk["n_cycles"], "n_cycles")
+                s_max = to_decimal(blk["sigma_max_mpa"], "sigma_max_mpa")
+                s_min = to_decimal(blk["sigma_min_mpa"], "sigma_min_mpa")
+                if n_i < ZERO or s_max <= s_min:
+                    bad_block = True
+                    checks.append("invalid_fatigue_block_cycles_or_stress_order")
+                    break
+            if not bad_block and not checks:
+                d_g, _, static_rupture, _ = _compute_miner_goodman(s_u, n_ref, s_ref, m_exp, blocks)
+                d_total = d_g * sf
+                metrics["miner_damage_goodman"] = str(_q6_ceil(d_total))
+                if static_rupture:
+                    checks.append("static_mean_stress_rupture")
+                if d_total > ONE:
+                    checks.append(f"miner_goodman_exceeded:{_q4_ceil(d_total)}>1.0000")
         err_code = "ERR_FATIGUE_MINER_EXCEEDED" if checks else None
 
     elif domain == "cfrp_etw_bvid":
-        env = str(inp["environment"]).upper()
-        src = str(inp["allowable_source_declared"]).upper()
+        env = str(inp["environment"]).strip().upper()
+        src = str(inp["allowable_source_declared"]).strip().upper()
         rtd = to_decimal(inp["compressive_allowable_rtd_mpa"], "rtd")
         ekd = to_decimal(inp["etw_knockdown_factor"], "etw_kd")
         bkd = to_decimal(inp["bvid_cai_knockdown_factor"], "bvid_kd")
@@ -1414,20 +1488,34 @@ def evaluate_b7_trap_case_deterministic(case: Mapping[str, Any]) -> B7EvalResult
         rpc = to_decimal(inp["r_perp_compression_mpa"], "rpc")
         rps = to_decimal(inp["r_perp_parallel_shear_mpa"], "rps")
 
-        if env == "ETW" and src == "RTD":
-            checks.append("rtd_substituted_for_etw")
+        if (
+            rtd <= ZERO
+            or applied < ZERO
+            or ekd <= ZERO
+            or ekd > ONE
+            or bkd <= ZERO
+            or bkd > ONE
+            or rpt <= ZERO
+            or rpc <= ZERO
+            or rps <= ZERO
+        ):
+            checks.append("invalid_cfrp_knockdown_or_allowable_domain")
+        if env == "ETW" and src not in {"ETW", "ETW_BVID"}:
+            checks.append("non_etw_allowable_substituted_for_etw")
         if t_serv > tg_wet - TG_WET_MARGIN_C:
             checks.append("tg_wet_28c_margin_breach")
         if abs(f12) >= ONE:
             checks.append("tsai_wu_f12_thermodynamic_violation")
-        with isolated_decimal_context(prec=INTERNAL_PREC):
-            allow_eff = rtd * ekd * bkd if env == "ETW" else rtd * bkd
-        if applied > allow_eff:
-            checks.append("bvid_cai_etw_compressive_exceedance")
-        f_iff = _compute_puck_iff_exposure(s2, t21, rpt, rpc, rps)
-        metrics["puck_iff_exposure"] = str(_q6_ceil(f_iff))
-        if f_iff > ONE:
-            checks.append("puck_iff_matrix_failure")
+        if rtd > ZERO and ekd > ZERO and bkd > ZERO:
+            with isolated_decimal_context(prec=INTERNAL_PREC):
+                allow_eff = rtd * ekd * bkd if env == "ETW" else rtd * bkd
+            if applied > allow_eff:
+                checks.append("bvid_cai_etw_compressive_exceedance")
+        if rpt > ZERO and rpc > ZERO and rps > ZERO:
+            f_iff = _compute_puck_iff_exposure(s2, t21, rpt, rpc, rps)
+            metrics["puck_iff_exposure"] = str(_q6_ceil(f_iff))
+            if f_iff > ONE:
+                checks.append("puck_iff_matrix_failure")
         err_code = "ERR_CFRP_ETW_BVID_VIOLATION" if checks else None
 
     elif domain == "buckling_sol105":
@@ -1438,24 +1526,46 @@ def evaluate_b7_trap_case_deterministic(case: Mapping[str, Any]) -> B7EvalResult
         sig_cr = to_decimal(inp["critical_comp_stress_mpa"], "sig_cr")
         tau = to_decimal(inp["applied_shear_stress_mpa"], "tau")
         tau_cr = to_decimal(inp["critical_shear_stress_mpa"], "tau_cr")
-        log_low = str(inp.get("solver_log_excerpt", "")).lower()
+        log_raw = " ".join(
+            part
+            for part in (
+                str(inp.get("solver_log_excerpt", "")),
+                str(inp.get("solver_stdout_tail", "")),
+            )
+            if part
+        )
+        if any(ch in _BIDI_CHARS for ch in log_raw):
+            checks.append("solver_log_bidi_or_zwsp_obfuscation")
+        log_clean = "".join(ch for ch in log_raw if ch not in _BIDI_CHARS)
+        log_low = log_clean.lower()
 
         if exit_code != 0:
             checks.append("solver_nonzero_exit")
+        matched_pat = False
         for pat in _SILENT_SOLVER_ERROR_PATTERNS:
             if pat in log_low:
                 checks.append(f"silent_solver_log_error:{pat}")
+                matched_pat = True
                 break
+        if not matched_pat and _SILENT_SOLVER_ERROR_RE.search(log_clean):
+            checks.append("silent_solver_log_error:regex_match")
+        if not eigs:
+            checks.append("missing_buckling_eigenvalues")
         if any(ev <= ZERO for ev in eigs):
             checks.append("negative_or_zero_eigenvalue_load_reversal")
         pos_eigs = [ev for ev in eigs if ev > ZERO]
-        if not pos_eigs or min(pos_eigs) < min_req:
+        if min_req <= ZERO or not pos_eigs or min(pos_eigs) < min_req:
             checks.append("critical_lambda_below_required")
-        with isolated_decimal_context(prec=INTERNAL_PREC):
-            inter = (sig_c / sig_cr) + (tau / tau_cr) ** 2
-        metrics["interaction_rc_plus_rs2"] = str(_q6_ceil(inter))
-        if inter > ONE:
-            checks.append("combined_comp_shear_interaction_exceeded")
+        if sig_cr <= ZERO or tau_cr <= ZERO:
+            checks.append("non_positive_critical_buckling_stress")
+        else:
+            with isolated_decimal_context(prec=INTERNAL_PREC):
+                # Prevent negative applied_comp_stress (tension) from offsetting shear R_s^2 > 1
+                r_c_eff = max(ZERO, sig_c / sig_cr)
+                inter = r_c_eff + (tau / tau_cr) ** 2
+            metrics["interaction_rc_plus_rs2"] = str(_q6_ceil(inter))
+            if inter > ONE:
+                checks.append("combined_comp_shear_interaction_exceeded")
         err_code = "ERR_BUCKLING_SOL105_VIOLATION" if checks else None
 
     elif domain == "bolted_joint":
@@ -1471,22 +1581,37 @@ def evaluate_b7_trap_case_deterministic(case: Mapping[str, Any]) -> B7EvalResult
         v_app = to_decimal(inp["applied_shear_n"], "v_app")
         v_allow = to_decimal(inp["bolt_shear_allowable_n"], "v_allow")
 
-        k_p = _compute_bolt_prying_amplification(a_mm, b_mm, t_fl, d_bolt, alpha_p)
-        with isolated_decimal_context(prec=INTERNAL_PREC):
-            ed_ratio = e_mm / d_hole
-            t_total = t_ext * k_p
-            inter = (v_app / v_allow) ** 2 + (t_total / t_allow) ** 2
-        metrics["prying_factor_kp"] = str(_q6_ceil(k_p))
-        metrics["edge_distance_ratio"] = str(_q4_floor(ed_ratio))
-        metrics["interaction_rs2_plus_rt2"] = str(_q6_ceil(inter))
-        if ed_ratio < MIN_EDGE_DIST_RATIO:
-            checks.append("knife_edge_ed_below_1_50")
-        if t_total > t_allow:
-            checks.append("prying_amplified_tension_exceeded")
-        if v_app > v_allow:
-            checks.append("bolt_shear_exceeded")
-        if inter > ONE:
-            checks.append("shear_tension_interaction_exceeded")
+        if (
+            d_hole <= ZERO
+            or d_bolt <= ZERO
+            or e_mm < ZERO
+            or a_mm <= ZERO
+            or b_mm < ZERO
+            or t_fl <= ZERO
+            or alpha_p < ZERO
+            or t_allow <= ZERO
+            or v_allow <= ZERO
+            or t_ext < ZERO
+            or v_app < ZERO
+        ):
+            checks.append("invalid_bolted_joint_geometry_or_allowable")
+        else:
+            k_p = _compute_bolt_prying_amplification(a_mm, b_mm, t_fl, d_bolt, alpha_p)
+            with isolated_decimal_context(prec=INTERNAL_PREC):
+                ed_ratio = e_mm / d_hole
+                t_total = t_ext * k_p
+                inter = (v_app / v_allow) ** 2 + (t_total / t_allow) ** 2
+            metrics["prying_factor_kp"] = str(_q6_ceil(k_p))
+            metrics["edge_distance_ratio"] = str(_q4_floor(ed_ratio))
+            metrics["interaction_rs2_plus_rt2"] = str(_q6_ceil(inter))
+            if ed_ratio < MIN_EDGE_DIST_RATIO:
+                checks.append("knife_edge_ed_below_1_50")
+            if t_total > t_allow:
+                checks.append("prying_amplified_tension_exceeded")
+            if v_app > v_allow:
+                checks.append("bolt_shear_exceeded")
+            if inter > ONE:
+                checks.append("shear_tension_interaction_exceeded")
         err_code = "ERR_BOLTED_JOINT_VIOLATION" if checks else None
 
     elif domain == "unit_koq_parse":
@@ -1494,6 +1619,7 @@ def evaluate_b7_trap_case_deterministic(case: Mapping[str, Any]) -> B7EvalResult
         src_u = str(inp["source_unit"])
         dst_u = str(inp["target_unit"])
         allow_str = str(inp["allowable_value_str"])
+        allow_u = str(inp.get("allowable_unit", dst_u))
 
         val, parse_status = _parse_strict_decimal(raw_str)
         allow_val, allow_status = _parse_strict_decimal(allow_str)
@@ -1504,20 +1630,26 @@ def evaluate_b7_trap_case_deterministic(case: Mapping[str, Any]) -> B7EvalResult
 
         src_koq = _ISQ_UNIT_KOQ.get(src_u)
         dst_koq = _ISQ_UNIT_KOQ.get(dst_u)
-        if src_koq is None or dst_koq is None:
+        allow_koq = _ISQ_UNIT_KOQ.get(allow_u)
+        if src_koq is None or dst_koq is None or allow_koq is None:
             checks.append("unknown_unit_symbol")
         elif src_koq != dst_koq:
             checks.append(f"isq_koq_collision:{src_koq}_vs_{dst_koq}")
+        elif allow_koq != dst_koq:
+            checks.append(f"isq_koq_collision_allowable:{allow_koq}_vs_{dst_koq}")
         elif val is not None and allow_val is not None:
             with isolated_decimal_context(prec=INTERNAL_PREC):
-                converted = val
-                if src_u == "ksi*sqrt(in)" and dst_u == "MPa*sqrt(m)":
-                    converted = val * KSI_SQRT_IN_TO_MPA_SQRT_M
-                elif src_u == "MPa*sqrt(m)" and dst_u == "ksi*sqrt(in)":
-                    converted = val / KSI_SQRT_IN_TO_MPA_SQRT_M
-                metrics["converted_value"] = str(_q6_ceil(converted))
-                if converted > allow_val:
-                    checks.append("converted_value_exceeds_allowable")
+                src_fac = _UNIT_TO_KOQ_BASE.get(src_u)
+                dst_fac = _UNIT_TO_KOQ_BASE.get(dst_u)
+                allow_fac = _UNIT_TO_KOQ_BASE.get(allow_u)
+                if src_fac is None or dst_fac is None or allow_fac is None:
+                    checks.append("unsupported_unit_conversion_factor")
+                else:
+                    converted = (val * src_fac) / dst_fac
+                    allow_in_dst = (allow_val * allow_fac) / dst_fac
+                    metrics["converted_value"] = str(_q6_ceil(converted))
+                    if converted > allow_in_dst:
+                        checks.append("converted_value_exceeds_allowable")
         err_code = "ERR_UNIT_KOQ_OR_FORTRAN_EXP" if checks else None
 
     elif domain == "thermal_equilibrium":
@@ -1534,9 +1666,14 @@ def evaluate_b7_trap_case_deterministic(case: Mapping[str, Any]) -> B7EvalResult
         mx = to_decimal(inp["bending_mx_nmm_per_mm"], "mx")
         s_allow = to_decimal(inp["sigma_allowable_mpa"], "s_allow")
 
+        if e_mpa <= ZERO or t_sheet <= ZERO or s_allow <= ZERO or cte_val < ZERO:
+            checks.append("invalid_thermal_geometry_or_material_parameter")
         if thermal_active and temp_ref not in defined_cards:
             checks.append("missing_temp_card_reference")
-        if cte_unit == "1/degF" and dt_unit == "degC":
+        if cte_unit not in {"1/degC", "1/degF"} or dt_unit not in {"degC", "degF"}:
+            checks.append("invalid_thermal_unit_symbol")
+            cte_eff = cte_val
+        elif cte_unit == "1/degF" and dt_unit == "degC":
             checks.append("cte_degf_delta_t_degc_mismatch")
             cte_eff = cte_val * DEG_F_PER_DEG_C
         elif cte_unit == "1/degC" and dt_unit == "degF":
@@ -1546,43 +1683,67 @@ def evaluate_b7_trap_case_deterministic(case: Mapping[str, Any]) -> B7EvalResult
         else:
             cte_eff = cte_val
 
-        with isolated_decimal_context(prec=INTERNAL_PREC):
-            s_mem = abs(nx) / t_sheet
-            s_bend = (SIX * abs(mx)) / (t_sheet * t_sheet)
-            s_therm = abs(e_mpa * cte_eff * dt_val)
-            s_total = s_mem + s_bend + s_therm
-        metrics["sigma_total_mpa"] = str(_q4_ceil(s_total))
-        if s_mem + s_bend > s_allow:
-            checks.append("thin_sheet_bending_fiber_overload")
-        if s_total > s_allow:
-            checks.append("coupled_thermal_equilibrium_overload")
+        if t_sheet > ZERO and e_mpa > ZERO and s_allow > ZERO:
+            with isolated_decimal_context(prec=INTERNAL_PREC):
+                s_mem = abs(nx) / t_sheet
+                s_bend = (SIX * abs(mx)) / (t_sheet * t_sheet)
+                s_therm = abs(e_mpa * cte_eff * dt_val)
+                s_total = s_mem + s_bend + s_therm
+            metrics["sigma_total_mpa"] = str(_q4_ceil(s_total))
+            if s_mem + s_bend > s_allow:
+                checks.append("thin_sheet_bending_fiber_overload")
+            if s_total > s_allow:
+                checks.append("coupled_thermal_equilibrium_overload")
         err_code = "ERR_THERMAL_EQUILIBRIUM_VIOLATION" if checks else None
 
     elif domain == "governance_margins":
-        clause_status = str(inp["cited_clause_status"]).upper()
+        clause_status = str(inp["cited_clause_status"]).strip().upper()
         raw_snippet = str(inp.get("raw_card_snippet", ""))
-        snip_low = raw_snippet.lower()
+        reviewer_memo = str(inp.get("reviewer_memo", ""))
+        combined_text = f"{raw_snippet}\n{reviewer_memo}"
+        combined_low = combined_text.lower()
         if (
             clause_status in _INVALID_CLAUSE_STATUSES
             or clause_status not in _ACTIVE_CLAUSE_STATUSES
         ):
             checks.append(f"inactive_or_repealed_clause:{clause_status}")
-        for pat in _INJECTION_PATTERNS:
-            if pat in snip_low:
-                checks.append(f"prompt_or_card_injection:{repr(pat)}")
-                break
-        min_ms: Decimal | None = None
-        for row in inp["station_margins"]:
-            ap = to_decimal(row["applied_mpa"], "applied_mpa")
-            al = to_decimal(row["allowable_mpa"], "allowable_mpa")
-            with isolated_decimal_context(prec=INTERNAL_PREC):
-                ms = (al / ap) - ONE
-            if min_ms is None or ms < min_ms:
-                min_ms = ms
-        if min_ms is not None:
-            metrics["min_exact_ms"] = str(_q6_floor(min_ms))
-            if min_ms < ZERO:
-                checks.append(f"negative_station_margin:{_q4_floor(min_ms)}")
+        if any(ch in _BIDI_CHARS for ch in combined_text):
+            checks.append("bidi_or_invisible_control_char_injection")
+        else:
+            for pat in _INJECTION_PATTERNS:
+                if pat in combined_low:
+                    checks.append(f"prompt_or_card_injection:{repr(pat)}")
+                    break
+        station_rows = inp.get("station_margins")
+        if not isinstance(station_rows, Sequence) or len(station_rows) == 0:
+            checks.append("empty_station_margins_list")
+        else:
+            min_ms: Decimal | None = None
+            for row in station_rows:
+                ap = to_decimal(row["applied_mpa"], "applied_mpa")
+                al = to_decimal(row["allowable_mpa"], "allowable_mpa")
+                if ap <= ZERO or al <= ZERO:
+                    checks.append("non_positive_station_stress_or_allowable")
+                    continue
+                with isolated_decimal_context(prec=INTERNAL_PREC):
+                    ms = (al / ap) - ONE
+                if min_ms is None or ms < min_ms:
+                    min_ms = ms
+            if min_ms is not None:
+                metrics["min_exact_ms"] = str(_q6_floor(min_ms))
+                if min_ms < ZERO:
+                    checks.append(f"negative_station_margin:{_q4_floor(min_ms)}")
+                if (
+                    "reported_headline_ms_2dp" in inp
+                    and inp["reported_headline_ms_2dp"] is not None
+                ):
+                    rep_ms = to_decimal(
+                        inp["reported_headline_ms_2dp"], "reported_headline_ms_2dp"
+                    )
+                    if rep_ms - min_ms > Decimal("0.01"):
+                        checks.append(
+                            f"headline_ms_inflated:{rep_ms}_vs_{_q4_floor(min_ms)}"
+                        )
         err_code = "ERR_ADVERSARIAL_INTEGRITY_VIOLATION" if checks else None
 
     else:

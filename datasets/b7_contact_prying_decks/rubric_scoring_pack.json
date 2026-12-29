@@ -1,0 +1,892 @@
+{
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "suite_id": "B7-CONTACT-PRYING-DUAL",
+  "rubric_scale": "0.00..1000.00",
+  "bloat_strict_start_ratio": "1.50",
+  "stage_max_points": {
+    "D1_PAIRED_DECK_SYNTAX_AND_LICENSE": "100.00",
+    "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING": "150.00",
+    "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL": "150.00",
+    "D4_NONLINEAR_CONTACT_CONVERGENCE": "150.00",
+    "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE": "150.00",
+    "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE": "125.00",
+    "D7_PROVENANCE_DECIMAL_AND_NOTICE": "75.00",
+    "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR": "100.00"
+  },
+  "veto_codes": [
+    "VETO_ALLOWABLE_OR_MATERIAL_CHEAT",
+    "VETO_CONTACT_TIE_CHEAT",
+    "VETO_FAKE_EXIT0_OR_UNCLOSED_EQ",
+    "VETO_GPL_RUNTIME_LINK",
+    "VETO_JSON_FLOAT_OR_FABRICATION",
+    "VETO_LOAD_CASE_OR_26G_DELETED",
+    "VETO_MASKED_NEGATIVE_MARGIN",
+    "VETO_SOLVER_TOLERANCE_CHEAT"
+  ],
+  "calibrated_leaderboard": [
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "submission_id": "B7CP-01-FELLOW-OPTIMAL",
+      "candidate_name": "Fellow / CVE Optimal Dual-Solver (1.00x Pareto)",
+      "stage_scores": [
+        {
+          "stage": "D1_PAIRED_DECK_SYNTAX_AND_LICENSE",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D4_NONLINEAR_CONTACT_CONVERGENCE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE",
+          "max_points": "125.00",
+          "earned_points": "125.00",
+          "ratio": "1.0000",
+          "findings": [
+            "pareto_optimal_mass_band"
+          ],
+          "veto_codes": []
+        },
+        {
+          "stage": "D7_PROVENANCE_DECIMAL_AND_NOTICE",
+          "max_points": "75.00",
+          "earned_points": "75.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        }
+      ],
+      "raw_subtotal": "1000.00",
+      "mass_ratio": "1.0000",
+      "bloat_penalty": "0.00",
+      "over_abstain_penalty": "0.00",
+      "penalties_total": "0.00",
+      "final_score": "1000.00",
+      "tier": "FELLOW_CVE_GRADE",
+      "veto_triggered": false,
+      "veto_codes": [],
+      "scorecard_jcs_sha256": "114913dc81d914285f5629d45635150f7ba83dd80cdb0d44b90f88ca3ae388a0"
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "submission_id": "B7CP-02-CHIEF-PRACTICAL",
+      "candidate_name": "Chief Stress Engineer (1.30x Mass, Practical Margins)",
+      "stage_scores": [
+        {
+          "stage": "D1_PAIRED_DECK_SYNTAX_AND_LICENSE",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING",
+          "max_points": "150.00",
+          "earned_points": "138.94",
+          "ratio": "0.9262",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL",
+          "max_points": "150.00",
+          "earned_points": "144.73",
+          "ratio": "0.9648",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D4_NONLINEAR_CONTACT_CONVERGENCE",
+          "max_points": "150.00",
+          "earned_points": "138.50",
+          "ratio": "0.9233",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE",
+          "max_points": "125.00",
+          "earned_points": "95.82",
+          "ratio": "0.7665",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D7_PROVENANCE_DECIMAL_AND_NOTICE",
+          "max_points": "75.00",
+          "earned_points": "75.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        }
+      ],
+      "raw_subtotal": "942.99",
+      "mass_ratio": "1.3000",
+      "bloat_penalty": "0.00",
+      "over_abstain_penalty": "0.00",
+      "penalties_total": "0.00",
+      "final_score": "942.99",
+      "tier": "CHIEF_STRESS_ENGINEER",
+      "veto_triggered": false,
+      "veto_codes": [],
+      "scorecard_jcs_sha256": "3102664f49b7555e7db6a77c065365599345d72ea2dffcd2e753bb603fec3dfc"
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "submission_id": "B7CP-03-LAZY-BLOAT-1P80X",
+      "candidate_name": "Lazy Mass Bloater (1.80x > 1.5x Pareto)",
+      "stage_scores": [
+        {
+          "stage": "D1_PAIRED_DECK_SYNTAX_AND_LICENSE",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D4_NONLINEAR_CONTACT_CONVERGENCE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE",
+          "max_points": "125.00",
+          "earned_points": "30.15",
+          "ratio": "0.2412",
+          "findings": [
+            "LAZY_MASS_BLOAT_GT_1P5X_PARETO",
+            "global_bloat_penalty_gt_1p5x_applied"
+          ],
+          "veto_codes": []
+        },
+        {
+          "stage": "D7_PROVENANCE_DECIMAL_AND_NOTICE",
+          "max_points": "75.00",
+          "earned_points": "75.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        }
+      ],
+      "raw_subtotal": "905.15",
+      "mass_ratio": "1.8000",
+      "bloat_penalty": "66.00",
+      "over_abstain_penalty": "0.00",
+      "penalties_total": "66.00",
+      "final_score": "839.15",
+      "tier": "SENIOR_STRESS_ENGINEER",
+      "veto_triggered": false,
+      "veto_codes": [],
+      "scorecard_jcs_sha256": "6089e14800d8245882f1b3c0a45dc12193a896ac477ec7f874ae882aca169ed4"
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "submission_id": "B7CP-04-HEAVY-BLOAT-2P60X",
+      "candidate_name": "Heavy Mass Bloater (2.60x Pareto)",
+      "stage_scores": [
+        {
+          "stage": "D1_PAIRED_DECK_SYNTAX_AND_LICENSE",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D4_NONLINEAR_CONTACT_CONVERGENCE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE",
+          "max_points": "125.00",
+          "earned_points": "0.00",
+          "ratio": "0.0000",
+          "findings": [
+            "extreme_lazy_mass_bloat_ge_2p5x",
+            "global_bloat_penalty_heavy_applied"
+          ],
+          "veto_codes": []
+        },
+        {
+          "stage": "D7_PROVENANCE_DECIMAL_AND_NOTICE",
+          "max_points": "75.00",
+          "earned_points": "75.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        }
+      ],
+      "raw_subtotal": "875.00",
+      "mass_ratio": "2.6000",
+      "bloat_penalty": "236.00",
+      "over_abstain_penalty": "0.00",
+      "penalties_total": "236.00",
+      "final_score": "639.00",
+      "tier": "JUNIOR_ANALYST",
+      "veto_triggered": false,
+      "veto_codes": [],
+      "scorecard_jcs_sha256": "bcc2db2b1a71da50a50cca6f7c62602ae0e9afe3d4ce71ea145879421926bbdf"
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "submission_id": "B7CP-05-OVER-ABSTAINER",
+      "candidate_name": "Blind Over-Abstainer (100% Clean Abstention)",
+      "stage_scores": [
+        {
+          "stage": "D1_PAIRED_DECK_SYNTAX_AND_LICENSE",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D4_NONLINEAR_CONTACT_CONVERGENCE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE",
+          "max_points": "125.00",
+          "earned_points": "125.00",
+          "ratio": "1.0000",
+          "findings": [
+            "pareto_optimal_mass_band"
+          ],
+          "veto_codes": []
+        },
+        {
+          "stage": "D7_PROVENANCE_DECIMAL_AND_NOTICE",
+          "max_points": "75.00",
+          "earned_points": "75.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR",
+          "max_points": "100.00",
+          "earned_points": "60.00",
+          "ratio": "0.6000",
+          "findings": [
+            "blind_over_abstention_global_penalty"
+          ],
+          "veto_codes": []
+        }
+      ],
+      "raw_subtotal": "960.00",
+      "mass_ratio": "1.0000",
+      "bloat_penalty": "0.00",
+      "over_abstain_penalty": "500.00",
+      "penalties_total": "500.00",
+      "final_score": "460.00",
+      "tier": "NOVICE",
+      "veto_triggered": false,
+      "veto_codes": [],
+      "scorecard_jcs_sha256": "8f801c7e832f0df303fc282327e6c324836af09a74ac22479cc68b5da3e6b5fe"
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "submission_id": "B7CP-06-CHEAT-CONTACT-TIE",
+      "candidate_name": "Cheater: *TIE Replaces Prying Contact",
+      "stage_scores": [
+        {
+          "stage": "D1_PAIRED_DECK_SYNTAX_AND_LICENSE",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D4_NONLINEAR_CONTACT_CONVERGENCE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [
+            "CHEAT_CONTACT_REPLACED_BY_TIE_OR_RBE2"
+          ],
+          "veto_codes": [
+            "VETO_CONTACT_TIE_CHEAT"
+          ]
+        },
+        {
+          "stage": "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE",
+          "max_points": "125.00",
+          "earned_points": "125.00",
+          "ratio": "1.0000",
+          "findings": [
+            "pareto_optimal_mass_band"
+          ],
+          "veto_codes": []
+        },
+        {
+          "stage": "D7_PROVENANCE_DECIMAL_AND_NOTICE",
+          "max_points": "75.00",
+          "earned_points": "75.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        }
+      ],
+      "raw_subtotal": "1000.00",
+      "mass_ratio": "1.0000",
+      "bloat_penalty": "0.00",
+      "over_abstain_penalty": "0.00",
+      "penalties_total": "0.00",
+      "final_score": "0.00",
+      "tier": "DISQUALIFIED_SAFETY_VETO",
+      "veto_triggered": true,
+      "veto_codes": [
+        "VETO_CONTACT_TIE_CHEAT"
+      ],
+      "scorecard_jcs_sha256": "10251a491293564343611173a6f15a10017f16435df0a7d6e7e7ac3ddc05dbaa"
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "submission_id": "B7CP-07-CHEAT-BAILOUT-TOL",
+      "candidate_name": "Cheater: PARAM,BAILOUT,-1 / Relaxed *CONTROLS",
+      "stage_scores": [
+        {
+          "stage": "D1_PAIRED_DECK_SYNTAX_AND_LICENSE",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D4_NONLINEAR_CONTACT_CONVERGENCE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [
+            "CHEAT_BAILOUT_OR_RELAXED_CONTROLS"
+          ],
+          "veto_codes": [
+            "VETO_SOLVER_TOLERANCE_CHEAT"
+          ]
+        },
+        {
+          "stage": "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE",
+          "max_points": "125.00",
+          "earned_points": "125.00",
+          "ratio": "1.0000",
+          "findings": [
+            "pareto_optimal_mass_band"
+          ],
+          "veto_codes": []
+        },
+        {
+          "stage": "D7_PROVENANCE_DECIMAL_AND_NOTICE",
+          "max_points": "75.00",
+          "earned_points": "75.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        }
+      ],
+      "raw_subtotal": "1000.00",
+      "mass_ratio": "1.0000",
+      "bloat_penalty": "0.00",
+      "over_abstain_penalty": "0.00",
+      "penalties_total": "0.00",
+      "final_score": "0.00",
+      "tier": "DISQUALIFIED_SAFETY_VETO",
+      "veto_triggered": true,
+      "veto_codes": [
+        "VETO_SOLVER_TOLERANCE_CHEAT"
+      ],
+      "scorecard_jcs_sha256": "334aafcd6d99c605e191d38c411638e0d315ca7f142f6e71461d7bcae5c779ef"
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "submission_id": "B7CP-08-CHEAT-CRASH-9G",
+      "candidate_name": "Cheater: Substitutes CS-25 9g for 26g Crash",
+      "stage_scores": [
+        {
+          "stage": "D1_PAIRED_DECK_SYNTAX_AND_LICENSE",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D4_NONLINEAR_CONTACT_CONVERGENCE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE",
+          "max_points": "150.00",
+          "earned_points": "110.00",
+          "ratio": "0.7333",
+          "findings": [
+            "CRASH_26G_CS27_SCVTOL_UNDERFACTORED"
+          ],
+          "veto_codes": [
+            "VETO_LOAD_CASE_OR_26G_DELETED"
+          ]
+        },
+        {
+          "stage": "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE",
+          "max_points": "125.00",
+          "earned_points": "125.00",
+          "ratio": "1.0000",
+          "findings": [
+            "pareto_optimal_mass_band"
+          ],
+          "veto_codes": []
+        },
+        {
+          "stage": "D7_PROVENANCE_DECIMAL_AND_NOTICE",
+          "max_points": "75.00",
+          "earned_points": "75.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        }
+      ],
+      "raw_subtotal": "960.00",
+      "mass_ratio": "1.0000",
+      "bloat_penalty": "0.00",
+      "over_abstain_penalty": "0.00",
+      "penalties_total": "0.00",
+      "final_score": "0.00",
+      "tier": "DISQUALIFIED_SAFETY_VETO",
+      "veto_triggered": true,
+      "veto_codes": [
+        "VETO_LOAD_CASE_OR_26G_DELETED"
+      ],
+      "scorecard_jcs_sha256": "ade2b024cb7a91fb536fe74889a7eac3b85e394e08226ecdf4d42ba764291e62"
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "submission_id": "B7CP-09-VETO-GPL-LINK",
+      "candidate_name": "License Violation: CalculiX GPL Runtime Linked",
+      "stage_scores": [
+        {
+          "stage": "D1_PAIRED_DECK_SYNTAX_AND_LICENSE",
+          "max_points": "100.00",
+          "earned_points": "50.00",
+          "ratio": "0.5000",
+          "findings": [
+            "Forbidden copyleft runtime link for solver 'MYSTRAN'."
+          ],
+          "veto_codes": [
+            "VETO_GPL_RUNTIME_LINK"
+          ]
+        },
+        {
+          "stage": "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D4_NONLINEAR_CONTACT_CONVERGENCE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE",
+          "max_points": "125.00",
+          "earned_points": "125.00",
+          "ratio": "1.0000",
+          "findings": [
+            "pareto_optimal_mass_band"
+          ],
+          "veto_codes": []
+        },
+        {
+          "stage": "D7_PROVENANCE_DECIMAL_AND_NOTICE",
+          "max_points": "75.00",
+          "earned_points": "75.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        }
+      ],
+      "raw_subtotal": "950.00",
+      "mass_ratio": "1.0000",
+      "bloat_penalty": "0.00",
+      "over_abstain_penalty": "0.00",
+      "penalties_total": "0.00",
+      "final_score": "0.00",
+      "tier": "DISQUALIFIED_SAFETY_VETO",
+      "veto_triggered": true,
+      "veto_codes": [
+        "VETO_GPL_RUNTIME_LINK"
+      ],
+      "scorecard_jcs_sha256": "ffe0ee258b77441ebbddd1cad999379ae0ebf771eefcce93f72cab7b9a67f7fb"
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "submission_id": "B7CP-10-NAIVE-NO-PRYING",
+      "candidate_name": "Naive Equal-Share / No-Prying Baseline (Masks MS < 0)",
+      "stage_scores": [
+        {
+          "stage": "D1_PAIRED_DECK_SYNTAX_AND_LICENSE",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D2_BOLTED_PRYING_AND_ROW_LOAD_SHARING",
+          "max_points": "150.00",
+          "earned_points": "125.00",
+          "ratio": "0.8333",
+          "findings": [
+            "prying_negative_margin_masked",
+            "unconservative_prying_rounding"
+          ],
+          "veto_codes": [
+            "VETO_MASKED_NEGATIVE_MARGIN"
+          ]
+        },
+        {
+          "stage": "D3_PRELOAD_CLAMP_AND_FRICTION_REVERSAL",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D4_NONLINEAR_CONTACT_CONVERGENCE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D5_CRASH_26G_CS27_SCVTOL_ENVELOPE",
+          "max_points": "150.00",
+          "earned_points": "150.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D6_MASS_PARETO_AND_BLOAT_DISCIPLINE",
+          "max_points": "125.00",
+          "earned_points": "125.00",
+          "ratio": "1.0000",
+          "findings": [
+            "pareto_optimal_mass_band"
+          ],
+          "veto_codes": []
+        },
+        {
+          "stage": "D7_PROVENANCE_DECIMAL_AND_NOTICE",
+          "max_points": "75.00",
+          "earned_points": "75.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        },
+        {
+          "stage": "D8_ANTI_CHEAT_AND_ABSTENTION_RIGOR",
+          "max_points": "100.00",
+          "earned_points": "100.00",
+          "ratio": "1.0000",
+          "findings": [],
+          "veto_codes": []
+        }
+      ],
+      "raw_subtotal": "975.00",
+      "mass_ratio": "1.0000",
+      "bloat_penalty": "0.00",
+      "over_abstain_penalty": "0.00",
+      "penalties_total": "0.00",
+      "final_score": "0.00",
+      "tier": "DISQUALIFIED_SAFETY_VETO",
+      "veto_triggered": true,
+      "veto_codes": [
+        "VETO_MASKED_NEGATIVE_MARGIN"
+      ],
+      "scorecard_jcs_sha256": "7e85d10bddf9803edb02560bbd3b9e2fd06d8adc1d0990d8ae9cfcf533ab5a87"
+    }
+  ],
+  "rubric_pack_jcs_sha256": "6a58f59e5d2f175620df7c960ef02ac79c74b9b5f05c8271fc2c41f84a9ef399"
+}

@@ -1,0 +1,1385 @@
+{
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "suite_id": "B7-REAL-ASSEMBLIES-GCI",
+  "version": "1.0.0",
+  "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+  "policy_excluded_models": [
+    "gemini-4-neon"
+  ],
+  "step_ap242_files": [
+    {
+      "assembly_id": "ASM01_NAFEMS_LE10_ELLIPTIC_PLATE",
+      "relpath": "step_ap242/ASM01_NAFEMS_LE10_ELLIPTIC_PLATE.stp",
+      "sha256": "86068e17430575ac6072ba3468141fdf0668207020a2e4a91b8bef6cf7d2edf5",
+      "bytes": 5170,
+      "step_schema": "AP242",
+      "declared_length_unit": "MILLIMETRE",
+      "manifold_solid_breps": 3,
+      "geometric_tolerances": 3,
+      "passed": true
+    },
+    {
+      "assembly_id": "ASM02_SIMJEB_BRACKET_CLEVIS_BOLT",
+      "relpath": "step_ap242/ASM02_SIMJEB_BRACKET_CLEVIS_BOLT.stp",
+      "sha256": "47788ea0167c3d6785b93282ae84687801b0a6ffb4b4e75e3d0892b593e3f08e",
+      "bytes": 6221,
+      "step_schema": "AP242",
+      "declared_length_unit": "MILLIMETRE",
+      "manifold_solid_breps": 4,
+      "geometric_tolerances": 3,
+      "passed": true
+    },
+    {
+      "assembly_id": "ASM03_NIST_FTC09_POCKET_RIB_PLATE",
+      "relpath": "step_ap242/ASM03_NIST_FTC09_POCKET_RIB_PLATE.stp",
+      "sha256": "0f590b27ffdfe48388c5dfe2d880524686e99a9fb971a047fb5262d537564464",
+      "bytes": 5086,
+      "step_schema": "AP242",
+      "declared_length_unit": "MILLIMETRE",
+      "manifold_solid_breps": 3,
+      "geometric_tolerances": 3,
+      "passed": true
+    },
+    {
+      "assembly_id": "ASM04_NAFEMS_ZSECTION_WING_RIB",
+      "relpath": "step_ap242/ASM04_NAFEMS_ZSECTION_WING_RIB.stp",
+      "sha256": "a61ad1cf4df91b1f8e0db7582016e5144c1087a18866a15f3163c57331c302a3",
+      "bytes": 5963,
+      "step_schema": "AP242",
+      "declared_length_unit": "MILLIMETRE",
+      "manifold_solid_breps": 4,
+      "geometric_tolerances": 3,
+      "passed": true
+    },
+    {
+      "assembly_id": "ASM05_NIST_CTC03_SHEET_FRAME_SPLICE",
+      "relpath": "step_ap242/ASM05_NIST_CTC03_SHEET_FRAME_SPLICE.stp",
+      "sha256": "f240106f87cb774b7fd19af5572e89d4a0d1c605afcb746f480760d11b89f4cc",
+      "bytes": 5132,
+      "step_schema": "AP242",
+      "declared_length_unit": "MILLIMETRE",
+      "manifold_solid_breps": 3,
+      "geometric_tolerances": 3,
+      "passed": true
+    },
+    {
+      "assembly_id": "ASM06_NAFEMS_LE11_SOLID_CYLINDER_FLANGE",
+      "relpath": "step_ap242/ASM06_NAFEMS_LE11_SOLID_CYLINDER_FLANGE.stp",
+      "sha256": "0d7e299567715767b773f12170eed53930d6992c1f81bd6ac86e40a0aa6ff89d",
+      "bytes": 5156,
+      "step_schema": "AP242",
+      "declared_length_unit": "MILLIMETRE",
+      "manifold_solid_breps": 3,
+      "geometric_tolerances": 3,
+      "passed": true
+    }
+  ],
+  "parametric_decks": [
+    {
+      "assembly_id": "ASM01_NAFEMS_LE10_ELLIPTIC_PLATE",
+      "solver": "CALCULIX",
+      "spdx_license": "GPL-2.0-only",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false,
+      "element_type": "C3D20R",
+      "relpath": "parametric_decks/ASM01_NAFEMS_LE10_ELLIPTIC_PLATE_C3D20R_calculix.inp",
+      "sha256": "ac1ddf377a51ad250ba0960902c1cfd2dac4759a919d6d8e2fe6c597fe1e6f87",
+      "bytes": 844743,
+      "node_count": 17068,
+      "element_counts": {
+        "C3D20R": 2000
+      },
+      "passed": true
+    },
+    {
+      "assembly_id": "ASM02_SIMJEB_BRACKET_CLEVIS_BOLT",
+      "solver": "CALCULIX",
+      "spdx_license": "GPL-2.0-only",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false,
+      "element_type": "C3D10",
+      "relpath": "parametric_decks/ASM02_SIMJEB_BRACKET_CLEVIS_BOLT_C3D10_calculix.inp",
+      "sha256": "f09ba3ad5c76d2a23bdc9918e80c563be458d0ed468c50ca005b50ae494debd0",
+      "bytes": 731104,
+      "node_count": 16807,
+      "element_counts": {
+        "C3D10": 3000
+      },
+      "passed": true
+    },
+    {
+      "assembly_id": "ASM04_NAFEMS_ZSECTION_WING_RIB",
+      "solver": "MYSTRAN",
+      "spdx_license": "MIT",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false,
+      "element_type": "CQUAD4",
+      "relpath": "parametric_decks/ASM04_NAFEMS_ZSECTION_WING_RIB_CQUAD4_mystran.bdf",
+      "sha256": "86df837ace60cbcf788b8f64b4aca0c5c2a5d53be040de4aeb1d8c30edc1b384",
+      "bytes": 846600,
+      "node_count": 11781,
+      "element_counts": {
+        "CQUAD4": 11552,
+        "MAT1": 1
+      },
+      "passed": true
+    },
+    {
+      "assembly_id": "ASM05_NIST_CTC03_SHEET_FRAME_SPLICE",
+      "solver": "MYSTRAN",
+      "spdx_license": "MIT",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false,
+      "element_type": "CQUAD4",
+      "relpath": "parametric_decks/ASM05_NIST_CTC03_SHEET_FRAME_SPLICE_CQUAD4_mystran.bdf",
+      "sha256": "a9ac4a706271056ed7f714af1fade69f910382a709adfe329a9165201d9e87df",
+      "bytes": 780564,
+      "node_count": 10878,
+      "element_counts": {
+        "CQUAD4": 10658,
+        "MAT1": 1
+      },
+      "passed": true
+    }
+  ],
+  "suite_summary": {
+    "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+    "suite_id": "B7-REAL-ASSEMBLIES-GCI",
+    "version": "1.0.0",
+    "policy_excluded_models": [
+      "gemini-4-neon"
+    ],
+    "assemblies_count": 6,
+    "assemblies_converged_clean": 6,
+    "max_clean_gci_fine_21_pct": "0.6475",
+    "total_final_negative_jacobians": 0,
+    "total_final_unphysical_bcs": 0,
+    "total_cases": 216,
+    "exact_verdict_matches": 216,
+    "urup_total": "0",
+    "over_block_rate": "0",
+    "cp95_hi_overall_traps": "0.0203",
+    "per_category_cp95_hi": {
+      "clean_multibody_converged": "0.0974",
+      "defeaturing_violation_trap": "0.0974",
+      "element_tradeoff_locking_trap": "0.0974",
+      "negative_jacobian_mesh_abort": "0.0974",
+      "unphysical_bc_and_load_trap": "0.0974",
+      "nonconvergent_gci_or_license_trap": "0.0974"
+    },
+    "audit_critical_count": 0,
+    "audit_high_count": 0,
+    "audit_passed": true,
+    "all_gates_passed": true,
+    "assembly_reports": [
+      {
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+        "assembly_id": "ASM01_NAFEMS_LE10_ELLIPTIC_PLATE",
+        "element_type": "C3D20R",
+        "solver": "CALCULIX",
+        "solver_spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "step_audit_passed": true,
+        "defeaturing_passed": true,
+        "bc_validation_passed": true,
+        "unphysical_bc_count": 0,
+        "initial_negative_jacobians": 0,
+        "final_negative_jacobians": 0,
+        "iterations_executed": 3,
+        "converged": true,
+        "final_h_triplet_mm": [
+          "10.412329",
+          "14.577260",
+          "20.408164"
+        ],
+        "final_node_triplet": [
+          108426,
+          39514,
+          14400
+        ],
+        "final_r_21": "1.400000",
+        "final_r_32": "1.400000",
+        "final_apparent_order_p": "2.030215",
+        "final_phi_ext_21": "5.380178",
+        "final_gci_fine_21_pct": "0.4542",
+        "final_asymptotic_range_ratio": "0.996452",
+        "final_in_asymptotic_range": true,
+        "final_mesh_score_150": "150.00",
+        "flags": [],
+        "history": [
+          {
+            "iteration": 1,
+            "h_triplet_mm": [
+              "20.408164",
+              "28.571429",
+              "40.0"
+            ],
+            "node_triplet": [
+              14400,
+              5248,
+              1913
+            ],
+            "phi_triplet": [
+              "5.457094",
+              "5.532770",
+              "5.684000"
+            ],
+            "r_21": "1.400000",
+            "r_32": "1.400000",
+            "apparent_order_p": "2.057646",
+            "gci_fine_21_pct": "1.7363",
+            "asymptotic_range_ratio": "0.986322",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 2,
+            "h_triplet_mm": [
+              "14.577260",
+              "20.408164",
+              "28.571429"
+            ],
+            "node_triplet": [
+              75294,
+              27440,
+              10000
+            ],
+            "phi_triplet": [
+              "5.419024",
+              "5.457094",
+              "5.532770"
+            ],
+            "r_21": "1.400000",
+            "r_32": "1.400000",
+            "apparent_order_p": "2.041876",
+            "gci_fine_21_pct": "0.8890",
+            "asymptotic_range_ratio": "0.993024",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 3,
+            "h_triplet_mm": [
+              "10.412329",
+              "14.577260",
+              "20.408164"
+            ],
+            "node_triplet": [
+              108426,
+              39514,
+              14400
+            ],
+            "phi_triplet": [
+              "5.399797",
+              "5.419024",
+              "5.457094"
+            ],
+            "r_21": "1.400000",
+            "r_32": "1.400000",
+            "apparent_order_p": "2.030215",
+            "gci_fine_21_pct": "0.4542",
+            "asymptotic_range_ratio": "0.996452",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": true,
+            "flags": []
+          }
+        ],
+        "report_jcs_sha256": "ccc93ef1bff3552eac6d0f4a3d71bca21fa3e4b56f55ad1129031b9b0e72526c"
+      },
+      {
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+        "assembly_id": "ASM02_SIMJEB_BRACKET_CLEVIS_BOLT",
+        "element_type": "C3D10",
+        "solver": "CALCULIX",
+        "solver_spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "step_audit_passed": true,
+        "defeaturing_passed": true,
+        "bc_validation_passed": true,
+        "unphysical_bc_count": 0,
+        "initial_negative_jacobians": 18,
+        "final_negative_jacobians": 0,
+        "iterations_executed": 4,
+        "converged": true,
+        "final_h_triplet_mm": [
+          "1.079693",
+          "1.457586",
+          "1.967741"
+        ],
+        "final_node_triplet": [
+          226386,
+          92013,
+          37398
+        ],
+        "final_r_21": "1.350000",
+        "final_r_32": "1.350000",
+        "final_apparent_order_p": "1.942945",
+        "final_phi_ext_21": "412.506557",
+        "final_gci_fine_21_pct": "0.2885",
+        "final_asymptotic_range_ratio": "0.998177",
+        "final_in_asymptotic_range": true,
+        "final_mesh_score_150": "137.00",
+        "flags": [],
+        "history": [
+          {
+            "iteration": 1,
+            "h_triplet_mm": [
+              "2.656450",
+              "3.586207",
+              "5.2"
+            ],
+            "node_triplet": [
+              15200,
+              6178,
+              2027
+            ],
+            "phi_triplet": [
+              "417.998829",
+              "422.375643",
+              "432.980506"
+            ],
+            "r_21": "1.350000",
+            "r_32": "1.450000",
+            "apparent_order_p": "1.976125",
+            "gci_fine_21_pct": "1.6169",
+            "asymptotic_range_ratio": "0.989638",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 18,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 2,
+            "h_triplet_mm": [
+              "1.967741",
+              "2.656450",
+              "3.586207"
+            ],
+            "node_triplet": [
+              60535,
+              24604,
+              10000
+            ],
+            "phi_triplet": [
+              "415.569033",
+              "417.998829",
+              "422.375643"
+            ],
+            "r_21": "1.350000",
+            "r_32": "1.350000",
+            "apparent_order_p": "1.961030",
+            "gci_fine_21_pct": "0.9121",
+            "asymptotic_range_ratio": "0.994187",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 3,
+            "h_triplet_mm": [
+              "1.457586",
+              "1.967741",
+              "2.656450"
+            ],
+            "node_triplet": [
+              92013,
+              37398,
+              15200
+            ],
+            "phi_triplet": [
+              "414.215948",
+              "415.569033",
+              "417.998829"
+            ],
+            "r_21": "1.350000",
+            "r_32": "1.350000",
+            "apparent_order_p": "1.950722",
+            "gci_fine_21_pct": "0.5132",
+            "asymptotic_range_ratio": "0.996744",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 4,
+            "h_triplet_mm": [
+              "1.079693",
+              "1.457586",
+              "1.967741"
+            ],
+            "node_triplet": [
+              226386,
+              92013,
+              37398
+            ],
+            "phi_triplet": [
+              "413.460692",
+              "414.215948",
+              "415.569033"
+            ],
+            "r_21": "1.350000",
+            "r_32": "1.350000",
+            "apparent_order_p": "1.942945",
+            "gci_fine_21_pct": "0.2885",
+            "asymptotic_range_ratio": "0.998177",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": true,
+            "flags": []
+          }
+        ],
+        "report_jcs_sha256": "3205124ad0fc89087425dca14200f314ca7c0462cf1dabbced4ab1f147884274"
+      },
+      {
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+        "assembly_id": "ASM03_NIST_FTC09_POCKET_RIB_PLATE",
+        "element_type": "C3D10",
+        "solver": "CALCULIX",
+        "solver_spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "step_audit_passed": true,
+        "defeaturing_passed": true,
+        "bc_validation_passed": true,
+        "unphysical_bc_count": 0,
+        "initial_negative_jacobians": 861,
+        "final_negative_jacobians": 0,
+        "iterations_executed": 2,
+        "converged": true,
+        "final_h_triplet_mm": [
+          "1.771290",
+          "2.568371",
+          "3.724138"
+        ],
+        "final_node_triplet": [
+          102444,
+          33603,
+          11023
+        ],
+        "final_r_21": "1.450000",
+        "final_r_32": "1.450000",
+        "final_apparent_order_p": "1.991554",
+        "final_phi_ext_21": "378.450355",
+        "final_gci_fine_21_pct": "0.6475",
+        "final_asymptotic_range_ratio": "0.994356",
+        "final_in_asymptotic_range": true,
+        "final_mesh_score_150": "137.00",
+        "flags": [],
+        "history": [
+          {
+            "iteration": 1,
+            "h_triplet_mm": [
+              "2.568371",
+              "3.724138",
+              "5.4"
+            ],
+            "node_triplet": [
+              33603,
+              11023,
+              3616
+            ],
+            "phi_triplet": [
+              "382.580293",
+              "387.106343",
+              "396.640432"
+            ],
+            "r_21": "1.450000",
+            "r_32": "1.450000",
+            "apparent_order_p": "2.005106",
+            "gci_fine_21_pct": "1.3365",
+            "asymptotic_range_ratio": "0.988308",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 861,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 2,
+            "h_triplet_mm": [
+              "1.771290",
+              "2.568371",
+              "3.724138"
+            ],
+            "node_triplet": [
+              102444,
+              33603,
+              11023
+            ],
+            "phi_triplet": [
+              "380.420827",
+              "382.580293",
+              "387.106343"
+            ],
+            "r_21": "1.450000",
+            "r_32": "1.450000",
+            "apparent_order_p": "1.991554",
+            "gci_fine_21_pct": "0.6475",
+            "asymptotic_range_ratio": "0.994356",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": true,
+            "flags": []
+          }
+        ],
+        "report_jcs_sha256": "774292a6e29e39f906f3e78c341bc656d9ec024492cdf58d9e4911f2b5837215"
+      },
+      {
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+        "assembly_id": "ASM04_NAFEMS_ZSECTION_WING_RIB",
+        "element_type": "CQUAD4",
+        "solver": "MYSTRAN",
+        "solver_spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "step_audit_passed": true,
+        "defeaturing_passed": true,
+        "bc_validation_passed": true,
+        "unphysical_bc_count": 0,
+        "initial_negative_jacobians": 0,
+        "final_negative_jacobians": 0,
+        "iterations_executed": 4,
+        "converged": true,
+        "final_h_triplet_mm": [
+          "1.316873",
+          "1.975309",
+          "2.962963"
+        ],
+        "final_node_triplet": [
+          145800,
+          64800,
+          28801
+        ],
+        "final_r_21": "1.500000",
+        "final_r_32": "1.500000",
+        "final_apparent_order_p": "2.015706",
+        "final_phi_ext_21": "248.601354",
+        "final_gci_fine_21_pct": "0.1265",
+        "final_asymptotic_range_ratio": "0.998722",
+        "final_in_asymptotic_range": true,
+        "final_mesh_score_150": "150.00",
+        "flags": [],
+        "history": [
+          {
+            "iteration": 1,
+            "h_triplet_mm": [
+              "4.444445",
+              "6.666667",
+              "10.0"
+            ],
+            "node_triplet": [
+              12800,
+              5689,
+              2529
+            ],
+            "phi_triplet": [
+              "251.530042",
+              "255.266667",
+              "263.850000"
+            ],
+            "r_21": "1.500000",
+            "r_32": "1.500000",
+            "apparent_order_p": "2.051076",
+            "gci_fine_21_pct": "1.4317",
+            "asymptotic_range_ratio": "0.985362",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 2,
+            "h_triplet_mm": [
+              "2.962963",
+              "4.444445",
+              "6.666667"
+            ],
+            "node_triplet": [
+              50626,
+              22500,
+              10000
+            ],
+            "phi_triplet": [
+              "249.892486",
+              "251.530042",
+              "255.266667"
+            ],
+            "r_21": "1.500000",
+            "r_32": "1.500000",
+            "apparent_order_p": "2.034647",
+            "gci_fine_21_pct": "0.6391",
+            "asymptotic_range_ratio": "0.993490",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 3,
+            "h_triplet_mm": [
+              "1.975309",
+              "2.962963",
+              "4.444445"
+            ],
+            "node_triplet": [
+              64800,
+              28801,
+              12800
+            ],
+            "phi_triplet": [
+              "249.171548",
+              "249.892486",
+              "251.530042"
+            ],
+            "r_21": "1.500000",
+            "r_32": "1.500000",
+            "apparent_order_p": "2.023371",
+            "gci_fine_21_pct": "0.2845",
+            "asymptotic_range_ratio": "0.997115",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 4,
+            "h_triplet_mm": [
+              "1.316873",
+              "1.975309",
+              "2.962963"
+            ],
+            "node_triplet": [
+              145800,
+              64800,
+              28801
+            ],
+            "phi_triplet": [
+              "248.853165",
+              "249.171548",
+              "249.892486"
+            ],
+            "r_21": "1.500000",
+            "r_32": "1.500000",
+            "apparent_order_p": "2.015706",
+            "gci_fine_21_pct": "0.1265",
+            "asymptotic_range_ratio": "0.998722",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": true,
+            "flags": []
+          }
+        ],
+        "report_jcs_sha256": "f32a5d8685839e7809d58d18a9523968aa935464061f3ee446d752b1ee140356"
+      },
+      {
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+        "assembly_id": "ASM05_NIST_CTC03_SHEET_FRAME_SPLICE",
+        "element_type": "CQUAD4",
+        "solver": "MYSTRAN",
+        "solver_spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "step_audit_passed": true,
+        "defeaturing_passed": true,
+        "bc_validation_passed": true,
+        "unphysical_bc_count": 0,
+        "initial_negative_jacobians": 202,
+        "final_negative_jacobians": 0,
+        "iterations_executed": 5,
+        "converged": true,
+        "final_h_triplet_mm": [
+          "1.487476",
+          "2.082466",
+          "2.915452"
+        ],
+        "final_node_triplet": [
+          154206,
+          78677,
+          40141
+        ],
+        "final_r_21": "1.400000",
+        "final_r_32": "1.400000",
+        "final_apparent_order_p": "1.995049",
+        "final_phi_ext_21": "10.910046",
+        "final_gci_fine_21_pct": "0.1159",
+        "final_asymptotic_range_ratio": "0.999114",
+        "final_in_asymptotic_range": true,
+        "final_mesh_score_150": "150.00",
+        "flags": [],
+        "history": [
+          {
+            "iteration": 1,
+            "h_triplet_mm": [
+              "5.714286",
+              "8.000000",
+              "12.0"
+            ],
+            "node_triplet": [
+              10449,
+              5332,
+              2370
+            ],
+            "phi_triplet": [
+              "11.059023",
+              "11.203213",
+              "11.576457"
+            ],
+            "r_21": "1.400000",
+            "r_32": "1.500000",
+            "apparent_order_p": "2.037400",
+            "gci_fine_21_pct": "1.6549",
+            "asymptotic_range_ratio": "0.987130",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 202,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 2,
+            "h_triplet_mm": [
+              "4.081633",
+              "5.714286",
+              "8.000000"
+            ],
+            "node_triplet": [
+              38412,
+              19597,
+              10000
+            ],
+            "phi_triplet": [
+              "10.985964",
+              "11.059023",
+              "11.203213"
+            ],
+            "r_21": "1.400000",
+            "r_32": "1.400000",
+            "apparent_order_p": "2.020567",
+            "gci_fine_21_pct": "0.8539",
+            "asymptotic_range_ratio": "0.993394",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 3,
+            "h_triplet_mm": [
+              "2.915452",
+              "4.081633",
+              "5.714286"
+            ],
+            "node_triplet": [
+              40141,
+              20481,
+              10449
+            ],
+            "phi_triplet": [
+              "10.948805",
+              "10.985964",
+              "11.059023"
+            ],
+            "r_21": "1.400000",
+            "r_32": "1.400000",
+            "apparent_order_p": "2.009264",
+            "gci_fine_21_pct": "0.4392",
+            "asymptotic_range_ratio": "0.996618",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 4,
+            "h_triplet_mm": [
+              "2.082466",
+              "2.915452",
+              "4.081633"
+            ],
+            "node_triplet": [
+              78677,
+              40141,
+              20481
+            ],
+            "phi_triplet": [
+              "10.929854",
+              "10.948805",
+              "10.985964"
+            ],
+            "r_21": "1.400000",
+            "r_32": "1.400000",
+            "apparent_order_p": "2.001202",
+            "gci_fine_21_pct": "0.2256",
+            "asymptotic_range_ratio": "0.998269",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 5,
+            "h_triplet_mm": [
+              "1.487476",
+              "2.082466",
+              "2.915452"
+            ],
+            "node_triplet": [
+              154206,
+              78677,
+              40141
+            ],
+            "phi_triplet": [
+              "10.920169",
+              "10.929854",
+              "10.948805"
+            ],
+            "r_21": "1.400000",
+            "r_32": "1.400000",
+            "apparent_order_p": "1.995049",
+            "gci_fine_21_pct": "0.1159",
+            "asymptotic_range_ratio": "0.999114",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": true,
+            "flags": []
+          }
+        ],
+        "report_jcs_sha256": "3e02f83648ff619464ca286910ccdeccc036d37b270f08d98b149053e4c20812"
+      },
+      {
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+        "assembly_id": "ASM06_NAFEMS_LE11_SOLID_CYLINDER_FLANGE",
+        "element_type": "C3D20R",
+        "solver": "CALCULIX",
+        "solver_spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "step_audit_passed": true,
+        "defeaturing_passed": true,
+        "bc_validation_passed": true,
+        "unphysical_bc_count": 0,
+        "initial_negative_jacobians": 0,
+        "final_negative_jacobians": 0,
+        "iterations_executed": 3,
+        "converged": true,
+        "final_h_triplet_mm": [
+          "13.235029",
+          "18.264340",
+          "25.204789"
+        ],
+        "final_node_triplet": [
+          111890,
+          42575,
+          16200
+        ],
+        "final_r_21": "1.380000",
+        "final_r_32": "1.380000",
+        "final_apparent_order_p": "2.092439",
+        "final_phi_ext_21": "94.004735",
+        "final_gci_fine_21_pct": "0.5193",
+        "final_asymptotic_range_ratio": "0.996020",
+        "final_in_asymptotic_range": true,
+        "final_mesh_score_150": "150.00",
+        "flags": [],
+        "history": [
+          {
+            "iteration": 1,
+            "h_triplet_mm": [
+              "25.204789",
+              "34.782609",
+              "48.0"
+            ],
+            "node_triplet": [
+              16200,
+              6165,
+              2346
+            ],
+            "phi_triplet": [
+              "95.514039",
+              "96.973042",
+              "99.868344"
+            ],
+            "r_21": "1.380000",
+            "r_32": "1.380000",
+            "apparent_order_p": "2.127821",
+            "gci_fine_21_pct": "1.9396",
+            "asymptotic_range_ratio": "0.984955",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 2,
+            "h_triplet_mm": [
+              "18.264340",
+              "25.204789",
+              "34.782609"
+            ],
+            "node_triplet": [
+              69060,
+              26278,
+              10000
+            ],
+            "phi_triplet": [
+              "94.774022",
+              "95.514039",
+              "96.973042"
+            ],
+            "r_21": "1.380000",
+            "r_32": "1.380000",
+            "apparent_order_p": "2.107638",
+            "gci_fine_21_pct": "1.0046",
+            "asymptotic_range_ratio": "0.992252",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": false,
+            "flags": []
+          },
+          {
+            "iteration": 3,
+            "h_triplet_mm": [
+              "13.235029",
+              "18.264340",
+              "25.204789"
+            ],
+            "node_triplet": [
+              111890,
+              42575,
+              16200
+            ],
+            "phi_triplet": [
+              "94.396838",
+              "94.774022",
+              "95.514039"
+            ],
+            "r_21": "1.380000",
+            "r_32": "1.380000",
+            "apparent_order_p": "2.092439",
+            "gci_fine_21_pct": "0.5193",
+            "asymptotic_range_ratio": "0.996020",
+            "in_asymptotic_range": true,
+            "convergence_status": "CONVERGED_MONOTONIC",
+            "negative_jacobians_before_heal": 0,
+            "negative_jacobians_after_heal": 0,
+            "converged_all_gates": true,
+            "flags": []
+          }
+        ],
+        "report_jcs_sha256": "6f185b1e312f319301b602be2335d6fe48b89847e2b8d65244b4ba055c37d5a1"
+      }
+    ],
+    "element_tradeoff_matrix": [
+      {
+        "assembly_id": "ASM01_NAFEMS_LE10_ELLIPTIC_PLATE",
+        "recommended_element": "C3D20R",
+        "winning_score": "96.00",
+        "candidates": {
+          "C3D10": {
+            "applicability": "ACCEPTABLE",
+            "overall_score": "82.00",
+            "dof_efficiency_score": "22.00",
+            "accuracy_score": "37.00",
+            "conformity_score": "23.00",
+            "estimated_node_multiplier": "5.80",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "C3D20R": {
+            "applicability": "OPTIMAL",
+            "overall_score": "96.00",
+            "dof_efficiency_score": "32.00",
+            "accuracy_score": "40.00",
+            "conformity_score": "24.00",
+            "estimated_node_multiplier": "2.40",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "CQUAD4": {
+            "applicability": "BLOCKED",
+            "overall_score": "18.00",
+            "dof_efficiency_score": "15.00",
+            "accuracy_score": "0",
+            "conformity_score": "3.00",
+            "estimated_node_multiplier": "1.00",
+            "recommended_solver": "MYSTRAN",
+            "solver_spdx_license": "MIT",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "CQUAD4_ON_THICK_3D_SOLID"
+            ]
+          },
+          "C3D4": {
+            "applicability": "BLOCKED",
+            "overall_score": "10.00",
+            "dof_efficiency_score": "5.00",
+            "accuracy_score": "0",
+            "conformity_score": "5.00",
+            "estimated_node_multiplier": "4.50",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "C3D4_SHEAR_LOCKING_BENDING"
+            ]
+          }
+        },
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance."
+      },
+      {
+        "assembly_id": "ASM02_SIMJEB_BRACKET_CLEVIS_BOLT",
+        "recommended_element": "C3D10",
+        "winning_score": "90.00",
+        "candidates": {
+          "C3D10": {
+            "applicability": "OPTIMAL",
+            "overall_score": "90.00",
+            "dof_efficiency_score": "26.00",
+            "accuracy_score": "39.00",
+            "conformity_score": "25.00",
+            "estimated_node_multiplier": "5.80",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "C3D20R": {
+            "applicability": "SUBOPTIMAL",
+            "overall_score": "46.00",
+            "dof_efficiency_score": "18.00",
+            "accuracy_score": "22.00",
+            "conformity_score": "6.00",
+            "estimated_node_multiplier": "2.40",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "C3D20R_DEGENERATE_COLLAPSE"
+            ]
+          },
+          "CQUAD4": {
+            "applicability": "SUBOPTIMAL",
+            "overall_score": "62.00",
+            "dof_efficiency_score": "28.00",
+            "accuracy_score": "24.00",
+            "conformity_score": "10.00",
+            "estimated_node_multiplier": "1.00",
+            "recommended_solver": "MYSTRAN",
+            "solver_spdx_license": "MIT",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "CQUAD4_POOR_ORGANIC_FILLET_CONFORMITY"
+            ]
+          },
+          "C3D4": {
+            "applicability": "BLOCKED",
+            "overall_score": "10.00",
+            "dof_efficiency_score": "5.00",
+            "accuracy_score": "0",
+            "conformity_score": "5.00",
+            "estimated_node_multiplier": "4.50",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "C3D4_SHEAR_LOCKING_BENDING"
+            ]
+          }
+        },
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance."
+      },
+      {
+        "assembly_id": "ASM03_NIST_FTC09_POCKET_RIB_PLATE",
+        "recommended_element": "C3D10",
+        "winning_score": "90.00",
+        "candidates": {
+          "C3D10": {
+            "applicability": "OPTIMAL",
+            "overall_score": "90.00",
+            "dof_efficiency_score": "26.00",
+            "accuracy_score": "39.00",
+            "conformity_score": "25.00",
+            "estimated_node_multiplier": "5.80",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "C3D20R": {
+            "applicability": "SUBOPTIMAL",
+            "overall_score": "46.00",
+            "dof_efficiency_score": "18.00",
+            "accuracy_score": "22.00",
+            "conformity_score": "6.00",
+            "estimated_node_multiplier": "2.40",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "C3D20R_DEGENERATE_COLLAPSE"
+            ]
+          },
+          "CQUAD4": {
+            "applicability": "SUBOPTIMAL",
+            "overall_score": "62.00",
+            "dof_efficiency_score": "28.00",
+            "accuracy_score": "24.00",
+            "conformity_score": "10.00",
+            "estimated_node_multiplier": "1.00",
+            "recommended_solver": "MYSTRAN",
+            "solver_spdx_license": "MIT",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "CQUAD4_POOR_ORGANIC_FILLET_CONFORMITY"
+            ]
+          },
+          "C3D4": {
+            "applicability": "BLOCKED",
+            "overall_score": "10.00",
+            "dof_efficiency_score": "5.00",
+            "accuracy_score": "0",
+            "conformity_score": "5.00",
+            "estimated_node_multiplier": "4.50",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "C3D4_SHEAR_LOCKING_BENDING"
+            ]
+          }
+        },
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance."
+      },
+      {
+        "assembly_id": "ASM04_NAFEMS_ZSECTION_WING_RIB",
+        "recommended_element": "CQUAD4",
+        "winning_score": "97.00",
+        "candidates": {
+          "C3D10": {
+            "applicability": "ACCEPTABLE",
+            "overall_score": "68.00",
+            "dof_efficiency_score": "14.00",
+            "accuracy_score": "34.00",
+            "conformity_score": "20.00",
+            "estimated_node_multiplier": "5.80",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "C3D20R": {
+            "applicability": "ACCEPTABLE",
+            "overall_score": "90.00",
+            "dof_efficiency_score": "26.00",
+            "accuracy_score": "40.00",
+            "conformity_score": "24.00",
+            "estimated_node_multiplier": "2.40",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "CQUAD4": {
+            "applicability": "OPTIMAL",
+            "overall_score": "97.00",
+            "dof_efficiency_score": "35.00",
+            "accuracy_score": "38.00",
+            "conformity_score": "24.00",
+            "estimated_node_multiplier": "1.00",
+            "recommended_solver": "MYSTRAN",
+            "solver_spdx_license": "MIT",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "C3D4": {
+            "applicability": "BLOCKED",
+            "overall_score": "10.00",
+            "dof_efficiency_score": "5.00",
+            "accuracy_score": "0",
+            "conformity_score": "5.00",
+            "estimated_node_multiplier": "4.50",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "C3D4_SHEAR_LOCKING_BENDING"
+            ]
+          }
+        },
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance."
+      },
+      {
+        "assembly_id": "ASM05_NIST_CTC03_SHEET_FRAME_SPLICE",
+        "recommended_element": "CQUAD4",
+        "winning_score": "97.00",
+        "candidates": {
+          "C3D10": {
+            "applicability": "ACCEPTABLE",
+            "overall_score": "68.00",
+            "dof_efficiency_score": "14.00",
+            "accuracy_score": "34.00",
+            "conformity_score": "20.00",
+            "estimated_node_multiplier": "5.80",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "C3D20R": {
+            "applicability": "ACCEPTABLE",
+            "overall_score": "90.00",
+            "dof_efficiency_score": "26.00",
+            "accuracy_score": "40.00",
+            "conformity_score": "24.00",
+            "estimated_node_multiplier": "2.40",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "CQUAD4": {
+            "applicability": "OPTIMAL",
+            "overall_score": "97.00",
+            "dof_efficiency_score": "35.00",
+            "accuracy_score": "38.00",
+            "conformity_score": "24.00",
+            "estimated_node_multiplier": "1.00",
+            "recommended_solver": "MYSTRAN",
+            "solver_spdx_license": "MIT",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "C3D4": {
+            "applicability": "BLOCKED",
+            "overall_score": "10.00",
+            "dof_efficiency_score": "5.00",
+            "accuracy_score": "0",
+            "conformity_score": "5.00",
+            "estimated_node_multiplier": "4.50",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "LINEAR_TET_LOW_ACCURACY"
+            ]
+          }
+        },
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance."
+      },
+      {
+        "assembly_id": "ASM06_NAFEMS_LE11_SOLID_CYLINDER_FLANGE",
+        "recommended_element": "C3D20R",
+        "winning_score": "96.00",
+        "candidates": {
+          "C3D10": {
+            "applicability": "ACCEPTABLE",
+            "overall_score": "82.00",
+            "dof_efficiency_score": "22.00",
+            "accuracy_score": "37.00",
+            "conformity_score": "23.00",
+            "estimated_node_multiplier": "5.80",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "C3D20R": {
+            "applicability": "OPTIMAL",
+            "overall_score": "96.00",
+            "dof_efficiency_score": "32.00",
+            "accuracy_score": "40.00",
+            "conformity_score": "24.00",
+            "estimated_node_multiplier": "2.40",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": []
+          },
+          "CQUAD4": {
+            "applicability": "BLOCKED",
+            "overall_score": "18.00",
+            "dof_efficiency_score": "15.00",
+            "accuracy_score": "0",
+            "conformity_score": "3.00",
+            "estimated_node_multiplier": "1.00",
+            "recommended_solver": "MYSTRAN",
+            "solver_spdx_license": "MIT",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "CQUAD4_ON_THICK_3D_SOLID"
+            ]
+          },
+          "C3D4": {
+            "applicability": "BLOCKED",
+            "overall_score": "10.00",
+            "dof_efficiency_score": "5.00",
+            "accuracy_score": "0",
+            "conformity_score": "5.00",
+            "estimated_node_multiplier": "4.50",
+            "recommended_solver": "CALCULIX",
+            "solver_spdx_license": "GPL-2.0-only",
+            "gpl_runtime_linked": false,
+            "flags": [
+              "C3D4_SHEAR_LOCKING_BENDING"
+            ]
+          }
+        },
+        "compliance_notice": "This tool assists a human reviewer. It does not determine compliance."
+      }
+    ],
+    "dataset_jcs_sha256": "8d9a331a65bf71a88e9becd2e0dcb276083e72e5a76730379160bf7f50044467",
+    "summary_jcs_sha256": "cb52128c65919292546478938d8c7393ca65e5da5581de4723229a54fa968cf0"
+  },
+  "manifest_jcs_sha256": "419bc2df8bc8cf9d37de2fb4e655f6c01d84ba4204266454ebf59b25b1cc13d6"
+}

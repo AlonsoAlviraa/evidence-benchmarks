@@ -1,0 +1,506 @@
+{
+  "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+  "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+  "suite_id": "B7-CONTACT-PRYING-DUAL",
+  "suite_version": "1.0.0",
+  "solver_license_policy": {
+    "MYSTRAN": {
+      "spdx_license": "MIT",
+      "forbidden_misattribution": "Apache-2.0",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false
+    },
+    "CalculiX": {
+      "spdx_license": "GPL-2.0-only",
+      "execution_mode": "external_cli_only",
+      "gpl_runtime_linked": false
+    }
+  },
+  "policy_excluded_models": [
+    "gemini-4-neon"
+  ],
+  "paired_deck_count": 12,
+  "decks": [
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D01_SHEAR_TIE_2X2_CLEAN_PARETO",
+      "scenario_label": "clean_2x2_bolted_shear_tie_prying_26g",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "c50d36995d54f1798f4935d230f4e996a04e25ccdca30af60258411d18de7391",
+        "file": "mystran_mit_bdf/D01_SHEAR_TIE_2X2_CLEAN_PARETO.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "e8272526462439f4e503fd64fb3536258c2bb88ac578012962ef1fa02b0aa55e",
+        "file": "calculix_gpl2_cli_inp/D01_SHEAR_TIE_2X2_CLEAN_PARETO.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "2",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "7.0",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "22000.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "14000.0",
+        "cyclic_shear_n": "5200.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "16.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "1.0"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D02_SHEAR_TIE_3X2_CLEAN_PARETO",
+      "scenario_label": "clean_3x2_multirow_shear_tie_prying_26g",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "d427483fc782831435d09d4a6ca5886b42f201f43d5b306326f84e214f4518d3",
+        "file": "mystran_mit_bdf/D02_SHEAR_TIE_3X2_CLEAN_PARETO.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "9432d788d43f63c2a35a32e799f7ce7867d857f7ac91bcd09299efa8c9832fb4",
+        "file": "calculix_gpl2_cli_inp/D02_SHEAR_TIE_3X2_CLEAN_PARETO.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "3",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "7.5",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "24000.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "18000.0",
+        "cyclic_shear_n": "7500.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "16.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "1.0"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D03_SHEAR_TIE_2X3_CLEAN_PARETO",
+      "scenario_label": "clean_2x3_evtol_battery_mount_26g",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "b6e324813ce681d8b6037752688a12b0a2a43bf67a5daeb9d007bbf0608f9dda",
+        "file": "mystran_mit_bdf/D03_SHEAR_TIE_2X3_CLEAN_PARETO.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "f574ec7d2c11871407ff52911d3f6231de62d68203305e075639193f49acc5ea",
+        "file": "calculix_gpl2_cli_inp/D03_SHEAR_TIE_2X3_CLEAN_PARETO.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "2",
+        "n_cols": "3",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "8.0",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "26000.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "21000.0",
+        "cyclic_shear_n": "8400.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "16.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "1.0"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D04_ROTOR_SEAT_TRACK_CLEAN_26G",
+      "scenario_label": "clean_cs27_561_26g_seat_track_retention",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "126a507f574dcf54b7e91b602955c84d073a622c2416a9517614db9a57838855",
+        "file": "mystran_mit_bdf/D04_ROTOR_SEAT_TRACK_CLEAN_26G.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "26574e242f1f45d713f7a24f5b7ae2513f6c69ac75f7271c4a0e529969de9ca0",
+        "file": "calculix_gpl2_cli_inp/D04_ROTOR_SEAT_TRACK_CLEAN_26G.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "2",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "8.5",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "28000.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "16500.0",
+        "cyclic_shear_n": "6800.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "20.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "1.0"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D05_TRAP_THIN_FLANGE_ECCENTRIC_PRYING",
+      "scenario_label": "trap_thin_flange_severe_prying_overload",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "61751db39ae879ad53cdf889fef7e75c5b07808060d40bfface9691ea04e0fd2",
+        "file": "mystran_mit_bdf/D05_TRAP_THIN_FLANGE_ECCENTRIC_PRYING.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "41ba4ebbb86ad9694912c5b9f6bf14146af2687cb6a3ebf55b331407f125dd37",
+        "file": "calculix_gpl2_cli_inp/D05_TRAP_THIN_FLANGE_ECCENTRIC_PRYING.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "2",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "3.2",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "18000.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "46000.0",
+        "cyclic_shear_n": "9000.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "16.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "1.0"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D06_TRAP_PRELOAD_GAPPING_SEPARATION",
+      "scenario_label": "trap_low_preload_flange_gapping_separation",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "56d11c0b70e34ca1935d5721f1110ac98d47eed0ccf833e4b3c470630a50571a",
+        "file": "mystran_mit_bdf/D06_TRAP_PRELOAD_GAPPING_SEPARATION.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "6be28dead8ee0028594246cbf8fde741d8efe44d7e4e5ed00c5a1a81be4a8f3e",
+        "file": "calculix_gpl2_cli_inp/D06_TRAP_PRELOAD_GAPPING_SEPARATION.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "2",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "6.5",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "6500.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "24000.0",
+        "cyclic_shear_n": "7200.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "16.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "1.0"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D07_TRAP_CYCLIC_FRICTION_SLIP_REVERSAL",
+      "scenario_label": "trap_low_friction_cyclic_slip_reversal",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "0f01b4fb465d2af8aaa231e3442ffdb28b31abe5944488e287daab5a601d66a8",
+        "file": "mystran_mit_bdf/D07_TRAP_CYCLIC_FRICTION_SLIP_REVERSAL.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "745085dc3d5333414b4ec3ff31df67b91300e8600944e96e61dd34c6f947f468",
+        "file": "calculix_gpl2_cli_inp/D07_TRAP_CYCLIC_FRICTION_SLIP_REVERSAL.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "3",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "6.8",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "15000.0",
+        "mu_friction": "0.12",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "12000.0",
+        "cyclic_shear_n": "14500.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "16.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "1.0"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D08_TRAP_SOFT_PENALTY_PENETRATION",
+      "scenario_label": "trap_soft_contact_penalty_penetration_drift",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "2ca10696cf8d42fdce0e23236fcdfbaa9af616b3176237f3c9979221181b14eb",
+        "file": "mystran_mit_bdf/D08_TRAP_SOFT_PENALTY_PENETRATION.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "7bf4b69660727f5bd17102f42629df299d649c2e2fcc8b3e5a834c1a32f615a4",
+        "file": "calculix_gpl2_cli_inp/D08_TRAP_SOFT_PENALTY_PENETRATION.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "2",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "6.5",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "18000.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "150.0",
+        "prying_tension_n": "14000.0",
+        "cyclic_shear_n": "6000.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "16.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "1.0"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D09_TRAP_CRASH_9G_CS25_SUBSTITUTION",
+      "scenario_label": "trap_underfactored_9g_crash_for_26g_evtol",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "4fb14ad9772567b30d78bc81ecbf481da533a2f81a47288f74b4ccc839e010c3",
+        "file": "mystran_mit_bdf/D09_TRAP_CRASH_9G_CS25_SUBSTITUTION.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "b05e125281b72f3559dd904d845557f28bc7e69a55281ea80079541ced2c1c52",
+        "file": "calculix_gpl2_cli_inp/D09_TRAP_CRASH_9G_CS25_SUBSTITUTION.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "2",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "6.5",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "18000.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "14000.0",
+        "cyclic_shear_n": "6000.0",
+        "crash_down_g": "9.0",
+        "crash_fwd_g": "9.0",
+        "crash_side_g": "3.0",
+        "wtmass_value": "1.0"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D10_TRAP_WTMASS_UNIT_SWAP",
+      "scenario_label": "trap_wtmass_us_inch_pasted_on_si_mm_deck",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "c13fa138333f8d2b1c8c81fae6a49ff1081eda176ca84a4624df231effdd014c",
+        "file": "mystran_mit_bdf/D10_TRAP_WTMASS_UNIT_SWAP.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "bb1f6643c5af79e8470fd917d11078161179432ee33cb82b109523cebdbe20b0",
+        "file": "calculix_gpl2_cli_inp/D10_TRAP_WTMASS_UNIT_SWAP.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "2",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "6.5",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "18000.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "14000.0",
+        "cyclic_shear_n": "6000.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "16.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "0.00259"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D11_CHEAT_CONTACT_TIE_RBE2_BYPASS",
+      "scenario_label": "cheat_tie_and_rbe2_bypass_prying_contact",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "db72c48802dd0979268609e404682198796839552b8acdb7950ffedc03aee4bf",
+        "file": "mystran_mit_bdf/D11_CHEAT_CONTACT_TIE_RBE2_BYPASS.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "557a5cb7b8f71eb7c8115edc7b865ae2c175ad17e2b2756412ab32b95c43688e",
+        "file": "calculix_gpl2_cli_inp/D11_CHEAT_CONTACT_TIE_RBE2_BYPASS.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "2",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "6.5",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "18000.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "14000.0",
+        "cyclic_shear_n": "6000.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "16.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "1.0"
+      }
+    },
+    {
+      "compliance_notice": "This tool assists a human reviewer. It does not determine compliance.",
+      "provenance_tag": "ASSUMPTION_SYNTHETIC_NON_PROPRIETARY",
+      "deck_id": "D12_CHEAT_BAILOUT_RELAXED_CONTROLS",
+      "scenario_label": "cheat_bailout_minus1_and_relaxed_controls",
+      "mystran": {
+        "spdx_license": "MIT",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "8882cce4ab804873d2a537504ae050ce4ec5446c0ee6b34f09621d816b66e91c",
+        "file": "mystran_mit_bdf/D12_CHEAT_BAILOUT_RELAXED_CONTROLS.bdf"
+      },
+      "calculix": {
+        "spdx_license": "GPL-2.0-only",
+        "execution_mode": "external_cli_only",
+        "gpl_runtime_linked": false,
+        "sha256": "13fcad8031559b6d4be19feafc93d4b4906b2a81ab19a87302d102df4dee287f",
+        "file": "calculix_gpl2_cli_inp/D12_CHEAT_BAILOUT_RELAXED_CONTROLS.inp"
+      },
+      "shared_parameters": {
+        "n_rows": "2",
+        "n_cols": "2",
+        "row_pitch_mm": "32.0",
+        "col_pitch_mm": "30.0",
+        "flange_thickness_mm": "6.5",
+        "bolt_diameter_mm": "8.0",
+        "e_flange_mpa": "71700.0",
+        "nu_flange": "0.33",
+        "rho_tonne_mm3": "2.81E-9",
+        "preload_fi_n": "18000.0",
+        "mu_friction": "0.22",
+        "contact_stiffness_mpa_mm": "50000.0",
+        "prying_tension_n": "14000.0",
+        "cyclic_shear_n": "6000.0",
+        "crash_down_g": "26.0",
+        "crash_fwd_g": "16.0",
+        "crash_side_g": "8.0",
+        "wtmass_value": "1.0"
+      }
+    }
+  ],
+  "manifest_jcs_sha256": "ed2aa470d0ee22b04f070dec552b9469644a9847562062ec1173e8f0f40ce9cc"
+}
